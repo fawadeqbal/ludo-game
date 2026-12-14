@@ -309,6 +309,7 @@ function podiumNote(p) { return `On square ${posOf(p) || p.score || 0} · ${move
 
 // ---------- the game screen ----------
 const SVG = {
+  menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
   trophy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>',
   snd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="sw" d="M17 9a4 4 0 0 1 0 6M19.5 6.5a8 8 0 0 1 0 11"/></svg>'
@@ -372,7 +373,7 @@ function mount(el, ctx) {
   el.innerHTML = `<div class="gs snk">
     <header class="gbar"><a class="gb" href="${ctx.back || '#/'}" aria-label="${ctx.back ? 'Back to the tournament' : 'Back to the menu'}">${SVG.back}</a>
       <div class="gt"><b>${esc(room.name)}</b><span>Snakes and ladders${room.match_id ? (ctx.watch ? ' · Watching live' : ' · Tournament match') : room.id === 'cpu' ? ' · Practice vs computer' : ' · Room ' + esc(room.code)}</span></div>
-      <button class="gb sco" id="gsc" type="button" aria-label="Scores">${SVG.trophy}</button><button class="gb" id="gsnd" type="button" aria-label="Sound on or off">${SVG.snd}</button></header>
+      <button class="gb sco" id="gsc" type="button" aria-label="Scores">${SVG.trophy}</button><button class="gb" id="gmn" type="button" aria-label="Menu" aria-haspopup="dialog">${SVG.menu}</button></header>
     <div class="strip" id="strip"></div>
     <section class="skarea" id="skarea">
       <div class="skmsg" id="skmsg"></div>
@@ -399,6 +400,7 @@ function mount(el, ctx) {
     if (b.id === 'skip') view.ctx.onSkip();
     if (b.dataset.cheer) { view.ctx.onCheer(b.dataset.cheer); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
     if (b.id === 'gsnd') { $('#snd')?.click(); sndSync(); }
+    if (b.id === 'gmn') GN.gameOpts(view.ctx);
     if (b.id === 'gsc' || b.id === 'gsc2') view.sheet = GN.sheet(`<h2>Race to 100</h2><p class="lead">${esc(rulesSummary(view.ctx.room.rules))}</p><div class="sb" id="ssb">${scoreboard(view.ctx)}</div>`);
   };
   if ('ResizeObserver' in window) { view.ro = new ResizeObserver(fit); view.ro.observe($('#skarea', el)); }
