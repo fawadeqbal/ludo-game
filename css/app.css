@@ -1063,3 +1063,51 @@ h2+.ptitle{margin:-4px 0 8px}
 .cpu-re .field:has(.tmrs),.cpu-re .field:has([data-timer]){display:none}
 .setc{margin-top:16px}
 .setc h3{margin:0 0 10px}
+
+/* ---------- quick match, ranked and seasons (0014) ---------- */
+.mbtn.quick{background:linear-gradient(#ff9a7a,#f26b4a);color:#3a0f05;box-shadow:0 6px 0 #b0432a,0 12px 22px rgba(0,0,0,.25),inset 0 2px 0 rgba(255,255,255,.5)}
+.mbtn.ranked{background:linear-gradient(#8fd0ff,#4a9be0);color:#06243f;box-shadow:0 6px 0 #2a6aa8,0 12px 22px rgba(0,0,0,.25),inset 0 2px 0 rgba(255,255,255,.5)}
+.qkind{margin:4px 0 14px}
+.qgames{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.qg{display:grid;justify-items:center;gap:4px;padding:12px 8px;border-radius:16px;background:var(--soft);box-shadow:inset 0 0 0 2px transparent}
+.qg[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--card))}
+.qg .qart{height:64px;display:grid;place-items:center;overflow:hidden}
+.qg .qart svg{height:64px;width:auto}
+.qg small{min-height:1.4em;color:var(--accent);font-weight:900}
+#qf svg{width:20px;height:20px;vertical-align:-4px}
+.searchc{text-align:center}
+.radar{position:relative;width:120px;height:120px;margin:4px auto 10px;display:grid;place-items:center}
+.radar i{position:absolute;inset:0;border-radius:50%;border:3px solid var(--accent);animation:radar 2s ease-out infinite;opacity:0}
+.radar i+i{animation-delay:1s}
+.radar .av{width:64px;height:64px;font-size:30px;position:relative}
+@keyframes radar{0%{transform:scale(.5);opacity:.9}100%{transform:scale(1.15);opacity:0}}
+#qcpu svg{width:20px;height:20px;vertical-align:-4px}
+.tier{display:inline-block;padding:2px 10px;border-radius:99px;font-weight:900;font-size:12px;letter-spacing:.03em;white-space:nowrap}
+.tier.t-bronze{background:#e0a070;color:#3a1a05}
+.tier.t-silver{background:#d8dee5;color:#2a3440}
+.tier.t-gold{background:#ffd35c;color:#4a3000}
+.tier.t-diamond{background:linear-gradient(90deg,#a8f0ff,#d8c8ff);color:#08304a}
+.rkcard{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;text-align:left}
+.rkem svg{width:92px;height:92px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.3))}
+.rkinfo{display:grid;gap:4px}
+.rkinfo b{font-family:"Lilita One";font-weight:400;font-size:34px;line-height:1}
+.rkinfo .rkpts{font-weight:900}
+.rkinfo .xp{display:block;height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.rkinfo .xp i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.rkinfo small{color:var(--muted);font-weight:800}
+.rkplay{margin:14px 0 8px}
+.rkplay .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.rkplay svg{width:18px;height:18px}
+.medals{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px}
+.medal{display:inline-block;padding:4px 10px;border-radius:99px;background:var(--card);font-weight:900;font-size:13px;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.seat{margin:12px 0 10px}
+.rkb{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.rkb li{display:grid;grid-template-columns:34px auto 1fr auto auto;gap:10px;align-items:center;padding:8px 12px;border-radius:14px;background:var(--card);font-weight:800}
+.rkb li.hint,.rkb li.err{display:block;text-align:center}
+.rkb li.me{box-shadow:inset 0 0 0 2px var(--accent)}
+.rkb .rk{font-family:"Lilita One";font-size:20px;text-align:center}
+.rkb .nm{display:grid}
+.rkb .nm small{color:var(--muted);font-size:12px}
+.rkb .pts{font-family:"Lilita One";font-size:20px;min-width:44px;text-align:right}
+.rkline{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0}
+.coinsl .tier{font-size:14px;padding:4px 12px}
