@@ -6,7 +6,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const COLORS = ['#2ec4b6','#ffc94d','#ff8fa3','#8ecae6','#b9e769','#f4a261','#cdb4db','#ffd6a5','#a0e7e5','#ffadad','#caffbf','#bdb2ff'];
 const app = $('#app');
 const GAMES = window.GAMES || {};
-let sb = null, user = null, sound = true, ac = null, R = null;
+let sb = null, user = null, sound = true, ac = null, R = null, RP = null;
 
 try {
   if (cfg.supabaseUrl && cfg.supabaseKey && window.supabase)
@@ -153,6 +153,7 @@ function route() {
   }
   if (!(a === 't' && T && T.code === b.toUpperCase())) leaveTView();
   if (a !== 'cpu' || b !== 'play') window.CPU?.stop();
+  if (a !== 'replay' && RP) { RP.stop(); RP = null; }
   if (!sb) return renderNoBackend();
   if (a === 'reset') return user ? renderReset() : go('#/login');
   if (!user) { if (a !== 'login') { if (a) saveNext(location.hash); return go('#/login'); } return renderAuth('in'); }
@@ -168,6 +169,7 @@ function route() {
   if (a === 'profile') return renderProfile();
   if (a === 'u') return renderPlayer(b);
   if (a === 'game') return renderScorecard(b);
+  if (a === 'replay') return renderReplay(b);
   if (a === 'tournaments') return renderTournaments();
   if (a === 'friends') return renderFriends();
   if (a === 'add') return renderAdd(b.toUpperCase());
@@ -449,7 +451,7 @@ async function renderProfile() {
   $('#avf').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) await setPhoto(f); };
   $('#avr').onclick = e => confirmTap(e.currentTarget, 'Tap again to remove', () => setPhoto(null));
   sb.rpc('my_profile').then(({data}) => { if (!data || !$('#avc')) return; AVS.set(user.id, data.avatar_path || null); paintAvatars(); syncPhotoButtons(); });
-  $('#out').onclick = async () => { await sb.auth.signOut(); user = null; updateMe(); go('#/login'); };
+  $('#out').onclick = async () => { await PUSH.forget(); await sb.auth.signOut(); user = null; updateMe(); go('#/login'); };
   const [s] = await Promise.all([myStats(), loadProgress()]); if (!$('#pk')) return;
   const L = PG || levelOf(s.games, s.wins);
   if (PG) $('#pcoins').innerHTML = `<a class="coinsl" href="#/shop">${coinsHtml(PG.coins)}<span>Locker ›</span></a>`;
@@ -748,9 +750,47 @@ async function renderScorecard(id) {
       <div class="meta"><span>${esc(game.title)}</span><span>${esc(game.rulesSummary(g.rules))}</span><span>${esc(fmtDate(g.finished_at))}</span>${mins ? `<span>${mins} min</span>` : ''}${g.room_code ? `<span>Room ${esc(g.room_code)}</span>` : ''}${g.match ? `<button type="button" class="tlink" data-t="${esc(g.match.tournament_id)}">${esc(g.match.tournament)} · ${esc(stageName(g.match.rounds, g.match.round, g.match.format))} ›</button>` : ''}</div>
       <p style="margin:14px 0 0;font-size:18px;font-weight:800">${win.length > 1 ? esc(win.join(' and ')) + ' tied' : esc(win[0] || '') + ' won'}${game.unit === 'square' ? ` the race to square 100${me ? ` · you came ${ordinal(me.rank)} on square ${me.score}` : ''}` : ` with ${g.top_score} points${me ? ` · you came ${ordinal(me.rank)} with ${me.score}` : ''}`}.</p></div>
       ${me && me.rank === 1 ? crown : ''}</section>
+    ${window.REPLAY && g.players.some(p => (p.results || []).length) ? `<div class="row2 rpbtns"><a class="btn gold" href="#/replay/${esc(g.id || id)}">${ICONS.play} Watch the replay</a><a class="btn soft" href="#/replay/${esc(g.id || id)}">${waIcon} Share a clip</a></div>` : ''}
     ${game.scorecard(g)}
   </div>`;
   const tl = $('.sch .tlink'); if (tl) tl.onclick = () => tournamentSheet(tl.dataset.t);
+}
+
+// A finished game played back roll by roll, and a short video clip of it to share.
+async function renderReplay(id) {
+  if (RP) { RP.stop(); RP = null; }
+  app.innerHTML = `<div class="loading"><div class="spinner"></div><p>Loading the replay…</p></div>`;
+  const r = await sb.rpc('game_card', {p_id: id});
+  let g = r.data;
+  if (r.error) { const q = await sb.from('game_results').select('*').eq('id', id).maybeSingle(); g = q.data; }
+  if (parse().a !== 'replay') return;
+  const back = backLink('#/game/' + id, 'Scorecard');
+  if (!g || !window.REPLAY) { app.innerHTML = `${back}<div class="center"><div class="card narrow"><h2>Replay not available</h2><p class="lead">This game can't be played back.</p></div></div>`; return; }
+  const game = GAMES[g.game] || {title: g.game};
+  const link = base() + '#/game/' + id;
+  app.innerHTML = `${back}<div class="page rpage"><div class="rpwrap" id="rpw"></div>
+    <div class="row2 rpctl"><button class="btn soft" id="rpp" type="button">Pause</button><button class="btn soft" id="rpr" type="button">From the start</button></div>
+    <section class="card"><h3>Share it</h3><p class="small muted" style="margin:0 0 10px">Make a short video of this replay, then send it to WhatsApp or anywhere else from your phone's share menu.</p>
+      <div id="rpx"></div><button class="btn gold" id="rpc" type="button">${waIcon} Make a clip</button>
+      <a class="btn soft" style="display:grid;place-items:center;text-decoration:none;margin-top:10px" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`${(g.winner_names || []).join(' and ')} won "${g.room_name}" on Game Night. See the scorecard: ${link}`)}">Send the scorecard link instead</a></section></div>`;
+  const ctl = RP = REPLAY.mount($('#rpw'), g, {title: game.title});
+  ctl.onEnd = () => { const b = $('#rpp'); if (b) b.textContent = 'Play again'; };
+  $('#rpp').onclick = e => { const p = ctl.toggle(); e.currentTarget.textContent = p ? 'Play' : 'Pause'; };
+  $('#rpr').onclick = () => { ctl.restart(); $('#rpp').textContent = 'Pause'; };
+  const cb = $('#rpc');
+  if (!ctl.canRecord) { cb.disabled = true; cb.textContent = "This browser can't make clips"; }
+  cb.onclick = async () => {
+    busy(cb, true, 'Recording the clip…'); $('#rpp').textContent = 'Pause';
+    let file;
+    try { file = await ctl.record(); } catch (e) { busy(cb, false); $('#rpx').innerHTML = `<div class="err">${esc(errMsg(e))}</div>`; return; }
+    if (!$('#rpx')) return;
+    busy(cb, false); cb.innerHTML = `${waIcon} Make it again`;
+    const url = URL.createObjectURL(file), canShare = navigator.canShare && navigator.canShare({files: [file]});
+    $('#rpx').innerHTML = `<div class="rpdone"><b>Your clip is ready</b>${canShare ? '<button class="btn gold" id="rps" type="button">Share the clip</button>' : ''}
+      <a class="btn soft" style="display:grid;place-items:center;text-decoration:none" href="${url}" download="${file.name}">Save the clip</a>
+      ${canShare ? '' : `<p class="small muted" style="margin:0">Save it, then attach it in WhatsApp.${file.type.includes('webm') ? ' This browser saves .webm videos, which some phones cannot play. Chrome on Android or Safari on iPhone make .mp4 clips.' : ''}</p>`}</div>`;
+    const sh = $('#rps'); if (sh) sh.onclick = () => navigator.share({files: [file], title: 'Game Night replay', text: `${g.room_name} on Game Night`}).catch(() => {});
+  };
 }
 
 const LB = {period: 'all', scope: 'all', sort: 'wins', game: 'double_six', results: null};
@@ -1557,12 +1597,23 @@ function regHtml(d) {
     <section class="card"><h3>Rules</h3>
       ${host ? `<div id="re"></div>${clubs ? '' : `<div class="field"><b>Players</b><div class="chips" id="mx">${maxChips(t.max_players, Math.max(2, n), fmtCap(t.format))}</div></div>`}` : `<p style="font-weight:800;margin:0 0 10px">${esc(g.rulesSummary(t.rules))} · up to ${t.max_players} players</p>`}
       <div class="plan">${ICONS.bracket}<span><b>${isKO(t) ? 'The draw' : FMT[t.format]?.[0] || 'Format'}</b>${esc(plan)}${isKO(t) ? '' : '. ' + esc(FMT[t.format]?.[1] || '')}</span></div>
+      ${startHtml(t, host)}
       <div class="actions">
         ${host && clubs && (!sideN(t.club_a) || !sideN(t.club_b)) ? `<button class="btn gold" id="ts" type="button" disabled>Start (each club needs a player)</button>`
           : host ? `<button class="btn gold" id="ts" type="button" ${n < 2 ? 'disabled' : ''}>${n < 2 ? 'Start (needs 2 players)' : `Draw fixtures and start`}</button>`
           : `<div class="waiting"><span>Waiting for ${esc(hostP?.name || 'the organiser')} to make the draw</span><span class="dots"><i></i><i></i><i></i></span></div>`}
         <button class="danger" id="tl2" type="button">${host ? 'Delete tournament' : 'Leave tournament'}</button>
       </div></section></div>`;
+}
+
+// Start time (0017): everyone in the tournament gets a "starts in 10 minutes" notification.
+const whenText = iso => new Date(iso).toLocaleString(undefined, {weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'});
+function startHtml(t, host) {
+  if (!host) return t.starts_at ? `<p class="tstart">Starts ${esc(whenText(t.starts_at))}</p>` : '';
+  const pad = n => String(n).padStart(2, '0'), v = t.starts_at ? new Date(t.starts_at) : null;
+  const val = v ? `${v.getFullYear()}-${pad(v.getMonth() + 1)}-${pad(v.getDate())}T${pad(v.getHours())}:${pad(v.getMinutes())}` : '';
+  return `<div class="field tstartf"><b>Start time</b><div class="row2"><input class="in" type="datetime-local" id="tat" value="${val}" aria-label="Start time"><button class="sec" id="tats" type="button">${v ? 'Change' : 'Set'}</button></div>
+    <p class="small muted" style="margin:6px 0 0">${v ? `Starts ${esc(whenText(t.starts_at))}. Players with notifications on get a reminder 10 minutes before. <button class="lnk" id="tatc" type="button">Clear</button>` : 'Players with notifications on get a reminder 10 minutes before.'}</p></div>`;
 }
 
 function playHtml(d) {
@@ -1668,6 +1719,13 @@ function bindT(d) {
     if ($('#mx')) $('#mx').onclick = e => { const b = e.target.closest('[data-max]'); if (!b || b.disabled) return; max = +b.dataset.max; $('#mx').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); save(); };
   }
   app.querySelectorAll('[data-kick]').forEach(b => b.onclick = () => confirmTap(b, 'Tap to confirm', async () => { const {error} = await sb.rpc('tournament_kick', {p_t: t.id, p_user: b.dataset.kick}); if (error) toast(errMsg(error)); tRefresh(); }));
+  const sched = async at => {
+    const {error} = await sb.rpc('tournament_schedule', {p_t: t.id, p_at: at});
+    if (error) return toast(error.code === 'PGRST202' ? 'Start times need the latest database update (0017_push.sql).' : errMsg(error));
+    toast(at ? 'Start time saved' : 'Start time cleared'); tRefresh();
+  };
+  if ($('#tats')) $('#tats').onclick = () => { const v = $('#tat').value; if (!v) return toast('Pick a date and time'); sched(new Date(v).toISOString()); };
+  if ($('#tatc')) $('#tatc').onclick = () => sched(null);
   if ($('#ts')) $('#ts').onclick = async e => {
     const btn = e.currentTarget; busy(btn, true, 'Drawing fixtures…');
     const {error} = await sb.rpc('tournament_start', {p_t: t.id});
@@ -2210,13 +2268,82 @@ function settingsHtml() {
     <label class="f">Sound pack</label><div class="chips" id="spk" role="group" aria-label="Sound pack">${[['classic', 'Classic'], ['stadium', 'Stadium crowd'], ['quiet', 'Quiet']].map(([k, l]) => `<button type="button" class="chip2" data-p="${k}" aria-pressed="${k === pack}">${l}</button>`).join('')}</div>
     <p class="small muted" style="margin:6px 0 12px">Stadium crowd cheers a double six or a ladder and groans at a cancel or a snake.</p>
     <label class="f">Vibration</label><div class="chips" id="shp" role="group" aria-label="Vibration">${[['on', 'On'], ['off', 'Off']].map(([k, l]) => `<button type="button" class="chip2" data-h="${k}" aria-pressed="${k === hap}">${l}</button>`).join('')}</div>
+    <label class="f" style="margin-top:12px">Notifications</label><div class="chips" id="snt" role="group" aria-label="Notifications">${[['on', 'On'], ['off', 'Off']].map(([k, l]) => `<button type="button" class="chip2" data-n="${k}" aria-pressed="${k === (PUSH.on() ? 'on' : 'off')}">${l}</button>`).join('')}</div>
+    <p class="small muted" id="snm" style="margin:6px 0 12px">${PUSH.note()}</p>
+    <label class="f">Language</label><div class="chips" id="slg" role="group" aria-label="Language">${[['en', 'English'], ['ur', 'اردو']].map(([k, l]) => `<button type="button" class="chip2" data-l="${k}" aria-pressed="${k === PREF.get('lang', 'en')}" lang="${k}">${l}</button>`).join('')}</div>
     <div class="actions" style="margin-top:14px"><a class="btn soft" href="#/shop">Open the locker: dice, boards, frames and titles</a></div></section>`;
 }
 function bindSettings(root) {
   if (!root) return;
   root.querySelector('#spk').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; PREF.set('pack', b.dataset.p); root.querySelectorAll('#spk [data-p]').forEach(x => x.setAttribute('aria-pressed', x === b)); beep('six'); setTimeout(() => beep('bust'), 1600); };
   root.querySelector('#shp').onclick = e => { const b = e.target.closest('[data-h]'); if (!b) return; PREF.set('haptics', b.dataset.h); root.querySelectorAll('#shp [data-h]').forEach(x => x.setAttribute('aria-pressed', x === b)); buzz([60, 40, 60]); };
+  root.querySelector('#snt').onclick = async e => {
+    const b = e.target.closest('[data-n]'); if (!b || b.disabled) return;
+    b.disabled = true;
+    const r = b.dataset.n === 'on' ? await PUSH.enable() : await PUSH.disable();
+    b.disabled = false;
+    if (r) toast(r);
+    root.querySelectorAll('#snt [data-n]').forEach(x => x.setAttribute('aria-pressed', x.dataset.n === (PUSH.on() ? 'on' : 'off')));
+    const m = root.querySelector('#snm'); if (m) m.textContent = PUSH.note();
+  };
+  root.querySelector('#slg').onclick = e => {
+    const b = e.target.closest('[data-l]'); if (!b) return;
+    PREF.set('lang', b.dataset.l); root.querySelectorAll('#slg [data-l]').forEach(x => x.setAttribute('aria-pressed', x === b));
+    if (window.I18N) I18N.set(b.dataset.l);
+  };
 }
+
+/* ---------- push notifications (0017 and supabase/functions/send-push) ---------- */
+const PUSH = (() => {
+  const key = cfg.vapidPublicKey || '';
+  const can = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const b64 = s => { const p = '='.repeat((4 - s.length % 4) % 4), raw = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(raw, c => c.charCodeAt(0)); };
+  const reg = () => navigator.serviceWorker.ready;
+  const on = () => PREF.get('push', 'off') === 'on' && can() && Notification.permission === 'granted';
+  function note() {
+    if (!key) return 'Notifications switch on once the game\'s push keys are set up.';
+    if (ios && !standalone()) return 'On iPhone, add Game Night to your Home Screen first (Share, then Add to Home Screen), then open it from there.';
+    if (!can()) return 'This browser does not support notifications.';
+    if (Notification.permission === 'denied') return 'Notifications are blocked for this site. Allow them in your browser settings.';
+    return on() ? 'You get "Your turn", invites, match-ready and tournament reminders.' : 'Get "Your turn", invites, match-ready and "starts in 10 minutes" alerts.';
+  }
+  async function save(sub) {
+    const j = sub.toJSON();
+    const {error} = await sb.rpc('push_subscribe', {p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth});
+    if (error) return error.code === 'PGRST202' ? 'Notifications need the latest database update (0017_push.sql).' : errMsg(error);
+    return '';
+  }
+  async function enable() {
+    if (!sb || !user) return 'Sign in first';
+    if (!key || !can() || (ios && !standalone())) return note();
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') return 'Notifications were not allowed';
+      const r = await reg();
+      const sub = (await r.pushManager.getSubscription()) || await r.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64(key)});
+      const err = await save(sub); if (err) return err;
+      PREF.set('push', 'on'); return 'Notifications are on';
+    } catch (e) { return 'Could not switch on notifications: ' + (e.message || e); }
+  }
+  async function forget() {
+    try {
+      if (!can()) return;
+      const sub = await (await reg()).pushManager.getSubscription();
+      if (sub && sb && user) await sb.rpc('push_unsubscribe', {p_endpoint: sub.endpoint});
+      if (sub) await sub.unsubscribe();
+    } catch (e) {}
+  }
+  async function disable() { await forget(); PREF.set('push', 'off'); return 'Notifications are off'; }
+  // After sign-in, make sure this phone is still saved for this player (phones renew their push address now and then).
+  async function sync() {
+    if (!on() || !key || !sb || !user) return;
+    try { const sub = await (await reg()).pushManager.getSubscription(); if (sub) save(sub); else enable(); } catch (e) {}
+  }
+  return {on, note, enable, disable, forget, sync};
+})();
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && typeof e.data.go === 'string' && e.data.go.startsWith('#/')) go(e.data.go); });
 
 /* ---------- head-to-head on a player's profile ---------- */
 async function loadH2H(uid) {
@@ -2564,6 +2691,7 @@ async function boot() {
   sb.auth.onAuthStateChange((ev, s) => {
     user = s?.user || null; updateMe();
     if (ev === 'PASSWORD_RECOVERY') setTimeout(() => go('#/reset'), 0);
+    if (ev === 'SIGNED_IN') setTimeout(() => PUSH.sync(), 0);
     if (ev === 'SIGNED_OUT') setTimeout(() => { leaveRoomView(); go('#/login'); }, 0);
   });
   updateMe();
@@ -2574,6 +2702,7 @@ async function boot() {
     if (user && !isRecovery) toast('Email confirmed. Welcome!');
   }
   route();
+  if (user) PUSH.sync();
 }
 boot();
 }
