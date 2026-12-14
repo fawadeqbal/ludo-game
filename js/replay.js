@@ -44,11 +44,25 @@ window.REPLAY = (() => {
   }
 
   const rr = (c, x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
-  function die(c, x, y, s, v, tilt) {
+  // Dice skins and board themes from the locker, so a clip shows the dice each player rolled with.
+  // [face colour, second face colour for a gradient, pip colour, pip glow]
+  const DICE = {classic: ['#fffdf6', null, '#2a1418'], ruby: ['#c42a40', '#9b1b2e', '#fff3f0'], ocean: ['#1e88c7', '#15649a', '#f0fbff'],
+    emerald: ['#1f9d5a', '#147a44', '#f2fff6'], marble: ['#fdfcfa', '#d8d3cc', '#2a2a2a'], ice: ['#f4fdff', '#bfe6f5', '#1b5d7a'],
+    midnight: ['#1c1c2e', '#2a2a44', '#f6e7a8'], candy: ['#ffd1e6', '#fff', '#7a0f45'], neon: ['#111', '#222', '#39ff88', '#39ff88'],
+    wood: ['#d3a06a', '#b98049', '#3a2210'], gold: ['#ffe48a', '#e0a92c', '#5a3a08'], galaxy: ['#7a5cff', '#0c0626', '#fff', '#c9b8ff'],
+    lava: ['#5a1200', '#1a0806', '#ff7a1a', '#ff3d00']};
+  const BOARD = {classic: ['#c42a40', '#5c0d1a'], emerald: ['#1d8a50', '#0f5a33'], ocean: ['#1a6aa8', '#0d3f6b'], midnight: ['#2a2a4a', '#12121f'],
+    royal: ['#6a2a9a', '#3d145e'], wood: ['#a5703a', '#6b4220'], sunset: ['#b5483e', '#6e1f3a'], sakura: ['#a8406e', '#6a1f45'], desert: ['#95581f', '#6e3c14'],
+    arctic: ['#22789a', '#0f4458'], galaxy: ['#3a2780', '#140c30'], arcade: ['#1c1c48', '#080818']};
+  function die(c, x, y, s, v, tilt, skin) {
+    const d = DICE[skin] || DICE.classic;
     c.save(); c.translate(x + s / 2, y + s / 2); c.rotate(tilt || 0);
     c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 18; c.shadowOffsetY = 8;
-    rr(c, -s / 2, -s / 2, s, s, s * .18); c.fillStyle = '#fffdf6'; c.fill(); c.shadowColor = 'transparent';
-    c.fillStyle = v === 6 ? '#c42a40' : '#2a1418';
+    let face = d[0];
+    if (d[1]) { face = c.createLinearGradient(-s / 2, -s / 2, s / 2, s / 2); face.addColorStop(0, d[0]); face.addColorStop(1, d[1]); }
+    rr(c, -s / 2, -s / 2, s, s, s * .18); c.fillStyle = face; c.fill(); c.shadowColor = 'transparent';
+    c.fillStyle = skin && skin !== 'classic' ? d[2] : v === 6 ? '#c42a40' : '#2a1418';
+    if (d[3]) { c.shadowColor = d[3]; c.shadowBlur = s * .12; }
     (PIPS[v] || []).forEach(k => { c.beginPath(); c.arc(-s / 2 + s * (.22 + .28 * (k % 3)), -s / 2 + s * (.22 + .28 * Math.floor(k / 3)), s * .085, 0, 7); c.fill(); });
     c.restore();
   }
@@ -59,7 +73,7 @@ window.REPLAY = (() => {
     const step = o.stepMs, n = st.length, end = n * step, ps = [...g.players].sort((a, b) => a.seat - b.seat);
     const i = Math.min(n - 1, Math.floor(t / step)), into = (t - i * step) / step, over = t >= end;
     const cur = st[i];
-    const grd = c.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, '#c42a40'); grd.addColorStop(1, '#5c0d1a');
+    const bd = BOARD[o.board] || BOARD.classic, grd = c.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, bd[0]); grd.addColorStop(1, bd[1]);
     c.fillStyle = grd; c.fillRect(0, 0, W, H);
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffc94d';
     c.font = '48px "Lilita One", sans-serif'; c.fillText('Game Night', W / 2, 62);
@@ -90,7 +104,8 @@ window.REPLAY = (() => {
     } else if (cur) {
       const nd = cur.dice.length, s = nd > 2 ? 130 : 160, gap = 30, x0 = W / 2 - (nd * s + (nd - 1) * gap) / 2;
       const tumbling = into < .35;
-      cur.dice.forEach((v, k) => die(c, x0 + k * (s + gap), midY + 10 + (tumbling ? Math.sin(into * 40 + k) * 14 : 0), s, tumbling ? 1 + ((Math.floor(t / 70) + k * 3) % 6) : v, tumbling ? Math.sin(into * 30 + k) * .5 : 0));
+      const skin = (o.skins || {})[ps[cur.seat]?.user_id];
+      cur.dice.forEach((v, k) => die(c, x0 + k * (s + gap), midY + 10 + (tumbling ? Math.sin(into * 40 + k) * 14 : 0), s, tumbling ? 1 + ((Math.floor(t / 70) + k * 3) % 6) : v, tumbling ? Math.sin(into * 30 + k) * .5 : 0, skin));
       if (!tumbling) {
         c.fillStyle = cur.kind === 'cancel' || cur.kind === 'snake' ? '#ffadad' : cur.kind === 'six' || cur.kind === 'ladder' || cur.kind === 'win' ? '#ffc94d' : '#fff';
         fit(c, cur.label, W - 80, 44, 400, '"Lilita One"'); c.fillText(cur.label, W / 2, midY + s + 80);
@@ -105,7 +120,7 @@ window.REPLAY = (() => {
   // Shows the replay in a canvas inside `host`. Returns controls.
   function mount(host, g, o = {}) {
     const st = steps(g);
-    const opts = {title: o.title || '', footer: o.footer, stepMs: Math.max(260, Math.min(900, 16000 / Math.max(1, st.length))), endMs: 2600};
+    const opts = {title: o.title || '', footer: o.footer, skins: o.skins || {}, board: o.board || 'classic', stepMs: Math.max(260, Math.min(900, 16000 / Math.max(1, st.length))), endMs: 2600};
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.className = 'rpcv';
     host.innerHTML = ''; host.append(cv);
     const c = cv.getContext('2d');
