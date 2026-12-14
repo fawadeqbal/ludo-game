@@ -5,5 +5,5 @@ window.GAME_NIGHT_CONFIG = {
   supabaseUrl: 'https://idbnrpfrdznyaiggncnx.supabase.co',
   supabaseKey: 'sb_publishable_XWEDOcY4Pe3V3bwyf0hYlA_fxViGRjw',
   // Push notifications: paste the PUBLIC VAPID key here (docs/push-notifications.md). Never the private one.
-  vapidPublicKey: ''
+  vapidPublicKey: 'BKRDMOuBifWC5Hk7OTTAvpdMCZ2cBMJ5-YHoIbOJ9iiQ0q4wiCKnRANUawOP4N81exlr5TY3K1MwhDW4f6LMslA'
 };
