@@ -17,7 +17,7 @@
     'Fixtures and stages': 'میچ اور مرحلے', 'Run a cup or a league': 'کپ یا لیگ کروائیں', 'Dice games with friends, live on every phone.': 'دوستوں کے ساتھ ڈائس گیمز، ہر فون پر لائیو۔',
     // sign in
     'Sign in': 'سائن ان', 'Sign out': 'سائن آؤٹ', 'Create account': 'اکاؤنٹ بنائیں', 'Email': 'ای میل', 'Password': 'پاس ورڈ', 'New password': 'نیا پاس ورڈ',
-    'Your name': 'آپ کا نام', 'Forgot password?': 'پاس ورڈ بھول گئے؟', 'Back to sign in': 'واپس سائن ان', 'Save password': 'پاس ورڈ محفوظ کریں',
+    'Your name': 'آپ کا نام', 'Forgot password?': 'پاس ورڈ بھول گئے؟', 'Back to sign in': 'واپس سائن ان',
     'Password saved': 'پاس ورڈ محفوظ ہو گیا', 'Email confirmed. Welcome!': 'ای میل کی تصدیق ہو گئی۔ خوش آمدید!',
     // general
     'Loading…': 'لوڈ ہو رہا ہے…', 'Try again': 'دوبارہ کوشش کریں', 'Share': 'شیئر کریں', 'Copy link': 'لنک کاپی کریں', 'Link copied': 'لنک کاپی ہو گیا',
@@ -80,7 +80,16 @@
     'Joining voice…': 'وائس میں شامل ہو رہے ہیں…', 'You are in voice. Tap the mic to mute.': 'آپ وائس میں ہیں۔ خاموش کرنے کے لیے مائیک دبائیں۔', 'You left voice': 'آپ وائس سے نکل گئے',
     'Muted': 'خاموش', 'Mic on': 'مائیک آن', 'Speaker off': 'اسپیکر آف', 'Speaker on': 'اسپیکر آن',
     // ranked
-    'Bronze': 'برونز', 'Silver': 'سلور', 'Gold': 'گولڈ', 'Diamond': 'ڈائمنڈ'
+    'Bronze': 'برونز', 'Silver': 'سلور', 'Gold': 'گولڈ', 'Diamond': 'ڈائمنڈ',
+    // guests
+    'Play as guest': 'مہمان کے طور پر کھیلیں', 'or': 'یا', 'No email needed. You can save your progress any time.': 'ای میل کی ضرورت نہیں۔ آپ کبھی بھی اپنی پیش رفت محفوظ کر سکتے ہیں۔',
+    'Playing as a guest': 'مہمان کے طور پر کھیل رہے ہیں', 'Save your progress to keep it and unlock everything': 'اپنی پیش رفت محفوظ کریں تاکہ سب کچھ رہے اور سب کھل جائے',
+    'Save ›': 'محفوظ کریں ›', 'Save your progress': 'اپنی پیش رفت محفوظ کریں', 'Save my progress': 'میری پیش رفت محفوظ کریں', 'Not now': 'ابھی نہیں',
+    'Keep your coins, gems, level and looks': 'اپنے سکے، جواہر، لیول اور ڈیزائن رکھیں', 'Ranked, tournaments and clubs': 'رینکڈ، ٹورنامنٹ اور کلب',
+    'Friends, a photo and coin tables': 'دوست، تصویر اور سکوں والی میزیں', 'Sign in on any phone': 'کسی بھی فون پر سائن ان کریں',
+    'Send the link': 'لنک بھیجیں', 'Check your email': 'اپنی ای میل دیکھیں', 'I opened the link': 'میں نے لنک کھول لیا', 'Send it again': 'دوبارہ بھیجیں',
+    'Use another email': 'دوسری ای میل استعمال کریں', 'Your progress is saved': 'آپ کی پیش رفت محفوظ ہو گئی', 'Later': 'بعد میں', 'Save password': 'پاس ورڈ محفوظ کریں',
+    'Guest account. Your progress is only on this phone.': 'مہمان اکاؤنٹ۔ آپ کی پیش رفت صرف اس فون پر ہے۔',
   };
   // Words that come with a number or a name.
   const PAT = [
