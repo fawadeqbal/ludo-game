@@ -1111,3 +1111,48 @@ h2+.ptitle{margin:-4px 0 8px}
 .rkb .pts{font-family:"Lilita One";font-size:20px;min-width:44px;text-align:right}
 .rkline{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0}
 .coinsl .tier{font-size:14px;padding:4px 12px}
+
+/* ---------- chat, emotes, stickers and voice (0015) ---------- */
+.rbar{position:fixed;right:10px;top:50%;transform:translateY(-50%);z-index:40;display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px 6px;border-radius:99px;background:rgba(20,10,12,.55);backdrop-filter:blur(6px);box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.rb{position:relative;width:46px;height:46px;min-height:46px;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--card);color:var(--ink)}
+.rb svg{width:22px;height:22px}
+.rb span{position:absolute;bottom:-17px;font-size:11px;font-weight:900;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.rb[data-a=join]{margin-bottom:12px}
+.rb.live{background:var(--accent);color:var(--accent-ink)}
+.rb.off{background:#5a4447;color:#fff}
+.rb.hang{background:#c0392b;color:#fff}
+.rb .badge{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;border-radius:99px;background:var(--gold);color:var(--gold-ink);font-size:12px;font-weight:900;display:grid;place-items:center;padding:0 5px}
+.vchips{display:flex;flex-direction:column;gap:6px;margin-top:2px}
+.vchip{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#1d1416;font-family:"Lilita One";font-size:15px;transition:box-shadow .15s}
+.vchip.muted{opacity:.55}
+.vchip.wait{opacity:.4;animation:pulse 1s ease-in-out infinite alternate}
+.vchip.talking,.av.talking{box-shadow:0 0 0 3px var(--card),0 0 0 6px #39e07a,0 0 16px 4px rgba(57,224,122,.8)!important}
+.chatl{list-style:none;margin:0 0 10px;padding:4px 2px;display:grid;gap:8px;max-height:min(46vh,380px);overflow-y:auto;overscroll-behavior:contain}
+.chatl li{display:flex;align-items:flex-end;gap:8px;max-width:86%}
+.chatl li.me{margin-left:auto;flex-direction:row-reverse}
+.chatl li.hint{max-width:none;justify-content:center;color:var(--muted)}
+.chatl .av{width:30px;height:30px;font-size:15px}
+.chatl .cb{display:grid;background:var(--soft);padding:6px 12px;border-radius:16px 16px 16px 4px;font-weight:700;overflow-wrap:anywhere}
+.chatl li.me .cb{background:color-mix(in srgb,var(--accent) 22%,var(--card));border-radius:16px 16px 4px 16px}
+.chatl .cb small{font-weight:900;color:var(--muted);font-size:11px}
+.chatl .k-emote .cb,.chatl .k-sticker .cb{background:transparent;padding:0}
+.chatl .ce{font-size:34px;line-height:1.1}
+.emotes{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.emotes button{min-width:42px;min-height:42px;padding:4px;font-size:22px;background:var(--soft)}
+.emotes .stkt{font-size:14px;padding:4px 12px}
+.stks{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+.stks button{padding:4px;background:transparent}
+.stk{display:inline-flex;flex-direction:column;align-items:center;gap:2px;padding:6px 10px;border-radius:14px;background:linear-gradient(#fff6d8,#ffd977);color:#4a2a00;font-family:"Lilita One";font-size:15px;box-shadow:0 3px 0 #c9962a;transform:rotate(-3deg)}
+.stk i{font-style:normal;font-size:26px;line-height:1}
+.stk-ouch,.stk-nexttime{background:linear-gradient(#ffe0dc,#ff9a8a);color:#5a0e05;box-shadow:0 3px 0 #c0503a}
+.stk-gg,.stk-wow{background:linear-gradient(#dcfbf7,#7fe3d9);color:#06302c;box-shadow:0 3px 0 #2a9a8f}
+.chatf{display:grid;grid-template-columns:1fr auto;gap:8px}
+.chatf input{min-height:46px;border-radius:14px;border:2px solid var(--line);background:var(--card);padding:8px 12px}
+.chatf .btn{width:auto;min-height:46px;padding:8px 18px}
+.chatfx{position:fixed;inset:0;pointer-events:none;z-index:60}
+.chatfx .fx{position:absolute;transform:translate(-50%,-30%);display:grid;justify-items:center;animation:fxup 2.6s ease-out forwards}
+.chatfx .fx span{font-size:44px;line-height:1;filter:drop-shadow(0 3px 6px rgba(0,0,0,.35))}
+.chatfx .fx.big .stk{font-size:20px;transform:rotate(-4deg) scale(1.2)}
+.chatfx .fx small{margin-top:4px;padding:1px 8px;border-radius:99px;background:rgba(0,0,0,.6);color:#fff;font-weight:900;font-size:12px}
+@keyframes fxup{0%{opacity:0;transform:translate(-50%,0) scale(.5)}12%{opacity:1;transform:translate(-50%,-40%) scale(1.15)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-160%) scale(1)}}
+@media (prefers-reduced-motion:reduce){.chatfx .fx{animation-duration:1.6s}.vchip.wait{animation:none}}

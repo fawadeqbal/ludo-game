@@ -1,0 +1,10 @@
+# Runs the Game Night voice relay (coturn) on a Linux server with Docker.
+# Edit turnserver.conf first, then: docker compose up -d
+services:
+  coturn:
+    image: coturn/coturn:4.6
+    restart: unless-stopped
+    network_mode: host          # the relay needs its UDP ports straight on the server
+    volumes:
+      - ./turnserver.conf:/etc/coturn/turnserver.conf:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
