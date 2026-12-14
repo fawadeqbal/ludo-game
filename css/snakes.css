@@ -15,8 +15,16 @@
 .skin{position:relative;width:100%;height:100%;border-radius:4px;overflow:visible;box-shadow:0 0 0 2px #2c170a,inset 0 0 0 1px rgba(0,0,0,.4),0 0 0 4px rgba(255,220,170,.12)}
 .skin .bsvg{border-radius:3px}
 .skboard .bsvg{display:block;width:100%;height:100%}
-.bsvg .num{font:400 25px "Lilita One",Nunito,sans-serif;fill:rgba(42,24,10,.72)}
-.bsvg .num.hi{fill:rgba(255,240,215,.42)}
+.bsvg .num{font:400 25px "Lilita One",Nunito,sans-serif;fill:var(--sknum,rgba(42,24,10,.72))}
+.bsvg .num.hi{fill:var(--sknumhi,rgba(255,240,215,.42))}
+/* Board themes colour the tiles too (css/app.css sets --sk0 to --sk4 for each board). */
+.bsvg .t0{fill:var(--sk0,#b98a5e)}.bsvg .t1{fill:var(--sk1,#7f9772)}.bsvg .t2{fill:var(--sk2,#c8a466)}.bsvg .t3{fill:var(--sk3,#6f8b98)}.bsvg .t4{fill:var(--sk4,#ae7259)}
+.bsvg .grain{opacity:var(--skgrain,.55)}
+html[data-board]:not([data-board=classic]):not([data-board=wood]) .gs.snk{background:radial-gradient(ellipse 75% 55% at 50% 48%,var(--felt2),var(--felt) 85%)}
+html[data-board]:not([data-board=classic]):not([data-board=wood]) .skboard{background:linear-gradient(140deg,rgba(255,255,255,.22),rgba(255,255,255,0) 35%,rgba(0,0,0,0) 60%,rgba(0,0,0,.35)),var(--rim)}
+html[data-board]:not([data-board=classic]):not([data-board=wood]) .snk .ring .av{box-shadow:0 0 0 2px var(--felt)}
+html[data-board]:not([data-board=classic]):not([data-board=wood]) .bsvg .lbl{fill:var(--sknum)}
+html[data-board=arcade] .skboard:not(.myturn){box-shadow:0 0 0 2px #ff2bd6,0 0 22px rgba(255,43,214,.6),0 22px 40px rgba(0,0,0,.6)}
 .bsvg .lbl{font:400 19px "Lilita One",Nunito,sans-serif;fill:rgba(42,24,10,.7);text-anchor:middle;letter-spacing:.08em}
 .bsvg .tongue{transform-box:fill-box;transform-origin:0 50%;animation:tongue 3.4s ease-in-out infinite}
 .bsvg .snake:nth-of-type(2n) .tongue{animation-delay:-1.3s;animation-duration:4.1s}

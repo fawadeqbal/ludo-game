@@ -139,8 +139,9 @@ function boardSvg() {
   let tiles = '', nums = '';
   for (let n = 1; n <= 100; n++) {
     const {x, y} = sq(n), row = Math.floor((n - 1) / 10), col = Math.floor((x - 50) / 100);
-    const c = n === 100 ? '#d6a43c' : TILE[(row + col * 2) % TILE.length];
-    tiles += `<rect x="${x - 50}" y="${y - 50}" width="100" height="100" fill="${c}"/>`
+    // Each tile takes its colour from the board theme you use (css: --sk0 to --sk4), and the wooden colours otherwise.
+    const k = (row + col * 2) % TILE.length, c = n === 100 ? '#d6a43c' : TILE[k];
+    tiles += `<rect x="${x - 50}" y="${y - 50}" width="100" height="100" fill="${c}" class="${n === 100 ? 'tw' : 't' + k}"/>`
       + `<rect x="${x - 50}" y="${y - 50}" width="100" height="100" fill="${rnd(n) > .5 ? '#fff' : '#000'}" opacity="${f1(rnd(n + 7) * .07 * 10) / 10}"/>`
       + `<path d="M${x - 48.5} ${y + 48.5}V${y - 48.5}H${x + 48.5}" stroke="rgba(255,240,210,.22)" stroke-width="3" fill="none"/><path d="M${x + 48.5} ${y - 48.5}V${y + 48.5}H${x - 48.5}" stroke="rgba(30,15,5,.28)" stroke-width="3" fill="none"/>`;
     nums += `<text x="${x - 40}" y="${y - 21}" class="num hi">${n}</text><text x="${x - 41}" y="${y - 22.5}" class="num">${n}</text>`;
@@ -161,7 +162,7 @@ function boardSvg() {
       <radialGradient id="skLight" cx=".28" cy=".2" r=".95"><stop offset="0" stop-color="#fff4dc" stop-opacity=".2"/><stop offset=".55" stop-color="#fff4dc" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".38"/></radialGradient>
     </defs>
     <g class="tiles">${tiles}</g>
-    <rect width="1000" height="1000" fill="#000" filter="url(#skWoodGrain)" opacity=".55"/>
+    <rect class="grain" width="1000" height="1000" fill="#000" filter="url(#skWoodGrain)" opacity=".55"/>
     <rect width="1000" height="1000" fill="#000" filter="url(#skGrain)" opacity=".8"/>
     <g class="nums">${nums}</g>
     ${crown}${start}

@@ -67,14 +67,21 @@ function saveResult(db,room){const ps=db.players.filter(p=>p.room_id===room.id);
 // Same idea as 0013_rewards.sql: coins, streaks, challenges and the locker (simplified for UI tests).
 const today=()=>new Date().toISOString().slice(0,10);
 const CHP={play3:[3,40,20],win2:[2,60,30],dsix2:[2,50,25]};
-const PRICE={dice:{classic:0,ruby:150,ocean:150,marble:200,midnight:250,neon:300,gold:600},theme:{classic:0,emerald:100,ocean:100,midnight:200,royal:250,wood:300},frame:{none:0,silver:150,neon:300,gold:500},title:{none:0,rookie:0,roller:400}};
-function prog(db,id){db.prog=db.prog||{};const p=db.prog[id]=db.prog[id]||{coins:0,bonus_xp:0,streak:0,best:0,last:null,owned:[],eq:{dice:'classic',theme:'classic',frame:'none',title:'none'},ch:{}};if(!p.ch[today()])p.ch={[today()]:{play3:0,win2:0,dsix2:0}};return p}
+const PRICE={dice:{classic:0,ruby:150,ocean:150,emerald:150,marble:200,ice:250,midnight:250,candy:250,neon:300,wood:350,gold:600},theme:{classic:0,emerald:100,ocean:100,midnight:200,sunset:200,royal:250,sakura:250,desert:250,arctic:300,wood:300},frame:{none:0,silver:150,ice:250,neon:300,gold:500},title:{none:0,rookie:0,roller:400},sound:{classic:0,arcade:150,chimes:200},stickers:{party:200}};
+// Gem-only looks and items you use up (0019_economy.sql).
+const GEMP={dice:{galaxy:40,lava:60},theme:{galaxy:40,arcade:60},frame:{rainbow:50},title:{legend:80},stickers:{royal:25}},ITEMP={reroll:[100,5],freeze:[null,10],boost:[150,8]};
+function wlog(db,id,c,g,why){db.wlog=db.wlog||[];const p=prog(db,id);if(p.coins+c<0)throw `You need ${-(p.coins+c)} more coins`;if(p.gems+g<0)throw `You need ${-(p.gems+g)} more gems`;p.coins+=c;p.gems+=g;db.wlog.push({id:db.seq++,user_id:id,at:now(),coins:c,gems:g,coins_after:p.coins,gems_after:p.gems,why})}
+function prog(db,id){db.prog=db.prog||{};const p=db.prog[id]=db.prog[id]||{coins:0,gems:0,items:{},boost:0,lucky:[],owned:[],bonus_xp:0,streak:0,best:0,last:null,eq:{dice:'classic',theme:'classic',frame:'none',title:'none',sound:'classic'},ch:{}};if(!p.ch[today()])p.ch={[today()]:{play3:0,win2:0,dsix2:0}};return p}
 function counts(db,id){const gs=(db.results||[]).filter(g=>g.players.length>1&&g.player_ids.includes(id));return{games:gs.length,wins:gs.filter(g=>g.players.find(p=>p.user_id===id).rank===1).length}}
 function myProg(db,id){const p=prog(db,id),c=counts(db,id),xp=c.games*20+c.wins*30+p.bonus_xp,yest=new Date(Date.now()-864e5).toISOString().slice(0,10);
  const live=p.last===today()||p.last===yest?p.streak:0,ch=p.ch[today()];
- const unlocked=[];for(const k in PRICE)for(const i in PRICE[k])if(PRICE[k][i]===0||p.owned.includes(k+':'+i))unlocked.push(k+':'+i);
+ const unlocked=[];for(const k in PRICE)for(const i in PRICE[k])if(PRICE[k][i]===0||p.owned.includes(k+':'+i))unlocked.push(k+':'+i);for(const k in GEMP)for(const i in GEMP[k])if(p.owned.includes(k+':'+i))unlocked.push(k+':'+i);
+ const lk=p.lucky.filter(l=>l.day===today()),open=lk.find(l=>!l.done);
  return{coins:p.coins,xp,level:1+Math.floor(xp/100),into:xp%100,streak:live,best_streak:p.best,claimed_today:p.last===today(),next_day:(live%7)+1,
-  challenges:Object.keys(CHP).map(k=>({id:k,goal:CHP[k][0],xp:CHP[k][1],coins:CHP[k][2],progress:Math.min(ch[k],CHP[k][0]),done:ch[k]>=CHP[k][0]})),unlocked,equipped:{...p.eq},today:today()}}
+  challenges:Object.keys(CHP).map(k=>({id:k,goal:CHP[k][0],xp:CHP[k][1],coins:CHP[k][2],progress:Math.min(ch[k],CHP[k][0]),done:ch[k]>=CHP[k][0]})),unlocked,equipped:{...p.eq},today:today(),gems:p.gems,items:{...p.items},boost_games:p.boost,swaps_used:0,swap_cost:'free',freeze_needed:0,topup:p.coins<100,lucky_left:3-lk.length,lucky:open?luckyJson(open,3-lk.length):null}}
+const luckyPrize=d=>{const s=[...d].sort();return s[0]===6&&s[2]===6?{kind:'sixes',coins:150,gems:3}:s[0]===s[2]?{kind:'triple',coins:80,gems:2}:s[1]===s[0]+1&&s[2]===s[1]+1?{kind:'straight',coins:60,gems:0,item:true}:s[0]===s[1]||s[1]===s[2]?{kind:'pair',coins:30,gems:0}:{kind:'none',coins:s[0]+s[1]+s[2],gems:0}};
+const luckyJson=(l,left)=>({id:l.id,dice:l.dice,rerolls:l.rerolls,done:l.done,prize:l.prize,preview:luckyPrize(l.dice),plays_left:left});
+const d6=()=>1+Math.floor(Math.random()*6);
 function reward(db,g){if(g.players.length<2)return;for(const pl of g.players){const p=prog(db,pl.user_id),ch=p.ch[today()];p.coins+=10+(pl.rank===1?15:0);
  const step={play3:1,win2:pl.rank===1?1:0,dsix2:g.game==='double_six'?(pl.results||[]).flatMap(r=>r.rolls||[]).filter(d=>d.length>1&&d.every(v=>v===6)).length:0};
  for(const k in step){const was=ch[k]>=CHP[k][0];ch[k]+=step[k];if(!was&&ch[k]>=CHP[k][0]){p.bonus_xp+=CHP[k][1];p.coins+=CHP[k][2]}}}}
@@ -107,11 +114,21 @@ const RPC={
  tournament_schedule(db,u,{p_t,p_at}){const t=(db.tours||[]).find(x=>x.id===p_t);if(!t||t.host_id!==u)throw new Error('Only the organiser can do that');t.starts_at=p_at;return null},
  club_search(db,u,{p_q}){const q=String(p_q||'').trim().toLowerCase();if(q.length<2)return[];return(db.clubs||[]).filter(c=>c.name.toLowerCase().includes(q)||c.tag.toLowerCase()===q).map(c=>({club_id:c.id,name:c.name,tag:c.tag,emblem:c.emblem,members:(db.cmembers||[]).filter(m=>m.club_id===c.id).length}))},
  my_progress(db,u){return myProg(db,u.id)},
+ shop_buy_gems(db,u,{p_kind,p_id}){const p=prog(db,u.id),g=(GEMP[p_kind]||{})[p_id];if(g==null)throw "That one isn't sold for gems";if(p.owned.includes(p_kind+':'+p_id))throw 'You already have this';wlog(db,u.id,0,-g,`buy:${p_kind}:${p_id}`);p.owned.push(p_kind+':'+p_id);return myProg(db,u.id)},
+ item_buy(db,u,{p_item,p_with,p_qty}){const p=prog(db,u.id),pr=ITEMP[p_item],q=p_qty||1;if(!pr)throw 'Unknown item';if(p_with==='coins'){if(pr[0]==null)throw 'This one costs gems';wlog(db,u.id,-pr[0]*q,0,'item:'+p_item)}else wlog(db,u.id,0,-pr[1]*q,'item:'+p_item);p.items[p_item]=(p.items[p_item]||0)+q;return myProg(db,u.id)},
+ item_use(db,u,{p_item}){const p=prog(db,u.id);if(p_item!=='boost')throw 'This one is used for you';if(!p.items.boost)throw "You don't have one";p.items.boost--;p.boost+=3;return myProg(db,u.id)},
+ challenge_reroll(db,u){return myProg(db,u.id)},
+ claim_topup(db,u){const p=prog(db,u.id);if(p.coins>=100)throw 'Top-ups are for when you have under 100 coins';wlog(db,u.id,200-p.coins,0,'topup');return myProg(db,u.id)},
+ gems_to_coins(db,u,{p_packs}){const n=p_packs||1;wlog(db,u.id,0,-10*n,'exchange');wlog(db,u.id,300*n,0,'exchange');return myProg(db,u.id)},
+ wallet_history(db,u,{p_before}){return(db.wlog||[]).filter(w=>w.user_id===u.id&&(!p_before||w.id<p_before)).sort((a,b)=>b.id-a.id).slice(0,50)},
+ lucky_start(db,u){const p=prog(db,u.id),lk=p.lucky.filter(l=>l.day===today()),open=lk.find(l=>!l.done);if(open)return luckyJson(open,3-lk.length);if(lk.length>=3)throw "That's your 3 plays today. Come back tomorrow!";const l={id:uuid(),day:today(),dice:[d6(),d6(),d6()],rerolls:2,done:false,prize:null};p.lucky.push(l);return luckyJson(l,2-lk.length)},
+ lucky_reroll(db,u,{p_id,p_keep}){const p=prog(db,u.id),l=p.lucky.find(x=>x.id===p_id);if(!l||l.done)throw 'This play is over';if(!l.rerolls)throw 'No rolls left. Cash in!';if(p_keep.every(Boolean))throw 'Let go of at least one die to roll';l.dice=l.dice.map((v,k)=>p_keep[k]?v:d6());l.rerolls--;return luckyJson(l,3-p.lucky.filter(x=>x.day===today()).length)},
+ lucky_cash(db,u,{p_id}){const p=prog(db,u.id),l=p.lucky.find(x=>x.id===p_id);if(!l||l.done)throw 'This play is already cashed in';let pr=luckyPrize(l.dice);if(pr.item){const it=['reroll','freeze','boost'][Math.floor(Math.random()*3)];p.items[it]=(p.items[it]||0)+1;pr={...pr,item:it}}else{pr={...pr};delete pr.item}wlog(db,u.id,pr.coins,pr.gems,'lucky');l.done=true;l.prize=pr;return luckyJson(l,3-p.lucky.filter(x=>x.day===today()).length)},
  claim_daily(db,u){const p=prog(db,u.id);if(p.last===today())throw 'You already claimed today. Come back tomorrow';const yest=new Date(Date.now()-864e5).toISOString().slice(0,10);
   p.streak=p.last===yest?p.streak+1:1;p.best=Math.max(p.best,p.streak);p.last=today();const day=((p.streak-1)%7)+1,c=[20,25,30,35,40,50,150][day-1],xp=day===7?100:10;p.coins+=c;p.bonus_xp+=xp;return{day,coins:c,xp,streak:p.streak}},
  shop_buy(db,u,{p_kind,p_id}){const p=prog(db,u.id),pr=(PRICE[p_kind]||{})[p_id];if(pr==null)throw "That item isn't in the shop";if(p.owned.includes(p_kind+':'+p_id)||pr===0)throw 'You already have this';
-  if(p.coins<pr)throw `You need ${pr-p.coins} more coins`;p.coins-=pr;p.owned.push(p_kind+':'+p_id);return myProg(db,u.id)},
- shop_equip(db,u,{p_kind,p_id}){const p=prog(db,u.id),pr=(PRICE[p_kind]||{})[p_id];if(pr==null||(pr>0&&!p.owned.includes(p_kind+':'+p_id)))throw "You haven't unlocked this yet";p.eq[p_kind]=p_id;return myProg(db,u.id)},
+  wlog(db,u.id,-pr,0,`buy:${p_kind}:${p_id}`);p.owned.push(p_kind+':'+p_id);return myProg(db,u.id)},
+ shop_equip(db,u,{p_kind,p_id}){const p=prog(db,u.id),pr=(PRICE[p_kind]||{})[p_id]??((GEMP[p_kind]||{})[p_id]!=null?1:null);if(pr==null||(pr>0&&!p.owned.includes(p_kind+':'+p_id)))throw "You haven't unlocked this yet";p.eq[p_kind]=p_id;return myProg(db,u.id)},
  profile_cosmetics(db,u,{p_ids}){return(p_ids||[]).map(id=>{const p=prog(db,id),c=counts(db,id),r=(db.rank||[]).find(x=>x.season===season()&&x.user_id===id&&x.games>0);return{user_id:id,frame:p.eq.frame,title:p.eq.title,dice:p.eq.dice,champs:(db.tours||[]).filter(t=>t.champion_id===id).length,level:1+Math.floor((c.games*20+c.wins*30+p.bonus_xp)/100),tier:r?tierOf(r.points):null,medals:awards(db,id)}})},
  quick_match(db,u,{p_game,p_ranked},ch){const kind=p_ranked?'ranked':'quick';const mine=db.rooms.find(r=>r.kind===kind&&r.game===p_game&&r.status==='lobby'&&member(db,r.id,u.id));if(mine)return mine.code;
   const r=db.rooms.find(x=>x.kind===kind&&x.game===p_game&&x.status==='lobby'&&x.host_id!==u.id&&Date.now()-Date.parse(x.created_at)<180000&&db.players.filter(p=>p.room_id===x.id).length<x.max_players);
