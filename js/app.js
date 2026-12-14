@@ -6,7 +6,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const COLORS = ['#2ec4b6','#ffc94d','#ff8fa3','#8ecae6','#b9e769','#f4a261','#cdb4db','#ffd6a5','#a0e7e5','#ffadad','#caffbf','#bdb2ff'];
 const app = $('#app');
 const GAMES = window.GAMES || {};
-let sb = null, user = null, sound = true, ac = null, R = null, RP = null;
+let sb = null, user = null, sound = true, ac = null, R = null, RP = null, SEEN_ID = null;
 
 try {
   if (cfg.supabaseUrl && cfg.supabaseKey && window.supabase)
@@ -68,7 +68,7 @@ const backLink = (href = '#/', label = 'Home', hist = false) => `<a class="back"
 const crown = `<svg class="crown" viewBox="0 0 84 60" aria-hidden="true"><path d="M8 50 4 14l20 16L42 4l18 26 20-16-4 36z" fill="#ffc94d" stroke="#b8862a" stroke-width="3" stroke-linejoin="round"/><rect x="8" y="48" width="68" height="9" rx="3" fill="#e0a92c"/><circle cx="42" cy="34" r="6" fill="#c42a40"/><circle cx="22" cy="40" r="4" fill="#2ec4b6"/><circle cx="62" cy="40" r="4" fill="#2ec4b6"/></svg>`;
 const waIcon = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3z"/></svg>`;
 
-function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('on'), 2200); }
+function toast(t) { if (isGuest() && /^(Save your progress|Guests play at free tables)/.test(String(t))) return saveSheet(String(t)); const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('on'), 2200); }
 // Settings kept on this phone: sound pack (classic, stadium or quiet) and haptics (vibration) on or off.
 const PREF = {get: (k, d) => { try { return localStorage.getItem('gn_' + k) ?? d; } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem('gn_' + k, v); } catch (e) {} }};
 function buzz(p) { if (PREF.get('haptics', 'on') === 'off') return; try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
@@ -136,7 +136,8 @@ function errMsg(e) {
   const m = (e && (e.message || e.error_description || e.msg)) || String(e || 'Something went wrong');
   if (/Invalid login credentials/i.test(m)) return 'Wrong email or password.';
   if (/Email not confirmed/i.test(m)) return 'Please confirm your email first. Check your inbox for the link.';
-  if (/already registered/i.test(m)) return 'That email already has an account. Sign in instead.';
+  if (/already registered|already been registered|email_exists/i.test(m)) return isGuest() ? 'That email already has an account. Use another email, or sign out of the guest account and sign in to that one (your guest progress stays with the guest).' : 'That email already has an account. Sign in instead.';
+  if (/anonymous sign-ins are disabled/i.test(m)) return 'Guest play is switched off right now. Create a free account instead, it only takes a minute.';
   if (/rate limit|too many/i.test(m)) return 'Too many tries. Please wait a minute and try again.';
   if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Could not reach the server. Check your internet connection.';
   return m;
@@ -180,6 +181,9 @@ function route() {
   if (a === 'reset') return user ? renderReset() : go('#/login');
   if (!user) { if (a !== 'login') { if (a) saveNext(location.hash); return go('#/login'); } return renderAuth('in'); }
   if (a === 'login') return go(takeNext() || '#/');
+  if (a === 'save') return renderSave();
+  if (!isGuest() && upgradeDone()) return renderSetPassword();
+  if (isGuest()) { const g = GUEST_GATES[a] || (a === 'quick' && b === 'ranked' ? GUEST_GATES.ranked : ''); if (g) return renderGuestGate(g); }
   if (a === 'new') return renderNew(b);
   if (a === 'join') return renderJoin(b.toUpperCase());
   if (a === 'room') return renderRoom(b.toUpperCase());
@@ -214,6 +218,8 @@ function route() {
 function updateMe() {
   const me = $('#me');
   $('#lb').hidden = !user;
+  document.documentElement.classList.toggle('guest', isGuest());
+  if (user && SEEN_ID !== user.id) { SEEN_ID = user.id; sb.rpc('seen').then(() => {}, () => {}); }
   if (user) { me.hidden = false; me.innerHTML = `${av(0, nameOf(user), user.id)}<span>${esc(nameOf(user))}</span>`; me.title = 'Your profile'; me.href = '#/profile'; startSocial(); if (!PG) loadProgress(); }
   else { me.hidden = true; stopSocial(); PG = null; }
   paintWallet();
@@ -244,13 +250,24 @@ function renderAuth(mode = 'in', note = '', isErr = false) {
   const next = (() => { try { return localStorage.getItem('gn_next') || ''; } catch (e) { return ''; } })();
   app.innerHTML = `<div class="center authw"><div class="titlescr"><h1 class="logo sm"><span>Game</span><span>Night</span></h1><div class="dice2 sm" aria-hidden="true">${cubeHtml('ac0', 'l')}${cubeHtml('ac1', 'r')}</div><p>Dice games with friends, live on every phone.</p></div><form class="card narrow" id="af" novalidate>
     <h2>${mode === 'forgot' ? 'Reset password' : mode === 'up' ? 'Join Game Night' : 'Welcome back'}</h2>
-    <p class="lead">${mode === 'forgot' ? "We'll email you a link to choose a new password." : next.startsWith('#/join/') ? 'Sign in or create an account to join your friend\'s room.' : 'Sign in to create rooms and play dice with friends online.'}</p>
+    <p class="lead">${mode === 'forgot' ? "We'll email you a link to choose a new password." : next.startsWith('#/join/') ? 'Sign in, create an account or play as a guest to join your friend\'s room.' : 'Sign in to create rooms and play dice with friends online.'}</p>
     ${tabs}${note ? `<div class="${isErr ? 'err' : 'ok'}">${esc(note)}</div>` : ''}<div id="ax"></div>${fields}
     <button class="btn gold" id="ab" type="submit">${mode === 'forgot' ? 'Send reset link' : mode === 'up' ? 'Create account' : 'Sign in'}</button>
+    ${mode === 'forgot' ? '' : `<div class="orl"><span>or</span></div><button class="sec guestb" id="gb" type="button">Play as guest</button><p class="small muted gnote">No email needed. You can save your progress any time.</p>`}
     <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;margin-top:8px">${mode === 'in' ? '<button class="link" type="button" data-m="forgot">Forgot password?</button>' : mode === 'forgot' ? '<button class="link" type="button" data-m="in">Back to sign in</button>' : '<span></span>'}<a class="link" href="local.html">Play offline</a></div>
   </form></div>`;
   const f = $('#af');
   f.onclick = e => { const m = e.target.closest('[data-m]'); if (m) renderAuth(m.dataset.m); };
+  if ($('#gb')) $('#gb').onclick = async e => {
+    const btn = e.currentTarget, name = 'Guest ' + (1000 + Math.floor(Math.random() * 9000));
+    busy(btn, true, 'Starting…');
+    try {
+      const {data, error} = await sb.auth.signInAnonymously({options: {data: {name}}});
+      if (error) throw error;
+      user = data.user; updateMe(); go(takeNext() || '#/');
+      toast(`You're playing as ${name}. Change the name in your profile.`);
+    } catch (err) { busy(btn, false); $('#ax').innerHTML = `<div class="err">${esc(errMsg(err))}</div>`; }
+  };
   (mode === 'up' ? $('#an') : $('#ae').value && $('#ap') ? $('#ap') : $('#ae')).focus();
   f.onsubmit = async e => {
     e.preventDefault();
@@ -293,6 +310,97 @@ function renderReset() {
     const {error} = await sb.auth.updateUser({password: p});
     if (error) { busy($('#rb'), false); $('#rx').innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
     toast('Password saved'); go('#/');
+  };
+}
+
+/* ---------- guests ---------- */
+// A guest signs in with no email. The server keeps guests out of ranked, coin tables, tournaments, clubs,
+// friends, photos and gem spending; saving progress (adding an email) turns the guest into a full account.
+function isGuest() { return !!(user && user.is_anonymous); }
+const GUEST_GATES = {ranked: 'play ranked', tournaments: 'play tournaments', tnew: 'make a tournament', t: 'play tournaments',
+  clubs: 'join a club', club: 'join a club', cj: 'join a club', friends: 'add friends', add: 'add friends'};
+const SAVE_PERKS = '<ul class="gperks"><li>Keep your coins, gems, level and looks</li><li>Ranked, tournaments and clubs</li><li>Friends, a photo and coin tables</li><li>Sign in on any phone</li></ul>';
+const UPG = {
+  get() { try { return localStorage.getItem('gn_upgrade') || ''; } catch (e) { return ''; } },
+  set(v) { try { if (v) localStorage.setItem('gn_upgrade', v); else localStorage.removeItem('gn_upgrade'); } catch (e) {} }
+};
+// The guest confirmed the email on this phone: time to choose a password.
+function upgradeDone() { const e = UPG.get(); return !!(e && user && user.email && user.email.toLowerCase() === e); }
+
+function saveSheet(text) {
+  const s = sheet(`<h2>Save your progress</h2><p class="lead">${esc(text)}</p>${SAVE_PERKS}
+    <div class="actions"><a class="btn gold" href="#/save">Save my progress</a><button class="sec" type="button" data-nx>Not now</button></div>`);
+  $('[data-nx]', s.el).onclick = s.close;
+}
+
+function renderGuestGate(what) {
+  app.innerHTML = `${backLink()}<div class="center" style="min-height:auto"><section class="card mid gate">
+    <div class="gicon">${ICONS.star}</div><h2>Save your progress to ${esc(what)}</h2>
+    <p class="lead">You're playing as a guest. Add your email to keep everything you've earned and unlock the rest of Game Night.</p>${SAVE_PERKS}
+    <div class="actions"><a class="btn gold" href="#/save">Save my progress</a><a class="sec" href="#/">Not now</a></div></section></div>`;
+}
+
+async function sendUpgrade(email, name, btn, out) {
+  busy(btn, true, 'Sending…');
+  try {
+    const {data, error} = await sb.auth.updateUser(name ? {email, data: {name}} : {email}, {emailRedirectTo: base()});
+    if (error) throw error;
+    UPG.set(email.toLowerCase());
+    if (data && data.user) user = data.user;
+    updateMe(); renderSave(true);
+  } catch (err) { busy(btn, false); out.innerHTML = `<div class="err">${esc(errMsg(err))}</div>`; }
+}
+
+function renderSave(sent) {
+  if (!isGuest()) return upgradeDone() ? renderSetPassword() : go('#/profile');
+  const pending = user.new_email || (sent ? UPG.get() : '');
+  const nm = nameOf(user), auto = /^Guest \d{4}$/.test(nm);
+  const form = () => {
+    app.innerHTML = `${backLink('#/profile', 'Profile')}<div class="center" style="min-height:auto"><form class="card narrow" id="svf" novalidate>
+      <h2>Save your progress</h2><p class="lead">Add your email and we'll send a link to confirm it. Everything you've earned stays with you.</p>${SAVE_PERKS}<div id="svx"></div>
+      <label class="f">Your name<input class="in" id="svn" maxlength="24" autocomplete="nickname" value="${auto ? '' : esc(nm)}" placeholder="What friends call you"></label>
+      <label class="f">Email<input class="in" id="sve" type="email" autocomplete="email" required></label>
+      <button class="btn gold" id="svb" type="submit">Send the link</button></form></div>`;
+    $(auto ? '#svn' : '#sve').focus();
+    $('#svf').onsubmit = e => {
+      e.preventDefault();
+      const email = $('#sve').value.trim(), name = $('#svn').value.trim();
+      if (!/^\S+@\S+\.\S+$/.test(email)) { $('#svx').innerHTML = '<div class="err">Enter a valid email address.</div>'; return; }
+      if (!name && auto) { $('#svx').innerHTML = '<div class="err">Enter your name.</div>'; return; }
+      sendUpgrade(email, name && name !== nm ? name : '', $('#svb'), $('#svx'));
+    };
+  };
+  if (!pending) return form();
+  app.innerHTML = `${backLink('#/profile', 'Profile')}<div class="center" style="min-height:auto"><section class="card narrow">
+    <h2>Check your email</h2><p class="lead">We sent a link to <b>${esc(pending)}</b>. Open it on this phone to finish saving your progress.</p><div id="svx"></div>
+    <button class="btn gold" id="svd" type="button">I opened the link</button>
+    <div class="actions"><button class="sec" id="svr" type="button">Send it again</button><button class="sec" id="svo" type="button">Use another email</button></div></section></div>`;
+  $('#svd').onclick = async e => {
+    const btn = e.currentTarget; busy(btn, true, 'Checking…');
+    try { await sb.auth.refreshSession(); } catch (_) {}
+    const {data} = await sb.auth.getUser();
+    if (data && data.user) user = data.user;
+    if (!isGuest()) { updateMe(); return renderSetPassword(); }
+    busy(btn, false); $('#svx').innerHTML = '<div class="err">Not yet. Open the link in the email first, then tap here.</div>';
+  };
+  $('#svr').onclick = e => sendUpgrade(pending, '', e.currentTarget, $('#svx'));
+  $('#svo').onclick = form;
+}
+
+function renderSetPassword() {
+  app.innerHTML = `<div class="center"><form class="card narrow" id="spf"><h2>Your progress is saved</h2>
+    <p class="lead">Choose a password so you can sign in as ${esc(user.email)} on any phone.</p><div id="spx"></div>
+    <label class="f">Password<input class="in" id="spp" type="password" minlength="6" autocomplete="new-password" required placeholder="At least 6 characters"></label>
+    <button class="btn gold" id="spb">Save password</button><button class="link" type="button" id="sps" style="margin-top:10px">Later</button></form></div>`;
+  $('#spp').focus();
+  $('#sps').onclick = () => { UPG.set(''); toast('You can set one later with Forgot password.'); go('#/'); };
+  $('#spf').onsubmit = async e => {
+    e.preventDefault(); const p = $('#spp').value;
+    if (p.length < 6) { $('#spx').innerHTML = '<div class="err">The password needs at least 6 characters.</div>'; return; }
+    busy($('#spb'), true);
+    const {error} = await sb.auth.updateUser({password: p});
+    if (error) { busy($('#spb'), false); $('#spx').innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
+    UPG.set(''); toast('All set. Your progress is saved.'); confetti(); go('#/');
   };
 }
 
@@ -344,23 +452,24 @@ function renderHome() {
       <h1 class="logo"><span>Game</span><span>Night</span></h1>
       <button class="dice2" id="dice2" type="button" aria-label="Roll the dice for fun">${cubeHtml('hc0', 'l')}${cubeHtml('hc1', 'r')}</button>
     </div>
+    ${isGuest() ? `<a class="gsave" href="#/save">${ICONS.star}<span><b>Playing as a guest</b><small>Save your progress to keep it and unlock everything</small></span><i>Save ›</i></a>` : ''}
     <div class="cont" id="cont" hidden></div>
     <nav class="mbtns" aria-label="Main menu">
       <a class="mbtn play" href="#/play">${ICONS.play}<span><b>Play</b><small>Create a room and invite friends</small></span></a>
       <div class="mrow"><a class="mbtn quick" href="#/quick">${ICONS.bolt}<span><b>Quick match</b><small>Play someone now</small></span></a>
-      <a class="mbtn ranked" href="#/ranked">${ICONS.medal}<span><b>Ranked</b><small id="rkh">Climb the tiers</small></span></a></div>
+      <a class="mbtn ranked${isGuest() ? ' lk' : ''}" href="#/ranked">${ICONS.medal}<span><b>Ranked</b><small id="rkh">Climb the tiers</small></span></a></div>
       <div class="mrow"><button class="mbtn join" id="joinb" type="button">${ICONS.join}<span><b>Join</b><small>Code or link</small></span></button>
-      <a class="mbtn cup" href="#/tournaments">${ICONS.cup}<span><b>Tournament</b><small>Fixtures and stages</small></span><b class="badge" data-badge="tinv" hidden></b></a></div>
+      <a class="mbtn cup${isGuest() ? ' lk' : ''}" href="#/tournaments">${ICONS.cup}<span><b>Tournament</b><small>Fixtures and stages</small></span><b class="badge" data-badge="tinv" hidden></b></a></div>
       <div class="mrow"><a class="mbtn cpu" href="#/cpu">${ICONS.bot}<span><b>Vs computer</b><small>Practise any time</small></span></a>
       <a class="mbtn off" href="local.html">${ICONS.table}<span><b>Offline</b><small>One phone around the table</small></span></a></div>
     </nav>
     <nav class="tiles" aria-label="More">
       <a href="#/leaderboard">${ICONS.trophy}<span>Leaderboard</span></a>
-      <a href="#/friends" class="frt">${ICONS.friends}<span>Friends</span><b class="badge" data-badge="friends" hidden></b></a>
+      <a href="#/friends" class="frt${isGuest() ? ' lk' : ''}">${ICONS.friends}<span>Friends</span><b class="badge" data-badge="friends" hidden></b></a>
       <a href="#/history">${ICONS.games}<span>My games</span></a>
       <a href="#/rooms">${ICONS.rooms}<span>Rooms</span><b class="badge" data-badge="rinv" hidden></b></a>
       <a href="#/shop" class="lockt">${ICONS.locker}<span>Locker</span></a>
-      <a href="#/clubs" class="clubt">${ICONS.friends}<span>Clubs</span></a>
+      <a href="#/clubs" class="clubt${isGuest() ? ' lk' : ''}">${ICONS.friends}<span>Clubs</span></a>
     </nav>
   </div>`;
   $('#joinb').onclick = joinSheet;
@@ -471,7 +580,7 @@ async function renderProfile() {
   app.innerHTML = `${backLink()}<div class="center" style="min-height:auto"><section class="card mid" style="text-align:center">
     <div class="bigav"><button class="avup" id="avb" type="button" aria-label="Change your photo">${av(0, nm, user.id)}<span class="cam" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span></button><input type="file" id="avf" accept="image/*" hidden></div>
     <div class="avacts"><button class="sec" id="avc" type="button">${AVS.get(user.id) ? 'Change photo' : 'Add a photo'}</button><button class="lnk" id="avr" type="button" ${AVS.get(user.id) ? '' : 'hidden'}>Remove photo</button></div>
-    <h2 id="pnm">${esc(nm)}</h2>${ttl(user.id)}<p class="muted" style="margin:0 0 14px">${esc(user.email)}</p><div id="pcoins"></div>
+    <h2 id="pnm">${esc(nm)}</h2>${ttl(user.id)}<p class="muted" style="margin:0 0 14px">${isGuest() ? 'Guest account. Your progress is only on this phone.' : esc(user.email)}</p>${isGuest() ? `<a class="btn gold gsavebtn" href="#/save">Save your progress</a>` : ''}<div id="pcoins"></div>
     <div class="kpis" id="pk" style="text-align:left"></div>
     <div class="lvlbar"><span id="plv">Level 1</span><span class="xp"><i id="pxb" style="width:0%"></i></span><small id="pnext" class="muted"></small></div>
     <form id="nf" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:18px;text-align:left"><label class="f" style="flex:1 1 220px;margin:0">Your name<input class="in" id="nn" maxlength="24" value="${esc(nm)}"></label><button class="sec" type="submit" style="align-self:end;background:var(--accent);color:var(--accent-ink)">Save name</button></form>
@@ -486,12 +595,13 @@ async function renderProfile() {
     user = data.user; updateMe(); $('#pnm').textContent = nameOf(user); toast('Name saved. New rooms will use it.');
   };
   $('#sndp').onclick = e => { $('#snd').click(); e.currentTarget.textContent = sound ? 'Sound is on' : 'Sound is off'; };
-  const pick = () => $('#avf').click();
+  const pick = () => isGuest() ? saveSheet('Save your progress to add a photo.') : $('#avf').click();
   $('#avb').onclick = pick; $('#avc').onclick = pick;
   $('#avf').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) await setPhoto(f); };
   $('#avr').onclick = e => confirmTap(e.currentTarget, 'Tap again to remove', () => setPhoto(null));
   sb.rpc('my_profile').then(({data}) => { if (!data || !$('#avc')) return; AVS.set(user.id, data.avatar_path || null); paintAvatars(); syncPhotoButtons(); });
-  $('#out').onclick = async () => { await PUSH.forget(); await sb.auth.signOut(); user = null; updateMe(); go('#/login'); };
+  const signOut = async () => { await PUSH.forget(); await sb.auth.signOut(); user = null; updateMe(); go('#/login'); };
+  $('#out').onclick = e => isGuest() ? confirmTap(e.currentTarget, 'Tap again. Your guest games and coins will be lost', signOut) : signOut();
   const [s] = await Promise.all([myStats(), loadProgress()]); if (!$('#pk')) return;
   const L = PG || levelOf(s.games, s.wins);
   if (PG) $('#pcoins').innerHTML = `<a class="coinsl" href="#/wallet">${coinsHtml(PG.coins)}${eco() ? gemsHtml(PG.gems) : ''}<span>Wallet ›</span></a><a class="coinsl" href="#/inventory">${ICONS.locker}<span>Inventory ›</span></a>`;
@@ -1294,7 +1404,7 @@ function drawLobby() {
     </section>
     <section class="card"><h3>Rules</h3>
       ${host ? `<div id="re"></div>` : `<p style="font-weight:800;margin:0 0 10px">${esc(g.rulesSummary(room.rules))}</p>`}
-      ${room.stake != null && room.kind === 'casual' && !room.match_id ? (host ? `<label class="f" style="margin-top:12px">Table stake</label>${stakeChips(room.stake || 0, 'lst')}` : '') + `<p class="small stnote">${room.stake ? `${COIN} Everyone puts in <b>${room.stake} coins</b> when the game starts. The winner takes the pot of ${room.stake * players.length}.` : 'Free table: no coins at stake.'}</p>` : ''}
+      ${room.stake != null && room.kind === 'casual' && !room.match_id ? (host && !isGuest() ? `<label class="f" style="margin-top:12px">Table stake</label>${stakeChips(room.stake || 0, 'lst')}` : '') + `<p class="small stnote">${room.stake ? `${COIN} Everyone puts in <b>${room.stake} coins</b> when the game starts. The winner takes the pot of ${room.stake * players.length}.` : 'Free table: no coins at stake.'}</p>` : ''}
       <div class="actions">
         ${host ? `<button class="btn gold" id="st" type="button">${players.length < 2 ? 'Start game (just you)' : `Start game with ${players.length} players`}</button>`
                : `<div class="waiting"><span>Waiting for ${esc(hostP?.name || 'the host')} to start</span><span class="dots"><i></i><i></i><i></i></span></div>`}
@@ -2851,7 +2961,7 @@ async function loadRanked() {
 }
 async function findMatch(game, ranked, btn) {
   if (btn) busy(btn, true, 'Finding…');
-  const stake = ranked ? 0 : QS.stake;
+  const stake = ranked || isGuest() ? 0 : QS.stake;
   const {data, error} = await sb.rpc('quick_match', stake ? {p_game: game, p_ranked: ranked, p_stake: stake} : {p_game: game, p_ranked: ranked});
   if (error) { if (btn && btn.isConnected) busy(btn, false); return toast(error.code === 'PGRST202' ? 'Quick match needs the latest database update (0014_ranked_seasons.sql).' : errMsg(error)); }
   go('#/room/' + data);
@@ -2864,7 +2974,7 @@ async function renderQuick(ranked) {
     <h2>${ranked ? 'Ranked match' : 'Quick match'}</h2><p class="lead">${ranked ? 'Play a random player for ranked points. A win is +25, a loss −15.' : 'Play a random player right now, with the standard rules. Wins pay coins like any game with friends.'}</p>
     <div class="tabs qkind" role="tablist"><button type="button" role="tab" data-r="0" aria-selected="${!ranked}">Casual</button><button type="button" role="tab" data-r="1" aria-selected="${ranked}">Ranked</button></div>
     <div class="qgames">${Object.values(GAMES).map(x => `<button type="button" class="qg" data-g="${x.id}" aria-pressed="${x.id === QS.game}"><span class="qart">${x.art || ''}</span><b>${esc(x.title)}</b><small data-w="${x.id}"></small></button>`).join('')}</div>
-    ${!ranked && PG && PG.gems != null ? `<label class="f" style="margin-top:14px">Table stake</label>${stakeChips(QS.stake, 'qst', PG.coins)}<p class="small muted" id="qsn" style="margin:6px 0 0"></p>` : ''}
+    ${!ranked && !isGuest() && PG && PG.gems != null ? `<label class="f" style="margin-top:14px">Table stake</label>${stakeChips(QS.stake, 'qst', PG.coins)}<p class="small muted" id="qsn" style="margin:6px 0 0"></p>` : ''}
     <button class="btn gold" id="qf" type="button">${ICONS.bolt} Find a player</button>
     <p class="small muted" style="margin:10px 0 0">If nobody is free in 30 seconds, you can play the computer instead.</p></div></div>`;
   $('.qkind').onclick = e => { const b = e.target.closest('[data-r]'); if (b) go(b.dataset.r === '1' ? '#/quick/ranked' : '#/quick'); };

@@ -1508,3 +1508,28 @@ main:has(> .menu.home){padding-bottom:max(10px,env(safe-area-inset-bottom));padd
 /* notches and big system text: keep tap targets clear of the edges */
 .rbar{right:max(10px,env(safe-area-inset-right))}
 .sheetm{padding-bottom:max(18px,env(safe-area-inset-bottom))}
+
+/* ---------- guests ---------- */
+.orl{display:flex;align-items:center;gap:10px;margin:14px 0 10px;color:var(--muted);font-weight:800;font-size:13px}
+.orl::before,.orl::after{content:"";flex:1;height:1px;background:var(--line)}
+.guestb{width:100%;min-height:50px;font-size:17px}
+.gnote{text-align:center;margin:6px 0 0}
+.gsave{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;background:var(--card);border:2px dashed var(--gold);border-radius:16px;padding:7px 10px 7px 12px;text-decoration:none;color:var(--ink)}
+.gsave svg{width:22px;height:22px;color:var(--gold);flex:none}
+.gsave span{flex:1;display:grid;min-width:0}
+.gsave b{font-size:15px}.gsave small{color:var(--muted);font-weight:800;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gsave i{font-style:normal;background:var(--gold);color:var(--gold-ink);border-radius:10px;padding:7px 11px;font-weight:900;flex:none}
+@media(max-height:700px){.home:has(.gsave) .scene{display:none}}
+/* Locked for guests: a small padlock in the corner. */
+.lk::after{content:"";position:absolute;top:6px;right:8px;width:16px;height:16px;opacity:.85;background:currentColor;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z'/%3E%3C/svg%3E") center/contain no-repeat}
+.tiles a.lk::after{top:4px;right:6px;width:13px;height:13px}
+.gate{text-align:center}
+.gicon svg{width:44px;height:44px;color:var(--gold)}
+.gperks{list-style:none;padding:0;margin:12px 0;display:grid;gap:6px;text-align:left}
+.gperks li{display:flex;gap:8px;align-items:center;font-weight:700}
+.gperks li::before{content:"✓";color:var(--accent);font-weight:900}
+.gate a.btn,.gate a.sec,.sheetm a.btn,.gsavebtn{display:grid;place-items:center;text-decoration:none;border-radius:14px;min-height:48px}
+.gate a.sec{font-weight:800}
+.gsavebtn{margin:0 auto 14px;max-width:280px;font-size:18px}
