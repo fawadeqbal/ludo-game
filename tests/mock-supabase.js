@@ -96,6 +96,9 @@ const RPC={
   return{id:c.id,name:c.name,tag:c.tag,emblem:c.emblem,owner_id:c.owner_id,member,code:member?c.code:null,month:now().slice(0,7),points:0,place:null,my_club:mine?mine.club_id:null,trophies:0,events:[],
    members:db.cmembers.filter(m=>m.club_id===c.id).map(m=>({user_id:m.user_id,name:m.name,role:m.role,points:0,games:0,wins:0}))}},
  club_board(){return[]},
+ push_subscribe(db,u,{p_endpoint}){db.push=(db.push||[]).filter(x=>x.endpoint!==p_endpoint);db.push.push({user_id:u,endpoint:p_endpoint});return null},
+ push_unsubscribe(db,u,{p_endpoint}){db.push=(db.push||[]).filter(x=>x.endpoint!==p_endpoint);return null},
+ tournament_schedule(db,u,{p_t,p_at}){const t=(db.tours||[]).find(x=>x.id===p_t);if(!t||t.host_id!==u)throw new Error('Only the organiser can do that');t.starts_at=p_at;return null},
  club_search(db,u,{p_q}){const q=String(p_q||'').trim().toLowerCase();if(q.length<2)return[];return(db.clubs||[]).filter(c=>c.name.toLowerCase().includes(q)||c.tag.toLowerCase()===q).map(c=>({club_id:c.id,name:c.name,tag:c.tag,emblem:c.emblem,members:(db.cmembers||[]).filter(m=>m.club_id===c.id).length}))},
  my_progress(db,u){return myProg(db,u.id)},
  claim_daily(db,u){const p=prog(db,u.id);if(p.last===today())throw 'You already claimed today. Come back tomorrow';const yest=new Date(Date.now()-864e5).toISOString().slice(0,10);

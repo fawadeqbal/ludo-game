@@ -1198,3 +1198,27 @@ h2+.ptitle{margin:-4px 0 8px}
 .cmem li .nm small{color:var(--muted);font-size:12px;font-weight:700}
 .cmem .cpts{font-family:"Lilita One";font-size:20px;min-width:30px;text-align:right}
 .emb button{font-size:22px;min-width:48px}
+
+/* ---------- replays and clips ---------- */
+.rpbtns{margin:0 0 16px}
+.rpbtns .btn,.rpctl .btn{display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+.rpbtns svg,.rpage .btn svg{width:22px;height:22px;flex:none}
+.rpage{max-width:520px;margin:0 auto}
+.rpwrap{border-radius:22px;overflow:hidden;box-shadow:0 18px 40px rgba(0,0,0,.35);background:#5c0d1a;aspect-ratio:720/1000}
+.rpcv{display:block;width:100%;height:100%}
+.rpctl{margin:14px 0}
+.rpdone{display:grid;gap:10px;margin-bottom:12px;padding:12px;border-radius:16px;background:var(--soft)}
+
+/* ---------- tournament start time (0017) ---------- */
+.tstart{margin:10px 0 0;font-weight:800;color:var(--gold,#f5b301)}
+.tstartf .row2{gap:8px}
+.tstartf input[type=datetime-local]{min-width:0}
+
+/* ---------- Urdu (js/i18n.js) ----------
+   Words read right to left; the board, dice and scores keep their layout. */
+html.ur body{font-family:'Noto Nastaliq Urdu','Nunito',system-ui,sans-serif}
+html.ur h1,html.ur h2,html.ur h3,html.ur h4,html.ur .btn,html.ur button{font-family:'Noto Nastaliq Urdu','Lilita One','Nunito',sans-serif}
+html.ur p,html.ur li,html.ur h1,html.ur h2,html.ur h3,html.ur h4,html.ur label,html.ur button,html.ur .btn,html.ur .small,html.ur span{unicode-bidi:plaintext}
+html.ur p,html.ur li,html.ur .small{line-height:2}
+html.ur button,html.ur .btn{line-height:1.7;padding-top:2px;padding-bottom:2px}
+html.ur .codebig,html.ur .nm,html.ur input{font-family:'Nunito',system-ui,sans-serif}

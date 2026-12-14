@@ -1,8 +1,8 @@
 // Game Night service worker: lets the app be installed and opens offline.
 // Network first, so players always get the newest version when online;
 // the cache is only a fallback when there is no connection.
-const CACHE = 'gn-v4';
-const CORE = ['./', './index.html', './css/app.css', './js/app.js', './js/cpu.js', './js/voice.js', './js/config.js', './js/games/double-six.js', './js/games/snakes.js', './css/snakes.css',
+const CACHE = 'gn-v5';
+const CORE = ['./', './index.html', './css/app.css', './js/app.js', './js/cpu.js', './js/voice.js', './js/replay.js', './js/i18n.js', './js/config.js', './js/games/double-six.js', './js/games/snakes.js', './css/snakes.css',
   './manifest.webmanifest', './img/brand/icon-192.png', './img/brand/mark.svg', './img/brand/favicon.svg'];
 
 self.addEventListener('install', e => {
@@ -19,4 +19,29 @@ self.addEventListener('fetch', e => {
     if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(r, copy)); }
     return res;
   }).catch(() => caches.match(r, {ignoreSearch: true}).then(m => m || (r.mode === 'navigate' ? caches.match('./index.html') : Response.error()))));
+});
+
+// Push notifications (sent by supabase/functions/send-push).
+self.addEventListener('push', e => {
+  let m = {};
+  try { m = e.data ? e.data.json() : {}; } catch (_) { m = {body: e.data && e.data.text()}; }
+  const url = new URL(self.registration.scope).href + (m.url || '#/');
+  e.waitUntil(self.clients.matchAll({type: 'window', includeUncontrolled: true}).then(list => {
+    // "Your turn" is pointless while the game is open in front of them.
+    if (String(m.tag || '').startsWith('turn:') && list.some(c => c.focused || c.visibilityState === 'visible')) return;
+    return self.registration.showNotification(m.title || 'Game Night', {
+      body: m.body || '', tag: m.tag || 'gn', renotify: true, data: {url},
+      icon: './img/brand/icon-192.png', badge: './img/brand/icon-192.png', vibrate: [80, 40, 80]
+    });
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || self.registration.scope;
+  e.waitUntil(self.clients.matchAll({type: 'window', includeUncontrolled: true}).then(list => {
+    const c = list.find(w => w.url.startsWith(self.registration.scope));
+    if (!c) return self.clients.openWindow(url);
+    c.postMessage({go: url.slice(url.indexOf('#'))}); // the open app moves to the page itself
+    return c.focus();
+  }));
 });
