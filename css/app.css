@@ -741,3 +741,54 @@ main{overflow-x:clip}
 .avacts .sec{min-height:40px;padding:6px 16px}
 .lnk{background:transparent;color:var(--bad);text-decoration:underline;min-height:40px;padding:6px 10px;font-weight:800}
 .lnk.arm{background:var(--bad);color:#fff;text-decoration:none}
+
+/* ---------- watching tournament matches ---------- */
+.ldot{width:8px;height:8px;border-radius:50%;background:#ff4d5e;flex:none;box-shadow:0 0 0 0 rgba(255,77,94,.6);animation:ldot 1.4s infinite}
+@keyframes ldot{70%{box-shadow:0 0 0 8px rgba(255,77,94,0)}100%{box-shadow:0 0 0 0 rgba(255,77,94,0)}}
+.wct{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:3;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
+  background:rgba(20,4,8,.5);color:#fff;border-radius:99px;padding:3px 11px 3px 9px;font-size:12.5px;font-weight:900;letter-spacing:.02em}
+.wct[hidden]{display:none}
+.wct svg{width:15px;height:15px;opacity:.9}
+.felt:has(.wct:not([hidden])){padding-top:40px}
+.wct.lob{position:static;transform:none;margin:0 auto 10px;background:color-mix(in srgb,#ff4d5e 12%,var(--soft));color:var(--ink)}
+.cheers{grid-column:1/-1;display:flex;justify-content:center;gap:8px;margin-bottom:2px}
+.cheers button{min-height:42px;min-width:48px;padding:0 6px;border-radius:14px;background:rgba(255,255,255,.14);font-size:23px;line-height:1;box-shadow:inset 0 -3px 0 rgba(0,0,0,.18)}
+.cheers button:active{transform:translateY(2px)}
+.cheers button.pop{animation:cpop .35s ease-out}
+@keyframes cpop{40%{transform:scale(1.25)}}
+.cheerfx{position:fixed;inset:0;pointer-events:none;z-index:60;overflow:hidden}
+.cheer{position:absolute;bottom:130px;display:grid;justify-items:center;animation:cheerup 2.6s cubic-bezier(.25,.8,.35,1) forwards}
+.cheer span{font-size:40px;line-height:1;filter:drop-shadow(0 4px 6px rgba(0,0,0,.35))}
+.cheer small{font-size:11px;font-weight:900;color:#fff;background:rgba(20,4,8,.6);border-radius:99px;padding:1px 8px;margin-top:3px;white-space:nowrap}
+.cheer.mine small{background:var(--accent);color:var(--accent-ink)}
+@keyframes cheerup{0%{transform:translate(0,30px) scale(.4);opacity:0}12%{transform:translate(0,0) scale(1.15);opacity:1}75%{opacity:1}100%{transform:translate(var(--dx),-52vh) scale(.95);opacity:0}}
+@media(prefers-reduced-motion:reduce){.cheer{animation-duration:1.6s}}
+@media(max-height:660px){.cheers button{min-height:36px;min-width:42px;font-size:20px}.hud.watching{min-height:0}.cheer{bottom:100px}}
+@media(max-width:360px){.cheers{gap:5px}.cheers button{min-width:42px}}
+.cont{display:grid;gap:10px}
+.contc .go{display:inline-flex;align-items:center;gap:6px}
+.contc .go svg{width:18px;height:18px}
+.contc.livec{background:linear-gradient(90deg,#3d0b14,#2a0810);color:#fff;border:2px solid #ff4d5e}
+.contc.livec small{color:#ffc2c9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.contc.livec .go{background:#ff4d5e;color:#fff}
+.pulse.live{background:#ff4d5e;animation:ldot 1.4s infinite}
+.livenow{border:2px solid color-mix(in srgb,#ff4d5e 45%,transparent)}
+.lhead{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap}
+.lhead h3{margin:0}
+.lives{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.lives a{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;padding:10px 12px;border-radius:16px;background:var(--soft);text-decoration:none;color:inherit}
+.lives .lp{display:flex;align-items:center;gap:8px;min-width:0;font-weight:800}
+.lives .lp.r{justify-content:flex-end;text-align:right}
+.lives .lp .av{width:32px;height:32px;font-size:15px;flex:none}
+.lives .lp b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lives .lvs{font-family:"Lilita One";color:var(--muted);font-size:15px}
+.lives small{grid-column:1/3;color:var(--muted);font-weight:800}
+.lives .fbtn{grid-column:3;justify-self:end}
+.lives .fbtn svg,.watchb svg{width:18px;height:18px}
+.watchb{display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+a.btn.watchb{display:flex}
+.hc .wait .dots{flex:none}
+@media(max-width:420px){.hc .wait .dots{display:none}.hc .wait{max-width:50vw}}
+.contc.livec small,.contc.livec b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.25}
+@media(max-width:360px){.hc .wait{padding:6px}.hc .wait span:nth-child(2){display:none}}
+@media(max-height:660px){.felt .stage{margin-bottom:18px}}

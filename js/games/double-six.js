@@ -123,17 +123,18 @@ function mount(el, ctx) {
   const lastDice = ctx.last && ctx.last.round === room.round ? ctx.last.data.dice : [];
   el.innerHTML = `<div class="gs">
     <header class="gbar"><a class="gb" href="${ctx.back || '#/'}" aria-label="${ctx.back ? 'Back to the tournament' : 'Back to the menu'}">${SVG.back}</a>
-      <div class="gt"><b>${esc(room.name)}</b><span>${esc(rulesSummary(room.rules))}${room.match_id ? ' · Tournament match' : ' · Room ' + esc(room.code)}</span></div>
+      <div class="gt"><b>${esc(room.name)}</b><span>${esc(rulesSummary(room.rules))}${room.match_id ? (ctx.watch ? ' · Watching live' : ' · Tournament match') : ' · Room ' + esc(room.code)}</span></div>
       <button class="gb sco" id="gsc" type="button" aria-label="Scores">${SVG.trophy}</button><button class="gb" id="gsnd" type="button" aria-label="Sound on or off">${SVG.snd}</button></header>
     <div class="strip" id="strip"></div>
     <section class="felt" id="tbl">
+      <div class="wct" id="wct" hidden></div>
       <div class="turn" id="who"></div>
       <div class="stage"><button class="hit" id="hit" type="button" aria-label="Roll the dice">${Array.from({length: n}, (_, i) => cube(i, lastDice[i])).join('')}</button></div>
       <div class="chain" id="chain"></div>
       <div class="msg" id="msg"></div>
       <div class="fx" id="fx" aria-hidden="true"></div>
     </section>
-    <footer class="hud"><div class="hl"><div class="prog" id="prog" aria-label="Results"></div><span id="pl"></span></div><div class="hc" id="act"></div><div class="hr" id="hr"></div></footer>
+    <footer class="hud${ctx.watch ? ' watching' : ''}">${ctx.watch ? `<div class="cheers" role="group" aria-label="Cheer the players">${ctx.cheers.map(c => `<button type="button" data-cheer="${c}" aria-label="Send ${c}">${c}</button>`).join('')}</div>` : ''}<div class="hl"><div class="prog" id="prog" aria-label="Results"></div><span id="pl"></span></div><div class="hc" id="act"></div><div class="hr" id="hr"></div></footer>
     <aside class="side"><h3>Scoreboard</h3><div class="rl">${esc(rulesSummary(room.rules))}</div><div class="sb" id="sb"></div></aside>
   </div>`;
   view = {el, msgFor: null, msg: '', ctx, turnSeat: room.turn_seat, sheet: null};
@@ -144,6 +145,7 @@ function mount(el, ctx) {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'roll' || (b.id === 'hit' && view.ctx.myTurn)) view.ctx.onRoll();
     if (b.id === 'skip') view.ctx.onSkip();
+    if (b.dataset.cheer) { view.ctx.onCheer(b.dataset.cheer); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
     if (b.id === 'gsnd') { $('#snd')?.click(); sndSync(); }
     if (b.id === 'gsc' || b.id === 'gsc2') { view.sheet = GN.sheet(`<h2>Scores</h2><p class="lead">${esc(rulesSummary(view.ctx.room.rules))}</p><div class="sb" id="ssb">${scoreboard(view.ctx)}</div>`); }
   };

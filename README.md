@@ -31,6 +31,10 @@ Play dice games with friends online. Sign in with email, create a room, set its 
 |---|---|---|---|
 | ![](docs/screenshots/t3-create-tournament.png) | ![](docs/screenshots/t11-semi-lobby-phone.png) | ![](docs/screenshots/t8-tie-replay.png) | ![](docs/screenshots/t10b-award-sheet.png) |
 
+| Watch a match live | Cheers on the player's phone | Live now on the tournament | Live now on the home screen |
+|---|---|---|---|
+| ![](docs/screenshots/w5-watching-double-six-phone.png) | ![](docs/screenshots/w6-player-sees-cheers-phone.png) | ![](docs/screenshots/w3-live-now-phone.png) | ![](docs/screenshots/w4-home-live-phone.png) |
+
 | Friends | Search players | Invite on the home screen | Profile photo |
 |---|---|---|---|
 | ![](docs/screenshots/f5-friends-list-phone.png) | ![](docs/screenshots/f2-search-phone.png) | ![](docs/screenshots/f7-home-invite-phone.png) | ![](docs/screenshots/f0-profile-photo-phone.png) |
@@ -67,6 +71,8 @@ Knockout cups with fixtures and stages (`#/tournaments`, the Tournament button).
 
 The home screen shows "Your Semi-final is ready" when you have a match to play. Match results also count in history and the leaderboard.
 
+**Watch live.** Everyone in a tournament can watch any of its matches. A "Live now" card on the tournament page and the home screen, or a tap on a live match in the bracket, opens the match read-only: every roll lands on the watchers' phones as it happens, and the result shows at the end. Watchers can send quick cheers (👏 🔥 😮 🍀 😂) that float up on the players' and other watchers' screens, and everyone sees how many people are watching. Watchers can't roll or change anything.
+
 ## Friends and profile photos
 
 - **Friends** (`#/friends`, the Friends tile): search players by name or friend code, send a request, and accept or decline requests sent to you. "People you've played with" suggests players from your past games. A green dot shows which friends are online right now.
@@ -86,7 +92,7 @@ Every finished game is saved, even after you leave the room or the host closes i
 ## Connect Supabase (one time)
 
 1. Create a free project at [supabase.com](https://supabase.com/dashboard/projects).
-2. Open **SQL Editor**, paste all of [`supabase/setup.sql`](supabase/setup.sql), and press **Run**. It holds the five files in `supabase/migrations`, in order. If you already ran the first four, run only [`0005_friends_and_photos.sql`](supabase/migrations/0005_friends_and_photos.sql). It also creates the `avatars` Storage bucket for profile photos.
+2. Open **SQL Editor**, paste all of [`supabase/setup.sql`](supabase/setup.sql), and press **Run**. It holds the six files in `supabase/migrations`, in order, and also creates the `avatars` Storage bucket for profile photos. If you already ran the first five, run only [`0006_watch_matches.sql`](supabase/migrations/0006_watch_matches.sql), which lets tournament members watch matches live.
 3. Open **Authentication > URL Configuration**. Set **Site URL** to `https://fawadeqbal.github.io/ludo-game/` and add the same address under **Redirect URLs**. This makes confirmation and password reset emails come back to the game.
 4. Optional, but easier for friends: in **Authentication > Sign In / Providers > Email**, turn off **Confirm email**. Supabase's built-in email only sends a few emails per hour, so confirmations can be slow or missing until you add your own SMTP.
 5. Open **Project Settings > API** (or the **Connect** button). Copy the **Project URL** and the **publishable** (or anon) key into [`js/config.js`](js/config.js), then push to `main`. GitHub Pages redeploys by itself.
@@ -111,4 +117,4 @@ The rooms, invite links, lobby and results screens work for every game.
 
 ## Testing
 
-`tests/e2e_friends.py` covers search, requests, online dots, invites and a profile photo on two phones. `tests/responsive.py` opens every screen at 320, 360, 375, 390, 414 and 430 px wide and reports anything wider than the screen. `tests/e2e_tournament.py` runs a five-player tournament (byes, a tie and replay, a walkover, the final and the champion). `tests/e2e.py` plays a full two-player game in a browser against `tests/mock-supabase.js`, a stand-in backend that follows the same rules as the SQL functions.
+`tests/e2e_watch.py` has two players and two watchers on phones: the watchers wait in the match room, see every roll, cheer, and see the result, and can't roll. `tests/e2e_friends.py` covers search, requests, online dots, invites and a profile photo on two phones. `tests/responsive.py` opens every screen at 320, 360, 375, 390, 414 and 430 px wide and reports anything wider than the screen. `tests/e2e_tournament.py` runs a five-player tournament (byes, a tie and replay, a walkover, the final and the champion). `tests/e2e.py` plays a full two-player game in a browser against `tests/mock-supabase.js`, a stand-in backend that follows the same rules as the SQL functions.

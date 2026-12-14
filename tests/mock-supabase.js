@@ -5,7 +5,8 @@ const load=()=>{const db=JSON.parse(localStorage.getItem(K)||'{"users":[],"rooms
 const save=(db,changes)=>{localStorage.setItem(K,JSON.stringify(db));localStorage.setItem('mockchg',JSON.stringify({changes,n:Math.random()}));fire(changes)};
 const chans=[];
 function fire(changes){for(const c of changes){for(const ch of chans){for(const l of ch.ls){if(l.type!=='postgres_changes')continue;const f=l.filter;if(f.table!==c.table)continue;if(f.event!=='*'&&f.event!==c.event)continue;if(f.filter){const [col,v]=f.filter.split('=eq.');if(String(c.row[col])!==v)continue}setTimeout(()=>l.cb({new:c.row,eventType:c.event}),30)}}}}
-const pres=()=>{const m=JSON.parse(localStorage.getItem('mockpres')||'{}'),o={};for(const k in m)if(Date.now()-m[k]<120000)o[k]=[{at:m[k]}];return o};
+const pres=name=>{const m=(JSON.parse(localStorage.getItem('mockpres')||'{}'))[name]||{},o={};for(const k in m)if(Date.now()-m[k].at<120000)o[k]=[m[k]];return o};
+const presSet=(name,id,meta)=>{const m=JSON.parse(localStorage.getItem('mockpres')||'{}');m[name]=m[name]||{};if(meta)m[name][id]={...meta,at:Date.now()};else delete m[name][id];localStorage.setItem('mockpres',JSON.stringify(m));presSync()};
 const presSync=()=>{for(const ch of chans)for(const l of ch.ls)if(l.type==='presence')setTimeout(()=>l.cb({}),10)};
 window.addEventListener('storage',e=>{if(e.key==='mockpres')presSync();});
 window.addEventListener('storage',e=>{if(e.key==='mockchg'&&e.newValue)fire(JSON.parse(e.newValue).changes);if(e.key==='mockbc'&&e.newValue){const m=JSON.parse(e.newValue);for(const ch of chans)if(ch.name===m.name)for(const l of ch.ls)if(l.type==='broadcast'&&l.filter.event===m.event)l.cb({payload:m.payload})}});
@@ -16,6 +17,7 @@ window.__force=window.__force||[];
 const die=()=>window.__force.length?window.__force.shift():1+Math.floor(Math.random()*6);
 function member(db,room,u){return db.players.some(p=>p.room_id===room&&p.user_id===u)}
 function tmember(db,t,u){return db.tplayers.some(p=>p.tournament_id===t&&p.user_id===u)}
+function watcher(db,room,u){const r=db.rooms.find(x=>x.id===room);if(!r||!r.match_id)return false;const m=db.tmatches.find(x=>x.id===r.match_id);return !!m&&tmember(db,m.tournament_id,u)}
 const now=()=>new Date().toISOString();
 const newCode=db=>{let c;do{c=Array.from({length:6},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('')}while(db.rooms.some(r=>r.code===c)||db.tours.some(t=>t.code===c));return c};
 const stage=(rs,r)=>({0:'Final',1:'Semi-final',2:'Quarter-final'})[rs-r]||'Round '+r;
@@ -46,6 +48,7 @@ function saveResult(db,room){const ps=db.players.filter(p=>p.room_id===room.id);
  db.results=db.results||[];db.results.push({id:crypto.randomUUID(),room_id:room.id,room_code:room.code,room_name:room.name,game:room.game,round:room.round,rules:room.rules,players,player_ids:ps.map(p=>p.user_id),winner_names:players.filter(p=>p.rank===1).sort((a,b)=>a.seat-b.seat).map(p=>p.name),top_score:Math.max(...ps.map(p=>p.score)),started_at:start?start.created_at:null,finished_at:new Date().toISOString()})}
 function ev(db,room,u,seat,kind,data,ch){const e={id:db.seq++,room_id:room.id,user_id:u,seat,round:room.round,kind,data,created_at:new Date().toISOString()};db.events.push(e);ch.push({table:'room_events',event:'INSERT',row:e});return e}
 const RPC={
+ my_rooms(db,u,{p_status,p_limit}){return db.rooms.filter(r=>member(db,r.id,u.id)&&(!p_status||p_status.includes(r.status))).sort((a,b)=>a.updated_at>b.updated_at?-1:1).slice(0,p_limit||20).map(r=>({id:r.id,code:r.code,name:r.name,game:r.game,status:r.status,rules:r.rules,updated_at:r.updated_at,host_id:r.host_id,match_id:r.match_id||null,players:db.players.filter(p=>p.room_id===r.id).length}))},
  room_create(db,u,{p_game,p_name,p_rules},ch){const rules=clean(p_rules);let code;do{code=Array.from({length:6},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('')}while(db.rooms.some(r=>r.code===code));
   const room={id:uuid(),code,match_id:null,game:p_game,name:(p_name||'').trim().slice(0,40)||'Game room',host_id:u.id,rules,status:'lobby',turn_seat:null,state:{},round:0,max_players:8,created_at:new Date().toISOString(),updated_at:new Date().toISOString()};
   db.rooms.push(room);db.players.push({room_id:room.id,user_id:u.id,name:pname(u),seat:0,score:0,state:{},joined_at:new Date().toISOString()});ch.push({table:'game_rooms',event:'INSERT',row:room});return code},
@@ -133,7 +136,7 @@ class Q{constructor(t){this.t=t;this.f=[];this.o=null;this.l=null;this.one=false
  select(c){this.cols=c||'';return this}eq(c,v){this.f.push([c,v]);return this}in(c,vs){this.f.push([c,vs,'in']);return this}order(c,o){this.o=[c,o&&o.ascending===false?-1:1];return this}limit(n){this.l=n;return this}maybeSingle(){this.one=true;return this}
  then(res,rej){return new Promise(r=>setTimeout(r,40)).then(()=>{const u=uid();if(!u)return{data:this.one?null:[],error:null};const db=load();
   const src={game_rooms:db.rooms,room_players:db.players,room_events:db.events,game_results:db.results||[],tournaments:db.tours,tournament_players:db.tplayers,tournament_matches:db.tmatches,friendships:db.friendships,game_invites:db.invites}[this.t];const roomOf=x=>this.t==='game_rooms'?x.id:x.room_id;
-  const vis=x=>this.t==='friendships'?[x.requester_id,x.addressee_id].includes(u.id):this.t==='game_invites'?[x.from_id,x.to_id].includes(u.id):this.t==='game_results'?x.player_ids.includes(u.id):this.t==='tournaments'?tmember(db,x.id,u.id):this.t.startsWith('tournament_')?tmember(db,x.tournament_id,u.id):member(db,roomOf(x),u.id);
+  const vis=x=>this.t==='friendships'?[x.requester_id,x.addressee_id].includes(u.id):this.t==='game_invites'?[x.from_id,x.to_id].includes(u.id):this.t==='game_results'?x.player_ids.includes(u.id):this.t==='tournaments'?tmember(db,x.id,u.id):this.t.startsWith('tournament_')?tmember(db,x.tournament_id,u.id):member(db,roomOf(x),u.id)||watcher(db,roomOf(x),u.id);
   let rows=src.filter(vis).filter(x=>this.f.every(([c,v,op])=>op==='in'?v.includes(x[c]):x[c]===v));
   if(this.o)rows.sort((a,b)=>(a[this.o[0]]>b[this.o[0]]?1:-1)*this.o[1]);if(this.l)rows=rows.slice(0,this.l);
   rows=rows.map(x=>{const y=JSON.parse(JSON.stringify(x));if(this.cols.includes('room_players(count)'))y.room_players=[{count:db.players.filter(p=>p.room_id===x.id).length}];if(this.cols.includes('tournament_players(count)'))y.tournament_players=[{count:db.tplayers.filter(p=>p.tournament_id===x.id).length}];return y});
@@ -155,8 +158,8 @@ function client(){
    async remove(paths){const m=JSON.parse(localStorage.getItem('mockfiles')||'{}');paths.forEach(x=>delete m[x]);localStorage.setItem('mockfiles',JSON.stringify(m));return{data:[],error:null}}})},
   async rpc(n,a){await new Promise(r=>setTimeout(r,120));const u=uid();if(!u)return err('Sign in first');const db=load();const ch=[];try{const d=RPC[n](db,u,a,ch);save(db,ch);return{data:d,error:null}}catch(e){return err(String(e))}},
   channel(name){const c={name,ls:[],on(type,filter,cb){this.ls.push({type,filter,cb});return this},subscribe(cb){chans.push(this);setTimeout(()=>cb&&cb('SUBSCRIBED'),20);if(this.ls.some(l=>l.type==='presence'))setTimeout(presSync,40);return this},
-   async track(){const u=uid();if(!u)return;const m=JSON.parse(localStorage.getItem('mockpres')||'{}');m[u.id]=Date.now();localStorage.setItem('mockpres',JSON.stringify(m));presSync()},presenceState:()=>pres(),send(m){localStorage.setItem('mockbc',JSON.stringify({name,event:m.event,payload:m.payload,n:Math.random()}))}};return c},
-  removeChannel(c){const i=chans.indexOf(c);if(i>=0)chans.splice(i,1)}
+   async track(meta){const u=uid();if(!u)return;presSet(name,u.id,meta||{})},presenceState:()=>pres(name),send(m){localStorage.setItem('mockbc',JSON.stringify({name,event:m.event,payload:m.payload,n:Math.random()}))}};return c},
+  removeChannel(c){const i=chans.indexOf(c);if(i>=0)chans.splice(i,1);const u=uid();if(u&&(pres(c.name)[u.id]))presSet(c.name,u.id,null)}
  }}
 window.supabase={createClient:()=>client()};
 })();

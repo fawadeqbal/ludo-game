@@ -48,6 +48,7 @@ SEED = r"""async () => {
   const r1 = db.tmatches.filter(m => m.tournament_id === tId(out.tplay) && m.round === 1).sort((a, b) => a.slot - b.slot);
   for (const m of r1.slice(1, 3)) { const p1 = U.find(u => u.id === m.p1_id), p2 = U.find(u => u.id === m.p2_id); const code = await rpc(p1, 'tournament_match_room', {p_match: m.id}); const id = roomId(code); await rpc(p2, 'room_start', {p_room: id}); await play(id, [[p1, [5, 4]], [p2, [2, 1]]]); }
   out.match = await rpc(U[0], 'tournament_match_room', {p_match: r1[0].id});
+  { const m = r1[3], p1 = U.find(u => u.id === m.p1_id), p2 = U.find(u => u.id === m.p2_id); const code = await rpc(p1, 'tournament_match_room', {p_match: m.id}); const id = roomId(code); await rpc(p2, 'room_start', {p_room: id}); await play(id, [[p1, [6, 6]]]); out.watch = m.id; }
   out.tdone = await rpc(U[0], 'tournament_create', {p_name: 'Eid Cup', p_game: 'double_six', p_rules: {dice: 1, results: 1}, p_max: 4});
   for (const k of [1, 2, 3]) await rpc(U[k], 'tournament_join', {p_code: out.tdone});
   await rpc(U[0], 'tournament_start', {p_t: tId(out.tdone)});
@@ -100,7 +101,7 @@ async def main():
     screens=[('home','#/'),('play','#/play'),('new-room','#/new/double_six'),('rooms','#/rooms'),('profile','#/profile'),
       ('lobby','#/room/'+S['lobby']),('game','#/room/'+S['playing']),('results','#/room/'+S['finished']),('history','#/history'),('scorecard','#/game/'+S['gameId']),
       ('leaderboard','#/leaderboard'),('tournaments','#/tournaments'),('t-new','#/tnew'),('t-signup','#/t/'+S['treg']),('t-live','#/t/'+S['tplay']),
-      ('t-done','#/t/'+S['tdone']),('match-lobby','#/room/'+S['match']),('friends','#/friends'),('add-friend','#/add/'+S['addCode'])]
+      ('t-done','#/t/'+S['tdone']),('match-lobby','#/room/'+S['match']),('watch-game','#/watch/'+S['watch']),('friends','#/friends'),('add-friend','#/add/'+S['addCode'])]
     report={}
     for (w,h) in SIZES:
       await p.set_viewport_size({'width':w,'height':h}); d=f'{OUT}{w}/'; os.makedirs(d, exist_ok=True)

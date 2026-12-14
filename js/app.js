@@ -101,6 +101,7 @@ function route() {
   if (a === 'new') return renderNew(b);
   if (a === 'join') return renderJoin(b.toUpperCase());
   if (a === 'room') return renderRoom(b.toUpperCase());
+  if (a === 'watch') return watchMatch(b);
   if (a === 'history') return renderHistory();
   if (a === 'leaderboard') return renderLeaderboard();
   if (a === 'play') return renderPlay();
@@ -263,18 +264,22 @@ function renderHome() {
     $('#xpb').style.width = L.into + '%'; $('#wins').textContent = s.wins;
   });
   Promise.all([
-    sb.from('game_rooms').select('code,name,status,game,room_players(count)').in('status', ['lobby', 'playing']).order('updated_at', {ascending: false}).limit(1),
-    sb.from('tournament_matches').select('id,tournament_id,round,status,p1_id,p2_id').in('status', ['ready', 'playing'])
+    myRooms(['lobby', 'playing'], 1),
+    sb.from('tournament_matches').select('id,tournament_id,round,status,p1_id,p2_id,p1_name,p2_name,room_id').in('status', ['ready', 'playing'])
   ]).then(async ([{data}, {data: ms}]) => {
     const el = $('#cont'); if (!el) return;
-    const m = (ms || []).find(x => x.p1_id === user.id || x.p2_id === user.id);
-    if (m) {
-      const {data: t} = await sb.from('tournaments').select('code,name,rounds').eq('id', m.tournament_id).maybeSingle();
-      if (t && $('#cont')) { el.hidden = false; el.innerHTML = `<a class="contc cupc" href="#/t/${esc(t.code)}"><span class="pulse"></span><span><small>Your ${stageName(t.rounds, m.round)} is ${m.status === 'ready' ? 'ready' : 'on'}</small><b>${esc(t.name)}</b></span><span class="go">Play</span></a>`; return; }
-    }
-    const r = data && data[0]; if (!r) return;
-    el.hidden = false;
-    el.innerHTML = `<a class="contc" href="#/room/${esc(r.code)}"><span class="pulse"></span><span><small>${r.status === 'playing' ? 'Game in progress' : 'Waiting in the lobby'}</small><b>${esc(r.name)}</b></span><span class="go">Continue</span></a>`;
+    const me = user.id, m = (ms || []).find(x => x.p1_id === me || x.p2_id === me);
+    // Matches in your tournaments being played right now, to watch.
+    const lv = (ms || []).filter(x => x.status === 'playing' && x.room_id && x.p1_id !== me && x.p2_id !== me).slice(0, 2);
+    const ids = [...new Set([m, ...lv].filter(Boolean).map(x => x.tournament_id))];
+    const {data: ts} = ids.length ? await sb.from('tournaments').select('id,code,name,rounds').in('id', ids) : {data: []};
+    const tOf = x => (ts || []).find(t => t.id === x.tournament_id);
+    const cards = [];
+    if (m && tOf(m)) { const t = tOf(m); cards.push(`<a class="contc cupc" href="#/t/${esc(t.code)}"><span class="pulse"></span><span><small>Your ${stageName(t.rounds, m.round)} is ${m.status === 'ready' ? 'ready' : 'on'}</small><b>${esc(t.name)}</b></span><span class="go">Play</span></a>`); }
+    else { const r = data && data[0]; if (r) cards.push(`<a class="contc" href="#/room/${esc(r.code)}"><span class="pulse"></span><span><small>${r.status === 'playing' ? 'Game in progress' : 'Waiting in the lobby'}</small><b>${esc(r.name)}</b></span><span class="go">Continue</span></a>`); }
+    for (const x of lv) { const t = tOf(x); if (t) cards.push(`<a class="contc livec" href="#/watch/${esc(x.id)}"><span class="pulse live"></span><span><small>Live now · ${esc(t.name)} · ${stageName(t.rounds, x.round)}</small><b>${esc(x.p1_name)} vs ${esc(x.p2_name)}</b></span><span class="go">${ICONS.eye}Watch</span></a>`); }
+    if (!cards.length || !$('#cont')) return;
+    el.hidden = false; el.innerHTML = cards.join('');
   });
 }
 
@@ -504,8 +509,31 @@ async function earlierGames(el, room, skipRound) {
   if (el.isConnected) el.innerHTML = html;
 }
 
+// Rooms you play in, newest first. Tournament matches you can only watch are left out.
+async function myRooms(statuses, limit) {
+  const {data, error} = await sb.rpc('my_rooms', {p_status: statuses, p_limit: limit});
+  if (!error) return {data: (data || []).map(r => ({...r, room_players: [{count: r.players}]})), error: null};
+  if (error.code !== 'PGRST202') return {data: null, error};
+  // Database not updated yet (before 0006): row security still only shows your own rooms.
+  let q = sb.from('game_rooms').select('id,code,name,game,status,rules,updated_at,host_id,match_id,room_players(count)');
+  if (statuses) q = q.in('status', statuses);
+  return q.order('updated_at', {ascending: false}).limit(limit);
+}
+
+// Open a tournament match to watch it live.
+async function watchMatch(id) {
+  app.innerHTML = `<div class="loading"><div class="spinner"></div><p>Finding the match…</p></div>`;
+  const {data: m} = await sb.from('tournament_matches').select('id,room_id,tournament_id').eq('id', id).maybeSingle();
+  const {data: r} = m && m.room_id ? await sb.from('game_rooms').select('code').eq('id', m.room_id).maybeSingle() : {data: null};
+  if (parse().a !== 'watch') return;
+  if (r) { history.replaceState(null, '', '#/room/' + r.code); return route(); }
+  const {data: t} = m ? await sb.from('tournaments').select('code').eq('id', m.tournament_id).maybeSingle() : {data: null};
+  toast(m ? "This match hasn't started yet" : 'Match not found');
+  history.replaceState(null, '', t ? '#/t/' + t.code : '#/tournaments'); route();
+}
+
 async function loadRooms() {
-  const {data, error} = await sb.from('game_rooms').select('id,code,name,game,status,rules,updated_at,host_id,match_id,room_players(count)').order('updated_at', {ascending: false}).limit(20);
+  const {data, error} = await myRooms(null, 20);
   const el = $('#rl'); if (!el) return;
   if (error) { el.innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
   if (!data.length) { el.innerHTML = '<div class="empty">No rooms yet. Create one and invite your friends.</div>'; return; }
@@ -567,6 +595,7 @@ function leaveRoomView() {
   try { R.channel && sb.removeChannel(R.channel); } catch (e) {}
   if (R.game && R.mode === 'playing') R.game.unmount();
   document.body.classList.remove('ingame');
+  $('#cheerfx')?.remove();
   R = null;
 }
 
@@ -618,16 +647,52 @@ function renderClosed() {
 }
 
 function subscribe(id) {
-  const ch = sb.channel('room:' + id, {config: {broadcast: {self: false}}})
+  const ch = sb.channel('room:' + id, {config: {broadcast: {self: false}, presence: {key: user.id}}})
     .on('postgres_changes', {event: '*', schema: 'public', table: 'game_rooms', filter: 'id=eq.' + id}, () => refresh())
     .on('postgres_changes', {event: '*', schema: 'public', table: 'room_players', filter: 'room_id=eq.' + id}, () => refresh())
     .on('postgres_changes', {event: 'INSERT', schema: 'public', table: 'room_events', filter: 'room_id=eq.' + id}, p => onEvent(p.new))
     .on('broadcast', {event: 'rolling'}, () => { if (R && R.mode === 'playing' && !R.busy) { R.game.startTumble(); clearTimeout(R.tt); R.tt = setTimeout(() => { R && !R.busy && R.game.stopTumble(); }, 5000); } })
     .on('broadcast', {event: 'closed'}, () => { if (R) { toast('The host closed the room'); renderClosed(); } })
-    .subscribe(s => { if (R) R.live = s === 'SUBSCRIBED'; });
+    .on('broadcast', {event: 'cheer'}, m => showCheer(m.payload))
+    .on('presence', {event: 'sync'}, () => paintWatchers())
+    .subscribe(async s => {
+      if (R) R.live = s === 'SUBSCRIBED';
+      if (s === 'SUBSCRIBED' && R && R.channel === ch && R.match) { try { await ch.track({w: !!R.watch}); } catch (e) {} }
+    });
   R.channel = ch;
   // A safety net: if live updates drop, keep the room fresh anyway.
   R.poll = setInterval(() => { if (!R || document.hidden) return; if (!R.live || Date.now() - (R.fetched || 0) > 20000) refresh(); }, 5000);
+}
+
+// How many people are watching a tournament match (everyone on the room channel who isn't playing).
+function paintWatchers() {
+  const el = $('#wct'); if (!R || !el) return;
+  let n = 0;
+  try { n = Object.keys(R.channel?.presenceState() || {}).filter(k => !(R.players || []).some(p => p.user_id === k)).length; } catch (e) {}
+  if (R.watch) n = Math.max(n, 1);
+  el.hidden = !R.match || (!R.watch && !n);
+  el.innerHTML = `<span class="ldot"></span>${R.watch ? 'Live' : ''}${R.watch && n ? ' · ' : ''}${n ? `${ICONS.eye}${n} watching` : ''}`;
+}
+
+const CHEERS = ['👏', '🔥', '😮', '🍀', '😂'];
+function sendCheer(e) {
+  if (!R || !R.watch || !CHEERS.includes(e)) return;
+  const t = Date.now(); if (t - (R.cheerAt || 0) < 500) return; R.cheerAt = t;
+  const p = {e, n: nameOf(user).split(' ')[0].slice(0, 14)};
+  showCheer(p, true); buzz(12);
+  try { R.channel?.send({type: 'broadcast', event: 'cheer', payload: p}); } catch (err) {}
+}
+// Cheers float up the screen for the players and everyone watching.
+function showCheer(p, mine) {
+  if (!R || !p || !CHEERS.includes(p.e)) return;
+  let layer = $('#cheerfx');
+  if (!layer) { layer = document.createElement('div'); layer.id = 'cheerfx'; layer.className = 'cheerfx'; layer.setAttribute('aria-hidden', 'true'); document.body.append(layer); }
+  while (layer.childElementCount > 14) layer.firstElementChild.remove();
+  const c = document.createElement('div');
+  c.className = 'cheer' + (mine ? ' mine' : '');
+  c.style.left = (10 + Math.random() * 74) + '%'; c.style.setProperty('--dx', Math.round(Math.random() * 70 - 35) + 'px');
+  c.innerHTML = `<span>${p.e}</span><small>${esc(String(p.n || 'Fan').slice(0, 14))}</small>`;
+  layer.append(c); setTimeout(() => c.remove(), 2700);
 }
 
 function refresh() {
@@ -675,7 +740,7 @@ function ctx() {
   const mineP = players.find(p => p.user_id === me), cur = players.find(p => p.seat === room.turn_seat);
   return {room, players, me, last: R.last, isHost: room.host_id === me, mine: mineP, cur, rolling: R.rolling,
     myTurn: room.status === 'playing' && !!cur && cur.user_id === me && !R.rolling && !R.busy, back: R.match ? matchBack() : null,
-    onRoll: doRoll, onSkip: doSkip};
+    watch: !!R.watch, cheers: CHEERS, onRoll: doRoll, onSkip: doSkip, onCheer: sendCheer};
 }
 
 function apply(d) {
@@ -685,7 +750,11 @@ function apply(d) {
   if (sig === R.sig && d.room.status === R.mode) return;
   R.sig = sig;
   Object.assign(R, d);
-  if (!R.players.some(p => p.user_id === user.id)) return renderClosed();
+  const playing = R.players.some(p => p.user_id === user.id);
+  // Tournament members who aren't playing watch the match read-only.
+  if (!playing && !R.match) return renderClosed();
+  const wasWatch = R.watch; R.watch = !playing;
+  if (R.watch && !wasWatch && R.channel && R.live) { try { R.channel.track({w: true}); } catch (e) {} }
   const st = d.room.status;
   if (st !== R.mode) {
     if (R.mode === 'playing') R.game.unmount();
@@ -700,6 +769,7 @@ function apply(d) {
     const cur = d.players.find(p => p.seat === d.room.turn_seat);
     if (cur && cur.user_id === user.id) { beep('turn'); buzz([100, 50, 100]); }
   }
+  paintWatchers();
   if (st === 'lobby' && prev && prevPlayers.length && d.players.length > prevPlayers.length) {
     const nw = d.players.find(p => !prevPlayers.some(q => q.user_id === p.user_id));
     if (nw && nw.user_id !== user.id) toast(`${nw.name} joined`);
@@ -807,6 +877,7 @@ const stageName = (rounds, r) => ({0: 'Final', 1: 'Semi-final', 2: 'Quarter-fina
 const bracketOf = n => { let size = 2, rounds = 1; while (size < n) { size *= 2; rounds++; } return {size, rounds, byes: size - n}; };
 const CUP = `<svg class="cup" viewBox="0 0 64 64" aria-hidden="true"><path d="M18 8h28v12a14 14 0 0 1-28 0z" fill="#ffc94d" stroke="#b8862a" stroke-width="2.5" stroke-linejoin="round"/><path d="M18 12H9v4a9 9 0 0 0 9 9M46 12h9v4a9 9 0 0 1-9 9" fill="none" stroke="#b8862a" stroke-width="3" stroke-linecap="round"/><path d="M28 33h8v9h-8z" fill="#e0a92c"/><rect x="20" y="42" width="24" height="7" rx="2" fill="#e0a92c" stroke="#b8862a" stroke-width="2"/><rect x="16" y="49" width="32" height="8" rx="3" fill="#7a4a2a"/><path d="M27 15l2.4 4.8 5.3.8-3.8 3.7.9 5.2-4.8-2.5-4.7 2.5.9-5.2-3.8-3.7 5.3-.8z" fill="#fff6d8" transform="translate(5 -3)"/></svg>`;
 ICONS.cup = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3M12 14v3M8 21h8l-1-4H9z"/></svg>';
+ICONS.eye = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 ICONS.bracket = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h5v5H3M3 14h5v5H3M8 7.5h3v9H8M11 12h4M15 9.5h6v5h-6z"/></svg>';
 const tStatus = t => t.status === 'registration' ? 'Sign-up open' : t.status === 'playing' ? 'Live' : 'Finished';
 let T = null;
@@ -974,6 +1045,19 @@ function feederText(d, m, side) {
   return 'Winner of ' + stageName(d.t.rounds, src.round);
 }
 
+// A match someone else is playing that you can open and watch.
+const canWatch = m => !!m.room_id && (m.status === 'playing' || m.status === 'ready') && m.p1_id !== user.id && m.p2_id !== user.id;
+
+// Matches being played right now, with a Watch button.
+function liveHtml(d) {
+  const t = d.t, ms = d.matches.filter(m => canWatch(m) && m.status === 'playing');
+  if (t.status !== 'playing' || !ms.length) return '';
+  const pi = id => d.players.findIndex(p => p.user_id === id);
+  return `<section class="card livenow"><div class="lhead"><span class="ldot"></span><h3>Live now</h3><span class="muted small">Tap to watch every roll</span></div><ul class="lives">${ms.map(m => `<li><a href="#/watch/${esc(m.id)}">
+    <span class="lp">${av(pi(m.p1_id), m.p1_name, m.p1_id)}<b>${esc(m.p1_name)}</b></span><span class="lvs">vs</span><span class="lp r"><b>${esc(m.p2_name)}</b>${av(pi(m.p2_id), m.p2_name, m.p2_id)}</span>
+    <small>${stageName(t.rounds, m.round)}${m.replays ? ' · replay' : ''}</small><span class="fbtn gold">${ICONS.eye}Watch</span></a></li>`).join('')}</ul></section>`;
+}
+
 function matchCard(d, m) {
   const me = user.id, t = d.t, host = t.host_id === me;
   const mine = m.p1_id === me || m.p2_id === me;
@@ -984,8 +1068,8 @@ function matchCard(d, m) {
     if (!id) return `<div class="bp tbd"><span class="av ghost">?</span><span class="nm">${m.status === 'bye' && side === 1 ? 'Bye' : esc(feederText(d, m, side))}</span></div>`;
     return `<div class="bp${w ? ' w' : ''}${l ? ' l' : ''}${id === me ? ' me' : ''}">${av(ix, name, id)}<span class="nm">${esc(name)}${id === me ? ' <i>you</i>' : ''}</span><b>${m.status === 'done' && score != null && !m.walkover ? score : w ? '✓' : ''}</b></div>`;
   };
-  const chip = {waiting: ['Waiting', ''], ready: [mine ? 'Your match' : 'Ready', mine ? 'go' : 'rd'], playing: [m.replays ? 'Replay' : 'Live', 'live'], done: [m.walkover ? 'Walkover' : 'Done', 'dn'], bye: ['Bye', 'dn']}[m.status];
-  const act = (mine && (m.status === 'ready' || m.status === 'playing')) || (host && (m.status === 'ready' || m.status === 'playing'));
+  const chip = {waiting: ['Waiting', ''], ready: [mine ? 'Your match' : 'Ready', mine ? 'go' : 'rd'], playing: [canWatch(m) ? 'Watch live' : m.replays ? 'Replay' : 'Live', 'live'], done: [m.walkover ? 'Walkover' : 'Done', 'dn'], bye: ['Bye', 'dn']}[m.status];
+  const act = (mine && (m.status === 'ready' || m.status === 'playing')) || (host && (m.status === 'ready' || m.status === 'playing')) || canWatch(m);
   return `<button class="bm ${m.status}${mine ? ' mine' : ''}${act ? ' act' : ''}" type="button" data-m="${m.id}">
     ${row(m.p1_id, m.p1_name, m.p1_score, 0)}${row(m.p2_id, m.p2_name, m.p2_score, 1)}<span class="bs ${chip[1]}">${chip[0]}</span></button>`;
 }
@@ -1064,6 +1148,7 @@ function playHtml(d) {
   const ord = [...d.players].sort((a, b) => (b.user_id === t.champion_id) - (a.user_id === t.champion_id) || (b.out_round || 99) - (a.out_round || 99) || wins(b.user_id) - wins(a.user_id));
   return `${champ ? `<section class="champban">${crown}<p class="kick">Champion</p><h2>${esc(t.champion_name)}${t.champion_id === me ? ' (you!)' : ''}</h2><p>Won ${esc(t.name)} · ${d.players.length} players</p></section>` : ''}
     ${myMatchHtml(d)}
+    ${liveHtml(d)}
     <section class="card bcard"><div class="bhead"><h3>Fixtures</h3><small class="muted">${rounds > 2 ? 'Swipe to see every stage' : ''}</small></div>
       <div class="bracket">${cols.join('')}</div></section>
     <section class="card"><h3>Players</h3><ul class="standings">${ord.map(p => { const i = d.players.indexOf(p), s = standing(p); return `<li class="${s === 'Champion' ? 'ch' : s === 'Still in' ? 'in' : 'out'}">${av(i, p.name, p.user_id)}<span class="nm">${esc(p.name)}${p.user_id === me ? ' (you)' : ''}</span><span class="w">${wins(p.user_id)} win${wins(p.user_id) === 1 ? '' : 's'}</span><span class="st">${s}</span></li>`; }).join('')}</ul></section>
@@ -1098,6 +1183,9 @@ function drawT(d) {
     const was = new Set(prev.matches.filter(m => m.status === 'ready').map(m => m.id));
     const now = d.matches.find(m => m.status === 'ready' && !was.has(m.id) && (m.p1_id === user.id || m.p2_id === user.id));
     if (now && prev.t.status === 'playing') { beep('turn'); buzz([100, 50, 100]); toast(`Your ${stageName(t.rounds, now.round)} is ready`); }
+    const wasLive = new Set(prev.matches.filter(m => m.status === 'playing').map(m => m.id));
+    const went = d.matches.find(m => m.status === 'playing' && !wasLive.has(m.id) && canWatch(m));
+    if (went && !now) toast(`${went.p1_name} vs ${went.p2_name} is live. Tap Watch to follow it`);
     if (t.status === 'registration' && d.players.length > prev.players.length) { const nw = d.players.find(p => !prev.players.some(q => q.user_id === p.user_id)); if (nw && nw.user_id !== user.id) { beep('join'); toast(`${nw.name} joined`); } }
   } else if (t.status === 'finished') {
     try { const k = 'gn_champ_' + t.id; if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, '1'); confetti(); } } catch (e) {}
@@ -1143,12 +1231,13 @@ function matchSheet(d, id) {
   const m = d.matches.find(x => x.id === id); if (!m) return;
   const t = d.t, me = user.id, host = t.host_id === me, mine = m.p1_id === me || m.p2_id === me, open = m.status === 'ready' || m.status === 'playing';
   const side = (pid, name, score, s) => { const i = d.players.findIndex(p => p.user_id === pid); return `<div class="vsp${m.winner_id && pid === m.winner_id ? ' w' : ''}">${pid ? av(i, name, pid) : '<span class="av ghost">?</span>'}<b>${pid ? esc(name) : m.status === 'bye' && s ? 'Bye' : esc(feederText(d, m, s))}</b>${m.status === 'done' && !m.walkover && score != null ? `<span class="sc">${score}</span>` : ''}</div>`; };
-  const note = {waiting: 'Waiting for the players from the previous stage.', ready: 'Ready to play. Either player can open the match.', playing: m.replays ? `Tied ${m.p1_score} to ${m.p2_score}, so it's being replayed.` : 'Being played right now.',
+  const note = {waiting: 'Waiting for the players from the previous stage.', ready: m.room_id && !mine ? 'The players are in the match room. Wait there and watch when they start.' : 'Ready to play. Either player can open the match.', playing: m.replays ? `Tied ${m.p1_score} to ${m.p2_score}, so it's being replayed.` : canWatch(m) ? 'Being played right now. Watch every roll as it lands.' : 'Being played right now.',
     done: m.walkover ? `${esc(m.winner_name)} went through on a walkover.` : `${esc(m.winner_name)} went through.`, bye: `${esc(m.p1_name)} goes straight through to the next stage.`}[m.status];
   const s = sheet(`<p class="kick">${esc(t.name)}</p><h2>${stageName(t.rounds, m.round)}</h2>
     <div class="vs">${side(m.p1_id, m.p1_name, m.p1_score, 0)}<span class="vsx">VS</span>${side(m.p2_id, m.p2_name, m.p2_score, 1)}</div>
     <p class="lead" style="text-align:center">${note}</p>
     ${mine && open ? `<button class="btn gold" id="sm" type="button">${m.room_id ? 'Go to match' : 'Play match'}</button>` : ''}
+    ${canWatch(m) ? `<a class="btn gold watchb" href="#/watch/${esc(m.id)}">${ICONS.eye}${m.status === 'playing' ? 'Watch live' : 'Wait in the match room'}</a>` : ''}
     ${host && open ? `<div class="award"><b>Organiser: award this match</b><span class="small muted">Use this if a player can't play. The other player goes through without a game.</span>
       <div class="row2">${[[m.p1_id, m.p1_name], [m.p2_id, m.p2_name]].map(([pid, nm]) => `<button class="sec" type="button" data-aw="${pid}">${esc(nm)} goes through</button>`).join('')}</div></div>` : ''}`);
   const sm = $('#sm', s.el); if (sm) sm.onclick = () => { s.close(); openMatch(m.id, null); };
@@ -1169,13 +1258,16 @@ function drawMatchLobby() {
   const side = s => { const x = p(s); return `<div class="vsp">${av(s, x?.name, x?.user_id)}<b>${esc(x?.name || '?')}${x && x.user_id === user.id ? ' (you)' : ''}</b></div>`; };
   const opp = players.find(x => x.user_id !== user.id);
   app.innerHTML = `${backLink(matchBack(), 'Tournament')}<div class="center" style="min-height:auto"><section class="card mid mlobby">
+    <div class="wct lob" id="wct" hidden></div>
     <p class="kick">${esc(tour?.name || 'Tournament')} · ${st}</p><h2>${match.replays ? 'Replay' : 'Match day'}</h2>
     <div class="vs big">${side(0)}<span class="vsx">VS</span>${side(1)}</div>
     <p class="lead">${esc(g.rulesSummary(room.rules))}. The higher total goes through to ${tour && match.round >= tour.rounds ? 'become champion' : 'the next stage'}.</p>
-    <button class="btn gold pulseb" id="st" type="button">Start match</button>
-    <p class="small muted" style="margin:10px 0 0">Either player can start. ${esc(opp?.name || 'Your opponent')} sees the game begin on their phone.</p>
+    ${R.watch ? `<div class="waiting"><span>Waiting for ${esc(p(0)?.name || '?')} and ${esc(p(1)?.name || '?')} to start</span><span class="dots"><i></i><i></i><i></i></span></div>
+    <p class="small muted" style="margin:10px 0 0">You're watching. Every roll shows up here as it happens.</p>`
+    : `<button class="btn gold pulseb" id="st" type="button">Start match</button>
+    <p class="small muted" style="margin:10px 0 0">Either player can start. ${esc(opp?.name || 'Your opponent')} sees the game begin on their phone.</p>`}
     <div class="actions"><a class="btn soft" href="${matchBack()}">Back to tournament</a></div></section></div>`;
-  $('#st').onclick = e => rpc('room_start', {p_room: room.id}, e.currentTarget);
+  if ($('#st')) $('#st').onclick = e => rpc('room_start', {p_room: room.id}, e.currentTarget);
 }
 
 function drawMatchResults(celebrate) {
@@ -1184,20 +1276,23 @@ function drawMatchResults(celebrate) {
   const tie = match.status !== 'done' && ranked.length > 1 && ranked[1].score === top;
   const final = tour && match.round >= tour.rounds, st = tour ? stageName(tour.rounds, match.round) : 'Match';
   const iWon = match.status === 'done' && match.winner_id === me, winP = players.find(x => x.user_id === match.winner_id);
-  const title = tie ? "It's a tie!" : match.status !== 'done' ? 'Deciding…' : iWon ? (final ? 'Champion!' : "You're through!") : `${esc(winP?.name || match.winner_name)} goes through`;
-  const sub = tie ? `Both scored ${top}. Replay the match to decide who goes through.` : match.walkover ? 'The organiser awarded this match.'
-    : match.status !== 'done' ? '' : iWon ? (final ? `You won ${esc(tour?.name || 'the tournament')}.` : `On to the ${stageName(tour.rounds, match.round + 1)}.`) : final ? 'Runner-up. What a final!' : 'Knocked out. Good game!';
+  const w = R.watch, loseP = players.find(x => x.user_id !== match.winner_id);
+  const title = tie ? "It's a tie!" : match.status !== 'done' ? 'Deciding…' : iWon ? (final ? 'Champion!' : "You're through!")
+    : w && final ? `${esc(winP?.name || match.winner_name)} is champion!` : `${esc(winP?.name || match.winner_name)} goes through`;
+  const sub = tie ? (w ? `Both scored ${top}. They replay the match to decide who goes through.` : `Both scored ${top}. Replay the match to decide who goes through.`) : match.walkover ? 'The organiser awarded this match.'
+    : match.status !== 'done' ? '' : w ? `Beat ${esc(loseP?.name || '')} ${Math.max(match.p1_score, match.p2_score)} to ${Math.min(match.p1_score, match.p2_score)}.`
+    : iWon ? (final ? `You won ${esc(tour?.name || 'the tournament')}.` : `On to the ${stageName(tour.rounds, match.round + 1)}.`) : final ? 'Runner-up. What a final!' : 'Knocked out. Good game!';
   app.innerHTML = `${backLink(matchBack(), 'Tournament')}<div class="center" style="min-height:auto"><div class="card mid" style="text-align:center">${crown}
     <p class="kick">${esc(tour?.name || 'Tournament')} · ${st}</p><h2>${title}</h2><p class="lead">${sub}</p>
     <div class="podium">${ranked.map(p => { const rs = p.state?.results || []; return `<div class="pod${!tie && p.user_id === match.winner_id ? ' w' : ''}"><span class="rk">${ranked.findIndex(x => x.score === p.score) + 1}</span>${av(p.seat, p.name, p.user_id)}<span class="n">${esc(p.name)}${p.user_id === me ? ' (you)' : ''}<br><small>${rs.length} results · ${rs.filter(r => r.cancelled).length} cancelled</small>${g.resultChips(p)}</span><span class="t">${p.score}</span></div>`; }).join('')}</div>
-    ${tie ? `<button class="btn gold pulseb" id="rp" type="button">Replay match</button>` : `<a class="btn gold" href="${matchBack()}">Back to tournament</a>`}
-    <div class="actions"><a class="btn soft" id="fsc" hidden href="#/history">See full scorecard</a>${tie ? `<a class="btn soft" href="${matchBack()}">Back to tournament</a>` : ''}</div></div></div>`;
+    ${tie && !w ? `<button class="btn gold pulseb" id="rp" type="button">Replay match</button>` : `<a class="btn gold" href="${matchBack()}">Back to tournament</a>`}
+    <div class="actions"><a class="btn soft" id="fsc" hidden href="#/history">See full scorecard</a>${tie && !w ? `<a class="btn soft" href="${matchBack()}">Back to tournament</a>` : ''}</div></div></div>`;
   (async () => {
     const {data: gr} = await sb.from('game_results').select('id').eq('room_id', room.id).eq('round', room.round).maybeSingle();
     const a = $('#fsc'); if (gr && a) { a.href = '#/game/' + gr.id; a.hidden = false; }
   })();
   if ($('#rp')) $('#rp').onclick = e => rpc('room_start', {p_room: room.id}, e.currentTarget);
-  if (celebrate && iWon) { confetti(); beep('win'); }
+  if (celebrate && (iWon || (w && final && match.status === 'done'))) { confetti(); beep('win'); }
 }
 
 /* ---------- friends: search, requests, presence and invites ---------- */
@@ -1372,7 +1467,7 @@ async function inviteSheet(fr) {
   const s = sheet(`<div class="fhead">${fav(fr.user_id, fr.name)}<div><h2>Invite ${esc(fr.name)}</h2><p class="muted" style="margin:0">They get it on their home screen${isOn(fr.user_id) ? ' right away' : ''}.</p></div></div><ul class="plist2" id="ivl"><li class="hint">Loading your games…</li></ul>
     <div class="actions"><a class="btn gold" href="#/play">Create a new room</a><a class="btn soft" href="#/tnew">New tournament</a></div>`);
   const [{data: rooms}, {data: tours}] = await Promise.all([
-    sb.from('game_rooms').select('id,code,name,status,match_id,room_players(count)').in('status', ['lobby', 'finished']).order('updated_at', {ascending: false}).limit(10),
+    myRooms(['lobby', 'finished'], 10),
     sb.from('tournaments').select('id,code,name,status').eq('status', 'registration').order('updated_at', {ascending: false}).limit(10)
   ]);
   const items = [...(rooms || []).filter(r => !r.match_id).map(r => ({code: r.code, name: r.name, sub: `Room · ${r.room_players?.[0]?.count ?? 1} in ${r.status === 'lobby' ? 'the lobby' : 'the room'}`, icon: ICONS.play})),
