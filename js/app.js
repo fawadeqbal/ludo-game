@@ -79,12 +79,14 @@ function route() {
   if (a === 'join') return renderJoin(b.toUpperCase());
   if (a === 'room') return renderRoom(b.toUpperCase());
   if (a === 'history') return renderHistory();
+  if (a === 'leaderboard') return renderLeaderboard();
   if (a === 'game') return renderScorecard(b);
   return renderHome();
 }
 
 function updateMe() {
   const me = $('#me');
+  $('#lb').hidden = !user;
   if (user) { me.hidden = false; me.innerHTML = `${av(0, nameOf(user))}<span>${esc(nameOf(user))}</span>`; me.title = 'Your rooms and profile'; }
   else me.hidden = true;
 }
@@ -180,7 +182,7 @@ function renderHome() {
         <div class="prof" id="prof"></div>
         <p class="small muted" style="margin:14px 0 0">Everyone at one table? <a href="local.html">Use the offline version</a>.</p></section>
     </div>
-    <section class="card" style="margin-top:20px"><div style="display:flex;align-items:center;gap:12px;margin-bottom:10px"><h3 style="flex:1;margin:0">Recent games</h3><a class="sec" style="display:inline-flex;align-items:center;border-radius:14px;min-height:44px;padding:8px 16px;text-decoration:none;font-weight:800" href="#/history">All games and stats</a></div><div class="glist" id="rg"><div class="empty">Loading…</div></div></section>`;
+    <section class="card" style="margin-top:20px"><div style="display:flex;align-items:center;gap:12px;margin-bottom:10px"><h3 style="flex:1;margin:0">Recent games</h3><a class="sec" style="display:inline-flex;align-items:center;border-radius:14px;min-height:44px;padding:8px 16px;text-decoration:none;font-weight:800;background:var(--gold);color:var(--gold-ink)" href="#/leaderboard">Leaderboard</a><a class="sec" style="display:inline-flex;align-items:center;border-radius:14px;min-height:44px;padding:8px 16px;text-decoration:none;font-weight:800" href="#/history">All games and stats</a></div><div class="glist" id="rg"><div class="empty">Loading…</div></div></section>`;
   const prof = () => {
     $('#prof').innerHTML = `${av(0, nameOf(user))}<div class="grow"><b>${esc(nameOf(user))}</b><div class="small muted">${esc(user.email)}</div></div><button class="sec" id="edn" type="button">Edit name</button><button class="link" id="out" type="button">Sign out</button>`;
     $('#edn').onclick = () => {
@@ -222,7 +224,7 @@ async function loadGames(el, shape, emptyText) {
 }
 
 async function renderHistory() {
-  app.innerHTML = `${backLink()}<div class="page"><h1 class="sech" style="margin:0;font-size:clamp(34px,5vw,48px)">Your games</h1><div class="kpis" id="kp"></div>
+  app.innerHTML = `${backLink()}<div class="page"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><h1 class="sech" style="margin:0;font-size:clamp(34px,5vw,48px);flex:1">Your games</h1><a class="tbtn" href="#/leaderboard" style="background:var(--gold);color:var(--gold-ink);padding:8px 16px">Leaderboard</a></div><div class="kpis" id="kp"></div>
     <section class="card"><div class="filters" role="group" aria-label="Show"><button type="button" data-f="all" aria-pressed="true">All games</button><button type="button" data-f="wins" aria-pressed="false">Wins</button></div><div class="glist" id="gl"><div class="empty">Loading your games…</div></div></section></div>`;
   const data = await loadGames($('#gl'), q => q.limit(200), 'No finished games yet. Create a room, play a game, and it will be saved here.');
   if (parse().a !== 'history') return;
@@ -255,6 +257,44 @@ async function renderScorecard(id) {
       ${me && me.rank === 1 ? crown : ''}</section>
     ${game.scorecard(g)}
   </div>`;
+}
+
+const LB = {period: 'all', scope: 'all', sort: 'wins'};
+const LB_SORTS = [['wins', 'Wins'], ['rate', 'Win rate'], ['avg', 'Average'], ['best', 'Best game'], ['points', 'Total points']];
+const lbVal = (r, k) => k === 'rate' ? (r.games ? r.wins / r.games : 0) : k === 'avg' ? +r.avg_score : k === 'best' ? r.best : k === 'points' ? +r.points : r.wins;
+const lbShow = (r, k) => k === 'rate' ? Math.round(lbVal(r, k) * 100) + '%' : k === 'avg' ? (+r.avg_score).toFixed(1) : lbVal(r, k);
+
+async function renderLeaderboard() {
+  const gid = 'double_six', g = GAMES[gid];
+  app.innerHTML = `${backLink()}<div class="page">
+    <div style="display:flex;align-items:end;gap:12px;flex-wrap:wrap"><div style="flex:1"><h1 class="sech" style="margin:0;font-size:clamp(34px,5vw,48px)">Leaderboard</h1><p style="color:#fff;margin:6px 0 0;opacity:.9">${esc(g.title)} · games with 2 or more players</p></div><a class="tbtn" href="#/history" style="padding:8px 16px">Your games</a></div>
+    <section class="card lbf">
+      <div class="seg" role="group" aria-label="Period">${[['all', 'All time'], ['month', 'Last 30 days'], ['week', 'Last 7 days']].map(([k, l]) => `<button type="button" data-p="${k}" aria-pressed="${LB.period === k}">${l}</button>`).join('')}</div>
+      <div class="seg" role="group" aria-label="Players">${[['all', 'Everyone'], ['mine', 'Played with me']].map(([k, l]) => `<button type="button" data-s="${k}" aria-pressed="${LB.scope === k}">${l}</button>`).join('')}</div>
+      <div class="chips" role="group" aria-label="Rank by"><span class="small muted" style="align-self:center;font-weight:800">Rank by</span>${LB_SORTS.map(([k, l]) => `<button type="button" data-o="${k}" aria-pressed="${LB.sort === k}">${l}</button>`).join('')}</div>
+    </section>
+    <div id="lbb"><div class="loading" style="min-height:30vh"><div class="spinner"></div></div></div></div>`;
+  $('.lbf').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.p) LB.period = b.dataset.p; if (b.dataset.s) LB.scope = b.dataset.s; if (b.dataset.o) LB.sort = b.dataset.o;
+    renderLeaderboard();
+  };
+  const since = LB.period === 'all' ? null : new Date(Date.now() - (LB.period === 'week' ? 7 : 30) * 864e5).toISOString();
+  const {data, error} = await sb.rpc('leaderboard', {p_game: gid, p_since: since, p_scope: LB.scope});
+  const el = $('#lbb'); if (!el || parse().a !== 'leaderboard') return;
+  if (error) { el.innerHTML = `<div class="card"><div class="err">${esc(errMsg(error))}</div></div>`; return; }
+  if (!data.length) { el.innerHTML = `<div class="card"><div class="empty">No games in this period yet. Finish a game with friends and the leaderboard fills up.</div></div>`; return; }
+  const k = LB.sort, label = LB_SORTS.find(x => x[0] === k)[1];
+  const rows = [...data].sort((a, b) => lbVal(b, k) - lbVal(a, k) || b.wins - a.wins || b.avg_score - a.avg_score);
+  let place = 0, prev = null;
+  rows.forEach((r, i) => { const v = lbVal(r, k); if (v !== prev) { place = i + 1; prev = v; } r.place = place; });
+  const me = rows.find(r => r.is_me);
+  const podium = [rows[1], rows[0], rows[2]].map((r, i) => r ? `<div class="pd pd${[2, 1, 3][i]}${r.is_me ? ' me' : ''}">${av(rows.indexOf(r), r.name)}<b>${esc(r.name)}</b><span class="v">${lbShow(r, k)}</span><span class="l">${esc(label)}</span><div class="blk">${ordinal(r.place)}</div></div>` : '<div></div>').join('');
+  el.innerHTML = `${me ? `<div class="kpis" style="margin-bottom:20px"><div class="hi"><b>${ordinal(me.place)}</b><span>Your place of ${rows.length}</span></div><div><b>${me.wins}</b><span>Your wins</span></div><div><b>${me.games ? Math.round(me.wins / me.games * 100) : 0}%</b><span>Your win rate</span></div><div><b>${me.best}</b><span>Your best game</span></div></div>` : ''}
+    <section class="podium3">${podium}</section>
+    <section class="card"><div class="lhead"><span>#</span><span>Player</span><span>Games</span><span>Wins</span><span>Win %</span><span>Best</span><span>Avg</span><span>Points</span></div>
+    <ol class="lrows">${rows.map((r, i) => `<li class="${r.is_me ? 'me' : ''}${r.place <= 3 ? ' t' + r.place : ''}"><span class="rk">${r.place}</span><span class="who2">${av(i, r.name)}<b>${esc(r.name)}</b>${r.is_me ? '<span class="pill lobby">You</span>' : ''}</span>
+      ${[['Games', r.games], ['Wins', r.wins], ['Win %', Math.round(r.wins / r.games * 100) + '%'], ['Best', r.best], ['Avg', (+r.avg_score).toFixed(1)], ['Points', r.points]].map(([l, v], j) => `<span class="st${['games', 'wins', 'rate', 'best', 'avg', 'points'][j] === k ? ' on' : ''}" data-l="${l}">${v}</span>`).join('')}</li>`).join('')}</ol></section>`;
 }
 
 async function earlierGames(el, room, skipRound) {

@@ -15,9 +15,9 @@ Play dice games with friends online. Sign in with email, create a room, set its 
 |---|---|---|---|
 | ![](docs/screenshots/5-join-invite-phone.png) | ![](docs/screenshots/8-your-turn-phone.png) | ![](docs/screenshots/7-friend-watching-phone.png) | ![](docs/screenshots/9-results.png) |
 
-| Your games | Scorecard | Scorecard on a phone |
-|---|---|---|
-| ![](docs/screenshots/12-history.png) | ![](docs/screenshots/13-scorecard.png) | ![](docs/screenshots/15-scorecard-phone.png) |
+| Leaderboard | Your games | Scorecard | Scorecard on a phone |
+|---|---|---|---|
+| ![](docs/screenshots/16-leaderboard.png) | ![](docs/screenshots/12-history.png) | ![](docs/screenshots/13-scorecard.png) | ![](docs/screenshots/15-scorecard-phone.png) |
 
 ## Double six dice rules
 
@@ -37,11 +37,12 @@ Every finished game is saved, even after you leave the room or the host closes i
 - **Your games** (`#/history`): games played, wins, best and average score, and every past game with your place. Filter to just your wins.
 - **Scorecard** (`#/game/<id>`): a result-by-result table for all players, and each player's every roll, chains, cancelled results and stats.
 - The results screen links to the full scorecard, and the lobby lists earlier games in that room.
+- **Leaderboard** (`#/leaderboard`, the trophy button): every player's games, wins, win rate, best game, average and total points, with a top-3 podium. Rank by any of those, pick all time, last 30 days or last 7 days, and show everyone or only people you've played with. Only games with 2 or more players count.
 
 ## Connect Supabase (one time)
 
 1. Create a free project at [supabase.com](https://supabase.com/dashboard/projects).
-2. Open **SQL Editor** and run each file in [`supabase/migrations`](supabase/migrations) in order: `0001_game_rooms.sql`, then `0002_game_history.sql`.
+2. Open **SQL Editor** and run each file in [`supabase/migrations`](supabase/migrations) in order: `0001_game_rooms.sql`, `0002_game_history.sql`, then `0003_leaderboard.sql`.
 3. Open **Authentication > URL Configuration**. Set **Site URL** to `https://fawadeqbal.github.io/ludo-game/` and add the same address under **Redirect URLs**. This makes confirmation and password reset emails come back to the game.
 4. Optional, but easier for friends: in **Authentication > Sign In / Providers > Email**, turn off **Confirm email**. Supabase's built-in email only sends a few emails per hour, so confirmations can be slow or missing until you add your own SMTP.
 5. Open **Project Settings > API** (or the **Connect** button). Copy the **Project URL** and the **publishable** (or anon) key into [`js/config.js`](js/config.js), then push to `main`. GitHub Pages redeploys by itself.
