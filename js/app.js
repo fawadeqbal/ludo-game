@@ -315,13 +315,13 @@ function joinSheet() {
 function howSheet() {
   const g = GAMES.double_six;
   sheet(`<h2>How to play</h2>
-    <ol class="steps"><li><b>Play</b><span>Pick a game and set the rules: 1 or 2 dice, and how many results each player rolls.</span></li>
+    <ol class="steps"><li><b>Play</b><span>Pick a game (Double six dice or Snakes and ladders) and set its rules.</span></li>
     <li><b>Invite</b><span>Send the room link or code to friends. They sign in and join the lobby.</span></li>
     <li><b>Roll</b><span>Players take turns. Everyone sees every roll live, on their own phone.</span></li>
     <li><b>Win</b><span>Highest total wins. Every game is saved to My games and the leaderboard.</span></li>
     <li><b>Friends</b><span>Search players by name, add them as friends, and invite them straight into your rooms and tournaments.</span></li>
     <li><b>Tournaments</b><span>Make a knockout cup, invite players, draw the fixtures and play it stage by stage to the Final.</span></li></ol>
-    <h3 style="margin-top:18px">Double six dice</h3>${g.rulesHtml({dice: 2})}`);
+    <h3 style="margin-top:18px">Double six dice</h3>${g.rulesHtml({dice: 2})}${GAMES.snakes ? `<h3 style="margin-top:18px">Snakes and ladders</h3>${GAMES.snakes.rulesHtml({exact: true, six: true})}` : ''}`);
 }
 
 function renderPlay() {
@@ -414,7 +414,7 @@ function gameItem(g) {
   const me = g.players.find(p => p.user_id === user.id) || {};
   const title = GAMES[g.game]?.title || g.game;
   const win = (g.winner_names || []).join(' & ');
-  return `<a class="gitem" href="#/game/${esc(g.id)}"><span class="place${me.rank === 1 ? ' p1' : ''}">${me.rank ? ordinal(me.rank) : '–'}</span><b>${esc(g.room_name)}</b><small>${esc(fmtDate(g.finished_at))} · ${esc(title)} · ${g.players.length} players · ${me.rank === 1 ? (g.winner_names.length > 1 ? 'You tied for the win' : 'You won') : 'Won by ' + esc(win)}</small><span class="sc">${me.score ?? '–'}<span>points</span></span></a>`;
+  return `<a class="gitem" href="#/game/${esc(g.id)}"><span class="place${me.rank === 1 ? ' p1' : ''}">${me.rank ? ordinal(me.rank) : '–'}</span><b>${esc(g.room_name)}</b><small>${esc(fmtDate(g.finished_at))} · ${esc(title)} · ${g.players.length} players · ${me.rank === 1 ? (g.winner_names.length > 1 ? 'You tied for the win' : 'You won') : 'Won by ' + esc(win)}</small><span class="sc">${me.score ?? '–'}<span>${GAMES[g.game]?.unit || 'points'}</span></span></a>`;
 }
 
 async function loadGames(el, shape, emptyText) {
@@ -458,22 +458,23 @@ async function renderScorecard(id) {
   app.innerHTML = `${backLink('#/history', 'Your games')}<div class="page">
     <section class="card sch"><div><p class="muted" style="margin:0;font-weight:800">Scorecard · Game ${g.round} in this room</p><h2>${esc(g.room_name)}</h2>
       <div class="meta"><span>${esc(game.title)}</span><span>${esc(game.rulesSummary(g.rules))}</span><span>${esc(fmtDate(g.finished_at))}</span>${mins ? `<span>${mins} min</span>` : ''}<span>Room ${esc(g.room_code)}</span></div>
-      <p style="margin:14px 0 0;font-size:18px;font-weight:800">${win.length > 1 ? esc(win.join(' and ')) + ' tied' : esc(win[0] || '') + ' won'} with ${g.top_score} points${me ? ` · you came ${ordinal(me.rank)} with ${me.score}` : ''}.</p></div>
+      <p style="margin:14px 0 0;font-size:18px;font-weight:800">${win.length > 1 ? esc(win.join(' and ')) + ' tied' : esc(win[0] || '') + ' won'}${game.unit === 'square' ? ` the race to square 100${me ? ` · you came ${ordinal(me.rank)} on square ${me.score}` : ''}` : ` with ${g.top_score} points${me ? ` · you came ${ordinal(me.rank)} with ${me.score}` : ''}`}.</p></div>
       ${me && me.rank === 1 ? crown : ''}</section>
     ${game.scorecard(g)}
   </div>`;
 }
 
-const LB = {period: 'all', scope: 'all', sort: 'wins'};
+const LB = {period: 'all', scope: 'all', sort: 'wins', game: 'double_six'};
 const LB_SORTS = [['wins', 'Wins'], ['rate', 'Win rate'], ['avg', 'Average'], ['best', 'Best game'], ['points', 'Total points']];
 const lbVal = (r, k) => k === 'rate' ? (r.games ? r.wins / r.games : 0) : k === 'avg' ? +r.avg_score : k === 'best' ? r.best : k === 'points' ? +r.points : r.wins;
 const lbShow = (r, k) => k === 'rate' ? Math.round(lbVal(r, k) * 100) + '%' : k === 'avg' ? (+r.avg_score).toFixed(1) : lbVal(r, k);
 
 async function renderLeaderboard() {
-  const gid = 'double_six', g = GAMES[gid];
+  const gid = GAMES[LB.game] ? LB.game : 'double_six', g = GAMES[gid];
   app.innerHTML = `${backLink()}<div class="page">
     <div style="display:flex;align-items:end;gap:12px;flex-wrap:wrap"><div style="flex:1 1 auto"><h1 class="sech" style="margin:0;font-size:clamp(34px,5vw,48px)">Leaderboard</h1><p style="color:#fff;margin:6px 0 0;opacity:.9">${esc(g.title)} · games with 2 or more players</p></div><a class="tbtn" href="#/history" style="padding:8px 16px">Your games</a></div>
     <section class="card lbf">
+      ${Object.keys(GAMES).length > 1 ? `<div class="seg" role="group" aria-label="Game">${Object.values(GAMES).map(x => `<button type="button" data-g="${x.id}" aria-pressed="${gid === x.id}">${esc(x.title)}</button>`).join('')}</div>` : ''}
       <div class="seg" role="group" aria-label="Period">${[['all', 'All time'], ['month', '30 days'], ['week', '7 days']].map(([k, l]) => `<button type="button" data-p="${k}" aria-pressed="${LB.period === k}">${l}</button>`).join('')}</div>
       <div class="seg" role="group" aria-label="Players">${[['all', 'Everyone'], ['mine', 'Played with me']].map(([k, l]) => `<button type="button" data-s="${k}" aria-pressed="${LB.scope === k}">${l}</button>`).join('')}</div>
       <div class="chips" role="group" aria-label="Rank by"><span class="small muted" style="align-self:center;font-weight:800">Rank by</span>${LB_SORTS.map(([k, l]) => `<button type="button" data-o="${k}" aria-pressed="${LB.sort === k}">${l}</button>`).join('')}</div>
@@ -481,7 +482,7 @@ async function renderLeaderboard() {
     <div id="lbb"><div class="loading" style="min-height:30vh"><div class="spinner"></div></div></div></div>`;
   $('.lbf').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.p) LB.period = b.dataset.p; if (b.dataset.s) LB.scope = b.dataset.s; if (b.dataset.o) LB.sort = b.dataset.o;
+    if (b.dataset.g) LB.game = b.dataset.g; if (b.dataset.p) LB.period = b.dataset.p; if (b.dataset.s) LB.scope = b.dataset.s; if (b.dataset.o) LB.sort = b.dataset.o;
     renderLeaderboard();
   };
   const since = LB.period === 'all' ? null : new Date(Date.now() - (LB.period === 'week' ? 7 : 30) * 864e5).toISOString();
@@ -850,7 +851,7 @@ async function doRoll() {
   const c = ctx(); if (!c.cur || c.cur.user_id !== user.id) return;
   R.rolling = true; R.game.startTumble(); beep('roll'); buzz(30);
   try { R.channel?.send({type: 'broadcast', event: 'rolling', payload: {seat: c.cur.seat}}); } catch (e) {}
-  const {data, error} = await sb.rpc('dice_roll', {p_room: R.room.id});
+  const {data, error} = await sb.rpc(R.game.rollFn || 'dice_roll', {p_room: R.room.id});
   if (!R) return;
   R.rolling = false;
   if (error) { R.game.stopTumble(); toast(errMsg(error)); refresh(); return; }
@@ -914,8 +915,8 @@ function drawResults(celebrate) {
   const iWon = winners.some(w => w.user_id === user.id);
   app.innerHTML = `${backLink()}<div class="center" style="min-height:auto"><div class="card mid" style="text-align:center">${crown}
     <h2>${winners.length > 1 ? "It's a tie!" : iWon ? 'You win!' : esc(winners[0]?.name || '') + ' wins!'}</h2>
-    <p class="lead">${winners.length > 1 ? esc(winners.map(w => w.name).join(' and ')) + ' share the top score of ' + top + '.' : 'Top score of ' + top + '.'} ${esc(room.name)} · ${esc(g.rulesSummary(room.rules))}</p>
-    <div class="podium">${ranked.map(p => { const rs = p.state?.results || []; return `<div class="pod${p.score === top ? ' w' : ''}"><span class="rk">${ranked.findIndex(x => x.score === p.score) + 1}</span>${av(p.seat, p.name, p.user_id)}<span class="n">${esc(p.name)}${p.user_id === user.id ? ' (you)' : ''}<br><small>${rs.length} results · ${rs.filter(r => r.cancelled).length} cancelled</small>${g.resultChips(p)}</span><span class="t">${p.score}</span></div>`; }).join('')}</div>
+    <p class="lead">${winners.length > 1 ? esc(winners.map(w => w.name).join(' and ')) + ' share the top score of ' + top + '.' : g.unit === 'square' ? 'First to square 100.' : 'Top score of ' + top + '.'} ${esc(room.name)} · ${esc(g.rulesSummary(room.rules))}</p>
+    <div class="podium">${ranked.map(p => { const rs = p.state?.results || []; return `<div class="pod${p.score === top ? ' w' : ''}"><span class="rk">${ranked.findIndex(x => x.score === p.score) + 1}</span>${av(p.seat, p.name, p.user_id)}<span class="n">${esc(p.name)}${p.user_id === user.id ? ' (you)' : ''}<br><small>${g.podiumNote ? esc(g.podiumNote(p)) : `${rs.length} results · ${rs.filter(r => r.cancelled).length} cancelled`}</small>${g.resultChips(p)}</span><span class="t">${p.score}</span></div>`; }).join('')}</div>
     ${host ? `<div class="row2"><button class="btn gold" id="pa" type="button">Play again</button><button class="btn" id="bl" type="button">Back to lobby</button></div><p class="small muted">Back to lobby lets new friends join and the rules change.</p>`
            : `<div class="waiting"><span>Waiting for ${esc(hostP?.name || 'the host')} to start another game</span><span class="dots"><i></i><i></i><i></i></span></div>`}
     <div class="actions"><a class="btn soft" id="fsc" hidden href="#/history">See full scorecard</a><button class="danger" id="lv" type="button">${host ? 'Close room' : 'Leave room'}</button></div>
@@ -998,20 +999,22 @@ function planText(n) {
 }
 
 function renderTNew() {
-  const g = GAMES.double_six;
+  let gid = 'double_six', g = GAMES[gid];
   let rules = {...g.defaults}, max = 8;
   app.innerHTML = `${backLink('#/tournaments', 'Tournaments')}<div class="center" style="min-height:auto"><form class="card mid" id="tf">
     <div class="thd">${CUP}<div><h2>New tournament</h2><p class="lead" style="margin:0">A knockout cup. Players are drawn in pairs, the higher total goes through, until one champion is left.</p></div></div>
     <label class="f">Tournament name<input class="in" id="tn" maxlength="40" value="${esc(nameOf(user).slice(0, 30))}'s Cup"></label>
-    <div class="field"><b>Game</b><div class="gpick">${ICONS.play}<span>${esc(g.title)}</span></div></div>
+    <div class="field"><b>Game</b><div class="seg" id="tg" role="group" aria-label="Game">${Object.values(GAMES).map(x => `<button type="button" data-g="${x.id}" aria-pressed="${x.id === gid}">${esc(x.title)}</button>`).join('')}</div></div>
     <div id="re"></div>
     <div class="field"><b>Players</b><div class="chips" id="mx">${maxChips(max)}</div><small class="muted" id="mxh">Up to ${max} players can join. ${planText(max)}</small></div>
     <div id="nx"></div><button class="btn gold" id="cb" type="submit">Create tournament</button></form></div>`;
   g.bindRulesEditor($('#re'), rules, r => { rules = r; });
+  $('#tg').onclick = e => { const b = e.target.closest('[data-g]'); if (!b || b.dataset.g === gid) return; gid = b.dataset.g; g = GAMES[gid]; rules = {...g.defaults};
+    $('#tg').querySelectorAll('[data-g]').forEach(x => x.setAttribute('aria-pressed', x === b)); g.bindRulesEditor($('#re'), rules, r => { rules = r; }); };
   $('#mx').onclick = e => { const b = e.target.closest('[data-max]'); if (!b) return; max = +b.dataset.max; $('#mx').innerHTML = maxChips(max); $('#mxh').textContent = `Up to ${max} players can join. ${planText(max)}`; };
   $('#tf').onsubmit = async e => {
     e.preventDefault(); const btn = $('#cb'); busy(btn, true, 'Creating…');
-    const {data, error} = await sb.rpc('tournament_create', {p_name: $('#tn').value, p_game: 'double_six', p_rules: rules, p_max: max});
+    const {data, error} = await sb.rpc('tournament_create', {p_name: $('#tn').value, p_game: gid, p_rules: rules, p_max: max});
     if (error) { busy(btn, false); $('#nx').innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
     go('#/t/' + data);
   };
@@ -1358,7 +1361,7 @@ function drawMatchResults(celebrate) {
     : iWon ? (final ? `You won ${esc(tour?.name || 'the tournament')}.` : `On to the ${stageName(tour.rounds, match.round + 1)}.`) : final ? 'Runner-up. What a final!' : 'Knocked out. Good game!';
   app.innerHTML = `${backLink(matchBack(), 'Tournament')}<div class="center" style="min-height:auto"><div class="card mid" style="text-align:center">${crown}
     <p class="kick">${esc(tour?.name || 'Tournament')} · ${st}</p><h2>${title}</h2><p class="lead">${sub}</p>
-    <div class="podium">${ranked.map(p => { const rs = p.state?.results || []; return `<div class="pod${!tie && p.user_id === match.winner_id ? ' w' : ''}"><span class="rk">${ranked.findIndex(x => x.score === p.score) + 1}</span>${av(p.seat, p.name, p.user_id)}<span class="n">${esc(p.name)}${p.user_id === me ? ' (you)' : ''}<br><small>${rs.length} results · ${rs.filter(r => r.cancelled).length} cancelled</small>${g.resultChips(p)}</span><span class="t">${p.score}</span></div>`; }).join('')}</div>
+    <div class="podium">${ranked.map(p => { const rs = p.state?.results || []; return `<div class="pod${!tie && p.user_id === match.winner_id ? ' w' : ''}"><span class="rk">${ranked.findIndex(x => x.score === p.score) + 1}</span>${av(p.seat, p.name, p.user_id)}<span class="n">${esc(p.name)}${p.user_id === me ? ' (you)' : ''}<br><small>${g.podiumNote ? esc(g.podiumNote(p)) : `${rs.length} results · ${rs.filter(r => r.cancelled).length} cancelled`}</small>${g.resultChips(p)}</span><span class="t">${p.score}</span></div>`; }).join('')}</div>
     ${tie && !w ? readyBtn('rp', 'Replay match', readySet(room), players.find(x => x.user_id !== me)) : `<a class="btn gold" href="${matchBack()}">Back to tournament</a>`}
     <div class="actions"><a class="btn soft" id="fsc" hidden href="#/history">See full scorecard</a>${tie && !w ? `<a class="btn soft" href="${matchBack()}">Back to tournament</a>` : ''}</div></div></div>`;
   (async () => {

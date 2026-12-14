@@ -1,0 +1,69 @@
+/* Snakes and ladders: the board, pawns and HUD. Shares .gs, .gbar, .strip, .hud and .rollb with the dice game. */
+.gs.snk{background-color:#2a1a10;
+  background-image:radial-gradient(ellipse 75% 55% at 50% 48%,rgba(255,214,160,.16),transparent 70%),radial-gradient(ellipse 120% 90% at 50% 50%,transparent 55%,rgba(0,0,0,.55)),
+  repeating-linear-gradient(88deg,rgba(0,0,0,.0) 0 7px,rgba(0,0,0,.12) 7px 9px,rgba(255,220,170,.03) 9px 15px,rgba(0,0,0,.08) 15px 16px,rgba(0,0,0,0) 16px 27px),
+  linear-gradient(180deg,#3d2616,#2b1a0f 60%,#24150c)}
+.snk .ring .av{box-shadow:0 0 0 2px #2a1a10}
+.snk .ring{background:conic-gradient(var(--gold) calc(var(--p) * 1%),rgba(255,255,255,.16) 0)}
+.snk .ring .pc{position:absolute;left:-2px;bottom:-2px;width:16px;height:16px;border-radius:50%;box-shadow:0 0 0 2px #2a1a10,inset 0 -3px 4px rgba(0,0,0,.35),inset 0 2px 3px rgba(255,255,255,.6)}
+.skarea{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:0;padding:0 8px;overflow:hidden}
+.skboard{position:relative;width:300px;height:300px;flex:none;padding:clamp(8px,2.4vmin,16px);border-radius:clamp(10px,2vmin,16px);
+  background:linear-gradient(140deg,rgba(255,230,190,.28),rgba(255,230,190,0) 35%,rgba(0,0,0,0) 60%,rgba(0,0,0,.35)),
+    repeating-linear-gradient(93deg,#6b3f1f 0 4px,#5a3319 4px 7px,#74461f 7px 12px,#5e361a 12px 14px,#6e4220 14px 21px);
+  box-shadow:inset 0 2px 0 rgba(255,225,180,.35),inset 0 -3px 0 rgba(0,0,0,.4),0 2px 0 #1a0e06,0 22px 40px rgba(0,0,0,.6),0 6px 12px rgba(0,0,0,.4);transition:box-shadow .3s}
+.skboard.myturn{box-shadow:inset 0 2px 0 rgba(255,225,180,.35),inset 0 -3px 0 rgba(0,0,0,.4),0 0 0 3px rgba(46,196,182,.6),0 22px 40px rgba(0,0,0,.6)}
+.skin{position:relative;width:100%;height:100%;border-radius:4px;overflow:visible;box-shadow:0 0 0 2px #2c170a,inset 0 0 0 1px rgba(0,0,0,.4),0 0 0 4px rgba(255,220,170,.12)}
+.skin .bsvg{border-radius:3px}
+.skboard .bsvg{display:block;width:100%;height:100%}
+.bsvg .num{font:400 25px "Lilita One",Nunito,sans-serif;fill:rgba(42,24,10,.72)}
+.bsvg .num.hi{fill:rgba(255,240,215,.42)}
+.bsvg .lbl{font:400 19px "Lilita One",Nunito,sans-serif;fill:rgba(42,24,10,.7);text-anchor:middle;letter-spacing:.08em}
+.bsvg .tongue{transform-box:fill-box;transform-origin:0 50%;animation:tongue 3.4s ease-in-out infinite}
+.bsvg .snake:nth-of-type(2n) .tongue{animation-delay:-1.3s;animation-duration:4.1s}
+.bsvg .snake:nth-of-type(3n) .tongue{animation-delay:-2.2s}
+@keyframes tongue{0%,70%,100%{transform:scaleX(0)}76%,84%{transform:scaleX(1)}80%{transform:scaleX(.7)}}
+.pawns{position:absolute;inset:0;pointer-events:none}
+.pawn{position:absolute;width:8.2%;aspect-ratio:40/60;transform:translate(-50%,-90%);transition:left .35s ease,top .35s ease;will-change:left,top;--lift:0%;--tilt:0deg;--sh:1}
+.pbody{position:absolute;inset:0;transform:translateY(var(--lift)) rotate(var(--tilt));transform-origin:50% 90%;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))}
+.pbody svg{display:block;width:100%;height:100%}
+.psh{position:absolute;left:8%;right:8%;bottom:1%;height:16%;border-radius:50%;background:radial-gradient(closest-side,rgba(10,5,0,.62),rgba(10,5,0,0));transform:translate(14%,8%) scale(var(--sh));opacity:var(--sh)}
+.pawn.on .pbody{animation:pbob 1.2s ease-in-out infinite}
+.pawn.lift .pbody{animation:none}
+.pawn.lift{transition:none}
+.pawn.me::after{content:"";position:absolute;left:50%;top:-20%;width:26%;aspect-ratio:1;transform:translateX(-50%) rotate(45deg);background:#fff;border-radius:2px;box-shadow:0 1px 3px rgba(0,0,0,.5);opacity:0;transition:opacity .3s}
+.pawn.me.on::after{opacity:.95;animation:pbob 1.2s ease-in-out infinite}
+@keyframes pbob{50%{translate:0 -7%}}
+.skmsg{flex:none;max-width:calc(100% - 8px);background:rgba(18,12,8,.82);color:#fff;border-radius:99px;padding:6px 14px;font-weight:800;font-size:clamp(13px,3.4vw,16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 6px 16px rgba(0,0,0,.35);pointer-events:none;transition:background .3s}
+.skmsg.empty{background:transparent;box-shadow:none}
+.skmsg.mine{background:var(--accent);color:var(--accent-ink)}
+.skmsg.good{background:#2f6b3a}.skmsg.bad{background:#8a1f24}.skmsg.warn{background:#7a5212}
+.skmsg b{font-family:"Lilita One";font-weight:400;font-size:1.12em;letter-spacing:.02em}
+.skboard .wct{position:absolute;right:8px;bottom:8px;z-index:61}
+.skboard .fx{z-index:70;transform:none}
+.pop.skl{color:#b9f0a0;box-shadow:0 0 0 3px #6bbf59,0 10px 30px rgba(0,0,0,.4);text-shadow:0 4px 0 #1f4a1a}
+.pop.sks{color:#ff7a6b}
+.skboard.shake{animation:skshake .45s}
+@keyframes skshake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+.skhud{min-height:104px}
+.skhl{display:flex;align-items:center;gap:12px;opacity:1}
+.skdie{all:unset;cursor:pointer;flex:none;width:64px;height:64px;display:grid;place-items:center;perspective:500px;border-radius:14px}
+.skdie[aria-disabled=true]{cursor:default}
+.skdie:focus-visible{outline:3px solid var(--accent)}
+.skdie .dwrap{--s:50px}
+.skdie .dwrap::after{bottom:-12px;height:9px}
+.skdie .face{border-radius:20%}
+.skme{display:grid;line-height:1.15;min-width:0}
+.skme b{font-family:"Lilita One";font-weight:400;font-size:26px;line-height:1;white-space:nowrap}
+.skme span{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.skme .sktime{justify-self:start;margin-top:3px;background:rgba(0,0,0,.35);border-radius:99px;padding:1px 8px;font-weight:900;opacity:1}
+.skme .sktime.low{background:#c0392b;animation:skpulse .8s ease-in-out infinite}
+@keyframes skpulse{50%{transform:scale(1.1)}}
+.skrs span{font-size:13px}
+.snk .pl .bar i{transition:width .5s}
+.rlist.skl li{grid-template-columns:auto 1fr auto}
+.rlist.skl li.ladder .rr{color:#2f7a3a}.rlist.skl li.snake .rr{color:var(--bad)}
+.rlist.skl em{font-style:normal;margin:0 4px}
+@media(max-width:420px){.skdie{width:54px;height:54px}.skdie .dwrap{--s:42px}.skme b{font-size:22px}.skhl{gap:8px}}
+@media(max-height:700px){.skhud{min-height:90px;padding-top:6px}.snk .strip{padding-bottom:4px}.snk .rollb{width:80px;height:80px;font-size:24px}.snk .sp{width:58px}.snk .ring{width:44px;height:44px}}
+@media(min-width:900px){.skarea{padding:0 12px 8px}}
+@media(prefers-reduced-motion:reduce){.bsvg .tongue,.pawn.on .pbody,.pawn.me.on::after{animation:none}}

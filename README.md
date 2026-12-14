@@ -51,6 +51,26 @@ Play dice games with friends online. Sign in with email, create a room, set its 
 
 The home screen works like a game's main menu: the Game Night logo with two floating 3D dice (tap them to roll), your player card with level, XP bar and trophies, and a Continue button when you have a room open. The big buttons are **Play** (choose a game and create a room), **Join** (type a room or tournament code, or paste an invite link), **Tournament** and **Play offline**. Below them are Leaderboard, My games, Rooms and How to play. You earn 20 XP for each game and 30 more for a win, and every 100 XP is a new level.
 
+## Snakes and ladders
+
+| The board | Climbing a ladder | Snake bite | Needs an exact roll |
+|---|---|---|---|
+| ![](docs/screenshots/s3-board-phone.png) | ![](docs/screenshots/s4-ladder-climb-phone.png) | ![](docs/screenshots/s5-snake-bite-phone.png) | ![](docs/screenshots/s7-exact-roll-phone.png) |
+
+| Room rules | Results | Scorecard | Snakes tournament |
+|---|---|---|---|
+| ![](docs/screenshots/s2-lobby-rules-phone.png) | ![](docs/screenshots/s8-results-phone.png) | ![](docs/screenshots/s9-scorecard-phone.png) | ![](docs/screenshots/s11-tournament-snakes-phone.png) |
+
+A wooden board with 8 snakes and 7 ladders. Everyone rolls one die in turn and races their pawn to square 100.
+
+- Land at the foot of a ladder and climb it. Land on a snake's head and slide down to its tail.
+- **Rolling a 6** (room rule, on by default): roll again. Three 6s in a row end your turn.
+- **Finishing** (room rule): *exact roll* means a roll past 100 leaves you where you are; *any roll* lets any roll that reaches 100 win.
+- The roll timer works the same as in Double six: when it runs out, the server rolls for you.
+- Rooms, invite links, friends, tournaments (pick the game when you create one), watching live, history and the leaderboard (switch games at the top) all work the same. Your score is your square, so the winner always has 100.
+
+The die is rolled and the pawns are moved on the server (`public.snakes_roll`), so nobody can fake a roll or a position.
+
 ## Double six dice rules
 
 - The room's host picks **1 or 2 dice**, **how many results** each player rolls, and the **time for each roll** (Off, 10, 15, 20 or 30 seconds; 15 by default).
@@ -97,7 +117,7 @@ Every finished game is saved, even after you leave the room or the host closes i
 ## Connect Supabase (one time)
 
 1. Create a free project at [supabase.com](https://supabase.com/dashboard/projects).
-2. Open **SQL Editor**, paste all of [`supabase/setup.sql`](supabase/setup.sql), and press **Run**. It holds the eight files in `supabase/migrations`, in order, and also creates the `avatars` Storage bucket for profile photos. Already ran the first seven? Run only [`0008_roll_timer.sql`](supabase/migrations/0008_roll_timer.sql), which adds the roll timer, the automatic roll, and the rule that both players press Start in a tournament match.
+2. Open **SQL Editor**, paste all of [`supabase/setup.sql`](supabase/setup.sql), and press **Run**. It holds the nine files in `supabase/migrations`, in order, and also creates the `avatars` Storage bucket for profile photos. Already ran the first seven? Run [`0008_roll_timer.sql`](supabase/migrations/0008_roll_timer.sql), which adds the roll timer, the automatic roll, and the rule that both players press Start in a tournament match. Then run [`0009_snakes_and_ladders.sql`](supabase/migrations/0009_snakes_and_ladders.sql), which adds Snakes and ladders. Already ran 0008? Run only 0009.
 3. Open **Authentication > URL Configuration**. Set **Site URL** to `https://fawadeqbal.github.io/ludo-game/` and add the same address under **Redirect URLs**. This makes confirmation and password reset emails come back to the game.
 4. Optional, but easier for friends: in **Authentication > Sign In / Providers > Email**, turn off **Confirm email**. Supabase's built-in email only sends a few emails per hour, so confirmations can be slow or missing until you add your own SMTP.
 5. Open **Project Settings > API** (or the **Connect** button). Copy the **Project URL** and the **publishable** (or anon) key into [`js/config.js`](js/config.js), then push to `main`. GitHub Pages redeploys by itself.
@@ -111,6 +131,7 @@ Until step 5 is done, the site shows an "Almost ready" page with a link to the o
 - `supabase/migrations/` holds the database: `game_rooms`, `room_players`, `room_events`, `game_results` (saved games), `tournaments`, `tournament_players`, `tournament_matches`, `profiles`, `friendships`, `game_invites`, row level security so players only see rooms they're in, and functions for every action (`room_create`, `room_join`, `room_start`, `dice_roll`, `room_auto_roll`, and so on).
 - `js/app.js` runs sign-in, the games hub, rooms, the lobby and results for any game.
 - `js/games/double-six.js` is the Double six dice game.
+- `js/games/snakes.js` and `css/snakes.css` are Snakes and ladders: the board, snakes, ladders and pawns are drawn as SVG and animated in the browser.
 
 ### Adding another game
 
@@ -122,4 +143,4 @@ The rooms, invite links, lobby and results screens work for every game.
 
 ## Testing
 
-`tests/e2e_timer.py` plays with a 10 second timer: the countdown, the red last 5 seconds, an automatic roll when time runs out, and the other player's phone rolling for someone who closed the app (the stand-in backend runs the clock only when a test sets `localStorage.mocktimer`). `tests/e2e_invites.py` checks that invites pop up once, stay listed with a count, and clear on join or decline. `tests/e2e_watch.py` has two players and two watchers on phones: the watchers wait in the match room, see every roll, cheer, and see the result, and can't roll. `tests/e2e_friends.py` covers search, requests, online dots, invites and a profile photo on two phones. `tests/responsive.py` opens every screen at 320, 360, 375, 390, 414 and 430 px wide and reports anything wider than the screen. `tests/e2e_tournament.py` runs a five-player tournament (byes, a tie and replay, a walkover, the final and the champion). `tests/e2e.py` plays a full two-player game in a browser against `tests/mock-supabase.js`, a stand-in backend that follows the same rules as the SQL functions.
+`tests/e2e_snakes.py` plays a full Snakes and ladders game on two phones (ladders, a snake bite, six again, an overshoot, the win, the scorecard and the leaderboard) and checks the board fits a 360 px phone. `tests/e2e_timer.py` plays with a 10 second timer: the countdown, the red last 5 seconds, an automatic roll when time runs out, and the other player's phone rolling for someone who closed the app (the stand-in backend runs the clock only when a test sets `localStorage.mocktimer`). `tests/e2e_invites.py` checks that invites pop up once, stay listed with a count, and clear on join or decline. `tests/e2e_watch.py` has two players and two watchers on phones: the watchers wait in the match room, see every roll, cheer, and see the result, and can't roll. `tests/e2e_friends.py` covers search, requests, online dots, invites and a profile photo on two phones. `tests/responsive.py` opens every screen at 320, 360, 375, 390, 414 and 430 px wide and reports anything wider than the screen. `tests/e2e_tournament.py` runs a five-player tournament (byes, a tie and replay, a walkover, the final and the champion). `tests/e2e.py` plays a full two-player game in a browser against `tests/mock-supabase.js`, a stand-in backend that follows the same rules as the SQL functions.

@@ -2,7 +2,7 @@
 // Network first, so players always get the newest version when online;
 // the cache is only a fallback when there is no connection.
 const CACHE = 'gn-v1';
-const CORE = ['./', './index.html', './css/app.css', './js/app.js', './js/config.js', './js/games/double-six.js',
+const CORE = ['./', './index.html', './css/app.css', './js/app.js', './js/config.js', './js/games/double-six.js', './js/games/snakes.js', './css/snakes.css',
   './manifest.webmanifest', './img/brand/icon-192.png', './img/brand/mark.svg', './img/brand/favicon.svg'];
 
 self.addEventListener('install', e => {
