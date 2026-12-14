@@ -22,6 +22,8 @@ const now=()=>new Date().toISOString();
 const newCode=db=>{let c;do{c=Array.from({length:6},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('')}while(db.rooms.some(r=>r.code===c)||db.tours.some(t=>t.code===c));return c};
 const stage=(rs,r)=>({0:'Final',1:'Semi-final',2:'Quarter-final'})[rs-r]||'Round '+r;
 function tch(ch,table,row,event='UPDATE'){ch.push({table,event,row})}
+// Same as the 0007 triggers: invites go away once you join, or when the tournament starts or the room closes.
+function cleanInvites(db,ch){db.invites=db.invites.filter(i=>{let keep;if(i.kind==='tournament'){const t=db.tours.find(x=>x.code===i.code);keep=!!t&&t.status==='registration'&&!tmember(db,t.id,i.to_id)}else{const r=db.rooms.find(x=>x.code===i.code);keep=!!r&&!member(db,r.id,i.to_id)}if(!keep)tch(ch,'game_invites',i,'DELETE');return keep})}
 function advanceWinner(db,m,ch){const t=db.tours.find(x=>x.id===m.tournament_id);const loser=m.winner_id===m.p1_id?m.p2_id:m.p1_id;
  if(loser){const p=db.tplayers.find(x=>x.tournament_id===t.id&&x.user_id===loser);if(p){p.out_round=m.round;tch(ch,'tournament_players',p)}}
  if(m.round>=t.rounds){t.status='finished';t.champion_id=m.winner_id;t.champion_name=m.winner_name;t.finished_at=now();t.updated_at=now();tch(ch,'tournaments',t);return}
@@ -118,7 +120,8 @@ const RPC={
   if(r){if(r.match_id)throw 'Tournament match rooms are just for their two players';if(!member(db,r.id,u.id))throw 'Join the room first';if(member(db,r.id,p_to))throw 'Already in this room';kind='room';title=r.name}
   else{const t=db.tours.find(x=>x.code===code);if(!t)throw 'Room or tournament not found';if(!tmember(db,t.id,u.id))throw 'Join the tournament first';if(t.status!=='registration')throw 'This tournament has already started';if(tmember(db,t.id,p_to))throw 'Already in this tournament';kind='tournament';title=t.name}
   let i=db.invites.find(x=>x.from_id===u.id&&x.to_id===p_to&&x.code===code);const fresh=!i;if(!i){i={id:uuid(),from_id:u.id,to_id:p_to,code};db.invites.push(i)}Object.assign(i,{from_name:profile(db,u.id).name,kind,title,created_at:now()});tch(ch,'game_invites',i,fresh?'INSERT':'UPDATE');return null},
- invite_dismiss(db,u,{p_id},ch){const i=db.invites.find(x=>x.id===p_id&&x.to_id===u.id);if(i){db.invites=db.invites.filter(x=>x!==i);tch(ch,'game_invites',i,'DELETE')}return null},
+ invite_dismiss(db,u,{p_id},ch){const i=db.invites.find(x=>x.id===p_id&&x.to_id===u.id);if(i&&!i.dismissed_at){i.dismissed_at=now();tch(ch,'game_invites',i,'UPDATE')}return null},
+ invite_decline(db,u,{p_id},ch){const i=db.invites.find(x=>x.id===p_id&&x.to_id===u.id);if(i){db.invites=db.invites.filter(x=>x!==i);tch(ch,'game_invites',i,'DELETE')}return null},
  leaderboard(db,u,{p_game,p_since,p_scope}){const gs=(db.results||[]).filter(g=>g.game===p_game&&g.players.length>=2&&(!p_since||g.finished_at>=p_since)&&(p_scope!=='mine'||g.player_ids.includes(u.id)));const m={};
   for(const g of gs)for(const p of g.players){const r=m[p.user_id]=m[p.user_id]||{user_id:p.user_id,name:p.name,games:0,wins:0,best:0,sum:0,points:0,last_played:g.finished_at,is_me:p.user_id===u.id};r.games++;if(p.rank===1)r.wins++;r.best=Math.max(r.best,p.score);r.points+=p.score;r.name=p.name;r.last_played=g.finished_at}
   return Object.values(m).map(r=>({...r,avg_score:(r.points/r.games).toFixed(1)})).sort((a,b)=>b.wins-a.wins||b.avg_score-a.avg_score)},
@@ -156,7 +159,9 @@ function client(){
    async upload(path,blob){if(blob.size>524288)return err('The object exceeded the maximum allowed size');const url=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(blob)});const m=JSON.parse(localStorage.getItem('mockfiles')||'{}');m[path]=url;localStorage.setItem('mockfiles',JSON.stringify(m));return{data:{path},error:null}},
    getPublicUrl(path){const m=JSON.parse(localStorage.getItem('mockfiles')||'{}');return{data:{publicUrl:m[path]||'data:,'}}},
    async remove(paths){const m=JSON.parse(localStorage.getItem('mockfiles')||'{}');paths.forEach(x=>delete m[x]);localStorage.setItem('mockfiles',JSON.stringify(m));return{data:[],error:null}}})},
-  async rpc(n,a){await new Promise(r=>setTimeout(r,120));const u=uid();if(!u)return err('Sign in first');const db=load();const ch=[];try{const d=RPC[n](db,u,a,ch);save(db,ch);return{data:d,error:null}}catch(e){return err(String(e))}},
+  rpc(n,a){const run=async()=>{await new Promise(r=>setTimeout(r,120));const u=uid();if(!u)return err('Sign in first');const db=load();const ch=[];if(!RPC[n])return{data:null,error:{message:'Could not find the function public.'+n,code:'PGRST202'}};try{const d=RPC[n](db,u,a,ch);cleanInvites(db,ch);save(db,ch);return{data:d,error:null}}catch(e){return err(String(e))}};
+   // Like supabase-js: nothing is sent until the call is awaited or .then() is called.
+   let pr=null;return{then(res,rej){pr=pr||run();return pr.then(res,rej)}}},
   channel(name){const c={name,ls:[],on(type,filter,cb){this.ls.push({type,filter,cb});return this},subscribe(cb){chans.push(this);setTimeout(()=>cb&&cb('SUBSCRIBED'),20);if(this.ls.some(l=>l.type==='presence'))setTimeout(presSync,40);return this},
    async track(meta){const u=uid();if(!u)return;presSet(name,u.id,meta||{})},presenceState:()=>pres(name),send(m){localStorage.setItem('mockbc',JSON.stringify({name,event:m.event,payload:m.payload,n:Math.random()}))}};return c},
   removeChannel(c){const i=chans.indexOf(c);if(i>=0)chans.splice(i,1);const u=uid();if(u&&(pres(c.name)[u.id]))presSet(c.name,u.id,null)}

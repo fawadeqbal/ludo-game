@@ -127,7 +127,7 @@ function mount(el, ctx) {
       <button class="gb sco" id="gsc" type="button" aria-label="Scores">${SVG.trophy}</button><button class="gb" id="gsnd" type="button" aria-label="Sound on or off">${SVG.snd}</button></header>
     <div class="strip" id="strip"></div>
     <section class="felt" id="tbl">
-      <div class="wct" id="wct" hidden></div>
+      <button class="wct" id="wct" type="button" hidden></button>
       <div class="turn" id="who"></div>
       <div class="stage"><button class="hit" id="hit" type="button" aria-label="Roll the dice">${Array.from({length: n}, (_, i) => cube(i, lastDice[i])).join('')}</button></div>
       <div class="chain" id="chain"></div>

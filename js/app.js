@@ -238,19 +238,20 @@ function renderHome() {
     <nav class="mbtns" aria-label="Main menu">
       <a class="mbtn play" href="#/play">${ICONS.play}<span><b>Play</b><small>Create a room and invite friends</small></span></a>
       <div class="mrow"><button class="mbtn join" id="joinb" type="button">${ICONS.join}<span><b>Join</b><small>Code or link</small></span></button>
-      <a class="mbtn cup" href="#/tournaments">${ICONS.cup}<span><b>Tournament</b><small>Fixtures and stages</small></span></a></div>
+      <a class="mbtn cup" href="#/tournaments">${ICONS.cup}<span><b>Tournament</b><small>Fixtures and stages</small></span><b class="badge" data-badge="tinv" hidden></b></a></div>
       <a class="mbtn off" href="local.html">${ICONS.table}<span><b>Play offline</b><small>One phone passed around the table</small></span></a>
     </nav>
     <nav class="tiles" aria-label="More">
       <a href="#/leaderboard">${ICONS.trophy}<span>Leaderboard</span></a>
       <a href="#/friends" class="frt">${ICONS.friends}<span>Friends</span><b class="badge" data-badge="friends" hidden></b></a>
       <a href="#/history">${ICONS.games}<span>My games</span></a>
-      <a href="#/rooms">${ICONS.rooms}<span>Rooms</span></a>
+      <a href="#/rooms">${ICONS.rooms}<span>Rooms</span><b class="badge" data-badge="rinv" hidden></b></a>
     </nav>
     <button type="button" class="howl" id="howb">${ICONS.help}<span>How to play</span></button>
   </div>`;
   $('#joinb').onclick = joinSheet;
   $('#howb').onclick = howSheet;
+  if (ME) ME.onHome = [];
   paintBadges(); drawInvites(); loadSocial();
   let rot = [0, 0];
   $('#dice2').onclick = () => {
@@ -330,8 +331,10 @@ function renderPlay() {
 
 function renderRooms() {
   app.innerHTML = `${backLink()}<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px"><h1 class="sech" style="margin:0;font-size:clamp(34px,5vw,48px);flex:1 1 auto">Rooms</h1><button class="tbtn" id="joinb" type="button" style="padding:8px 16px">Join with code</button><a class="tbtn" href="#/play" style="background:var(--gold);color:var(--gold-ink);padding:8px 16px">New room</a></div>
+    <section class="card pinv" id="pinv" data-kind="room" hidden style="margin-bottom:16px"></section>
     <section class="card"><div class="rooms" id="rl"><div class="empty">Loading your rooms…</div></div></section>`;
   $('#joinb').onclick = joinSheet;
+  drawPendingInvites(); loadSocial();
   loadRooms();
 }
 
@@ -657,21 +660,40 @@ function subscribe(id) {
     .on('presence', {event: 'sync'}, () => paintWatchers())
     .subscribe(async s => {
       if (R) R.live = s === 'SUBSCRIBED';
-      if (s === 'SUBSCRIBED' && R && R.channel === ch && R.match) { try { await ch.track({w: !!R.watch}); } catch (e) {} }
+      if (s === 'SUBSCRIBED' && R && R.channel === ch && R.match) { try { await ch.track({w: !!R.watch, n: nameOf(user)}); } catch (e) {} }
     });
   R.channel = ch;
   // A safety net: if live updates drop, keep the room fresh anyway.
   R.poll = setInterval(() => { if (!R || document.hidden) return; if (!R.live || Date.now() - (R.fetched || 0) > 20000) refresh(); }, 5000);
 }
 
-// How many people are watching a tournament match (everyone on the room channel who isn't playing).
+// Who is watching a tournament match: everyone on the room channel who isn't playing.
+function watchers() {
+  let st = {};
+  try { st = R.channel?.presenceState() || {}; } catch (e) {}
+  const list = Object.entries(st).filter(([k]) => !(R.players || []).some(p => p.user_id === k))
+    .map(([k, metas]) => ({id: k, name: k === user.id ? nameOf(user) : String((metas && metas[0] && metas[0].n) || 'A fan').slice(0, 24)}));
+  if (R.watch && !list.some(w => w.id === user.id)) list.push({id: user.id, name: nameOf(user)});
+  return list.sort((a, b) => (a.id === user.id) - (b.id === user.id) || a.name.localeCompare(b.name));
+}
 function paintWatchers() {
   const el = $('#wct'); if (!R || !el) return;
-  let n = 0;
-  try { n = Object.keys(R.channel?.presenceState() || {}).filter(k => !(R.players || []).some(p => p.user_id === k)).length; } catch (e) {}
-  if (R.watch) n = Math.max(n, 1);
+  const ws = watchers(), n = ws.length, others = ws.filter(w => w.id !== user.id);
+  // Players hear about each new watcher by name.
+  const ids = new Set(ws.map(w => w.id));
+  if (R.wseen && !R.watch && R.mode !== 'finished') for (const w of ws) if (!R.wseen.has(w.id)) toast(`${w.name} is watching`);
+  R.wseen = ids;
   el.hidden = !R.match || (!R.watch && !n);
-  el.innerHTML = `<span class="ldot"></span>${R.watch ? 'Live' : ''}${R.watch && n ? ' · ' : ''}${n ? `${ICONS.eye}${n} watching` : ''}`;
+  const first = s => s.split(' ')[0];
+  const names = !n ? '' : R.watch ? (others.length ? `You and ${others.length === 1 ? first(others[0].name) : others.length + ' others'} watching` : 'You are watching')
+    : n === 1 ? `${first(ws[0].name)} is watching` : n === 2 ? `${first(ws[0].name)} and ${first(ws[1].name)} watching` : `${first(ws[0].name)} and ${n - 1} others watching`;
+  el.innerHTML = `<span class="ldot"></span>${R.watch ? '<b>Live</b>' : ''}${n ? `<span class="wav">${ws.slice(0, 3).map(w => av(colorIx(w.id), w.name, w.id)).join('')}</span><span class="wn">${esc(names)}</span>` : ''}`;
+  el.setAttribute('aria-label', names || 'Live');
+  el.onclick = () => {
+    const list = watchers();
+    sheet(`<h2>Watching now</h2><p class="lead">${list.length ? `${list.length} ${list.length === 1 ? 'person is' : 'people are'} following this match live.` : 'Nobody is watching yet.'}</p>
+      <ul class="wlist">${list.map(w => `<li>${av(colorIx(w.id), w.name, w.id)}<span>${esc(w.name)}${w.id === user.id ? ' (you)' : ''}</span></li>`).join('')}</ul>`);
+  };
 }
 
 const CHEERS = ['👏', '🔥', '😮', '🍀', '😂'];
@@ -754,7 +776,7 @@ function apply(d) {
   // Tournament members who aren't playing watch the match read-only.
   if (!playing && !R.match) return renderClosed();
   const wasWatch = R.watch; R.watch = !playing;
-  if (R.watch && !wasWatch && R.channel && R.live) { try { R.channel.track({w: true}); } catch (e) {} }
+  if (R.watch && !wasWatch && R.channel && R.live) { try { R.channel.track({w: true, n: nameOf(user)}); } catch (e) {} }
   const st = d.room.status;
   if (st !== R.mode) {
     if (R.mode === 'playing') R.game.unmount();
@@ -898,8 +920,10 @@ function liveRound(t, matches) {
 
 async function renderTournaments() {
   app.innerHTML = `${backLink()}<div class="thead"><h1 class="sech">Tournaments</h1><button class="tbtn" id="joinb" type="button">Join with code</button><a class="tbtn goldb" href="#/tnew">New tournament</a></div>
+    <section class="card pinv" id="pinv" data-kind="tournament" hidden></section>
     <div class="tlist" id="tl"><div class="empty light">Loading your tournaments…</div></div>`;
   $('#joinb').onclick = joinSheet;
+  drawPendingInvites(); loadSocial();
   const [{data, error}, {data: ms}] = await Promise.all([
     sb.from('tournaments').select('*,tournament_players(count)').order('updated_at', {ascending: false}).limit(30),
     sb.from('tournament_matches').select('id,tournament_id,round,status,p1_id,p2_id').in('status', ['ready', 'playing', 'waiting'])
@@ -1258,7 +1282,7 @@ function drawMatchLobby() {
   const side = s => { const x = p(s); return `<div class="vsp">${av(s, x?.name, x?.user_id)}<b>${esc(x?.name || '?')}${x && x.user_id === user.id ? ' (you)' : ''}</b></div>`; };
   const opp = players.find(x => x.user_id !== user.id);
   app.innerHTML = `${backLink(matchBack(), 'Tournament')}<div class="center" style="min-height:auto"><section class="card mid mlobby">
-    <div class="wct lob" id="wct" hidden></div>
+    <button class="wct lob" id="wct" type="button" hidden></button>
     <p class="kick">${esc(tour?.name || 'Tournament')} · ${st}</p><h2>${match.replays ? 'Replay' : 'Match day'}</h2>
     <div class="vs big">${side(0)}<span class="vsx">VS</span>${side(1)}</div>
     <p class="lead">${esc(g.rulesSummary(room.rules))}. The higher total goes through to ${tour && match.round >= tour.rounds ? 'become champion' : 'the next stage'}.</p>
@@ -1297,6 +1321,7 @@ function drawMatchResults(celebrate) {
 
 /* ---------- friends: search, requests, presence and invites ---------- */
 let ME = null;            // {uid, channel, online:Set, requests, invites, code}
+const SEEN = new Set();   // invites already popped up on the home screen in this visit
 const addLink = code => base() + '#/add/' + code;
 ICONS.friends = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 20c.7-3.6 3.3-5.6 6.5-5.6s5.8 2 6.5 5.6"/><path d="M19 8v6M16 11h6"/></svg>';
 ICONS.search = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>';
@@ -1339,15 +1364,19 @@ async function loadSocial() {
     sb.from('game_invites').select('*').eq('to_id', user.id).order('created_at', {ascending: false}).limit(20)
   ]);
   if (ME !== me) return;
-  const fresh = Date.now() - 2 * 864e5;
+  const fresh = Date.now() - 2 * 864e5, all = (inv.data || []).filter(i => i.kind === 'tournament' || new Date(i.created_at).getTime() > fresh);
   ME.requests = (fr.data || []).length;
-  ME.invites = (inv.data || []).filter(i => new Date(i.created_at).getTime() > fresh);
+  ME.all = all;
+  // New invites pop up on the home screen once; after that they're listed on the Tournaments or Rooms page.
+  ME.invites = all.filter(i => !i.dismissed_at && !SEEN.has(i.id));
   paintBadges();
   if (parse().a === '' && $('#invs')) drawInvites();
+  if ($('#pinv')) drawPendingInvites();
 }
 function paintBadges() {
-  const n = ME ? ME.requests : 0;
-  document.querySelectorAll('[data-badge=friends]').forEach(b => { b.textContent = n; b.hidden = !n; });
+  const n = ME ? ME.requests : 0, all = (ME && ME.all) || [];
+  const set = (k, v) => document.querySelectorAll(`[data-badge=${k}]`).forEach(b => { b.textContent = v; b.hidden = !v; });
+  set('friends', n); set('tinv', all.filter(i => i.kind === 'tournament').length); set('rinv', all.filter(i => i.kind === 'room').length);
 }
 function onSocial(kind, p) {
   const row = p.new || {};
@@ -1358,19 +1387,49 @@ function onSocial(kind, p) {
   if (parse().a === 'friends') renderFriends(true);
 }
 
+function markSeen(id) {
+  if (SEEN.has(id)) return; SEEN.add(id);
+  sb.rpc('invite_dismiss', {p_id: id}).then(() => {}, () => {});
+}
+
 function drawInvites() {
   const el = $('#invs'); if (!el || !ME) return;
-  const list = ME.invites.slice(0, 3);
+  // Cards already on this home screen stay until you leave it; new ones are added.
+  const live = new Set((ME.all || []).map(i => i.id));
+  const shown = (ME.onHome || []).filter(i => live.has(i.id));
+  const list = [...shown, ...ME.invites.filter(i => !shown.some(x => x.id === i.id))].slice(0, 3);
+  ME.onHome = list;
   el.hidden = !list.length;
+  // Shown once: next time it only appears on the Tournaments or Rooms page.
+  list.forEach(i => markSeen(i.id));
   el.innerHTML = list.map(i => `<div class="inv" data-i="${esc(i.id)}">${fav(i.from_id, i.from_name)}<span class="it"><small>${esc(i.from_name)} invited you to ${i.kind === 'tournament' ? 'a tournament' : 'play'}</small><b>${esc(i.title)}</b></span>
     <button class="go" type="button" data-go="${esc(i.kind === 'tournament' ? '#/t/' : '#/join/')}${esc(i.code)}">Join</button><button class="x" type="button" aria-label="Dismiss">×</button></div>`).join('');
   el.onclick = async e => {
     const card = e.target.closest('.inv'); if (!card) return;
     const go_ = e.target.closest('[data-go]'), x = e.target.closest('.x');
     if (!go_ && !x) return;
-    card.remove(); ME.invites = ME.invites.filter(i => i.id !== card.dataset.i); if (!el.children.length) el.hidden = true;
-    sb.rpc('invite_dismiss', {p_id: card.dataset.i});
+    card.remove(); if (!el.children.length) el.hidden = true;
+    ME.onHome = (ME.onHome || []).filter(i => i.id !== card.dataset.i);
+    markSeen(card.dataset.i);
     if (go_) go(go_.dataset.go);
+  };
+}
+
+// Invites waiting for an answer, listed on the Tournaments page (tournaments) and the Rooms page (rooms).
+function drawPendingInvites() {
+  const el = $('#pinv'); if (!el || !ME) return;
+  const kind = el.dataset.kind, list = (ME.all || []).filter(i => i.kind === kind);
+  el.hidden = !list.length;
+  el.innerHTML = `<h3>Invitations <span class="muted cnt">${list.length}</span></h3><ul class="plist2">${list.map(i => `<li class="prow two" data-i="${esc(i.id)}">${fav(i.from_id, i.from_name)}<span class="pn"><b>${esc(i.title)}</b><small>${esc(i.from_name)} invited you</small></span>
+    <span class="pa"><a class="fbtn ok" href="${kind === 'tournament' ? '#/t/' : '#/join/'}${esc(i.code)}">${kind === 'tournament' ? 'See and join' : 'Join'}</a><button class="fbtn ghost" type="button" data-dec="${esc(i.id)}">Decline</button></span></li>`).join('')}</ul>`;
+  el.onclick = async e => {
+    const b = e.target.closest('[data-dec]'); if (!b) return;
+    const id = b.dataset.dec; b.closest('li')?.remove();
+    ME.all = (ME.all || []).filter(i => i.id !== id); paintBadges();
+    if (!el.querySelector('li')) el.hidden = true; else el.querySelector('.cnt').textContent = el.querySelectorAll('li').length;
+    const {error} = await sb.rpc('invite_decline', {p_id: id});
+    // Before the 0007 database update there is no decline yet; the old dismiss removes it instead.
+    if (error && error.code === 'PGRST202') sb.rpc('invite_dismiss', {p_id: id}).then(() => {}, () => {});
   };
 }
 

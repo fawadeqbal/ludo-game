@@ -71,13 +71,13 @@ Knockout cups with fixtures and stages (`#/tournaments`, the Tournament button).
 
 The home screen shows "Your Semi-final is ready" when you have a match to play. Match results also count in history and the leaderboard.
 
-**Watch live.** Everyone in a tournament can watch any of its matches. A "Live now" card on the tournament page and the home screen, or a tap on a live match in the bracket, opens the match read-only: every roll lands on the watchers' phones as it happens, and the result shows at the end. Watchers can send quick cheers (👏 🔥 😮 🍀 😂) that float up on the players' and other watchers' screens, and everyone sees how many people are watching. Watchers can't roll or change anything.
+**Watch live.** Everyone in a tournament can watch any of its matches. A "Live now" card on the tournament page and the home screen, or a tap on a live match in the bracket, opens the match read-only: every roll lands on the watchers' phones as it happens, and the result shows at the end. Watchers can send quick cheers (👏 🔥 😮 🍀 😂) that float up on the players' and other watchers' screens, and the players see who is watching by name and photo (tap to see everyone). Watchers can't roll or change anything.
 
 ## Friends and profile photos
 
 - **Friends** (`#/friends`, the Friends tile): search players by name or friend code, send a request, and accept or decline requests sent to you. "People you've played with" suggests players from your past games. A green dot shows which friends are online right now.
 - **Your friend code and link** (`#/add/<code>`): share it on WhatsApp or anywhere; opening it shows your card with an Add friend button.
-- **Invite friends** from a room lobby or a tournament's sign-up page, or from a friend's Invite button. The invite pops up on their home screen with a Join button.
+- **Invite friends** from a room lobby or a tournament's sign-up page, or from a friend's Invite button. The invite pops up once on their home screen with a Join button. After that it's listed under Invitations on the Tournaments (or Rooms) page, with a count on the Tournament button (or Rooms tile), until they join or decline. Invites clear themselves when you join, when the tournament starts or ends, or when the room closes.
 - **Profile photo**: tap your picture on the profile screen to upload one. It's cropped to a square, shrunk to a small file, stored in Supabase Storage, and shown as your avatar everywhere (lobbies, the game, results, scorecards, the leaderboard, tournaments and friends).
 
 ## Game history and scorecards
@@ -92,7 +92,7 @@ Every finished game is saved, even after you leave the room or the host closes i
 ## Connect Supabase (one time)
 
 1. Create a free project at [supabase.com](https://supabase.com/dashboard/projects).
-2. Open **SQL Editor**, paste all of [`supabase/setup.sql`](supabase/setup.sql), and press **Run**. It holds the six files in `supabase/migrations`, in order, and also creates the `avatars` Storage bucket for profile photos. If you already ran the first five, run only [`0006_watch_matches.sql`](supabase/migrations/0006_watch_matches.sql), which lets tournament members watch matches live.
+2. Open **SQL Editor**, paste all of [`supabase/setup.sql`](supabase/setup.sql), and press **Run**. It holds the seven files in `supabase/migrations`, in order, and also creates the `avatars` Storage bucket for profile photos. Already ran the first six? Run only [`0007_invite_cleanup.sql`](supabase/migrations/0007_invite_cleanup.sql), which makes invites show once and tidy themselves up.
 3. Open **Authentication > URL Configuration**. Set **Site URL** to `https://fawadeqbal.github.io/ludo-game/` and add the same address under **Redirect URLs**. This makes confirmation and password reset emails come back to the game.
 4. Optional, but easier for friends: in **Authentication > Sign In / Providers > Email**, turn off **Confirm email**. Supabase's built-in email only sends a few emails per hour, so confirmations can be slow or missing until you add your own SMTP.
 5. Open **Project Settings > API** (or the **Connect** button). Copy the **Project URL** and the **publishable** (or anon) key into [`js/config.js`](js/config.js), then push to `main`. GitHub Pages redeploys by itself.
@@ -117,4 +117,4 @@ The rooms, invite links, lobby and results screens work for every game.
 
 ## Testing
 
-`tests/e2e_watch.py` has two players and two watchers on phones: the watchers wait in the match room, see every roll, cheer, and see the result, and can't roll. `tests/e2e_friends.py` covers search, requests, online dots, invites and a profile photo on two phones. `tests/responsive.py` opens every screen at 320, 360, 375, 390, 414 and 430 px wide and reports anything wider than the screen. `tests/e2e_tournament.py` runs a five-player tournament (byes, a tie and replay, a walkover, the final and the champion). `tests/e2e.py` plays a full two-player game in a browser against `tests/mock-supabase.js`, a stand-in backend that follows the same rules as the SQL functions.
+`tests/e2e_invites.py` checks that invites pop up once, stay listed with a count, and clear on join or decline. `tests/e2e_watch.py` has two players and two watchers on phones: the watchers wait in the match room, see every roll, cheer, and see the result, and can't roll. `tests/e2e_friends.py` covers search, requests, online dots, invites and a profile photo on two phones. `tests/responsive.py` opens every screen at 320, 360, 375, 390, 414 and 430 px wide and reports anything wider than the screen. `tests/e2e_tournament.py` runs a five-player tournament (byes, a tie and replay, a walkover, the final and the champion). `tests/e2e.py` plays a full two-player game in a browser against `tests/mock-supabase.js`, a stand-in backend that follows the same rules as the SQL functions.
