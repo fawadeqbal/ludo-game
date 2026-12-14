@@ -8,6 +8,10 @@ BASE='http://localhost:8765/index.html'
 MOCK=open(os.path.join(os.path.dirname(__file__),'mock-supabase.js')).read()
 CFG="window.GAME_NIGHT_CONFIG={supabaseUrl:'https://example.supabase.co',supabaseKey:'test'};"
 errs=[]
+fails=[]
+def check(c, m):
+  print(('PASS ' if c else 'FAIL ')+m)
+  if not c: fails.append(m)
 async def page(ctx, w, h, tag):
   p=await ctx.new_page(); await p.set_viewport_size({'width':w,'height':h})
   p.on('pageerror', lambda e: errs.append(f'{tag}: {e}'))
@@ -58,12 +62,20 @@ async def main():
     # Quarter-final: Ali v Esa, a tie and a replay
     await A.click('#pm'); await A.wait_for_selector('.mlobby'); await shot(A,'t7-match-lobby.png')
     await E.click('#pm'); await E.wait_for_selector('.mlobby')
-    await E.click('#st'); await A.wait_for_selector('#roll', timeout=8000); await A.wait_for_timeout(2300)
+    # Both players press Start: Esa first, then Ali sees that Esa is ready
+    await E.click('#st'); await E.wait_for_selector('#stw', timeout=8000); await shot(E,'t7a-ready-waiting-phone.png', wait=300)
+    await A.wait_for_function("document.querySelector('.rdyn') && document.querySelector('.rdyn').textContent.includes('Esa is ready')", timeout=8000)
+    check(await A.locator('.vsp .rdy.on').count()==1, 'Ali sees one player ready')
+    check(await A.locator('.gs').count()==0, 'the game does not start until both are ready')
+    await shot(A,'t7c-opponent-ready.png', wait=300)
+    await A.click('#st'); await A.wait_for_selector('#roll', timeout=8000); await A.wait_for_timeout(2300)
     await roll(A,'[3,2]'); await E.wait_for_selector('#roll', timeout=8000); await E.wait_for_timeout(2300)
     await shot(E,'t7b-match-game-phone.png', wait=0)
     await roll(E,'[4,1]',2400)
     await A.wait_for_selector('#rp', timeout=8000); await shot(A,'t8-tie-replay.png', wait=800)
-    await E.wait_for_selector('#rp', timeout=8000); await E.click('#rp')
+    await E.wait_for_selector('#rp', timeout=8000); await E.click('#rp'); await E.wait_for_selector('#rpw', timeout=8000)
+    await A.wait_for_function("document.querySelector('.rdyn')", timeout=8000); check(await A.locator('.gs').count()==0, 'the replay waits for both players')
+    await A.click('#rp')
     await A.wait_for_selector('#roll', timeout=8000); await A.wait_for_timeout(2300)
     await roll(A,'[5,4]'); await E.wait_for_selector('#roll', timeout=8000); await E.wait_for_timeout(2300); await roll(E,'[2,1]',2400)
     await A.wait_for_selector('a.btn.gold[href^="#/t/"]', timeout=8000); await shot(A,'t9-through.png', wait=1200)
@@ -80,6 +92,7 @@ async def main():
     await S.click('.contc.cupc'); await S.wait_for_selector('#pm', timeout=8000); await S.click('#pm'); await S.wait_for_selector('.mlobby')
     await shot(S,'t11-semi-lobby-phone.png', full=True)
     await S.click('#st'); await A.wait_for_selector('.mymatch.ready #pm', timeout=8000); await A.click('#pm')
+    await A.wait_for_selector('.mlobby #st', timeout=8000); await A.click('#st')
     await A.wait_for_selector('#roll', timeout=8000); await A.wait_for_timeout(2300)
     await roll(A,'[6,5]'); await S.wait_for_selector('#roll', timeout=8000); await S.wait_for_timeout(2300); await roll(S,'[3,3]',2400)
     # Final: Ali v Dina
@@ -87,6 +100,7 @@ async def main():
     await A.click('a.btn.gold[href^="#/t/"]'); await A.wait_for_selector('.bracket'); await shot(A,'t12b-bracket-final.png', full=True, wait=900)
     await D.click('#pm'); await D.wait_for_selector('.mlobby'); await D.click('#st')
     await A.wait_for_selector('.mymatch.ready #pm', timeout=8000); await A.click('#pm')
+    await A.wait_for_selector('.mlobby #st', timeout=8000); await A.click('#st')
     await A.wait_for_selector('#roll', timeout=8000); await A.wait_for_timeout(2300)
     await roll(A,'[2,1]'); await D.wait_for_selector('#roll', timeout=8000); await D.wait_for_timeout(2300); await roll(D,'[5,5]',2600)
     await D.wait_for_selector('a.btn.gold[href^="#/t/"]', timeout=8000); await shot(D,'t13-champion-result-phone.png', full=True, wait=1500)
@@ -99,5 +113,5 @@ async def main():
     await A.goto(BASE+'#/tournaments'); await A.wait_for_selector('.titem'); await shot(A,'t15-tournament-list.png', wait=800)
     assert 'Champion: Dina' in await A.inner_text('.titem')
     await b.close()
-  print('ERRORS:', errs if errs else 'none')
+  print('ERRORS:', errs if errs else 'none'); print('FAILS:', fails or 'none')
 asyncio.run(main())

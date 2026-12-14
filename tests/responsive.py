@@ -17,6 +17,8 @@ SEED = r"""async () => {
   const U = names.map((n, i) => ({id: crypto.randomUUID(), email: n.split(' ')[0].toLowerCase() + '@example.com', user_metadata: {name: n}}));
   U.forEach(u => db0.users.push({id: u.id, email: u.email, password: 'secret123', name: u.user_metadata.name}));
   localStorage.setItem('mockdb', JSON.stringify(db0));
+  // A long mock timer: the countdown shows (full) on game screens without auto rolls during the run.
+  localStorage.setItem('mocktimer', '600');
   const as = u => sessionStorage.setItem('mockuser', JSON.stringify(u));
   const rpc = async (u, n, a) => { as(u); const r = await c.rpc(n, a); if (r.error) throw new Error(n + ': ' + r.error.message); return r.data; };
   const roomId = code => JSON.parse(localStorage.getItem('mockdb')).rooms.find(r => r.code === code).id;
@@ -46,16 +48,16 @@ SEED = r"""async () => {
   window.__order = names; await rpc(U[0], 'tournament_start', {p_t: tId(out.tplay)});
   let db = JSON.parse(localStorage.getItem('mockdb'));
   const r1 = db.tmatches.filter(m => m.tournament_id === tId(out.tplay) && m.round === 1).sort((a, b) => a.slot - b.slot);
-  for (const m of r1.slice(1, 3)) { const p1 = U.find(u => u.id === m.p1_id), p2 = U.find(u => u.id === m.p2_id); const code = await rpc(p1, 'tournament_match_room', {p_match: m.id}); const id = roomId(code); await rpc(p2, 'room_start', {p_room: id}); await play(id, [[p1, [5, 4]], [p2, [2, 1]]]); }
+  for (const m of r1.slice(1, 3)) { const p1 = U.find(u => u.id === m.p1_id), p2 = U.find(u => u.id === m.p2_id); const code = await rpc(p1, 'tournament_match_room', {p_match: m.id}); const id = roomId(code); await rpc(p1, 'room_start', {p_room: id}); await rpc(p2, 'room_start', {p_room: id}); await play(id, [[p1, [5, 4]], [p2, [2, 1]]]); }
   out.match = await rpc(U[0], 'tournament_match_room', {p_match: r1[0].id});
-  { const m = r1[3], p1 = U.find(u => u.id === m.p1_id), p2 = U.find(u => u.id === m.p2_id); const code = await rpc(p1, 'tournament_match_room', {p_match: m.id}); const id = roomId(code); await rpc(p2, 'room_start', {p_room: id}); await play(id, [[p1, [6, 6]]]); out.watch = m.id; }
+  { const m = r1[3], p1 = U.find(u => u.id === m.p1_id), p2 = U.find(u => u.id === m.p2_id); const code = await rpc(p1, 'tournament_match_room', {p_match: m.id}); const id = roomId(code); await rpc(p1, 'room_start', {p_room: id}); await rpc(p2, 'room_start', {p_room: id}); await play(id, [[p1, [6, 6]]]); out.watch = m.id; }
   out.tdone = await rpc(U[0], 'tournament_create', {p_name: 'Eid Cup', p_game: 'double_six', p_rules: {dice: 1, results: 1}, p_max: 4});
   for (const k of [1, 2, 3]) await rpc(U[k], 'tournament_join', {p_code: out.tdone});
   await rpc(U[0], 'tournament_start', {p_t: tId(out.tdone)});
   for (let round = 1; round <= 2; round++) {
     db = JSON.parse(localStorage.getItem('mockdb'));
     for (const m of db.tmatches.filter(m => m.tournament_id === tId(out.tdone) && m.round === round && m.status === 'ready')) {
-      const p1 = U.find(u => u.id === m.p1_id), p2 = U.find(u => u.id === m.p2_id); const code = await rpc(p1, 'tournament_match_room', {p_match: m.id}); const id = roomId(code); await rpc(p2, 'room_start', {p_room: id}); await play(id, [[p1, [5]], [p2, [2]]]);
+      const p1 = U.find(u => u.id === m.p1_id), p2 = U.find(u => u.id === m.p2_id); const code = await rpc(p1, 'tournament_match_room', {p_match: m.id}); const id = roomId(code); await rpc(p1, 'room_start', {p_room: id}); await rpc(p2, 'room_start', {p_room: id}); await play(id, [[p1, [5]], [p2, [2]]]);
     }
   }
   db = JSON.parse(localStorage.getItem('mockdb')); out.gameId = db.results[0].id;
@@ -83,7 +85,7 @@ CHECK = r"""() => {
     const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden' || cs.position === 'fixed' && el.id === 'toast') return;
     const r = el.getBoundingClientRect(); if (!r.width || !r.height) return;
     if ((r.right > W + 1 || r.left < -1) && !clipped(el)) bad.push(label(el) + ' [' + Math.round(r.left) + ',' + Math.round(r.right) + ']');
-    if (cs.overflowX === 'visible' && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 2 && !['svg', 'path'].includes(el.tagName.toLowerCase()) && !el.closest('.dwrap,.dice2,.hit,.stage'))
+    if (cs.overflowX === 'visible' && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 2 && !['svg', 'path'].includes(el.tagName.toLowerCase()) && !el.closest('.dwrap,.dice2,.hit,.stage') && !el.matches('.rring.on') && !el.querySelector(':scope > .rring.on'))
       spill.push(label(el) + ' (' + el.scrollWidth + '>' + el.clientWidth + ') "' + (el.innerText || '').trim().slice(0, 30).replace(/\n/g, ' ') + '"');
   });
   return {W, bad: [...new Set(bad)].slice(0, 12), spill: [...new Set(spill)].slice(0, 12)};

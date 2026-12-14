@@ -16,22 +16,29 @@ const pair = n => n === 2 ? 'double six' : 'six';
 const pairs = n => n === 2 ? 'double sixes' : 'sixes';
 
 let view = null;      // the mounted game view
+let ticker = null;    // the countdown clock
 let spin = [[0, 0], [0, 0]];
 
-function rulesSummary(r) { return `${r.dice === 1 ? '1 die' : '2 dice'} · ${r.results} result${r.results === 1 ? '' : 's'} each`; }
+const TIMERS = [0, 10, 15, 20, 30];
+const timerOf = r => r.timer ?? 15;
+const clock = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>';
+function rulesSummary(r) { return `${r.dice === 1 ? '1 die' : '2 dice'} · ${r.results} result${r.results === 1 ? '' : 's'} each${r.timer > 0 ? ` · ${r.timer}s timer` : ''}`; }
 
 function rulesHtml(r = {dice: 2}) {
   return `<ul class="rules">
   <li><em>${r.dice === 1 ? '6' : '6 + 6'}</em><span>A ${pair(r.dice)} rolls again and keeps adding to the same result.</span></li>
   <li><em>${r.dice === 1 ? '6 ×3' : '6+6 ×3'}</em><span>Three ${pairs(r.dice)} in a row cancel that result. It scores 0 and still counts as used.</span></li>
   <li><em>${r.dice === 1 ? '6, 6, 4' : '6+3'}</em><span>Any other roll ends the result. Example: ${r.dice === 1 ? '6, 6, 4 = 16' : '6+6, 6+6, 6+3 = 33'}.</span></li>
-  <li><em>Total</em><span>Your score is the sum of your results. Highest score wins.</span></li></ul>`;
+  <li><em>Total</em><span>Your score is the sum of your results. Highest score wins.</span></li>
+  <li><em>${clock}</em><span>Each roll has a countdown. When it runs out, the dice roll by themselves.</span></li></ul>`;
 }
 
 function rulesEditor(r) {
   return `<div class="field"><b>Dice</b><div class="seg" role="group" aria-label="Dice">${[1, 2].map(n => `<button type="button" data-dice="${n}" aria-pressed="${r.dice === n}">${dieIcon(n)}${n === 1 ? '1 die' : '2 dice'}</button>`).join('')}</div></div>
   <div class="field"><b>Results for each player</b><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div class="stepper"><button type="button" data-step="-1" aria-label="Fewer results">−</button><input id="rres" type="number" inputmode="numeric" min="1" max="50" value="${r.results}" aria-label="Results for each player"><button type="button" data-step="1" aria-label="More results">+</button></div>
-  <div class="chips">${[1, 3, 5, 6, 10].map(n => `<button type="button" data-res="${n}" aria-pressed="${r.results === n}">${n}</button>`).join('')}</div></div></div>`;
+  <div class="chips">${[1, 3, 5, 6, 10].map(n => `<button type="button" data-res="${n}" aria-pressed="${r.results === n}">${n}</button>`).join('')}</div></div></div>
+  <div class="field"><b>Time for each roll</b><div class="chips tmrs" role="group" aria-label="Time for each roll">${TIMERS.map(n => `<button type="button" data-timer="${n}" aria-pressed="${timerOf(r) === n}">${n ? n + 's' : 'Off'}</button>`).join('')}</div>
+  <p class="small muted" style="margin:6px 0 0">${timerOf(r) ? `Every roll, chain rolls too, has ${timerOf(r)} seconds. When time runs out the dice roll by themselves.` : 'No countdown. Players can take as long as they like.'}</p></div>`;
 }
 
 // Re-renders itself on every change and reports the new rules.
@@ -44,6 +51,7 @@ function bindRulesEditor(root, rules, onChange) {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.dice) set({...r, dice: +b.dataset.dice});
     if (b.dataset.res) set({...r, results: +b.dataset.res});
+    if (b.dataset.timer) set({...r, timer: +b.dataset.timer});
     if (b.dataset.step) set({...r, results: Math.min(50, Math.max(1, r.results + +b.dataset.step))});
   };
   root.oninput = e => {
@@ -73,6 +81,11 @@ function scoreboard(ctx) {
 }
 
 function messageFor(ev, mine) {
+  const d = ev.data;
+  const tag = d.auto ? `<span class="autot">${clock}${mine ? "Time's up · rolled for you" : "Time's up · auto roll"}</span>` : '';
+  return tag + messageText(ev, mine);
+}
+function messageText(ev, mine) {
   const d = ev.data, n = d.dice.length, who = mine ? 'You' : esc(d.name || 'They');
   if (d.outcome === 'cancel') return `<span class="bust">Three ${pairs(n)} in a row! That result is cancelled and scores 0.</span><small>It still counts as one of the ${d.target} results.</small>`;
   if (d.outcome === 'again') return d.chain.length === 1
@@ -128,7 +141,7 @@ function mount(el, ctx) {
     <div class="strip" id="strip"></div>
     <section class="felt" id="tbl">
       <button class="wct" id="wct" type="button" hidden></button>
-      <div class="turn" id="who"></div>
+      <div class="trow"><div class="turn" id="who"></div><div class="tmr" id="tmr" role="timer" aria-live="off" hidden><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="tk" cx="18" cy="18" r="15.5"/><circle class="tf" id="tmf" cx="18" cy="18" r="15.5"/></svg><b id="tms"></b></div></div>
       <div class="stage"><button class="hit" id="hit" type="button" aria-label="Roll the dice">${Array.from({length: n}, (_, i) => cube(i, lastDice[i])).join('')}</button></div>
       <div class="chain" id="chain"></div>
       <div class="msg" id="msg"></div>
@@ -137,7 +150,8 @@ function mount(el, ctx) {
     <footer class="hud${ctx.watch ? ' watching' : ''}">${ctx.watch ? `<div class="cheers" role="group" aria-label="Cheer the players">${ctx.cheers.map(c => `<button type="button" data-cheer="${c}" aria-label="Send ${c}">${c}</button>`).join('')}</div>` : ''}<div class="hl"><div class="prog" id="prog" aria-label="Results"></div><span id="pl"></span></div><div class="hc" id="act"></div><div class="hr" id="hr"></div></footer>
     <aside class="side"><h3>Scoreboard</h3><div class="rl">${esc(rulesSummary(room.rules))}</div><div class="sb" id="sb"></div></aside>
   </div>`;
-  view = {el, msgFor: null, msg: '', ctx, turnSeat: room.turn_seat, sheet: null};
+  view = {el, msgFor: null, msg: '', ctx, turnSeat: room.turn_seat, sheet: null, anim: false, beepAt: null};
+  clearInterval(ticker); ticker = setInterval(tick, 200);
   spin = [[0, 0], [0, 0]];
   const sndSync = () => { const on = $('#snd')?.getAttribute('aria-pressed') !== 'false'; const s = $('#gsnd .sw', el); if (s) s.style.display = on ? '' : 'none'; };
   sndSync();
@@ -179,11 +193,34 @@ function update(ctx) {
   $('#hit', el).setAttribute('aria-disabled', !mine);
   $('#tbl', el).classList.toggle('myturn', mine);
   $('#act', el).innerHTML = mine
-    ? `<button class="rollb" id="roll" type="button"${ctx.rolling ? ' disabled' : ''}><span>Roll</span></button>`
+    ? `<div class="rring" id="rring"><button class="rollb" id="roll" type="button"${ctx.rolling ? ' disabled' : ''}><span>Roll</span></button></div>`
     : `<div class="wait">${GN.av(cur.seat, cur.name, cur.user_id)}<span>${esc(cur.name)}'s turn</span><span class="dots"><i></i><i></i><i></i></span></div>`;
   $('#hr', el).innerHTML = (ctx.isHost && !mine && !ctx.room.match_id ? `<button class="gb wide" id="skip" type="button">Skip</button>` : '') + `<button class="gb wide sco" id="gsc2" type="button">${SVG.trophy}<span>Scores</span></button>`;
   $('#sb', el).innerHTML = scoreboard(ctx);
   const ss = document.getElementById('ssb'); if (ss) ss.innerHTML = scoreboard(ctx);
+  tick();
+}
+
+// The countdown for the current roll. Shows the full time while the last roll lands,
+// then counts down to the server's deadline. At zero the server rolls (ctx.onTimeout asks it).
+const RING = 2 * Math.PI * 15.5;
+function tick() {
+  if (!view) return;
+  const c = view.ctx, el = view.el, box = $('#tmr', el), rr = $('#rring', el);
+  if (!box) return;
+  const T = timerOf(c.room.rules) * 1000, dl = c.deadline;
+  if (!dl || !T || c.room.status !== 'playing') { box.hidden = true; if (rr) rr.classList.remove('on', 'low'); return; }
+  const left = dl - Date.now(), shown = view.anim ? T : Math.max(0, Math.min(T, left));
+  const secs = Math.ceil(shown / 1000), low = secs <= 5, cur = c.players.find(p => p.seat === c.room.turn_seat), mine = !!cur && cur.user_id === c.me;
+  box.hidden = false;
+  box.classList.toggle('low', low); box.classList.toggle('zero', !secs);
+  $('#tms', el).textContent = secs;
+  $('#tmf', el).style.strokeDashoffset = (RING * (1 - shown / T)).toFixed(2);
+  box.setAttribute('aria-label', `${secs} seconds to roll`);
+  if (rr) { rr.classList.add('on'); rr.classList.toggle('low', low); rr.style.setProperty('--f', (shown / T).toFixed(4)); }
+  // A tick sound in the last 3 seconds, only on the phone of the player who has to roll.
+  if (mine && !view.anim && secs >= 1 && secs <= 3 && view.beepAt !== dl + ':' + secs) { view.beepAt = dl + ':' + secs; GN.beep('tick'); if (secs === 3) GN.buzz(40); }
+  if (left <= 0 && !view.anim && c.onTimeout) c.onTimeout();
 }
 
 function startTumble() {
@@ -198,6 +235,7 @@ function animate(ev, ctx) {
   return new Promise(res => {
     if (!view) return res();
     const el = view.el, d = ev.data, mine = ev.user_id === ctx.me, n = d.dice.length;
+    view.anim = true;
     stopTumble();
     d.dice.forEach((v, i) => {
       const c = $('#c' + i, el), w = $('#w' + i, el); if (!c) return;
@@ -207,6 +245,7 @@ function animate(ev, ctx) {
       w.classList.remove('hop', 'six'); void w.offsetWidth; w.classList.add('hop');
     });
     if (!mine) GN.beep('roll');
+    if (d.auto && mine) GN.buzz([60, 40, 60]);
     setTimeout(() => {
       view.msgFor = ev.id; view.msg = messageFor(ev, mine);
       $('#msg', el).innerHTML = view.msg;
@@ -217,12 +256,12 @@ function animate(ev, ctx) {
         GN.beep('six'); GN.buzz(60); t.classList.add('flash'); d.dice.forEach((_, i) => $('#w' + i, el)?.classList.add('six'));
         fx(`${n === 2 ? 'Double six!' : 'Six!'}<small>${d.chain.length === 1 ? 'Roll again' : 'Chain ×' + d.chain.length + ' · careful!'}</small>`, 'big6', 1400);
       } else { GN.beep(d.chain.length > 1 ? 'six' : 'ok'); fx('+' + d.value, d.chain.length > 1 ? 'plus gold' : 'plus', 1300); }
-      setTimeout(() => { t.classList.remove('shake', 'flash'); res(); }, d.outcome === 'again' ? 700 : 1000);
+      setTimeout(() => { t.classList.remove('shake', 'flash'); if (view) view.anim = false; res(); }, d.outcome === 'again' ? 700 : 1000);
     }, fast() ? 200 : 1080);
   });
 }
 
-function unmount() { view = null; document.body.classList.remove('ingame'); }
+function unmount() { view = null; clearInterval(ticker); ticker = null; document.body.classList.remove('ingame'); }
 
 
 // Detailed scorecard for a saved game (a row of public.game_results).
@@ -253,7 +292,7 @@ const art = `<svg viewBox="0 0 150 110" aria-hidden="true"><ellipse cx="75" cy="
 GAMES.double_six = {
   id: 'double_six', title: 'Double six dice',
   blurb: 'Roll 1 or 2 dice. A double six rolls again and adds up, but three in a row scores zero.',
-  art, defaults: {dice: 2, results: 5},
+  art, defaults: {dice: 2, results: 5, timer: 15},
   rulesSummary, rulesHtml, rulesEditor, bindRulesEditor, resultChips, scorecard,
   mount, update, animate, startTumble, stopTumble, unmount,
   canAct: ctx => ctx.myTurn, keyAction: ctx => ctx.onRoll()

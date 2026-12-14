@@ -52,6 +52,7 @@ function beep(kind) {
     ac = ac || new AudioContext(); if (ac.state === 'suspended') ac.resume();
     const t = ac.currentTime;
     if (kind === 'roll') { for (let i = 0; i < 7; i++) { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'square'; o.frequency.value = 180 + Math.random() * 260; g.gain.setValueAtTime(.05, t + i * .09); g.gain.exponentialRampToValueAtTime(.001, t + i * .09 + .05); o.connect(g).connect(ac.destination); o.start(t + i * .09); o.stop(t + i * .09 + .06); } return; }
+    if (kind === 'tick') { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = 1180; g.gain.setValueAtTime(.07, t); g.gain.exponentialRampToValueAtTime(.001, t + .09); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .1); return; }
     const notes = {six: [523, 659, 784, 1047], bust: [392, 330, 262, 196], ok: [523, 784], win: [523, 659, 784, 1047, 1319], turn: [659, 880], join: [784, 988]}[kind] || [600];
     notes.forEach((f, i) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = kind === 'bust' ? 'sawtooth' : 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(.08, t + i * .1); g.gain.exponentialRampToValueAtTime(.001, t + i * .1 + .25); o.connect(g).connect(ac.destination); o.start(t + i * .1); o.stop(t + i * .1 + .3); });
   } catch (e) {}
@@ -592,6 +593,17 @@ async function renderJoin(code) {
 }
 
 /* ---------- room: lobby, game, results ---------- */
+// The server's clock, so every phone counts down to the same moment.
+const CLOCK = {off: 0, at: 0};
+const parseTs = v => v ? Date.parse(String(v).replace(' ', 'T').replace(/(\.\d{3})\d+/, '$1').replace(/([+-]\d\d)$/, '$1:00')) : NaN;
+async function syncClock() {
+  if (Date.now() - CLOCK.at < 300000) return;
+  CLOCK.at = Date.now();
+  const t0 = performance.now(), {data, error} = await sb.rpc('server_now'), t1 = performance.now();
+  const sv = parseTs(data);
+  if (!error && sv) CLOCK.off = sv - (Date.now() - (t1 - t0) / 2);
+}
+
 function leaveRoomView() {
   if (!R) return;
   R.alive = false; clearInterval(R.poll); clearTimeout(R.rt); clearTimeout(R.tt);
@@ -639,6 +651,7 @@ async function renderRoom(code) {
     return renderClosed();
   }
   R.game = GAMES[d.room.game];
+  syncClock();
   if (d.last) R.seen.add(d.last.id);
   apply(d);
   subscribe(d.room.id);
@@ -753,7 +766,8 @@ function onEvent(ev) {
   if (ev.kind === 'leave') toast(`${ev.data?.name || 'A player'} left the room`);
   if (ev.kind === 'skip') { const p = R.players?.find(x => x.seat === ev.seat); toast(`${p ? p.name + "'s" : 'A'} turn was skipped`); }
   if (ev.kind === 'join' && ev.user_id !== user.id) beep('join');
-  if (ev.kind === 'tie') { toast('A tie! Replay the match to decide who goes through'); buzz([80, 40, 80]); }
+  if (ev.kind === 'tie') { toast('A tie! Both players press Replay to decide who goes through'); buzz([80, 40, 80]); }
+  if (ev.kind === 'ready' && ev.user_id !== user.id) { toast(`${ev.data?.name || 'Your opponent'} is ready`); if (!R.watch) { beep('join'); buzz(60); } }
   refresh();
 }
 
@@ -762,7 +776,31 @@ function ctx() {
   const mineP = players.find(p => p.user_id === me), cur = players.find(p => p.seat === room.turn_seat);
   return {room, players, me, last: R.last, isHost: room.host_id === me, mine: mineP, cur, rolling: R.rolling,
     myTurn: room.status === 'playing' && !!cur && cur.user_id === me && !R.rolling && !R.busy, back: R.match ? matchBack() : null,
-    watch: !!R.watch, cheers: CHEERS, onRoll: doRoll, onSkip: doSkip, onCheer: sendCheer};
+    watch: !!R.watch, cheers: CHEERS, onRoll: doRoll, onSkip: doSkip, onCheer: sendCheer,
+    deadline: room.status === 'playing' && room.turn_deadline ? parseTs(room.turn_deadline) - CLOCK.off : null, onTimeout: autoRoll};
+}
+
+// Time ran out. The roller's phone asks the server to roll straight away; everyone else (the other
+// players and anyone watching) asks a moment later, in case the roller has closed the app.
+// The server checks the clock itself and rolls only once.
+function autoRoll() {
+  if (!R || R.mode !== 'playing' || R.busy || R.rolling || R.autoBusy || !R.room.turn_deadline) return;
+  const c = ctx(); if (!c.deadline || !c.cur) return;
+  const mine = c.cur.user_id === user.id, late = Date.now() - c.deadline;
+  if (R.jit == null) R.jit = Math.random() * 1200;
+  if (late < (mine ? 150 : 1800 + R.jit)) return;
+  if (R.autoKey === R.room.turn_deadline && Date.now() - R.autoAt < 2500) return;
+  R.autoKey = R.room.turn_deadline; R.autoAt = Date.now(); R.autoBusy = true;
+  if (mine) { R.rolling = true; R.game.startTumble(); }
+  sb.rpc('room_auto_roll', {p_room: R.room.id}).then(({data, error}) => {
+    if (!R) return;
+    R.autoBusy = false; if (mine) R.rolling = false;
+    if (error || !data) { if (mine) R.game.stopTumble(); if (error?.code === 'PGRST202') R.autoKey = R.room.turn_deadline, R.autoAt = Date.now() + 600000; refresh(); return; }
+    if (R.seen.has(data.id)) return;
+    R.seen.add(data.id);
+    const ev = {id: data.id, user_id: data.user_id || c.cur.user_id, seat: data.seat ?? c.cur.seat, round: R.room.round, kind: 'roll', data: {...data, name: data.name || c.cur.name}};
+    queue(() => R.game.animate(ev, ctx()));
+  });
 }
 
 function apply(d) {
@@ -1279,19 +1317,31 @@ function drawMatchLobby() {
   const {room, players, match, tour} = R, g = R.game;
   const st = tour ? stageName(tour.rounds, match.round) : 'Tournament match';
   const p = s => players.find(x => x.seat === s);
-  const side = s => { const x = p(s); return `<div class="vsp">${av(s, x?.name, x?.user_id)}<b>${esc(x?.name || '?')}${x && x.user_id === user.id ? ' (you)' : ''}</b></div>`; };
   const opp = players.find(x => x.user_id !== user.id);
+  const rd = readySet(room);
+  const sideR = s => { const x = p(s), on = !!x && rd.has(x.user_id); return `<span class="rdy${on ? ' on' : ''}">${on ? '✓ Ready' : 'Not ready'}</span>`; };
+  const side = s => { const x = p(s); return `<div class="vsp">${av(s, x?.name, x?.user_id)}<b>${esc(x?.name || '?')}${x && x.user_id === user.id ? ' (you)' : ''}</b>${sideR(s)}</div>`; };
+  const readyOne = players.find(x => rd.has(x.user_id)), notReady = players.find(x => !rd.has(x.user_id));
   app.innerHTML = `${backLink(matchBack(), 'Tournament')}<div class="center" style="min-height:auto"><section class="card mid mlobby">
     <button class="wct lob" id="wct" type="button" hidden></button>
     <p class="kick">${esc(tour?.name || 'Tournament')} · ${st}</p><h2>${match.replays ? 'Replay' : 'Match day'}</h2>
     <div class="vs big">${side(0)}<span class="vsx">VS</span>${side(1)}</div>
     <p class="lead">${esc(g.rulesSummary(room.rules))}. The higher total goes through to ${tour && match.round >= tour.rounds ? 'become champion' : 'the next stage'}.</p>
-    ${R.watch ? `<div class="waiting"><span>Waiting for ${esc(p(0)?.name || '?')} and ${esc(p(1)?.name || '?')} to start</span><span class="dots"><i></i><i></i><i></i></span></div>
+    ${R.watch ? `<div class="waiting"><span>${readyOne ? `${esc(readyOne.name)} is ready. Waiting for ${esc(notReady?.name || '?')}` : `Waiting for ${esc(p(0)?.name || '?')} and ${esc(p(1)?.name || '?')} to press Start`}</span><span class="dots"><i></i><i></i><i></i></span></div>
     <p class="small muted" style="margin:10px 0 0">You're watching. Every roll shows up here as it happens.</p>`
-    : `<button class="btn gold pulseb" id="st" type="button">Start match</button>
-    <p class="small muted" style="margin:10px 0 0">Either player can start. ${esc(opp?.name || 'Your opponent')} sees the game begin on their phone.</p>`}
+    : readyBtn('st', 'Start match', rd, opp)}
     <div class="actions"><a class="btn soft" href="${matchBack()}">Back to tournament</a></div></section></div>`;
   if ($('#st')) $('#st').onclick = e => rpc('room_start', {p_room: room.id}, e.currentTarget);
+}
+
+const readySet = room => new Set((room.state && room.state.ready) || []);
+// Both players press Start (or Replay). The game begins when both are ready.
+function readyBtn(id, label, rd, opp) {
+  const oppName = esc(opp?.name || 'your opponent'), oppReady = !!opp && rd.has(opp.user_id);
+  if (rd.has(user.id)) return `<div class="waiting rdyw" id="${id}w"><span>You're ready. Waiting for ${oppName} to press ${label.split(' ')[0]}</span><span class="dots"><i></i><i></i><i></i></span></div>
+    <p class="small muted" style="margin:10px 0 0">The game begins on both phones as soon as ${oppName} is ready.</p>`;
+  return `<button class="btn gold pulseb" id="${id}" type="button">${label}</button>
+    <p class="small muted" style="margin:10px 0 0">${oppReady ? `<b class="rdyn">${oppName} is ready.</b> Press ${label.split(' ')[0]} and the game begins.` : `Both players press ${label.split(' ')[0]}. The game begins when you're both ready.`}</p>`;
 }
 
 function drawMatchResults(celebrate) {
@@ -1309,7 +1359,7 @@ function drawMatchResults(celebrate) {
   app.innerHTML = `${backLink(matchBack(), 'Tournament')}<div class="center" style="min-height:auto"><div class="card mid" style="text-align:center">${crown}
     <p class="kick">${esc(tour?.name || 'Tournament')} · ${st}</p><h2>${title}</h2><p class="lead">${sub}</p>
     <div class="podium">${ranked.map(p => { const rs = p.state?.results || []; return `<div class="pod${!tie && p.user_id === match.winner_id ? ' w' : ''}"><span class="rk">${ranked.findIndex(x => x.score === p.score) + 1}</span>${av(p.seat, p.name, p.user_id)}<span class="n">${esc(p.name)}${p.user_id === me ? ' (you)' : ''}<br><small>${rs.length} results · ${rs.filter(r => r.cancelled).length} cancelled</small>${g.resultChips(p)}</span><span class="t">${p.score}</span></div>`; }).join('')}</div>
-    ${tie && !w ? `<button class="btn gold pulseb" id="rp" type="button">Replay match</button>` : `<a class="btn gold" href="${matchBack()}">Back to tournament</a>`}
+    ${tie && !w ? readyBtn('rp', 'Replay match', readySet(room), players.find(x => x.user_id !== me)) : `<a class="btn gold" href="${matchBack()}">Back to tournament</a>`}
     <div class="actions"><a class="btn soft" id="fsc" hidden href="#/history">See full scorecard</a>${tie && !w ? `<a class="btn soft" href="${matchBack()}">Back to tournament</a>` : ''}</div></div></div>`;
   (async () => {
     const {data: gr} = await sb.from('game_results').select('id').eq('room_id', room.id).eq('round', room.round).maybeSingle();

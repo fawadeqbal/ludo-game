@@ -41,9 +41,12 @@ function relation(db,a,b){const f=pairOf(db,a,b);return !f?'none':f.status==='ac
 const together=(db,a,b)=>(db.results||[]).filter(g=>g.player_ids.includes(a)&&g.player_ids.includes(b)).length;
 function thost(db,u,id){const t=db.tours.find(x=>x.id===id);if(!t||t.host_id!==u.id)throw 'Only the organiser can do that';return t}
 function pname(u){return (u.user_metadata.name||u.email.split('@')[0]).slice(0,24)}
-function clean(r){const d=r.dice??2,n=r.results??5;if(![1,2].includes(d))throw 'Choose 1 or 2 dice';if(n<1||n>50)throw 'Results must be between 1 and 50';return{dice:d,results:n}}
+function clean(r){const d=r.dice??2,n=r.results??5,t=r.timer??15;if(![1,2].includes(d))throw 'Choose 1 or 2 dice';if(n<1||n>50)throw 'Results must be between 1 and 50';if(![0,10,15,20,30].includes(t))throw 'Choose a roll timer of 10, 15, 20 or 30 seconds, or Off';return{dice:d,results:n,timer:t}}
+// Same as 0008: each roll gets timer + 2 seconds. Tests turn the clock on with localStorage.mocktimer = 'on'
+// (or a number of seconds to use instead of the room's timer), so older tests stay deterministic.
+function dl(r){const m=localStorage.getItem('mocktimer');if(!m||r.status!=='playing'||r.turn_seat==null)return null;const t=m==='on'?(r.rules.timer??15):+m;return t>0?new Date(Date.now()+(t+2)*1000).toISOString():null}
 function advance(db,room,ch){const nx=db.players.filter(p=>p.room_id===room.id&&p.seat>room.turn_seat).map(p=>p.seat).sort((a,b)=>a-b)[0];
- if(nx==null){room.status='finished';room.turn_seat=null;room.state={};saveResult(db,room);ev(db,room,null,null,'finish',{},ch);if(room.match_id)matchFinished(db,room,ch)}else{room.turn_seat=nx;room.state={}}room.updated_at=new Date().toISOString();ch.push({table:'game_rooms',event:'UPDATE',row:room})}
+ if(nx==null){room.status='finished';room.turn_seat=null;room.state={};saveResult(db,room);ev(db,room,null,null,'finish',{},ch);if(room.match_id)matchFinished(db,room,ch)}else{room.turn_seat=nx;room.state={}}room.turn_deadline=dl(room);room.updated_at=new Date().toISOString();ch.push({table:'game_rooms',event:'UPDATE',row:room})}
 function saveResult(db,room){const ps=db.players.filter(p=>p.room_id===room.id);if(!ps.length)return;const rk=p=>1+ps.filter(q=>q.score>p.score).length;
  const start=db.events.filter(e=>e.room_id===room.id&&e.round===room.round&&e.kind==='start').pop();
  const players=ps.map(p=>({user_id:p.user_id,name:p.name,seat:p.seat,score:p.score,rank:rk(p),results:p.state.results||[]})).sort((a,b)=>a.rank-b.rank||a.seat-b.seat);
@@ -64,8 +67,12 @@ const RPC={
   if(r.status==='playing'&&r.turn_seat===p.seat)advance(db,r,ch);db.players=db.players.filter(x=>x!==p);ev(db,r,null,p.seat,'leave',{name:p.name},ch);ch.push({table:'game_rooms',event:'UPDATE',row:r});return null},
  room_update_rules(db,u,{p_room,p_rules},ch){const r=host(db,u,p_room);if(r.match_id)throw 'Tournament rules are fixed';if(r.status==='playing')throw 'Rules can only change between games';r.rules=clean(p_rules);ch.push({table:'game_rooms',event:'UPDATE',row:r});return null},
  room_start(db,u,{p_room},ch){let r=db.rooms.find(x=>x.id===p_room);if(!r)throw 'Room not found';
-  if(!r.match_id)r=host(db,u,p_room);else{if(!member(db,p_room,u.id))throw 'Only the two players can start this match';const m=db.tmatches.find(x=>x.id===r.match_id);if(m.status==='done'||m.status==='bye')throw 'This match is already decided';m.status='playing';tch(ch,'tournament_matches',m)}if(r.status==='playing')throw 'The game is already running';db.players.filter(p=>p.room_id===p_room).forEach(p=>{p.score=0;p.state={}});
-  r.status='playing';r.round++;r.state={};r.turn_seat=Math.min(...db.players.filter(p=>p.room_id===p_room).map(p=>p.seat));ev(db,r,null,null,'start',{},ch);ch.push({table:'game_rooms',event:'UPDATE',row:r});return null},
+  if(!r.match_id){r=host(db,u,p_room);if(r.status==='playing')throw 'The game is already running'}else{const me=db.players.find(p=>p.room_id===p_room&&p.user_id===u.id);if(!me)throw 'Only the two players can start this match';const m=db.tmatches.find(x=>x.id===r.match_id);if(m.status==='done'||m.status==='bye')throw 'This match is already decided';if(r.status==='playing')throw 'The game is already running';
+   // Same as 0008: both players press Start; the game begins when both are ready.
+   const ready=(r.state&&r.state.ready||[]).slice();if(!ready.includes(u.id)){ready.push(u.id);ev(db,r,u.id,null,'ready',{name:me.name},ch)}
+   const ps=db.players.filter(p=>p.room_id===p_room);if(ps.length<2||ps.some(p=>!ready.includes(p.user_id))){r.state={ready};r.updated_at=now();ch.push({table:'game_rooms',event:'UPDATE',row:r});return null}
+   m.status='playing';tch(ch,'tournament_matches',m)}db.players.filter(p=>p.room_id===p_room).forEach(p=>{p.score=0;p.state={}});
+  r.status='playing';r.round++;r.state={};r.turn_seat=Math.min(...db.players.filter(p=>p.room_id===p_room).map(p=>p.seat));r.turn_deadline=dl(r);ev(db,r,null,null,'start',{},ch);ch.push({table:'game_rooms',event:'UPDATE',row:r});return null},
  room_reopen(db,u,{p_room},ch){const r=host(db,u,p_room);if(r.match_id)throw "Tournament matches don't have a lobby";db.players.filter(p=>p.room_id===p_room).forEach(p=>{p.score=0;p.state={}});r.status='lobby';r.turn_seat=null;r.state={};ch.push({table:'game_rooms',event:'UPDATE',row:r});return null},
  room_skip_turn(db,u,{p_room},ch){const r=host(db,u,p_room);if(r.match_id)throw 'In a tournament, the organiser can award the match instead';if(r.status!=='playing')throw 'The game is not running';ev(db,r,null,r.turn_seat,'skip',{},ch);advance(db,r,ch);return null},
  tournament_create(db,u,{p_name,p_game,p_rules,p_max},ch){if(p_max<2||p_max>32)throw 'Choose between 2 and 32 players';const code=newCode(db);
@@ -125,14 +132,18 @@ const RPC={
  leaderboard(db,u,{p_game,p_since,p_scope}){const gs=(db.results||[]).filter(g=>g.game===p_game&&g.players.length>=2&&(!p_since||g.finished_at>=p_since)&&(p_scope!=='mine'||g.player_ids.includes(u.id)));const m={};
   for(const g of gs)for(const p of g.players){const r=m[p.user_id]=m[p.user_id]||{user_id:p.user_id,name:p.name,games:0,wins:0,best:0,sum:0,points:0,last_played:g.finished_at,is_me:p.user_id===u.id};r.games++;if(p.rank===1)r.wins++;r.best=Math.max(r.best,p.score);r.points+=p.score;r.name=p.name;r.last_played=g.finished_at}
   return Object.values(m).map(r=>({...r,avg_score:(r.points/r.games).toFixed(1)})).sort((a,b)=>b.wins-a.wins||b.avg_score-a.avg_score)},
- dice_roll(db,u,{p_room},ch){const r=db.rooms.find(x=>x.id===p_room);if(!r)throw 'Room not found';if(r.status!=='playing')throw 'The game is not running';const p=db.players.find(x=>x.room_id===p_room&&x.user_id===u.id);if(!p)throw 'You are not in this room';if(p.seat!==r.turn_seat)throw 'It is not your turn';
+ server_now(){return new Date().toISOString()},
+ room_auto_roll(db,u,{p_room},ch){if(!member(db,p_room,u.id)&&!watcher(db,p_room,u.id))throw 'Room not found';const r=db.rooms.find(x=>x.id===p_room);if(!r)throw 'Room not found';
+  if(r.status!=='playing'||!r.turn_deadline||Date.now()<Date.parse(r.turn_deadline))return null;const p=db.players.find(x=>x.room_id===p_room&&x.seat===r.turn_seat);if(!p){ev(db,r,null,r.turn_seat,'skip',{},ch);advance(db,r,ch);return null}
+  return RPC.dice_roll(db,{id:p.user_id},{p_room,_auto:true},ch)},
+ dice_roll(db,u,{p_room,_auto},ch){const r=db.rooms.find(x=>x.id===p_room);if(!r)throw 'Room not found';if(r.status!=='playing')throw 'The game is not running';const p=db.players.find(x=>x.room_id===p_room&&x.user_id===u.id);if(!p)throw 'You are not in this room';if(p.seat!==r.turn_seat)throw 'It is not your turn';
   const target=r.rules.results,dice=Array.from({length:r.rules.dice},die),chain=[...(r.state.chain||[]),dice],six=dice.every(v=>v===6);let results=(p.state.results||[]).slice(),outcome,value=null;
   if(six&&chain.length>=3){outcome='cancel';value=0}else if(six)outcome='again';else{outcome='result';value=chain.flat().reduce((a,b)=>a+b,0)}
   if(outcome==='again'){r.state={chain}}else{results.push({rolls:chain,value,cancelled:outcome==='cancel'});p.state={results};p.score+=value;r.state={};ch.push({table:'room_players',event:'UPDATE',row:p})}
-  ch.push({table:'game_rooms',event:'UPDATE',row:r});
-  const e=ev(db,r,u.id,p.seat,'roll',{dice,outcome,value,chain,done:results.length,target,name:p.name},ch);
+  r.turn_deadline=dl(r);r.updated_at=now();ch.push({table:'game_rooms',event:'UPDATE',row:r});const auto=!!_auto;
+  const e=ev(db,r,u.id,p.seat,'roll',{dice,outcome,value,chain,done:results.length,target,name:p.name,auto},ch);
   if(outcome!=='again'&&results.length>=target)advance(db,r,ch);
-  return{id:e.id,dice,outcome,value,chain,done:results.length,target}}
+  return{id:e.id,dice,outcome,value,chain,done:results.length,target,auto,seat:p.seat,name:p.name,user_id:u.id}}
 };
 function host(db,u,id){const r=db.rooms.find(x=>x.id===id);if(!r)throw 'Room not found';if(r.host_id!==u.id)throw 'Only the host can do that';return r}
 class Q{constructor(t){this.t=t;this.f=[];this.o=null;this.l=null;this.one=false;this.cols=''}
@@ -159,7 +170,7 @@ function client(){
    async upload(path,blob){if(blob.size>524288)return err('The object exceeded the maximum allowed size');const url=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(blob)});const m=JSON.parse(localStorage.getItem('mockfiles')||'{}');m[path]=url;localStorage.setItem('mockfiles',JSON.stringify(m));return{data:{path},error:null}},
    getPublicUrl(path){const m=JSON.parse(localStorage.getItem('mockfiles')||'{}');return{data:{publicUrl:m[path]||'data:,'}}},
    async remove(paths){const m=JSON.parse(localStorage.getItem('mockfiles')||'{}');paths.forEach(x=>delete m[x]);localStorage.setItem('mockfiles',JSON.stringify(m));return{data:[],error:null}}})},
-  rpc(n,a){const run=async()=>{await new Promise(r=>setTimeout(r,120));const u=uid();if(!u)return err('Sign in first');const db=load();const ch=[];if(!RPC[n])return{data:null,error:{message:'Could not find the function public.'+n,code:'PGRST202'}};try{const d=RPC[n](db,u,a,ch);cleanInvites(db,ch);save(db,ch);return{data:d,error:null}}catch(e){return err(String(e))}};
+  rpc(n,a){const run=async()=>{await new Promise(r=>setTimeout(r,120));const u=uid();if(!u)return err('Sign in first');const db=load();const ch=[];if(!RPC[n])return{data:null,error:{message:'Could not find the function public.'+n,code:'PGRST202'}};try{const d=RPC[n](db,u,n==='dice_roll'?{p_room:a&&a.p_room}:a,ch);cleanInvites(db,ch);save(db,ch);return{data:d,error:null}}catch(e){return err(String(e))}};
    // Like supabase-js: nothing is sent until the call is awaited or .then() is called.
    let pr=null;return{then(res,rej){pr=pr||run();return pr.then(res,rej)}}},
   channel(name){const c={name,ls:[],on(type,filter,cb){this.ls.push({type,filter,cb});return this},subscribe(cb){chans.push(this);setTimeout(()=>cb&&cb('SUBSCRIBED'),20);if(this.ls.some(l=>l.type==='presence'))setTimeout(presSync,40);return this},

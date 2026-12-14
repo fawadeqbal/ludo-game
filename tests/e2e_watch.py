@@ -57,6 +57,9 @@ async def main():
     await shot(W1,'w2-watch-lobby-phone.png', wait=600)
     # The opponent starts; the watcher's screen turns into the live game
     await X.click('#pm'); await X.wait_for_selector('.mlobby'); await X.click('#st')
+    await W1.wait_for_function("document.querySelector('.mlobby .waiting') && document.querySelector('.mlobby .waiting').textContent.includes('is ready')", timeout=8000)
+    check(await W1.locator('.gs').count()==0, 'one player ready: the watcher still waits')
+    await A.wait_for_selector('.mlobby #st', timeout=8000); await A.click('#st')
     await W1.wait_for_selector('.gs', timeout=8000); await W1.wait_for_timeout(2400)
     check(await W1.locator('#roll').count()==0, 'watcher has no Roll button')
     check(await W1.locator('.cheers button').count()==5, 'watcher has 5 cheer buttons')

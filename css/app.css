@@ -813,3 +813,37 @@ button.wct{cursor:pointer;min-height:0;font-family:Nunito}
 .wlist li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:14px;background:var(--soft);font-weight:800}
 .wlist li .av{width:36px;height:36px;font-size:17px}
 a.fbtn{text-decoration:none;justify-content:center}
+
+/* ---------- roll timer and ready check ---------- */
+.trow{display:flex;align-items:center;justify-content:center;gap:8px;max-width:100%}
+.trow .turn{min-width:0}
+.trow .turn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tmr{flex:none;display:inline-flex;align-items:center;gap:5px;background:rgba(0,0,0,.25);border-radius:99px;padding:4px 11px 4px 4px;font-weight:900;font-size:16px;line-height:1;font-variant-numeric:tabular-nums;color:#fff}
+.tmr[hidden]{display:none}
+.tmr svg{width:28px;height:28px;transform:rotate(-90deg)}
+.tmr circle{fill:none;stroke-width:4}
+.tmr .tk{stroke:rgba(255,255,255,.2)}
+.tmr .tf{stroke:var(--accent);stroke-linecap:round;stroke-dasharray:97.39;transition:stroke-dashoffset .2s linear}
+.tmr b{min-width:2ch;text-align:center}
+.tmr.low{background:#e63946;animation:tpulse 1s ease-in-out infinite}
+.tmr.low .tf{stroke:#fff}
+.tmr.low .tk{stroke:rgba(255,255,255,.35)}
+.tmr.zero{animation:none}
+@keyframes tpulse{50%{transform:scale(1.1)}}
+.rring{position:relative;display:grid;place-items:center;border-radius:50%}
+.rring.on::before{content:"";position:absolute;inset:-9px;border-radius:50%;pointer-events:none;
+background:conic-gradient(var(--tc,var(--accent)) calc(var(--f,1) * 360deg),rgba(255,255,255,.15) 0);
+-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px))}
+.rring.low{--tc:#ff4d5e}
+.rring.low .rollb:not(:disabled){animation:tshake .5s ease-in-out infinite}
+@keyframes tshake{25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}
+.autot{display:flex;width:fit-content;max-width:100%;margin-inline:auto !important;align-items:center;justify-content:center;gap:5px;white-space:nowrap;font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.05em;color:var(--gold);margin:0 0 2px}
+.autot svg{width:14px;height:14px;flex:none}
+.rules em svg{width:16px;height:16px;vertical-align:-3px}
+.vsp .rdy{font-size:12px;font-weight:900;padding:3px 10px;border-radius:99px;background:var(--soft);color:var(--muted);white-space:nowrap}
+.vsp .rdy.on{background:var(--accent);color:var(--accent-ink)}
+.rdyn{color:light-dark(#178f84,var(--accent))}
+.waiting.rdyw{background:light-dark(#dff5f2,#12312e);color:light-dark(#0f5c55,#9ff0e7)}
+.tmrs button{min-width:56px}
+@media(max-width:360px){.tmr{font-size:14px;padding-right:9px}.tmr svg{width:24px;height:24px}}
+@media(prefers-reduced-motion:reduce){.tmr.low,.rring.low .rollb{animation:none}}

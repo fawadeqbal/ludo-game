@@ -31,6 +31,10 @@ Play dice games with friends online. Sign in with email, create a room, set its 
 |---|---|---|---|
 | ![](docs/screenshots/t3-create-tournament.png) | ![](docs/screenshots/t11-semi-lobby-phone.png) | ![](docs/screenshots/t8-tie-replay.png) | ![](docs/screenshots/t10b-award-sheet.png) |
 
+| Roll timer | Last 5 seconds | Time ran out: auto roll | Both players press Start |
+|---|---|---|---|
+| ![](docs/screenshots/tm2-countdown-your-turn-phone.png) | ![](docs/screenshots/tm4-hurry-phone.png) | ![](docs/screenshots/tm5-auto-rolled-phone.png) | ![](docs/screenshots/t7a-ready-waiting-phone.png) |
+
 | Watch a match live | Cheers on the player's phone | Live now on the tournament | Live now on the home screen |
 |---|---|---|---|
 | ![](docs/screenshots/w5-watching-double-six-phone.png) | ![](docs/screenshots/w6-player-sees-cheers-phone.png) | ![](docs/screenshots/w3-live-now-phone.png) | ![](docs/screenshots/w4-home-live-phone.png) |
@@ -49,7 +53,8 @@ The home screen works like a game's main menu: the Game Night logo with two floa
 
 ## Double six dice rules
 
-- The room's host picks **1 or 2 dice** and **how many results** each player rolls.
+- The room's host picks **1 or 2 dice**, **how many results** each player rolls, and the **time for each roll** (Off, 10, 15, 20 or 30 seconds; 15 by default).
+- Every roll has its own countdown, chain rolls after a double six too. When it runs out, the server rolls for that player, so a game never gets stuck on someone who walked away. The last 5 seconds turn red and tick on the roller's phone.
 - Players take turns in the order they joined. Your score is the sum of your results.
 - **2 dice:** a double six (6+6) rolls again and keeps adding to the same result. Any other roll ends it. Example: 6+6, 6+6, 6+3 = 33.
 - A **third double six in a row** cancels that result: it scores 0 and still uses up one result.
@@ -65,7 +70,7 @@ Knockout cups with fixtures and stages (`#/tournaments`, the Tournament button).
 1. **Create** a tournament: name it, set the dice rules for every match, and choose how many players can enter (up to 32).
 2. **Invite** players with the code or link (copy, share or WhatsApp). They sign in and join. Before the start, the organiser can change the rules and remove players.
 3. **Draw** the fixtures. Players are shuffled into a bracket with stages named Round 1, Quarter-final, Semi-final and Final. If the number of players isn't 4, 8, 16 or 32, some players get a bye straight into round 2.
-4. **Play** each match in its own room. Either player can open and start it, the rules are fixed, and the higher total goes through. A tie is replayed. The winner moves into the next stage automatically, and everyone sees the bracket update live.
+4. **Play** each match in its own room. Either player can open it, and the game starts once **both players press Start** (a tie replay works the same way). The rules are fixed, and the higher total goes through. A tie is replayed. The winner moves into the next stage automatically, and everyone sees the bracket update live.
 5. The organiser can **award a match** (a walkover) if a player can't play.
 6. After the Final, the **champion** gets a banner and confetti, and the players list shows how far everyone got.
 
@@ -92,7 +97,7 @@ Every finished game is saved, even after you leave the room or the host closes i
 ## Connect Supabase (one time)
 
 1. Create a free project at [supabase.com](https://supabase.com/dashboard/projects).
-2. Open **SQL Editor**, paste all of [`supabase/setup.sql`](supabase/setup.sql), and press **Run**. It holds the seven files in `supabase/migrations`, in order, and also creates the `avatars` Storage bucket for profile photos. Already ran the first six? Run only [`0007_invite_cleanup.sql`](supabase/migrations/0007_invite_cleanup.sql), which makes invites show once and tidy themselves up.
+2. Open **SQL Editor**, paste all of [`supabase/setup.sql`](supabase/setup.sql), and press **Run**. It holds the eight files in `supabase/migrations`, in order, and also creates the `avatars` Storage bucket for profile photos. Already ran the first seven? Run only [`0008_roll_timer.sql`](supabase/migrations/0008_roll_timer.sql), which adds the roll timer, the automatic roll, and the rule that both players press Start in a tournament match.
 3. Open **Authentication > URL Configuration**. Set **Site URL** to `https://fawadeqbal.github.io/ludo-game/` and add the same address under **Redirect URLs**. This makes confirmation and password reset emails come back to the game.
 4. Optional, but easier for friends: in **Authentication > Sign In / Providers > Email**, turn off **Confirm email**. Supabase's built-in email only sends a few emails per hour, so confirmations can be slow or missing until you add your own SMTP.
 5. Open **Project Settings > API** (or the **Connect** button). Copy the **Project URL** and the **publishable** (or anon) key into [`js/config.js`](js/config.js), then push to `main`. GitHub Pages redeploys by itself.
@@ -103,7 +108,7 @@ Until step 5 is done, the site shows an "Almost ready" page with a link to the o
 
 - Plain HTML, CSS and JavaScript, no build step. Hosted on GitHub Pages.
 - [Supabase](https://supabase.com) for email sign-in, the database and live updates (Realtime).
-- `supabase/migrations/` holds the database: `game_rooms`, `room_players`, `room_events`, `game_results` (saved games), `tournaments`, `tournament_players`, `tournament_matches`, `profiles`, `friendships`, `game_invites`, row level security so players only see rooms they're in, and functions for every action (`room_create`, `room_join`, `room_start`, `dice_roll`, and so on).
+- `supabase/migrations/` holds the database: `game_rooms`, `room_players`, `room_events`, `game_results` (saved games), `tournaments`, `tournament_players`, `tournament_matches`, `profiles`, `friendships`, `game_invites`, row level security so players only see rooms they're in, and functions for every action (`room_create`, `room_join`, `room_start`, `dice_roll`, `room_auto_roll`, and so on).
 - `js/app.js` runs sign-in, the games hub, rooms, the lobby and results for any game.
 - `js/games/double-six.js` is the Double six dice game.
 
@@ -117,4 +122,4 @@ The rooms, invite links, lobby and results screens work for every game.
 
 ## Testing
 
-`tests/e2e_invites.py` checks that invites pop up once, stay listed with a count, and clear on join or decline. `tests/e2e_watch.py` has two players and two watchers on phones: the watchers wait in the match room, see every roll, cheer, and see the result, and can't roll. `tests/e2e_friends.py` covers search, requests, online dots, invites and a profile photo on two phones. `tests/responsive.py` opens every screen at 320, 360, 375, 390, 414 and 430 px wide and reports anything wider than the screen. `tests/e2e_tournament.py` runs a five-player tournament (byes, a tie and replay, a walkover, the final and the champion). `tests/e2e.py` plays a full two-player game in a browser against `tests/mock-supabase.js`, a stand-in backend that follows the same rules as the SQL functions.
+`tests/e2e_timer.py` plays with a 10 second timer: the countdown, the red last 5 seconds, an automatic roll when time runs out, and the other player's phone rolling for someone who closed the app (the stand-in backend runs the clock only when a test sets `localStorage.mocktimer`). `tests/e2e_invites.py` checks that invites pop up once, stay listed with a count, and clear on join or decline. `tests/e2e_watch.py` has two players and two watchers on phones: the watchers wait in the match room, see every roll, cheer, and see the result, and can't roll. `tests/e2e_friends.py` covers search, requests, online dots, invites and a profile photo on two phones. `tests/responsive.py` opens every screen at 320, 360, 375, 390, 414 and 430 px wide and reports anything wider than the screen. `tests/e2e_tournament.py` runs a five-player tournament (byes, a tie and replay, a walkover, the final and the champion). `tests/e2e.py` plays a full two-player game in a browser against `tests/mock-supabase.js`, a stand-in backend that follows the same rules as the SQL functions.
