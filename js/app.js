@@ -147,8 +147,11 @@ function takeNext() { try { const n = localStorage.getItem('gn_next'); localStor
 function route() {
   const {a, b} = parse();
   if (!(a === 'room' && R && R.code === b.toUpperCase())) {
+    // In the middle of your own game, Back (the phone's button, a swipe or the arrow) asks first.
+    if (inMyGame() && !R.away) { const to = location.hash; history.pushState(null, '', '#/room/' + R.code); return gameMenu(to); }
     // Leaving the search screen of a quick match stops the search, so nobody gets matched with an empty seat.
-    if (R && R.room && R.room.status === 'lobby' && (R.room.kind === 'quick' || R.room.kind === 'ranked')) sb.rpc('room_leave', {p_room: R.room.id});
+    // (A Supabase call only runs once something waits for it.)
+    if (R && R.room && R.room.status === 'lobby' && (R.room.kind === 'quick' || R.room.kind === 'ranked')) sb.rpc('room_leave', {p_room: R.room.id}).then(() => {}, () => {});
     leaveRoomView();
   }
   if (!(a === 't' && T && T.code === b.toUpperCase())) leaveTView();
@@ -175,6 +178,7 @@ function route() {
   if (a === 'add') return renderAdd(b.toUpperCase());
   if (a === 'tnew') return renderTNew();
   if (a === 'shop') return renderShop();
+  if (a === 'daily') return renderDaily();
   if (a === 'quick') return renderQuick(b === 'ranked');
   if (a === 'ranked') return renderRanked(b);
   if (a === 'cpu') return b === 'play' ? startCpu() : renderCpu();
@@ -293,6 +297,7 @@ const ICONS = {
   medal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10l-3 6h-4z"/><circle cx="12" cy="15" r="6"/><path d="m12 12 1 2 2 .3-1.5 1.4.4 2.1-1.9-1-1.9 1 .4-2.1L9 14.3l2-.3z" fill="currentColor" stroke="none"/></svg>',
   bot: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 13v1M15 13v1M9.5 17h5"/><circle cx="12" cy="3.5" r="1"/></svg>',
   locker: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.3" fill="currentColor"/><circle cx="15" cy="15" r="1.3" fill="currentColor"/><circle cx="15" cy="9" r="1.3" fill="currentColor"/><circle cx="9" cy="15" r="1.3" fill="currentColor"/></svg>',
+  gift: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="8" width="17" height="4.5" rx="1"/><path d="M5 12.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7.5M12 8v13M12 8S10.6 3.5 8 3.5a2.2 2.2 0 0 0 0 4.5h4zM12 8s1.4-4.5 4-4.5a2.2 2.2 0 0 1 0 4.5h-4z"/></svg>',
   star: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></svg>'
 };
 // Simple progression: 20 XP per game played, 30 more for a win.
@@ -306,15 +311,17 @@ async function myStats() {
 
 function renderHome() {
   const nm = nameOf(user);
-  app.innerHTML = `<div class="menu">
-    <a class="pbar" href="#/profile" aria-label="Your profile">${av(0, nm, user.id)}<span class="pinfo"><b>${esc(nm)}</b><span class="lvl" id="lvl">Level 1</span><span class="xp"><i id="xpb" style="width:0%"></i></span></span><span class="trophies" title="Wins">${ICONS.trophy}<b id="wins">0</b></span><span id="coins"></span></a>
+  app.innerHTML = `<div class="menu home">
+    <div class="hrow">
+      <a class="pbar" href="#/profile" aria-label="Your profile">${av(0, nm, user.id)}<span class="pinfo"><b>${esc(nm)}</b><span class="lvl" id="lvl">Level 1</span><span class="xp"><i id="xpb" style="width:0%"></i></span></span><span class="trophies" title="Wins">${ICONS.trophy}<b id="wins">0</b></span><span id="coins"></span></a>
+      <a class="hicon" id="dailyb" href="#/daily" aria-label="Daily reward and challenges" title="Daily reward and challenges">${ICONS.gift}<i class="dot" hidden></i></a>
+      <button class="hicon" id="howb" type="button" aria-label="How to play" title="How to play">${ICONS.help}</button>
+    </div>
     <div class="scene" id="scene" role="img" aria-label="Two dice">
       <h1 class="logo"><span>Game</span><span>Night</span></h1>
       <button class="dice2" id="dice2" type="button" aria-label="Roll the dice for fun">${cubeHtml('hc0', 'l')}${cubeHtml('hc1', 'r')}</button>
     </div>
-    <div class="invs" id="invs" hidden></div>
     <div class="cont" id="cont" hidden></div>
-    <div class="progc" id="progc" hidden></div>
     <nav class="mbtns" aria-label="Main menu">
       <a class="mbtn play" href="#/play">${ICONS.play}<span><b>Play</b><small>Create a room and invite friends</small></span></a>
       <div class="mrow"><a class="mbtn quick" href="#/quick">${ICONS.bolt}<span><b>Quick match</b><small>Play someone now</small></span></a>
@@ -332,12 +339,10 @@ function renderHome() {
       <a href="#/shop" class="lockt">${ICONS.locker}<span>Locker</span></a>
       <a href="#/clubs" class="clubt">${ICONS.friends}<span>Clubs</span></a>
     </nav>
-    <button type="button" class="howl" id="howb">${ICONS.help}<span>How to play</span></button>
   </div>`;
   $('#joinb').onclick = joinSheet;
   $('#howb').onclick = howSheet;
-  if (ME) ME.onHome = [];
-  paintBadges(); drawInvites(); loadSocial();
+  paintBadges(); loadSocial();
   if (PG) homeExtras();
   loadProgress().then(homeExtras);
   loadRanked().then(() => { const h = $('#rkh'); if (h && RK && RK.games) h.textContent = `${TIERS[RK.tier][0]} · ${RK.points} pts`; });
@@ -365,10 +370,22 @@ function renderHome() {
     const tOf = x => (ts || []).find(t => t.id === x.tournament_id);
     const cards = [];
     if (m && tOf(m)) { const t = tOf(m); cards.push(`<a class="contc cupc" href="#/t/${esc(t.code)}"><span class="pulse"></span><span><small>Your ${stageName(t.rounds, m.round, t.format)} is ${m.status === 'ready' ? 'ready' : 'on'}</small><b>${esc(t.name)}</b></span><span class="go">Play</span></a>`); }
-    else { const r = data && data[0]; if (r) cards.push(`<a class="contc" href="#/room/${esc(r.code)}"><span class="pulse"></span><span><small>${r.status === 'playing' ? 'Game in progress' : 'Waiting in the lobby'}</small><b>${esc(r.name)}</b></span><span class="go">Continue</span></a>`); }
+    else {
+      const r = data && data[0];
+      // A quick or ranked search still open: show it as a search you can cancel, not a lobby to wait in.
+      const k = r && r.status === 'lobby' ? (await sb.from('game_rooms').select('kind').eq('id', r.id).maybeSingle()).data?.kind : null;
+      if (r && (k === 'quick' || k === 'ranked')) cards.push(`<div class="contc srch"><span class="pulse"></span><span><small>Looking for a player</small><b>${esc(r.name)}</b></span><a class="go" href="#/room/${esc(r.code)}">Open</a><button class="x" type="button" data-cancel="${esc(r.id)}" aria-label="Cancel the search">×</button></div>`);
+      else if (r) cards.push(`<a class="contc" href="#/room/${esc(r.code)}"><span class="pulse"></span><span><small>${r.status === 'playing' ? 'Game in progress' : 'Waiting in the lobby'}</small><b>${esc(r.name)}</b></span><span class="go">Continue</span></a>`);
+    }
     for (const x of lv) { const t = tOf(x); if (t) cards.push(`<a class="contc livec" href="#/watch/${esc(x.id)}"><span class="pulse live"></span><span><small>Live now · ${esc(t.name)} · ${stageName(t.rounds, x.round, t.format)}</small><b>${esc(x.p1_name)} vs ${esc(x.p2_name)}</b></span><span class="go">${ICONS.eye}Watch</span></a>`); }
     if (!cards.length || !$('#cont')) return;
     el.hidden = false; el.innerHTML = cards.join('');
+    el.onclick = async e => {
+      const x = e.target.closest('[data-cancel]'); if (!x) return;
+      x.closest('.contc').remove(); if (!el.children.length) el.hidden = true;
+      const {error} = await sb.rpc('room_leave', {p_room: x.dataset.cancel});
+      toast(error ? errMsg(error) : 'Search cancelled');
+    };
   });
 }
 
@@ -1114,6 +1131,10 @@ function onEvent(ev) {
   }
   if (ev.kind === 'rematch' && ev.user_id !== user.id) { toast(`${ev.data?.name || 'A player'} wants a rematch!`); beep('join'); buzz(60); }
   if (ev.kind === 'leave') toast(`${ev.data?.name || 'A player'} left the room`);
+  if (ev.kind === 'forfeit' && ev.user_id !== user.id) toast(ev.data?.why === 'away' ? `${ev.data?.name || 'A player'} was away too long` : ev.data?.why === 'removed' ? `The host removed ${ev.data?.name || 'a player'}` : `${ev.data?.name || 'A player'} left the game`);
+  if (ev.kind === 'kick' && ev.user_id === user.id) { toast('The host removed you from this room'); renderClosed(); return; }
+  if (ev.kind === 'kick' && ev.user_id !== user.id && ev.data?.name) toast(`${ev.data.name} was removed`);
+  if (ev.kind === 'host') toast(ev.user_id === user.id ? "You're the host now" : `${ev.data?.name || 'Someone'} is the host now`);
   if (ev.kind === 'skip') { const p = R.players?.find(x => x.seat === ev.seat); toast(`${p ? p.name + "'s" : 'A'} turn was skipped`); }
   if (ev.kind === 'join' && ev.user_id !== user.id) beep('join');
   if (ev.kind === 'tie') { toast('A tie! Both players press Replay to decide who goes through'); buzz([80, 40, 80]); }
@@ -1182,7 +1203,7 @@ function apply(d) {
     const cur = d.players.find(p => p.seat === d.room.turn_seat);
     if (cur && cur.user_id === user.id) { beep('turn'); buzz([100, 50, 100]); }
   }
-  paintWatchers(); roomBar();
+  paintWatchers(); roomBar(); awayCheck(prevPlayers);
   if (st === 'lobby' && prev && prevPlayers.length && d.players.length > prevPlayers.length) {
     const nw = d.players.find(p => !prevPlayers.some(q => q.user_id === p.user_id));
     if (nw && nw.user_id !== user.id) toast(`${nw.name} joined`);
@@ -1233,7 +1254,7 @@ function drawLobby() {
       ${navigator.share ? '<button class="sec" id="sh" type="button">Share</button>' : ''}<a class="wa" href="https://wa.me/?text=${msg}" target="_blank" rel="noopener">${waIcon}WhatsApp</a></div>
       <button class="invfb" id="ivb" type="button">${ICONS.friends}Invite friends</button>
       <h3 style="margin-top:24px">Players <span class="muted" style="font-family:Nunito;font-size:16px;font-weight:800">${players.length} of ${room.max_players}</span></h3>
-      <ul class="plist">${players.map(p => `<li${profAttr(p.user_id, false)}>${av(p.seat, p.name, p.user_id)}<span class="nm">${esc(p.name)}${p.user_id === user.id ? ' (you)' : ''}${ttl(p.user_id)}</span>${p.user_id === room.host_id ? '<span class="pill playing">Host</span>' : ''}</li>`).join('')}
+      <ul class="plist">${players.map(p => `<li${profAttr(p.user_id, false)}>${av(p.seat, p.name, p.user_id)}<span class="nm">${esc(p.name)}${p.user_id === user.id ? ' (you)' : ''}${ttl(p.user_id)}</span>${p.user_id === room.host_id ? '<span class="pill playing">Host</span>' : host ? `<button class="kickb" type="button" data-kick="${esc(p.user_id)}" data-n="${esc(p.name)}" aria-label="Remove ${esc(p.name)}">×</button>` : ''}</li>`).join('')}
       ${players.length < 2 ? '<li class="ghost">Waiting for friends to join…</li>' : ''}</ul>
       <div id="eg"></div>
     </section>
@@ -1242,7 +1263,7 @@ function drawLobby() {
       <div class="actions">
         ${host ? `<button class="btn gold" id="st" type="button">${players.length < 2 ? 'Start game (just you)' : `Start game with ${players.length} players`}</button>`
                : `<div class="waiting"><span>Waiting for ${esc(hostP?.name || 'the host')} to start</span><span class="dots"><i></i><i></i><i></i></span></div>`}
-        <button class="danger" id="lv" type="button">${host ? 'Close room' : 'Leave room'}</button>
+        <div class="row2 lvrow">${host && players.length > 1 ? '<button class="sec" id="lvh" type="button">Leave room</button>' : ''}<button class="danger" id="lv" type="button">${host ? 'Close room' : 'Leave room'}</button></div>
       </div></section></div>`;
   earlierGames($('#eg'), room, null);
   if (host) g.bindRulesEditor($('#re'), room.rules, r => { clearTimeout(R.ru); R.ru = setTimeout(() => rpc('room_update_rules', {p_room: room.id, p_rules: r}), 400); });
@@ -1251,6 +1272,8 @@ function drawLobby() {
   if ($('#sh')) $('#sh').onclick = () => navigator.share({title: room.name, text: `Join my ${g.title} room on Game Night`, url: link}).catch(() => {});
   if ($('#st')) $('#st').onclick = e => rpc('room_start', {p_room: room.id}, e.currentTarget);
   $('#lv').onclick = e => confirmTap(e.currentTarget, host ? 'Tap again to close for everyone' : 'Tap again to leave', () => leave(host));
+  if ($('#lvh')) $('#lvh').onclick = e => confirmTap(e.currentTarget, 'Tap again: the next player becomes host', () => leave(false));
+  $('.plist').addEventListener('click', e => { const b = e.target.closest('[data-kick]'); if (!b) return; e.stopPropagation(); kickPlayer(b.dataset.kick, b.dataset.n, b); }, true);
 }
 
 // Quick rematch: the host's tap starts the next game; anyone else's asks for one (0013). Older databases: the host starts it.
@@ -1264,20 +1287,86 @@ async function rematch(btn) {
   refresh();
 }
 
-async function leave(host) {
+// Close the room for everyone (host), or leave it. Before the 0018 database update, the host's leave closes it.
+async function leave(close) {
   const id = R.room.id;
-  if (host) { try { R.channel?.send({type: 'broadcast', event: 'closed', payload: {}}); } catch (e) {} }
-  const {error} = await sb.rpc('room_leave', {p_room: id});
+  let {error} = await sb.rpc(close ? 'room_close' : 'room_leave', {p_room: id});
+  if (error && error.code === 'PGRST202') ({error} = await sb.rpc('room_leave', {p_room: id}));
   if (error) return toast(errMsg(error));
-  toast(host ? 'Room closed' : 'You left the room'); leaveRoomView(); go('#/');
+  if (close) { try { R.channel?.send({type: 'broadcast', event: 'closed', payload: {}}); } catch (e) {} }
+  toast(close ? 'Room closed' : 'You left the room'); leaveRoomView(); go('#/');
 }
+
+// The host removes a player: in the lobby, or during a game while they're away.
+function kickPlayer(uid, name, btn) {
+  const s = sheet(`<h2>Remove ${esc(name)}?</h2><p class="lead">${R.room.status === 'playing' ? `${esc(name)} has been away. They leave the game${R.players.filter(p => !p.forfeit).length <= 2 ? ' and it counts as their loss' : ''}, and` : 'They'} can't join this room again.</p>
+    <div class="row2"><button class="btn soft" type="button" data-x>Keep them</button><button class="btn danger" type="button" id="kk">Remove</button></div>`);
+  s.el.querySelector('[data-x]').onclick = s.close;
+  s.el.querySelector('#kk').onclick = async e => {
+    busy(e.currentTarget, true);
+    const {error} = await sb.rpc('room_kick', {p_room: R.room.id, p_user: uid});
+    s.close();
+    if (error) return toast(error.code === 'PGRST202' ? 'Removing players needs the latest database update (0018_game_actions.sql).' : errMsg(error));
+    toast(`${name} was removed`); refresh();
+  };
+}
+
+// Am I playing a game that's on right now? (Not watching, not practice.)
+function inMyGame() {
+  return !!(R && R.room && R.room.status === 'playing' && R.mode === 'playing' && !R.watch && R.players?.some(p => p.user_id === user.id && !p.forfeit));
+}
+// The in-game menu: keep playing, step out to home (the game goes on), or leave the game.
+function gameMenu(to) {
+  if (!inMyGame() || $('.overlay .gmenu')) return;
+  const room = R.room, active = R.players.filter(p => !p.forfeit), duel = active.length <= 2 || !!room.match_id;
+  const opp = active.find(p => p.user_id !== user.id), comp = room.kind === 'ranked' || room.kind === 'quick' || !!room.match_id;
+  const hostAway = room.host_id === user.id && room.kind === 'casual' && !room.match_id ? active.filter(p => p.user_id !== user.id && p.missed >= 3) : [];
+  const what = duel ? `${opp ? esc(opp.name) + ' wins' : 'You lose'}${room.kind === 'ranked' ? ' and you lose 15 ranked points' : room.match_id ? ' the match' : ''}.` : 'You\'re out of this game, and the others play on.';
+  const s = sheet(`<div class="gmenu"><h2>Leave the game?</h2>
+    <p class="lead">${duel ? 'Leaving now is a forfeit: ' + what : what}</p>
+    ${hostAway.map(p => `<button class="btn soft" type="button" data-kick="${esc(p.user_id)}" data-n="${esc(p.name)}">Remove ${esc(p.name)} (away)</button>`).join('')}
+    <button class="btn gold" type="button" data-k>Keep playing</button>
+    <button class="btn soft" type="button" data-h>Go home, game goes on</button>
+    <p class="small muted" style="margin:0">${comp ? 'The computer rolls for you while you\'re away. Be back within about a minute or you lose the match.' : 'The computer rolls for you while you\'re away. Come back any time from home.'}</p>
+    <button class="btn danger" type="button" data-f>${duel ? 'Forfeit' : 'Leave game'}</button></div>`);
+  const q = sel => s.el.querySelector(sel);
+  q('[data-k]').onclick = s.close;
+  q('[data-h]').onclick = () => { s.close(); if (R) R.away = true; go(to && !/^#\/room\//.test(to) ? to : '#/'); };
+  s.el.querySelectorAll('[data-kick]').forEach(b => b.onclick = () => { s.close(); kickPlayer(b.dataset.kick, b.dataset.n); });
+  q('[data-f]').onclick = e => confirmTap(e.currentTarget, duel ? 'Tap again to forfeit' : 'Tap again to leave', async () => {
+    const b = e.currentTarget; busy(b, true);
+    let {error} = await sb.rpc('room_forfeit', {p_room: room.id});
+    if (error && error.code === 'PGRST202') ({error} = await sb.rpc('room_leave', {p_room: room.id}));
+    s.close();
+    if (error) return toast(errMsg(error));
+    toast(duel ? 'You forfeited' : 'You left the game');
+    if (R) R.away = true;
+    leaveRoomView(); go('#/');
+  });
+}
+
+// Away players: tell everyone once, and when it's me, say I'm back as soon as the app is open again.
+function awayCheck(prevPlayers) {
+  if (!R || R.room.status !== 'playing' || R.watch) return;
+  for (const p of R.players) {
+    const was = prevPlayers.find(x => x.user_id === p.user_id);
+    if (p.user_id !== user.id && p.missed >= 3 && (!was || was.missed < 3)) toast(`${p.name} is away. The computer is rolling for them.`);
+  }
+  const me = R.players.find(p => p.user_id === user.id);
+  if (me && me.missed >= 3 && !document.hidden && Date.now() - (R.backAt || 0) > 4000) {
+    R.backAt = Date.now();
+    sb.rpc('room_back', {p_room: R.room.id}).then(({error}) => { if (!error) toast("Welcome back. You're rolling again."); }, () => {});
+  }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && R && R.alive) refresh(); });
 
 // Double six: did a tie at the top go to a super over? (Super over rolls are saved with "so".)
 const superOver = players => players.some(p => (p.state?.results || p.results || []).some(r => r && r.so));
 
 function drawResults(celebrate) {
   const {room, players} = R, g = R.game, host = room.host_id === user.id;
-  const ranked = [...players].sort((a, b) => b.score - a.score), top = ranked[0]?.score ?? 0, winners = ranked.filter(p => p.score === top);
+  const ranked = [...players].sort((a, b) => (a.forfeit - b.forfeit) || b.score - a.score), top = ranked[0]?.score ?? 0, winners = ranked.filter(p => p.score === top && !p.forfeit);
+  const quit = players.find(p => p.forfeit);
   const hostP = players.find(p => p.user_id === room.host_id);
   const iWon = winners.some(w => w.user_id === user.id), soWin = superOver(players);
   const want = (room.state && room.state.rematch) || [], asked = want.includes(user.id);
@@ -1285,12 +1374,12 @@ function drawResults(celebrate) {
   const wantTxt = askers.length ? `${askers.join(' and ')} ${askers.length === 1 ? 'wants' : 'want'} a rematch!` : '';
   app.innerHTML = `${backLink()}<div class="center" style="min-height:auto"><div class="card mid" style="text-align:center">${crown}
     <h2>${winners.length > 1 ? "It's a tie!" : iWon ? 'You win!' : esc(winners[0]?.name || '') + ' wins!'}</h2>
-    <p class="lead">${winners.length > 1 ? esc(winners.map(w => w.name).join(' and ')) + ' share the top score of ' + top + '.' : g.unit === 'square' ? 'First to square 100.' : soWin ? `Won in a super over, ${top} in all.` : 'Top score of ' + top + '.'} ${esc(room.name)} · ${esc(g.rulesSummary(room.rules))}</p>
-    <div class="podium">${ranked.map(p => { const rs = p.state?.results || []; return `<div class="pod${p.score === top ? ' w' : ''}"${profAttr(p.user_id)}><span class="rk">${ranked.findIndex(x => x.score === p.score) + 1}</span>${av(p.seat, p.name, p.user_id)}<span class="n">${esc(p.name)}${p.user_id === user.id ? ' (you)' : ''}${ttl(p.user_id)}<br><small>${g.podiumNote ? esc(g.podiumNote(p)) : `${rs.length} rolls · ${rs.filter(r => r.cancelled).length} cancelled`}</small>${g.resultChips(p)}</span><span class="t">${p.score}</span></div>`; }).join('')}</div>
+    <p class="lead">${quit ? (quit.user_id === user.id ? 'You left the game.' : `${esc(quit.name)} left the game.`) + ' ' : ''}${winners.length > 1 ? esc(winners.map(w => w.name).join(' and ')) + ' share the top score of ' + top + '.' : quit ? '' : g.unit === 'square' ? 'First to square 100.' : soWin ? `Won in a super over, ${top} in all.` : 'Top score of ' + top + '.'} ${esc(room.name)} · ${esc(g.rulesSummary(room.rules))}</p>
+    <div class="podium">${ranked.map(p => { const rs = p.state?.results || []; return `<div class="pod${winners.includes(p) ? ' w' : ''}${p.forfeit ? ' ff' : ''}"${profAttr(p.user_id)}><span class="rk">${p.forfeit ? '–' : ranked.findIndex(x => x.score === p.score && !x.forfeit) + 1}</span>${av(p.seat, p.name, p.user_id)}<span class="n">${esc(p.name)}${p.user_id === user.id ? ' (you)' : ''}${ttl(p.user_id)}<br><small>${p.forfeit ? 'Left the game' : g.podiumNote ? esc(g.podiumNote(p)) : `${rs.length} rolls · ${rs.filter(r => r.cancelled).length} cancelled`}</small>${g.resultChips(p)}</span><span class="t">${p.score}</span></div>`; }).join('')}</div>
     ${wantTxt ? `<p class="rmw">${esc(wantTxt)}</p>` : ''}
     ${host ? `<div class="row2"><button class="btn gold${want.length ? ' pulse2' : ''}" id="pa" type="button">Rematch</button><button class="btn" id="bl" type="button">Back to lobby</button></div><p class="small muted">Rematch starts the next game now with the same players. Back to lobby lets new friends join and the rules change.</p>`
            : `<div class="row2"><button class="btn gold" id="rmq" type="button"${asked ? ' disabled' : ''}>${asked ? 'Rematch asked' : 'Rematch'}</button></div><div class="waiting"><span>${asked ? `Waiting for ${esc(hostP?.name || 'the host')} to start` : `Tap Rematch to play again, or wait for ${esc(hostP?.name || 'the host')}`}</span><span class="dots"><i></i><i></i><i></i></span></div>`}
-    <div class="actions"><a class="btn soft" id="fsc" hidden href="#/history">See full scorecard</a><button class="danger" id="lv" type="button">${host ? 'Close room' : 'Leave room'}</button></div>
+    <div class="actions"><a class="btn soft" id="fsc" hidden href="#/history">See full scorecard</a>${host && players.length > 1 ? '<button class="sec" id="lvh" type="button">Leave room</button>' : ''}<button class="danger" id="lv" type="button">${host ? 'Close room' : 'Leave room'}</button></div>
     <div id="eg" style="text-align:left"></div></div></div>`;
   (async () => {
     const {data: gr} = await sb.from('game_results').select('id').eq('room_id', room.id).eq('round', room.round).maybeSingle();
@@ -1302,7 +1391,8 @@ function drawResults(celebrate) {
   if (celebrate) afterGame();
   if ($('#bl')) $('#bl').onclick = e => rpc('room_reopen', {p_room: room.id}, e.currentTarget);
   $('#lv').onclick = e => confirmTap(e.currentTarget, host ? 'Tap again to close for everyone' : 'Tap again to leave', () => leave(host));
-  if (celebrate) { confetti(); beep('win'); }
+  if ($('#lvh')) $('#lvh').onclick = e => confirmTap(e.currentTarget, 'Tap again: the next player becomes host', () => leave(false));
+  if (celebrate && !(quit && quit.user_id === user.id)) { confetti(); beep('win'); }
 }
 
 /* ---------- tournaments: knockout cups with fixtures and stages ---------- */
@@ -1806,8 +1896,9 @@ function readyBtn(id, label, rd, opp) {
 
 function drawMatchResults(celebrate) {
   const {room, players, match, tour} = R, g = R.game, me = user.id;
-  const ranked = [...players].sort((a, b) => b.score - a.score), top = ranked[0]?.score ?? 0;
-  const tie = match.status !== 'done' && ranked.length > 1 && ranked[1].score === top;
+  const ranked = [...players].sort((a, b) => (a.forfeit - b.forfeit) || b.score - a.score), top = ranked[0]?.score ?? 0;
+  const quit = players.find(p => p.forfeit);
+  const tie = !quit && match.status !== 'done' && ranked.length > 1 && ranked[1].score === top;
   const ko = isKO(tour), draw = !ko && match.status === 'done' && !match.winner_id;
   const final = ko && tour && match.round >= tour.rounds, st = tour ? stageName(tour.rounds, match.round, tour.format) : 'Match';
   const iWon = match.status === 'done' && match.winner_id === me, winP = players.find(x => x.user_id === match.winner_id);
@@ -1819,10 +1910,10 @@ function drawMatchResults(celebrate) {
     : tie ? (w ? `Both scored ${top}. They replay the match to decide who goes through.` : `Both scored ${top}. Replay the match to decide who goes through.`) : match.walkover ? 'The organiser awarded this match.'
     : match.status !== 'done' ? '' : w ? `Beat ${esc(loseP?.name || '')} ${Math.max(match.p1_score, match.p2_score)} to ${Math.min(match.p1_score, match.p2_score)}.`
     : iWon ? (final ? `You won ${esc(tour?.name || 'the tournament')}.` : `On to the ${stageName(tour.rounds, match.round + 1, tour.format)}.`) : final ? 'Runner-up. What a final!' : 'Knocked out. Good game!';
-  const sub2 = sub + (match.status === 'done' && !match.walkover && superOver(players) ? ' Decided in a super over.' : '');
+  const sub2 = (quit && match.status === 'done' ? (quit.user_id === me ? 'You left the match. ' : `${esc(quit.name)} left the match. `) : '') + sub + (match.status === 'done' && !match.walkover && superOver(players) ? ' Decided in a super over.' : '');
   app.innerHTML = `${backLink(matchBack(), 'Tournament')}<div class="center" style="min-height:auto"><div class="card mid" style="text-align:center">${crown}
     <p class="kick">${esc(tour?.name || 'Tournament')} · ${st}</p><h2>${title}</h2><p class="lead">${sub2}</p>
-    <div class="podium">${ranked.map(p => { const rs = p.state?.results || []; return `<div class="pod${!tie && p.user_id === match.winner_id ? ' w' : ''}"${profAttr(p.user_id)}><span class="rk">${ranked.findIndex(x => x.score === p.score) + 1}</span>${av(p.seat, p.name, p.user_id)}<span class="n">${esc(p.name)}${p.user_id === me ? ' (you)' : ''}${ttl(p.user_id)}<br><small>${g.podiumNote ? esc(g.podiumNote(p)) : `${rs.length} rolls · ${rs.filter(r => r.cancelled).length} cancelled`}</small>${g.resultChips(p)}</span><span class="t">${p.score}</span></div>`; }).join('')}</div>
+    <div class="podium">${ranked.map(p => { const rs = p.state?.results || []; return `<div class="pod${!tie && p.user_id === match.winner_id ? ' w' : ''}"${profAttr(p.user_id)}><span class="rk">${p.forfeit ? '–' : ranked.findIndex(x => x.score === p.score) + 1}</span>${av(p.seat, p.name, p.user_id)}<span class="n">${esc(p.name)}${p.user_id === me ? ' (you)' : ''}${ttl(p.user_id)}<br><small>${g.podiumNote ? esc(g.podiumNote(p)) : `${rs.length} rolls · ${rs.filter(r => r.cancelled).length} cancelled`}</small>${g.resultChips(p)}</span><span class="t">${p.score}</span></div>`; }).join('')}</div>
     ${tie && !w ? readyBtn('rp', 'Replay match', readySet(room), players.find(x => x.user_id !== me)) : `<a class="btn gold" href="${matchBack()}">Back to tournament</a>`}
     <div class="actions"><a class="btn soft" id="fsc" hidden href="#/history">See full scorecard</a>${tie && !w ? `<a class="btn soft" href="${matchBack()}">Back to tournament</a>` : ''}</div></div></div>`;
   (async () => {
@@ -1885,7 +1976,7 @@ async function loadSocial() {
   // New invites pop up on the home screen once; after that they're listed on the Tournaments or Rooms page.
   ME.invites = all.filter(i => !i.dismissed_at && !SEEN.has(i.id));
   paintBadges();
-  if (parse().a === '' && $('#invs')) drawInvites();
+  drawInvites();
   if ($('#pinv')) drawPendingInvites();
 }
 function paintBadges() {
@@ -1897,7 +1988,7 @@ function onSocial(kind, p) {
   const row = p.new || {};
   if (kind === 'req' && p.eventType === 'INSERT') { beep('join'); toast('New friend request'); }
   if (kind === 'mine' && p.eventType === 'UPDATE' && row.status === 'accepted') { beep('join'); toast('Your friend request was accepted'); }
-  if (kind === 'inv' && p.eventType === 'INSERT') { beep('turn'); buzz([80, 40, 80]); toast(`${row.from_name || 'A friend'} invited you to ${row.title || 'a game'}`); }
+  if (kind === 'inv' && p.eventType === 'INSERT') { beep('turn'); buzz([80, 40, 80]); }
   loadSocial();
   if (parse().a === 'friends') renderFriends(true);
 }
@@ -1907,27 +1998,42 @@ function markSeen(id) {
   sb.rpc('invite_dismiss', {p_id: id}).then(() => {}, () => {});
 }
 
+// New invites slide down from the top of the screen, on any page, with Join and dismiss.
+// Each one shows once; after that it's listed on the Tournaments or Rooms page until it's answered.
+const INVT = {on: [], q: []};
 function drawInvites() {
-  const el = $('#invs'); if (!el || !ME) return;
-  // Cards already on this home screen stay until you leave it; new ones are added.
-  const live = new Set((ME.all || []).map(i => i.id));
-  const shown = (ME.onHome || []).filter(i => live.has(i.id));
-  const list = [...shown, ...ME.invites.filter(i => !shown.some(x => x.id === i.id))].slice(0, 3);
-  ME.onHome = list;
-  el.hidden = !list.length;
-  // Shown once: next time it only appears on the Tournaments or Rooms page.
-  list.forEach(i => markSeen(i.id));
-  el.innerHTML = list.map(i => `<div class="inv" data-i="${esc(i.id)}">${fav(i.from_id, i.from_name)}<span class="it"><small>${esc(i.from_name)} invited you to ${i.kind === 'tournament' ? 'a tournament' : 'play'}</small><b>${esc(i.title)}</b></span>
-    <button class="go" type="button" data-go="${esc(i.kind === 'tournament' ? '#/t/' : '#/join/')}${esc(i.code)}">Join</button><button class="x" type="button" aria-label="Dismiss">×</button></div>`).join('');
-  el.onclick = async e => {
-    const card = e.target.closest('.inv'); if (!card) return;
-    const go_ = e.target.closest('[data-go]'), x = e.target.closest('.x');
-    if (!go_ && !x) return;
-    card.remove(); if (!el.children.length) el.hidden = true;
-    ME.onHome = (ME.onHome || []).filter(i => i.id !== card.dataset.i);
-    markSeen(card.dataset.i);
-    if (go_) go(go_.dataset.go);
-  };
+  if (!ME) return;
+  const here = R && R.code;
+  for (const i of ME.invites || []) {
+    if (INVT.on.some(x => x.id === i.id) || INVT.q.some(x => x.id === i.id)) continue;
+    if (here && i.code === here) { markSeen(i.id); continue; }
+    INVT.q.push(i);
+  }
+  pumpInvites();
+}
+function pumpInvites() {
+  let box = $('#invt');
+  if (!box) { box = document.createElement('div'); box.id = 'invt'; box.className = 'invt'; box.setAttribute('aria-live', 'polite'); document.body.append(box); }
+  while (INVT.on.length < 2 && INVT.q.length) {
+    const i = INVT.q.shift(); INVT.on.push(i); markSeen(i.id);
+    const c = document.createElement('div');
+    c.className = 'inv'; c.dataset.i = i.id; c.setAttribute('role', 'alert');
+    c.innerHTML = `${fav(i.from_id, i.from_name)}<span class="it"><small>${esc(i.from_name)} invited you to ${i.kind === 'tournament' ? 'a tournament' : 'play'}</small><b>${esc(i.title)}</b></span>
+      <button class="go" type="button">Join</button><button class="x" type="button" aria-label="Dismiss">×</button>`;
+    const close = () => { if (!c.isConnected || c.classList.contains('out')) return; clearTimeout(c.h); c.classList.add('out'); INVT.on = INVT.on.filter(x => x.id !== i.id); setTimeout(() => { c.remove(); pumpInvites(); }, 260); };
+    c.querySelector('.go').onclick = () => { close(); go((i.kind === 'tournament' ? '#/t/' : '#/join/') + i.code); };
+    c.querySelector('.x').onclick = close;
+    // Swipe it up to put it away.
+    let y0 = null;
+    c.onpointerdown = e => { if (!e.target.closest('button')) y0 = e.clientY; };
+    c.onpointermove = e => { if (y0 !== null && e.clientY - y0 < -30) { y0 = null; close(); } };
+    c.onpointerup = c.onpointercancel = () => { y0 = null; };
+    // It goes away by itself after a while; it stays on the Tournaments or Rooms page.
+    const arm = () => { clearTimeout(c.h); c.h = setTimeout(close, 15000); };
+    c.onpointerenter = () => clearTimeout(c.h); c.onpointerleave = arm; c.onfocusin = () => clearTimeout(c.h); c.onfocusout = arm;
+    arm();
+    box.append(c);
+  }
 }
 
 // Invites waiting for an answer, listed on the Tournaments page (tournaments) and the Rooms page (rooms).
@@ -2162,14 +2268,33 @@ async function afterGame() {
   msgs.forEach((m, i) => setTimeout(() => { toast(m); if (i) { beep('ok'); buzz(40); } }, i * 2400));
 }
 
+// Home: coins, level and a dot on the gift icon while today's reward is waiting.
 function homeExtras() {
-  const el = $('#progc'); if (!el || !PG) return;
+  if (!PG) return;
   $('#coins') && ($('#coins').innerHTML = coinsHtml(PG.coins));
   if ($('#lvl')) { $('#lvl').textContent = $('#lvl').textContent.replace(/Level \d+/, 'Level ' + PG.level); $('#xpb').style.width = PG.into + '%'; }
+  const b = $('#dailyb'); if (!b) return;
+  const can = !PG.claimed_today, left = (PG.challenges || []).filter(c => !c.done).length;
+  b.querySelector('.dot').hidden = !can;
+  b.classList.toggle('can', can);
+  b.setAttribute('aria-label', `Daily reward and challenges${can ? ', reward waiting' : ''}${left ? `, ${left} challenge${left === 1 ? '' : 's'} left` : ''}`);
+}
+
+// Its own page: the daily reward with the streak, and today's challenges.
+async function renderDaily() {
+  app.innerHTML = `${backLink()}<div class="page dailyp"><div class="shoph"><h1 class="sech" style="margin:0">Daily</h1><span id="dcoins"></span></div>
+    <div class="progc" id="progc"><div class="loading" style="min-height:20vh"><div class="spinner"></div></div></div></div>`;
+  if (!PG) await loadProgress();
+  if (parse().a !== 'daily') return;
+  if (!PG) { $('#progc').innerHTML = `<div class="card"><p class="lead" style="margin:0">Daily rewards need the latest database update (0013_rewards.sql).</p></div>`; return; }
+  drawDaily();
+}
+function drawDaily() {
+  const el = $('#progc'); if (!el || !PG) return;
+  $('#dcoins') && ($('#dcoins').innerHTML = coinsHtml(PG.coins));
   const can = !PG.claimed_today, day = PG.next_day || ((PG.streak % 7) || 7);
   const dots = DAILY.map((c, i) => { const n = i + 1, done = can ? n < day : n <= (((PG.streak - 1) % 7) + 1); return `<i class="${done ? 'd' : ''}${can && n === day ? ' c' : ''}${n === 7 ? ' big' : ''}" title="Day ${n}: ${c} coins">${n === 7 ? '🎁' : ''}</i>`; }).join('');
   const ch = (PG.challenges || []).map(c => { const [ic, t] = CH[c.id] || ['🎲', c.id]; return `<li class="${c.done ? 'done' : ''}"><span class="ci">${c.done ? '✅' : ic}</span><span class="ct"><b>${esc(t)}</b><span class="cbar"><i style="width:${Math.round(c.progress / c.goal * 100)}%"></i></span></span><span class="cr">${c.done ? 'Done' : `${c.progress}/${c.goal}`}<small>+${c.xp} XP</small></span></li>`; }).join('');
-  el.hidden = false;
   el.innerHTML = `<div class="daily${can ? ' can' : ''}"><div class="dh"><b>${can ? `Daily reward · day ${day}` : `${PG.streak}-day streak 🔥`}</b><span class="small">${can ? `${DAILY[day - 1]} coins${day === 7 ? ' and 100 XP' : ''}` : 'Come back tomorrow for the next reward'}</span></div><div class="ddots" aria-hidden="true">${dots}</div>${can ? `<button class="btn gold claim" id="claim" type="button">Claim</button>` : ''}</div>
     <div class="chal"><div class="chh"><b>Today's challenges</b><span class="small">New ones every day</span></div><ul>${ch}</ul></div>`;
   const b = $('#claim'); if (b) b.onclick = async () => {
@@ -2178,7 +2303,7 @@ function homeExtras() {
     if (error) { busy(b, false); return toast(errMsg(error)); }
     confetti(); beep('win'); buzz([60, 40, 120]);
     toast(`Day ${data.day}: +${data.coins} coins${data.xp >= 100 ? ' and +100 XP' : ''}!`);
-    await loadProgress(); homeExtras();
+    await loadProgress(); drawDaily();
   };
 }
 
@@ -2400,7 +2525,13 @@ function drawSearch() {
       <div id="qfb" hidden><p class="small muted" style="margin:0 0 10px">Nobody's free right now. You can keep looking or play the computer.</p>
         <button class="btn gold" id="qcpu" type="button">${ICONS.bot} Play the computer</button></div>
       <div class="actions"><button class="btn soft" id="qc" type="button">Cancel</button></div></div></div>`;
-    $('#qc').onclick = () => go('#/');
+    $('#qc').onclick = async e => {
+      const b = e.currentTarget; busy(b, true, 'Cancelling…');
+      const id = room.id; leaveRoomView();
+      const {error} = await sb.rpc('room_leave', {p_room: id});
+      if (error) toast(errMsg(error));
+      go('#/');
+    };
     $('#qcpu').onclick = () => { CPUSET.game = room.game; CPUSET.bots = 1; CPUSET.rules = {...GAMES[room.game].defaults, _g: room.game}; go('#/cpu/play'); };
     const tick = () => {
       if (!$('#qs')) return clearInterval(t);
@@ -2650,6 +2781,8 @@ function drawChat() {
 // The floating room bar: chat, and voice controls with who's in voice.
 function roomBar() {
   if (!R || !R.room || (!R.players?.some(p => p.user_id === user.id) && !R.watch)) { $('#rbar')?.remove(); return; }
+  // Not while searching for a quick or ranked opponent: there's nobody to talk to yet.
+  if (R.room.status === 'lobby' && (R.room.kind === 'quick' || R.room.kind === 'ranked')) { window.VOICE?.leave(); $('#rbar')?.remove(); return; }
   let bar = $('#rbar');
   if (!bar) { bar = document.createElement('div'); bar.id = 'rbar'; bar.className = 'rbar'; document.body.append(bar); bar.onclick = roomBarClick; }
   const v = window.VOICE ? VOICE.state() : {on: false, peers: []}, n = R.unread || 0;
