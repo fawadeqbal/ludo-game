@@ -1,24 +1,57 @@
-# Double six dice
+# Game Night
 
-A pass-and-play dice game for friends sharing one phone or laptop.
+Play dice games with friends online. Sign in with email, create a room, set its rules, share the invite link, and play live with everyone on their own phone.
 
-**Play it:** https://fawadeqbal.github.io/ludo-game/
+**Site:** https://fawadeqbal.github.io/ludo-game/
+**Offline version** (one device passed around the table): https://fawadeqbal.github.io/ludo-game/local.html
 
-## Rules
+## Screens
 
-- Add players by name. Each player picks 1 or 2 dice.
-- On their turn, a player chooses how many results to roll. Their score is the sum of those results.
+| Sign in | Games hub | Create room | Lobby and invite |
+|---|---|---|---|
+| ![](docs/screenshots/1-sign-in.png) | ![](docs/screenshots/2-home.png) | ![](docs/screenshots/3-create-room.png) | ![](docs/screenshots/4-lobby-invite.png) |
+
+| Invite on a phone | Your turn | Watching a friend | Results |
+|---|---|---|---|
+| ![](docs/screenshots/5-join-invite-phone.png) | ![](docs/screenshots/8-your-turn-phone.png) | ![](docs/screenshots/7-friend-watching-phone.png) | ![](docs/screenshots/9-results.png) |
+
+## Double six dice rules
+
+- The room's host picks **1 or 2 dice** and **how many results** each player rolls.
+- Players take turns in the order they joined. Your score is the sum of your results.
 - **2 dice:** a double six (6+6) rolls again and keeps adding to the same result. Any other roll ends it. Example: 6+6, 6+6, 6+3 = 33.
 - A **third double six in a row** cancels that result: it scores 0 and still uses up one result.
-- **1 die:** same idea. A 6 rolls again, three 6s in a row cancel the result.
-- When everyone has played, the highest total wins.
+- **1 die:** a 6 rolls again in the same way, and three 6s in a row cancel the result.
+- Highest total wins. The host can play again with the same players, or go back to the lobby to change rules and let new friends join.
 
-Tap the dice, press **Roll**, or use Space/Enter to roll.
+Dice are rolled on the server, so nobody can fake a roll.
 
-## Screenshots
+## Connect Supabase (one time)
 
-| Setup | Chained result | Cancelled result | Final scores |
-|---|---|---|---|
-| ![](screenshots/1-setup.png) | ![](screenshots/5-chained-result-33.png) | ![](screenshots/6-cancelled-result.png) | ![](screenshots/9-final-scoreboard.png) |
+1. Create a free project at [supabase.com](https://supabase.com/dashboard/projects).
+2. Open **SQL Editor**, paste all of [`supabase/migrations/0001_game_rooms.sql`](supabase/migrations/0001_game_rooms.sql), and run it.
+3. Open **Authentication > URL Configuration**. Set **Site URL** to `https://fawadeqbal.github.io/ludo-game/` and add the same address under **Redirect URLs**. This makes confirmation and password reset emails come back to the game.
+4. Optional, but easier for friends: in **Authentication > Sign In / Providers > Email**, turn off **Confirm email**. Supabase's built-in email only sends a few emails per hour, so confirmations can be slow or missing until you add your own SMTP.
+5. Open **Project Settings > API** (or the **Connect** button). Copy the **Project URL** and the **publishable** (or anon) key into [`js/config.js`](js/config.js), then push to `main`. GitHub Pages redeploys by itself.
 
-It is a single `index.html` with no build step.
+Until step 5 is done, the site shows an "Almost ready" page with a link to the offline version.
+
+## How it's built
+
+- Plain HTML, CSS and JavaScript, no build step. Hosted on GitHub Pages.
+- [Supabase](https://supabase.com) for email sign-in, the database and live updates (Realtime).
+- `supabase/migrations/` holds the database: `game_rooms`, `room_players`, `room_events`, row level security so players only see rooms they're in, and functions for every action (`room_create`, `room_join`, `room_start`, `dice_roll`, and so on).
+- `js/app.js` runs sign-in, the games hub, rooms, the lobby and results for any game.
+- `js/games/double-six.js` is the Double six dice game.
+
+### Adding another game
+
+1. Add `js/games/<game>.js` that registers `GAMES.<game_id>` with the same fields as `double-six.js` (title, rules editor, `mount`, `update`, `animate`).
+2. Load it in `index.html`.
+3. In a new migration, allow the id in `game_rooms.game`, validate its rules in `private.clean_rules`, and add its move function (like `dice_roll`).
+
+The rooms, invite links, lobby and results screens work for every game.
+
+## Testing
+
+`tests/e2e.py` plays a full two-player game in a browser against `tests/mock-supabase.js`, a stand-in backend that follows the same rules as the SQL functions.

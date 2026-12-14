@@ -1,0 +1,7 @@
+// Paste your Supabase project's URL and publishable (anon) key here.
+// Find them in Supabase: Project Settings > API (or "Connect").
+// Both are safe to publish: the database only allows what its row level security and functions allow.
+window.GAME_NIGHT_CONFIG = {
+  supabaseUrl: '',
+  supabaseKey: ''
+};

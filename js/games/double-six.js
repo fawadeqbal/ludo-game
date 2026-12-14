@@ -1,0 +1,185 @@
+// Double six dice: the first game in Game Night.
+// The dice are rolled on the server (public.dice_roll); this file only draws them.
+window.GAMES = window.GAMES || {};
+{
+const PIPS = {1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+const ORI = {1:[0,0],2:[-90,0],3:[0,-90],4:[0,90],5:[90,0],6:[0,180]};
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fast = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sum = chain => chain.flat().reduce((a, b) => a + b, 0);
+const isSix = r => r.every(v => v === 6);
+const dieIcon = n => `<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="1" y="1" width="14" height="14" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.6"/>${n === 1 ? '<circle cx="8" cy="8" r="1.8"/>' : '<circle cx="5" cy="5" r="1.6"/><circle cx="11" cy="11" r="1.6"/>'}</svg>`;
+const cube = (i, v) => { const o = ORI[v || (i ? 3 : 5)]; return `<div class="dwrap" id="w${i}"><div class="cube" id="c${i}" style="transform:rotateX(${o[0]}deg) rotateY(${o[1]}deg)">${[1,2,3,4,5,6].map(f => `<div class="face f${f}">${Array.from({length: 9}, (_, k) => PIPS[f].includes(k) ? '<b></b>' : '<span></span>').join('')}</div>`).join('')}</div></div>`; };
+const chip = r => `<span class="chip${isSix(r) ? ' s6' : ''}">${r.join(' + ')}</span>`;
+const pair = n => n === 2 ? 'double six' : 'six';
+const pairs = n => n === 2 ? 'double sixes' : 'sixes';
+
+let view = null;      // the mounted game view
+let spin = [[0, 0], [0, 0]];
+
+function rulesSummary(r) { return `${r.dice === 1 ? '1 die' : '2 dice'} · ${r.results} result${r.results === 1 ? '' : 's'} each`; }
+
+function rulesHtml(r = {dice: 2}) {
+  return `<ul class="rules">
+  <li><em>${r.dice === 1 ? '6' : '6 + 6'}</em><span>A ${pair(r.dice)} rolls again and keeps adding to the same result.</span></li>
+  <li><em>${r.dice === 1 ? '6 ×3' : '6+6 ×3'}</em><span>Three ${pairs(r.dice)} in a row cancel that result. It scores 0 and still counts as used.</span></li>
+  <li><em>${r.dice === 1 ? '6, 6, 4' : '6+3'}</em><span>Any other roll ends the result. Example: ${r.dice === 1 ? '6, 6, 4 = 16' : '6+6, 6+6, 6+3 = 33'}.</span></li>
+  <li><em>Total</em><span>Your score is the sum of your results. Highest score wins.</span></li></ul>`;
+}
+
+function rulesEditor(r) {
+  return `<div class="field"><b>Dice</b><div class="seg" role="group" aria-label="Dice">${[1, 2].map(n => `<button type="button" data-dice="${n}" aria-pressed="${r.dice === n}">${dieIcon(n)}${n === 1 ? '1 die' : '2 dice'}</button>`).join('')}</div></div>
+  <div class="field"><b>Results for each player</b><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div class="stepper"><button type="button" data-step="-1" aria-label="Fewer results">−</button><input id="rres" type="number" inputmode="numeric" min="1" max="50" value="${r.results}" aria-label="Results for each player"><button type="button" data-step="1" aria-label="More results">+</button></div>
+  <div class="chips">${[1, 3, 5, 6, 10].map(n => `<button type="button" data-res="${n}" aria-pressed="${r.results === n}">${n}</button>`).join('')}</div></div></div>`;
+}
+
+// Re-renders itself on every change and reports the new rules.
+function bindRulesEditor(root, rules, onChange) {
+  let r = {...rules};
+  const draw = () => { root.innerHTML = rulesEditor(r); };
+  const set = (nr, redraw = true) => { r = nr; if (redraw) draw(); onChange({...r}); };
+  draw();
+  root.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.dice) set({...r, dice: +b.dataset.dice});
+    if (b.dataset.res) set({...r, results: +b.dataset.res});
+    if (b.dataset.step) set({...r, results: Math.min(50, Math.max(1, r.results + +b.dataset.step))});
+  };
+  root.oninput = e => {
+    if (e.target.id !== 'rres') return;
+    const v = parseInt(e.target.value, 10);
+    if (v >= 1 && v <= 50) { set({...r, results: v}, false); root.querySelectorAll('[data-res]').forEach(c => c.setAttribute('aria-pressed', +c.dataset.res === v)); }
+  };
+}
+
+function results(p) { return (p.state && p.state.results) || []; }
+
+function resultChips(p) {
+  const rs = results(p);
+  if (!rs.length) return '';
+  return `<div class="rs">${rs.map(r => `<span class="${r.cancelled ? 'zero' : r.rolls.length > 1 ? 'big6' : ''}" title="${esc(r.rolls.map(x => x.join('+')).join(', '))}">${r.cancelled ? esc(r.rolls.map(x => x.join('+')).join(' ')) : r.value}</span>`).join('')}</div>`;
+}
+
+function scoreboard(ctx) {
+  const {room, players} = ctx, fin = room.status === 'finished';
+  const max = Math.max(1, ...players.map(p => p.score)), top = Math.max(...players.map(p => p.score));
+  return players.map((p, i) => {
+    const on = !fin && p.seat === room.turn_seat, n = results(p).length;
+    const st = fin ? `${n} of ${room.rules.results} results` : on ? `rolling · ${n} of ${room.rules.results}` : p.seat < room.turn_seat ? `done · ${n} of ${room.rules.results}` : 'waiting';
+    return `<div class="pl${on ? ' on' : ''}${fin && p.score === top ? ' win' : ''}"><div class="tp">${GN.av(p.seat, p.name)}<span class="nm">${esc(p.name)}${p.user_id === ctx.me ? ' (you)' : ''}</span><span class="tot">${p.score}</span></div>
+    <div class="sub">${st}</div><div class="bar"><i style="width:${p.score / max * 100}%"></i></div>${resultChips(p)}</div>`;
+  }).join('');
+}
+
+function messageFor(ev, mine) {
+  const d = ev.data, n = d.dice.length, who = mine ? 'You' : esc(d.name || 'They');
+  if (d.outcome === 'cancel') return `<span class="bust">Three ${pairs(n)} in a row! That result is cancelled and scores 0.</span><small>It still counts as one of the ${d.target} results.</small>`;
+  if (d.outcome === 'again') return d.chain.length === 1
+    ? `<span class="warn">${mine ? `${n === 2 ? 'Double six' : 'Six'}! Roll again.` : `${who} rolled a ${pair(n)}! Rolling again.`}</span><small>Everything rolled now adds to this result.</small>`
+    : `<span class="warn">Another ${pair(n)}! ${mine ? 'Roll again, carefully.' : 'Rolling again.'}</span><small>One more in a row cancels this whole result.</small>`;
+  return d.chain.length > 1
+    ? `<span class="warn">Chain finished: ${d.value} points!</span><small>${d.chain.map(x => x.join('+')).join(' then ')}</small>`
+    : `${mine ? 'You' : who} scored ${d.value} point${d.value === 1 ? '' : 's'}.`;
+}
+
+function chainHtml(chain, done) {
+  if (!chain || !chain.length) return '';
+  return chain.map(chip).join('<span class="op">→</span>') + (done == null ? `<span class="op">so far ${sum(chain)}</span>` : `<span class="op${done === 0 && chain.length >= 3 && isSix(chain[chain.length - 1]) ? ' bust' : ''}">= ${done}</span>`);
+}
+
+function mount(el, ctx) {
+  const n = ctx.room.rules.dice;
+  el.innerHTML = `<div class="play"><section class="table" id="tbl">
+    <div class="who" id="who"></div>
+    <div class="prog" id="prog" aria-label="Results"></div><div id="pl" style="font-weight:800;opacity:.85"></div>
+    <div class="stage"><button class="hit" id="hit" type="button" aria-label="Roll the dice">${Array.from({length: n}, (_, i) => cube(i, ctx.last && ctx.last.round === ctx.room.round ? ctx.last.data.dice[i] : 0)).join('')}</button></div>
+    <div class="chain" id="chain"></div><div class="msg" id="msg"></div>
+    <div id="act"></div></section>
+    <aside class="sbcard"><h3>Scoreboard</h3><div class="rl">${esc(rulesSummary(ctx.room.rules))}</div><div class="sb" id="sb"></div></aside></div>`;
+  view = {el, msgFor: null, msg: '', ctx};
+  spin = [[0, 0], [0, 0]];
+  $('#hit', el).onclick = () => view.ctx.myTurn && view.ctx.onRoll();
+  el.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'roll') view.ctx.onRoll();
+    if (b.id === 'skip') view.ctx.onSkip();
+  });
+  update(ctx);
+}
+
+function update(ctx) {
+  if (!view) return;
+  view.ctx = ctx;
+  const {room, players} = ctx, cur = players.find(p => p.seat === room.turn_seat), el = view.el;
+  if (!cur) return;
+  const mine = cur.user_id === ctx.me, rs = results(cur), target = room.rules.results;
+  const chain = room.state && room.state.chain;
+  $('#who', el).className = 'who' + (mine ? ' mine' : '');
+  $('#who', el).innerHTML = `${GN.av(cur.seat, cur.name)}<span>${mine ? 'Your turn' : esc(cur.name) + "'s turn"} · ${room.rules.dice === 2 ? '2 dice' : '1 die'}</span>`;
+  $('#prog', el).innerHTML = Array.from({length: target}, (_, k) => { const r = rs[k]; return `<i class="${r ? (r.cancelled ? 'x' : 'd') : (k === rs.length ? 'c' : '')}"></i>`; }).join('');
+  $('#pl', el).textContent = `Result ${Math.min(rs.length + 1, target)} of ${target}`;
+  const last = ctx.last && ctx.last.round === room.round ? ctx.last : null;
+  if (chain && chain.length) $('#chain', el).innerHTML = chainHtml(chain);
+  else if (last && last.data.outcome !== 'again') $('#chain', el).innerHTML = (last.seat !== cur.seat ? `<span class="op">${esc(last.data.name || '')}:</span>` : '') + chainHtml(last.data.chain, last.data.value);
+  else $('#chain', el).innerHTML = '';
+  let msg = view.msgFor === (last && last.id) && last && last.seat === cur.seat ? view.msg : '';
+  if (!msg) msg = mine ? (chain && chain.length ? `<span class="warn">${room.rules.dice === 2 ? 'Double six' : 'Six'}! Roll again.</span><small>Everything you roll now adds to this result.</small>` : 'Your turn! Tap the dice or press Roll.<small>Space or Enter works too.</small>') : `Waiting for ${esc(cur.name)} to roll…`;
+  $('#msg', el).innerHTML = msg;
+  $('#hit', el).setAttribute('aria-disabled', !mine);
+  const skip = ctx.isHost && !mine ? `<div><button class="skip" id="skip" type="button">Skip ${esc(cur.name)}'s turn</button></div>` : '';
+  $('#act', el).innerHTML = mine
+    ? `<button class="roll" id="roll" type="button"${ctx.rolling ? ' disabled' : ''}>Roll</button><div class="hint">${room.rules.dice === 2 ? 'Double six rolls again' : 'A six rolls again'} · three in a row cancels</div>`
+    : `<div class="wait">${GN.av(cur.seat, cur.name)}<span>${esc(cur.name)} is rolling</span><span class="dots"><i></i><i></i><i></i></span></div>${skip}`;
+  $('#sb', el).innerHTML = scoreboard(ctx);
+}
+
+function startTumble() {
+  if (!view) return;
+  view.el.querySelectorAll('.cube').forEach(c => c.classList.add('tumble'));
+  const r = $('#roll', view.el); if (r) r.disabled = true;
+}
+function stopTumble() { if (view) view.el.querySelectorAll('.cube').forEach(c => c.classList.remove('tumble')); }
+
+// Land the dice on the server's numbers, then show what the roll means.
+function animate(ev, ctx) {
+  return new Promise(res => {
+    if (!view) return res();
+    const el = view.el, d = ev.data, mine = ev.user_id === ctx.me;
+    stopTumble();
+    d.dice.forEach((v, i) => {
+      const c = $('#c' + i, el), w = $('#w' + i, el); if (!c) return;
+      const o = ORI[v];
+      spin[i] = [spin[i][0] + 720 + (i ? 360 : 0), spin[i][1] + 720 + (i ? 0 : 360)];
+      c.style.transform = `rotateX(${o[0] + spin[i][0]}deg) rotateY(${o[1] + spin[i][1]}deg)`;
+      w.classList.remove('hop', 'six'); void w.offsetWidth; w.classList.add('hop');
+    });
+    if (!mine) GN.beep('roll');
+    setTimeout(() => {
+      view.msgFor = ev.id; view.msg = messageFor(ev, mine);
+      $('#msg', el).innerHTML = view.msg;
+      $('#chain', el).innerHTML = chainHtml(d.chain, d.outcome === 'again' ? null : d.value);
+      const t = $('#tbl', el);
+      if (d.outcome === 'cancel') { GN.beep('bust'); GN.buzz([80, 60, 80]); t.classList.add('shake'); }
+      else if (d.outcome === 'again') { GN.beep('six'); GN.buzz(60); t.classList.add('flash'); d.dice.forEach((_, i) => $('#w' + i, el)?.classList.add('six')); }
+      else GN.beep(d.chain.length > 1 ? 'six' : 'ok');
+      setTimeout(() => { t.classList.remove('shake', 'flash'); res(); }, d.outcome === 'again' ? 500 : 900);
+    }, fast() ? 200 : 1080);
+  });
+}
+
+function unmount() { view = null; }
+
+const art = `<svg viewBox="0 0 150 110" aria-hidden="true"><ellipse cx="75" cy="98" rx="60" ry="8" fill="rgba(0,0,0,.3)"/>
+<g transform="rotate(-10 45 58)"><rect x="12" y="25" width="64" height="64" rx="14" fill="#fffaf0"/><g fill="#1d1416"><circle cx="28" cy="41" r="6"/><circle cx="60" cy="41" r="6"/><circle cx="28" cy="57" r="6"/><circle cx="60" cy="57" r="6"/><circle cx="28" cy="73" r="6"/><circle cx="60" cy="73" r="6"/></g></g>
+<g transform="rotate(12 105 52)"><rect x="74" y="20" width="64" height="64" rx="14" fill="#ffc94d"/><g fill="#2a1418"><circle cx="90" cy="36" r="6"/><circle cx="122" cy="36" r="6"/><circle cx="90" cy="52" r="6"/><circle cx="122" cy="52" r="6"/><circle cx="90" cy="68" r="6"/><circle cx="122" cy="68" r="6"/></g></g></svg>`;
+
+GAMES.double_six = {
+  id: 'double_six', title: 'Double six dice',
+  blurb: 'Roll 1 or 2 dice. A double six rolls again and adds up, but three in a row scores zero.',
+  art, defaults: {dice: 2, results: 5},
+  rulesSummary, rulesHtml, rulesEditor, bindRulesEditor, resultChips,
+  mount, update, animate, startTumble, stopTumble, unmount,
+  canAct: ctx => ctx.myTurn, keyAction: ctx => ctx.onRoll()
+};
+}
