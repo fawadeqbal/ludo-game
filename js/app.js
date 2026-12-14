@@ -430,9 +430,9 @@ function renderNew(gid) {
   app.innerHTML = `${backLink()}<div class="center" style="min-height:auto"><form class="card mid" id="nf">
     <h2>New room</h2><p class="lead">${esc(g.title)}. Set the rules for everyone; you can still change them in the lobby.</p>
     <label class="f">Room name<input class="in" id="rn" maxlength="40" value="${esc(nameOf(user))}'s room"></label>
-    <div id="re"></div><details style="margin:4px 0 16px"><summary style="cursor:pointer;font-weight:800;min-height:44px;display:flex;align-items:center">How scoring works</summary><div id="rh">${g.rulesHtml(rules)}</div></details>
+    <div id="re"></div>
     <div id="nx"></div><button class="btn gold" id="cb" type="submit">Create room</button></form></div>`;
-  g.bindRulesEditor($('#re'), rules, r => { rules = r; $('#rh').innerHTML = g.rulesHtml(r); });
+  g.bindRulesEditor($('#re'), rules, r => { rules = r; });
   $('#nf').onsubmit = async e => {
     e.preventDefault(); const btn = $('#cb'); busy(btn, true, 'Creating…');
     const {data, error} = await sb.rpc('room_create', {p_game: gid, p_name: $('#rn').value, p_rules: rules});
@@ -456,8 +456,7 @@ async function renderJoin(code) {
     <p class="muted" style="margin:10px 0 4px;font-weight:800">${esc(data.host || 'A friend')} invited you to</p><h2>${esc(data.name)}</h2>
     <p class="lead" style="margin-top:8px">${esc(g.title)} · ${esc(g.rulesSummary(data.rules))} · ${data.players} of ${data.max_players} players</p>
     <div id="jx"></div>
-    ${open && !full ? `<button class="btn gold" id="jb" type="button">Join room</button>` : `<div class="waiting">${full ? 'This room is full.' : 'This game has already started. You can join when the host opens the lobby again.'}</div><div class="actions"><button class="sec" type="button" onclick="location.reload()">Check again</button></div>`}
-    <div style="text-align:left;margin-top:18px">${g.rulesHtml ? g.rulesHtml(data.rules) : ''}</div></div></div>`;
+    ${open && !full ? `<button class="btn gold" id="jb" type="button">Join room</button>` : `<div class="waiting">${full ? 'This room is full.' : 'This game has already started. You can join when the host opens the lobby again.'}</div><div class="actions"><button class="sec" type="button" onclick="location.reload()">Check again</button></div>`}</div></div>`;
   const jb = $('#jb');
   if (jb) jb.onclick = async () => {
     busy(jb, true, 'Joining…');
@@ -651,7 +650,6 @@ function drawLobby() {
     </section>
     <section class="card"><h3>Rules</h3>
       ${host ? `<div id="re"></div>` : `<p style="font-weight:800;margin:0 0 10px">${esc(g.rulesSummary(room.rules))}</p>`}
-      ${g.rulesHtml(room.rules)}
       <div class="actions">
         ${host ? `<button class="btn gold" id="st" type="button">${players.length < 2 ? 'Start game (just you)' : `Start game with ${players.length} players`}</button>`
                : `<div class="waiting"><span>Waiting for ${esc(hostP?.name || 'the host')} to start</span><span class="dots"><i></i><i></i><i></i></span></div>`}
