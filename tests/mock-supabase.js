@@ -137,20 +137,33 @@ const RPC={
  player_profile(db,u,{p_user}){const x=db.users.find(y=>y.id===p_user);if(!x)return null;const pr=profile(db,p_user);
   const mine=(db.results||[]).filter(g=>g.player_ids.includes(p_user)).map(g=>({g,me:g.players.find(p=>p.user_id===p_user)})).sort((a,b)=>a.g.finished_at<b.g.finished_at?-1:1);
   const real=mine.filter(o=>o.g.players.length>=2),by={};
-  for(const {g,me} of real){const b=by[g.game]=by[g.game]||{games:0,wins:0,best:0,points:0};b.games++;if(me.rank===1)b.wins++;b.best=Math.max(b.best,me.score);b.points+=me.score;b.avg=+(b.points/b.games).toFixed(1)}
+  for(const {g,me} of real){const b=by[g.game]=by[g.game]||{games:0,wins:0,best:-1,points:0};b.games++;if(me.rank===1)b.wins++;if(me.score>b.best){b.best=me.score;b.best_id=g.id}b.points+=me.score;b.avg=+(b.points/b.games).toFixed(1)}
   const rs=real.filter(o=>o.g.game==='double_six').flatMap(o=>o.me.results||[]).filter(r=>Array.isArray(r.rolls)),ok=rs.filter(r=>!r.cancelled);
-  let st=0,run=0;for(const {me} of real){run=me.rank===1?run+1:0;st=Math.max(st,run)}
+  let st=0,run=[],best=[];for(const {g,me} of real){run=me.rank===1?[...run,g.id]:[];if(run.length>=best.length&&run.length)best=run}st=best.length;
+  const facts=real.map(o=>({id:o.g.id,f:dfacts(o.g.game,o.me.results)})).filter(x=>x.f.best_result>0).sort((a,b)=>b.f.best_result-a.f.best_result);
   const tps=db.tplayers.filter(p=>p.user_id===p_user).map(p=>({p,t:db.tours.find(t=>t.id===p.tournament_id)})).filter(o=>o.t);
   const tn=t=>db.tplayers.filter(p=>p.tournament_id===t.id).length;
   return{user_id:p_user,name:pr.name,avatar_path:(db.avatars||{})[p_user]||null,since:x.created_at||null,me:p_user===u.id,relation:p_user===u.id?'me':relation(db,u.id,p_user),
    games_together:p_user===u.id?0:together(db,u.id,p_user),all:{games:mine.length,wins:mine.filter(o=>o.me.rank===1).length},
    stats:{games:real.length,wins:real.filter(o=>o.me.rank===1).length,last_played:real.length?real[real.length-1].g.finished_at:null},by_game:by,
-   dice:{best_result:ok.length?Math.max(...ok.map(r=>r.value)):0,chains:ok.filter(r=>r.rolls.length>1).length,longest_chain:ok.length?Math.max(...ok.map(r=>r.rolls.length)):0,cancels:rs.filter(r=>r.cancelled).length,results:rs.length},
-   streak:st,recent:real.slice(-8).reverse().map(({g,me})=>({game:g.game,rank:me.rank,players:g.players.length,score:me.score,at:g.finished_at})),
+   dice:{best_result_id:facts.length?facts[0].id:null,best_result:ok.length?Math.max(...ok.map(r=>r.value)):0,chains:ok.filter(r=>r.rolls.length>1).length,longest_chain:ok.length?Math.max(...ok.map(r=>r.rolls.length)):0,cancels:rs.filter(r=>r.cancelled).length,results:rs.length},
+   streak:st,streak_ids:best,recent:real.slice(-8).reverse().map(({g,me})=>({id:g.id,game:g.game,rank:me.rank,players:g.players.length,score:me.score,at:g.finished_at})),
    tournaments:{played:tps.filter(o=>o.t.status!=='registration').length,
-    titles:tps.filter(o=>o.t.status==='finished'&&o.t.champion_id===p_user).map(o=>({name:o.t.name,at:o.t.finished_at,players:tn(o.t)})),
-    finals:tps.filter(o=>o.t.status==='finished'&&o.p.out_round===o.t.rounds&&o.t.champion_id!==p_user).map(o=>({name:o.t.name,at:o.t.finished_at,players:tn(o.t),champion:o.t.champion_name})),
-    semis:tps.filter(o=>o.t.rounds>=2&&o.p.out_round===o.t.rounds-1).length}}},
+    titles:tps.filter(o=>o.t.status==='finished'&&o.t.champion_id===p_user).map(o=>({id:o.t.id,name:o.t.name,at:o.t.finished_at,players:tn(o.t)})),
+    finals:tps.filter(o=>o.t.status==='finished'&&o.p.out_round===o.t.rounds&&o.t.champion_id!==p_user).map(o=>({id:o.t.id,name:o.t.name,at:o.t.finished_at,players:tn(o.t),champion:o.t.champion_name})),
+    semis:tps.filter(o=>o.t.rounds>=2&&o.p.out_round===o.t.rounds-1).length,
+    semi_list:tps.filter(o=>o.t.rounds>=2&&o.p.out_round===o.t.rounds-1).map(o=>({id:o.t.id,name:o.t.name,at:o.t.finished_at||o.t.started_at,players:tn(o.t),champion:o.t.champion_name})),
+    list:tps.filter(o=>o.t.status!=='registration').map(o=>({id:o.t.id,name:o.t.name,at:o.t.finished_at||o.t.started_at,status:o.t.status,players:tn(o.t),champion:o.t.champion_name,out_round:o.p.out_round,rounds:o.t.rounds}))}}},
+ // Same as 0011: a player's games, any game's scorecard (2+ players), and a tournament summary once it has started.
+ player_games(db,u,{p_user,p_limit}){return (db.results||[]).filter(g=>g.player_ids.includes(p_user)&&g.players.length>=2).sort((a,b)=>a.finished_at<b.finished_at?1:-1).slice(0,p_limit||60)
+  .map(g=>{const me=g.players.find(p=>p.user_id===p_user);return{id:g.id,game:g.game,room_name:g.room_name,finished_at:g.finished_at,rank:me.rank,score:me.score,players:g.players.length,winners:g.winner_names,...dfacts(g.game,me.results)}})},
+ game_card(db,u,{p_id}){const g=(db.results||[]).find(x=>x.id===p_id);if(!g||(g.players.length<2&&!g.player_ids.includes(u.id)))return null;const m=g.room_id&&db.tmatches.find(x=>x.room_id===g.room_id);const t=m&&db.tours.find(x=>x.id===m.tournament_id);
+  return{...g,room_code:g.player_ids.includes(u.id)?g.room_code:null,match:t?{tournament_id:t.id,tournament:t.name,round:m.round,rounds:t.rounds}:null}},
+ tournament_card(db,u,{p_t}){const t=db.tours.find(x=>x.id===p_t);if(!t)return null;const mem=tmember(db,t.id,u.id);if(t.status==='registration'&&!mem)return null;
+  return{id:t.id,name:t.name,game:t.game,rules:t.rules,status:t.status,rounds:t.rounds,champion_id:t.champion_id,champion_name:t.champion_name,started_at:t.started_at,finished_at:t.finished_at,member:mem,code:mem?t.code:null,
+   players:db.tplayers.filter(p=>p.tournament_id===t.id).map(p=>({user_id:p.user_id,name:p.name,out_round:p.out_round})),
+   matches:db.tmatches.filter(m=>m.tournament_id===t.id).sort((a,b)=>a.round-b.round||a.slot-b.slot).map(m=>({round:m.round,slot:m.slot,p1_id:m.p1_id,p1_name:m.p1_name,p2_id:m.p2_id,p2_name:m.p2_name,p1_score:m.p1_score,p2_score:m.p2_score,winner_id:m.winner_id,status:m.status,walkover:m.walkover,replays:m.replays,
+    game_id:((db.results||[]).filter(g=>m.room_id&&g.room_id===m.room_id).pop()||{}).id||null}))}},
  server_now(){return new Date().toISOString()},
  room_auto_roll(db,u,{p_room},ch){if(!member(db,p_room,u.id)&&!watcher(db,p_room,u.id))throw 'Room not found';const r=db.rooms.find(x=>x.id===p_room);if(!r)throw 'Room not found';
   if(r.status!=='playing'||!r.turn_deadline||Date.now()<Date.parse(r.turn_deadline))return null;const p=db.players.find(x=>x.room_id===p_room&&x.seat===r.turn_seat);if(!p){ev(db,r,null,r.turn_seat,'skip',{},ch);advance(db,r,ch);return null}
@@ -173,6 +186,8 @@ const RPC={
   if(outcome!=='again'&&results.length>=target)advance(db,r,ch);
   return{id:e.id,dice,outcome,value,chain,done:results.length,target,auto,seat:p.seat,name:p.name,user_id:u.id}}
 };
+function dfacts(game,rs){const x=game==='double_six'&&Array.isArray(rs)?rs.filter(r=>Array.isArray(r.rolls)):[],ok=x.filter(r=>!r.cancelled);
+ return{best_result:ok.length?Math.max(...ok.map(r=>r.value)):0,longest_chain:ok.length?Math.max(...ok.map(r=>r.rolls.length)):0,chains:ok.filter(r=>r.rolls.length>1).length,cancels:x.filter(r=>r.cancelled).length}}
 function host(db,u,id){const r=db.rooms.find(x=>x.id===id);if(!r)throw 'Room not found';if(r.host_id!==u.id)throw 'Only the host can do that';return r}
 class Q{constructor(t){this.t=t;this.f=[];this.o=null;this.l=null;this.one=false;this.cols=''}
  select(c){this.cols=c||'';return this}eq(c,v){this.f.push([c,v]);return this}in(c,vs){this.f.push([c,vs,'in']);return this}order(c,o){this.o=[c,o&&o.ascending===false?-1:1];return this}limit(n){this.l=n;return this}maybeSingle(){this.one=true;return this}

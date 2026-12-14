@@ -21,7 +21,7 @@ SEED = r"""async () => {
   const results = [
     game(1, 3, [[A, 45, 1, [res(33, [[6, 6], [6, 6], [6, 3]]), res(7), res(5)]], [S, 20, 2, [{rolls: [[6, 6], [6, 6], [6, 6]], value: 0, cancelled: true}, res(12), res(8)]]]),
     game(2, 3, [[A, 30, 1], [O, 12, 2]]),
-    game(3, 3, [[A, 25, 1], [S, 24, 2]]),
+    {...game(3, 3, [[A, 25, 1], [S, 24, 2]]), room_id: 'room-final-1'},
     game(4, 3, [[S, 40, 1], [O, 10, 2], [D, 9, 3]]),
     game(5, 5, [[O, 70, 1], [A, 60, 2], [S, 20, 3]]),
     game(6, 5, [[S, 66, 1], [D, 50, 2]])
@@ -32,8 +32,11 @@ SEED = r"""async () => {
   const t1 = tour('aaaaaaaa-0000-4000-8000-000000000001', 'Friday Night Cup', 7, A, [[A, null], [S, 2], [O, 1], [D, 1]]);
   const t2 = tour('aaaaaaaa-0000-4000-8000-000000000002', 'Eid Cup', 9, S, [[S, null], [A, 2], [O, 1], [D, 1]]);
   const t3 = tour('aaaaaaaa-0000-4000-8000-000000000003', 'Ramadan Cup', 11, A, [[A, null], [O, 2], [S, 1], [D, 1]]);
+  const match = (t, round, slot, a, b, sa, sb, room) => ({id: crypto.randomUUID(), tournament_id: t.t.id, round, slot, p1_id: a.id, p1_name: a.user_metadata.name, p2_id: b.id, p2_name: b.user_metadata.name,
+    p1_score: sa, p2_score: sb, winner_id: sa > sb ? a.id : b.id, winner_name: (sa > sb ? a : b).user_metadata.name, status: 'done', room_id: room || null, replays: 0, walkover: false, updated_at: day(7)});
+  const tmatches = [match(t1, 1, 0, A, O, 9, 4), match(t1, 1, 1, S, D, 8, 3), match(t1, 2, 0, A, S, 25, 24, 'room-final-1')];
   localStorage.setItem('mockdb', JSON.stringify({users: U.map(u => ({id: u.id, email: u.email, password: 'secret123', name: u.user_metadata.name})),
-    rooms: [], players: [], events: [], seq: 1, results, tours: [t1.t, t2.t, t3.t], tplayers: [...t1.p, ...t2.p, ...t3.p], tmatches: [], friendships: [], invites: [], codes: {}}));
+    rooms: [], players: [], events: [], seq: 1, results, tours: [t1.t, t2.t, t3.t], tplayers: [...t1.p, ...t2.p, ...t3.p], tmatches, friendships: [], invites: [], codes: {}}));
   sessionStorage.setItem('mockuser', JSON.stringify(S));
   return {A: A.id, S: S.id, O: O.id};
 }"""
@@ -88,6 +91,38 @@ async def main():
     # Back returns to the leaderboard
     await p.click('a.back[data-hist]'); await p.wait_for_selector('.lrows li', timeout=8000)
     check('#/leaderboard' in p.url, 'Back returns to the leaderboard')
+    # Everything on a profile opens its details
+    await p.goto(BASE+'#/u/'+ids['A']); await p.wait_for_selector('.phero', timeout=8000)
+    await p.click('.bd[data-b="champ"]'); await p.wait_for_selector('.sheetm .trl li', timeout=6000)
+    tn=await p.eval_on_selector_all('.sheetm .trl li b', 'els=>els.map(e=>e.textContent)')
+    check(sorted(tn)==['Friday Night Cup','Ramadan Cup'], f'the Champion badge lists the tournaments won: {tn}')
+    await shot(p,'p5-badge-which-tournaments-phone.png', wait=400)
+    await p.click('.sheetm .trl li:has-text("Friday Night Cup")'); await p.wait_for_selector('.tsum .mlist', timeout=6000)
+    txt=await p.inner_text('.tsum')
+    check('Champion' in txt and 'Runner-up' in txt and '25 – 24' in txt and 'Semi-final' in txt, 'the tournament opens with its champion, runner-up and every match')
+    await shot(p,'p6-tournament-summary-phone.png', wait=400)
+    await p.click('.tsum .mlist li.tap'); await p.wait_for_selector('.sch', timeout=8000)
+    check('Friday Night Cup' in await p.inner_text('.sch .tlink'), "a match opens its scorecard, which links back to the tournament")
+    await p.click('.sch .tlink'); await p.wait_for_selector('.tsum h2', timeout=6000)
+    check((await p.inner_text('.tsum h2'))=='Friday Night Cup', 'the scorecard opens the tournament summary')
+    await p.click('.sheetm .x'); await p.click('a.back[data-hist]'); await p.wait_for_selector('.phero', timeout=8000)
+    check('#/u/' in p.url, 'Back returns to the profile')
+    await p.click('.bd[data-b="high"]'); await p.wait_for_selector('.sheetm .pgl li', timeout=6000)
+    gl=await p.eval_on_selector_all('.sheetm .pgl small', 'els=>els.map(e=>e.textContent)')
+    check(len(gl)==1 and 'best result 33' in gl[0], f'High roller lists the game with the 33: {gl}')
+    await shot(p,'p7-badge-which-games-phone.png', wait=400)
+    await p.click('.sheetm .x')
+    await p.click('.phero .kp[data-gl="wins"]'); await p.wait_for_selector('.sheetm .pgl li', timeout=6000)
+    check(await p.locator('.sheetm .pgl li').count()==3, 'Wins opens the 3 games Ali won')
+    await p.click('.sheetm .x')
+    await p.click('.cb[data-tl="finals"]'); await p.wait_for_selector('.sheetm .trl li', timeout=6000)
+    check('Eid Cup' in await p.inner_text('.sheetm .trl'), 'the Runner-up trophy lists Eid Cup')
+    await p.click('.sheetm .x')
+    # A game Sara didn't play in still opens, without its room code
+    other=await p.evaluate("JSON.parse(localStorage.getItem('mockdb')).results.find(g=>g.finished_at.startsWith('2026-12-02')).id")
+    await p.click(f'.rf[data-g="{other}"]'); await p.wait_for_selector('.sch', timeout=8000)
+    meta=await p.inner_text('.sch .meta'); check('Room' not in meta, f"another player's game opens without its room code: {meta}")
+    check('Omar' in await p.inner_text('.page'), 'the scorecard shows both players')
     # Own profile shows achievements too
     await p.goto(BASE+'#/profile'); await p.wait_for_selector('#ach .trophies2', timeout=8000)
     cab=await p.eval_on_selector_all('#ach .cab .cb b', 'els=>els.map(e=>e.textContent)')

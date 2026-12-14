@@ -903,3 +903,57 @@ background:conic-gradient(var(--tc,var(--accent)) calc(var(--f,1) * 360deg),rgba
 .rf.r1{background:var(--accent);color:var(--accent-ink)}
 .lbr .lbl{align-self:center;font-weight:800}
 .lbr button{min-width:44px}
+
+/* ---------- tappable profile details ---------- */
+button.cb{font:inherit;color:inherit;min-height:0;cursor:pointer;transition:transform .12s}
+button.cb.gold{color:#3a2606}button.cb.silver{color:#26303a}button.cb.bronze{color:#3a1d06}button.cb.none{color:var(--muted)}
+button.cb:active,.bd:active,.kp:active,.trl li.tap:active{transform:scale(.97)}
+.kpis button.kp{all:unset;box-sizing:border-box;cursor:pointer;display:block;background:var(--card);border-radius:18px;padding:14px 16px;box-shadow:0 10px 24px rgba(0,0,0,.22);text-align:left;transition:transform .12s}
+.phero .kpis button.kp{background:var(--soft);box-shadow:none;text-align:center}
+.phero .kpis button.kp.hi{background:var(--gold);color:var(--gold-ink)}
+.phero .kpis button.kp.hi span{color:var(--gold-ink);opacity:.8}
+.kpis.recs button.kp{background:var(--soft);box-shadow:none}
+.kpis button.kp:focus-visible,button.cb:focus-visible,.bd:focus-visible,.trl li.tap:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.bd{cursor:pointer;transition:transform .12s}
+.trl li.tap{cursor:pointer;transition:transform .12s}
+.chev{margin-left:auto;font-size:24px;font-weight:900;color:var(--muted);line-height:1;flex:none}
+.rf{border:0;min-height:0;cursor:pointer;font:inherit;font-weight:900;font-size:13px}
+.pgl{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.pgl a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:var(--soft);text-decoration:none;color:inherit}
+.pgl .tn{display:grid;min-width:0;flex:1}
+.pgl .tn b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pgl small{color:var(--muted);font-weight:700}
+.gp{flex:none;min-width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-weight:900;font-size:13px;background:var(--line);color:var(--muted)}
+.gp.r1{background:var(--accent);color:var(--accent-ink)}
+.gs2{flex:none;font-family:"Lilita One";font-size:22px}
+.gl .spinner,.tsum .spinner{margin:24px auto}
+.bhead{display:flex;align-items:center;gap:14px;margin:0 30px 6px 0}
+.bhead .bi{flex:none;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-size:34px;background:var(--line);filter:grayscale(1);opacity:.6}
+.bhead.got .bi{filter:none;opacity:1;background:radial-gradient(circle at 35% 30%,#fff3c4,var(--gold));box-shadow:0 6px 14px rgba(0,0,0,.2)}
+.bhead h2{margin:0}
+.bstate{display:flex;align-items:center;gap:10px;margin:10px 0 0}
+.bstate .bdp{flex:1;width:auto;height:8px;margin:0}
+.bstate .ok{color:light-dark(#178f84,var(--accent))}
+.tsum h2{margin:0 30px 8px 0}
+.podt{display:flex;justify-content:center;align-items:end;gap:14px;margin:6px 0 4px}
+.podt>div{display:grid;justify-items:center;gap:2px;text-align:center;padding:10px 12px;border-radius:18px;min-width:0;max-width:48%;cursor:pointer}
+.podt .c1{background:color-mix(in srgb,var(--gold) 25%,var(--card))}
+.podt .c2{background:var(--soft)}
+.podt .crown{width:42px;height:auto;margin-bottom:-6px}
+.podt .av{width:56px;height:56px;font-size:26px}
+.podt .c2 .av{width:46px;height:46px;font-size:22px}
+.podt b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.podt small{color:var(--muted);font-weight:800}
+.sth{font-size:16px;margin:16px 0 6px;color:var(--muted)}
+.mlist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.mlist li{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) 14px;align-items:center;gap:8px;padding:8px 10px;border-radius:14px;background:var(--soft)}
+.mlist li.tap{cursor:pointer}
+.mlist li .chev{font-size:20px}
+.mp{display:flex;align-items:center;gap:6px;min-width:0;cursor:pointer}
+.sc+.mp{justify-content:flex-start;flex-direction:row-reverse}
+.mp .av{width:26px;height:26px;font-size:13px;flex:none}
+.mp b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.mp.w b{font-weight:900}
+.mp.tbd{color:var(--muted);cursor:default}
+.mlist .sc{font-family:"Lilita One";font-size:17px;white-space:nowrap}
+.tlink{all:unset;cursor:pointer;font-weight:800;text-decoration:underline;text-underline-offset:3px}
