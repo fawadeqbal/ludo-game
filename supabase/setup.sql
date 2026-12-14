@@ -1,6 +1,6 @@
 -- Game Night: full database setup in one file.
 -- Paste all of this into Supabase > SQL Editor > New query, and press Run.
--- It is the 20 files in supabase/migrations, in order. Already set up? Run only the newer files you haven't run (latest: 0020_guests.sql).
+-- It is the 21 files in supabase/migrations, in order. Already set up? Run only the newer files you haven't run (latest: 0021_guest_cleanup_guard.sql).
 
 -- ===== 0001_game_rooms.sql =====
 -- Game Night: rooms that work for any game, plus the Double six dice game.
@@ -5325,3 +5325,39 @@ revoke all on function public.seen(), public.leaderboard(text, timestamptz, text
   public.friend_suggestions() from public, anon;
 grant execute on function public.seen(), public.leaderboard(text, timestamptz, text, integer), public.player_search(text),
   public.friend_suggestions() to authenticated;
+
+-- ===== 0021_guest_cleanup_guard.sql =====
+-- 0021: Make sure the nightly guest clean-up can never touch a saved account. Run this once in the Supabase
+-- SQL editor, after 0001-0020. It is safe to run again.
+--
+-- A guest who saves their progress stops being anonymous, so 0020 already skipped them. This adds two more
+-- checks so a saved account is never removed even if a flag were wrong: the account has no email, and no
+-- sign-in (email or Google) is linked to it. Each delete checks again, inside the same statement.
+
+create or replace function private.clean_guests()
+returns integer language plpgsql security definer set search_path = '' as $$
+declare v_n integer := 0; v_id uuid;
+begin
+  for v_id in
+    select u.id from auth.users u
+    left join public.player_progress p on p.user_id = u.id
+    where u.is_anonymous and u.email is null
+      and not exists (select 1 from auth.identities i where i.user_id = u.id and i.provider <> 'anonymous')
+      and u.created_at < now() - interval '30 days'
+      and coalesce(p.last_seen, u.created_at) < now() - interval '30 days'
+    order by u.created_at
+    limit 500
+  loop
+    begin
+      delete from auth.users u where u.id = v_id and u.is_anonymous and u.email is null
+        and not exists (select 1 from auth.identities i where i.user_id = u.id and i.provider <> 'anonymous');
+      if found then v_n := v_n + 1; end if;
+    exception when others then
+      raise notice 'Guest % was not removed: %', v_id, sqlerrm;
+    end;
+  end loop;
+  return v_n;
+end;
+$$;
+
+revoke all on function private.clean_guests() from public, anon, authenticated;
