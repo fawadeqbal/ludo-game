@@ -58,7 +58,9 @@ async function copy(text) {
   try { await navigator.clipboard.writeText(text); toast('Link copied'); }
   catch (e) { const i = $('#inv'); if (i) { i.select(); try { document.execCommand('copy'); toast('Link copied'); } catch (_) { toast('Select the link and copy it'); } } }
 }
-window.GN = {av, esc, toast, beep, buzz, confetti};
+const ordinal = n => { n = +n; const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
+const fmtDate = ts => { try { return new Date(ts).toLocaleString(undefined, {weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'}); } catch (e) { return ''; } };
+window.GN = {av, esc, toast, beep, buzz, confetti, ordinal};
 
 /* ---------- routing ---------- */
 const parse = () => { const [a, b] = location.hash.replace(/^#\/?/, '').split('/'); return {a: a || '', b: b ? decodeURIComponent(b) : ''}; };
@@ -76,6 +78,8 @@ function route() {
   if (a === 'new') return renderNew(b);
   if (a === 'join') return renderJoin(b.toUpperCase());
   if (a === 'room') return renderRoom(b.toUpperCase());
+  if (a === 'history') return renderHistory();
+  if (a === 'game') return renderScorecard(b);
   return renderHome();
 }
 
@@ -175,7 +179,8 @@ function renderHome() {
       <section class="card"><h3>Your rooms</h3><div class="rooms" id="rl"><div class="empty">Loading your rooms…</div></div>
         <div class="prof" id="prof"></div>
         <p class="small muted" style="margin:14px 0 0">Everyone at one table? <a href="local.html">Use the offline version</a>.</p></section>
-    </div>`;
+    </div>
+    <section class="card" style="margin-top:20px"><div style="display:flex;align-items:center;gap:12px;margin-bottom:10px"><h3 style="flex:1;margin:0">Recent games</h3><a class="sec" style="display:inline-flex;align-items:center;border-radius:14px;min-height:44px;padding:8px 16px;text-decoration:none;font-weight:800" href="#/history">All games and stats</a></div><div class="glist" id="rg"><div class="empty">Loading…</div></div></section>`;
   const prof = () => {
     $('#prof').innerHTML = `${av(0, nameOf(user))}<div class="grow"><b>${esc(nameOf(user))}</b><div class="small muted">${esc(user.email)}</div></div><button class="sec" id="edn" type="button">Edit name</button><button class="link" id="out" type="button">Sign out</button>`;
     $('#edn').onclick = () => {
@@ -194,6 +199,73 @@ function renderHome() {
   $('#jc').oninput = e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
   $('#jf').onsubmit = e => { e.preventDefault(); const c = $('#jc').value.trim(); if (c.length !== 6) return toast('Room codes have 6 letters and numbers'); go('#/join/' + c); };
   loadRooms();
+  loadGames($('#rg'), q => q.limit(5), 'No finished games yet. Your results will show up here after your first game.');
+}
+
+/* ---------- history and scorecards ---------- */
+function gameItem(g) {
+  const me = g.players.find(p => p.user_id === user.id) || {};
+  const title = GAMES[g.game]?.title || g.game;
+  const win = (g.winner_names || []).join(' & ');
+  return `<a class="gitem" href="#/game/${esc(g.id)}"><span class="place${me.rank === 1 ? ' p1' : ''}">${me.rank ? ordinal(me.rank) : '–'}</span><b>${esc(g.room_name)}</b><small>${esc(fmtDate(g.finished_at))} · ${esc(title)} · ${g.players.length} players · ${me.rank === 1 ? (g.winner_names.length > 1 ? 'You tied for the win' : 'You won') : 'Won by ' + esc(win)}</small><span class="sc">${me.score ?? '–'}<span>points</span></span></a>`;
+}
+
+async function loadGames(el, shape, emptyText) {
+  if (!el) return [];
+  let q = sb.from('game_results').select('*').order('finished_at', {ascending: false});
+  q = shape ? shape(q) : q;
+  const {data, error} = await q;
+  if (!el.isConnected) return [];
+  if (error) { el.innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return []; }
+  el.innerHTML = data.length ? data.map(gameItem).join('') : `<div class="empty">${esc(emptyText)}</div>`;
+  return data;
+}
+
+async function renderHistory() {
+  app.innerHTML = `${backLink()}<div class="page"><h1 class="sech" style="margin:0;font-size:clamp(34px,5vw,48px)">Your games</h1><div class="kpis" id="kp"></div>
+    <section class="card"><div class="filters" role="group" aria-label="Show"><button type="button" data-f="all" aria-pressed="true">All games</button><button type="button" data-f="wins" aria-pressed="false">Wins</button></div><div class="glist" id="gl"><div class="empty">Loading your games…</div></div></section></div>`;
+  const data = await loadGames($('#gl'), q => q.limit(200), 'No finished games yet. Create a room, play a game, and it will be saved here.');
+  if (parse().a !== 'history') return;
+  const mine = data.map(g => g.players.find(p => p.user_id === user.id)).filter(Boolean);
+  const wins = mine.filter(p => p.rank === 1).length;
+  const best = mine.length ? Math.max(...mine.map(p => p.score)) : 0;
+  const avg = mine.length ? Math.round(mine.reduce((a, p) => a + p.score, 0) / mine.length) : 0;
+  $('#kp').innerHTML = [['Games played', data.length], ['Wins', wins, 1], ['Best score', best], ['Average score', avg]].map(([k, v, hi]) => `<div class="${hi ? 'hi' : ''}"><b>${v}</b><span>${k}</span></div>`).join('');
+  $('.filters').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    document.querySelectorAll('[data-f]').forEach(x => x.setAttribute('aria-pressed', x === b));
+    const list = b.dataset.f === 'wins' ? data.filter(g => g.players.find(p => p.user_id === user.id)?.rank === 1) : data;
+    $('#gl').innerHTML = list.length ? list.map(gameItem).join('') : '<div class="empty">No wins yet. Next game!</div>';
+  };
+}
+
+async function renderScorecard(id) {
+  app.innerHTML = `<div class="loading"><div class="spinner"></div><p>Loading scorecard…</p></div>`;
+  const {data: g, error} = await sb.from('game_results').select('*').eq('id', id).maybeSingle();
+  if (parse().a !== 'game') return;
+  if (error || !g) { app.innerHTML = `${backLink('#/history', 'Your games')}<div class="center"><div class="card narrow"><h2>Scorecard not found</h2><p class="lead">${error ? esc(errMsg(error)) : "This game doesn't exist, or you didn't play in it."}</p></div></div>`; return; }
+  const game = GAMES[g.game] || {title: g.game, rulesSummary: () => '', scorecard: () => ''};
+  const me = g.players.find(p => p.user_id === user.id);
+  const mins = g.started_at ? Math.max(1, Math.round((new Date(g.finished_at) - new Date(g.started_at)) / 60000)) : null;
+  const win = g.winner_names || [];
+  app.innerHTML = `${backLink('#/history', 'Your games')}<div class="page">
+    <section class="card sch"><div><p class="muted" style="margin:0;font-weight:800">Scorecard · Game ${g.round} in this room</p><h2>${esc(g.room_name)}</h2>
+      <div class="meta"><span>${esc(game.title)}</span><span>${esc(game.rulesSummary(g.rules))}</span><span>${esc(fmtDate(g.finished_at))}</span>${mins ? `<span>${mins} min</span>` : ''}<span>Room ${esc(g.room_code)}</span></div>
+      <p style="margin:14px 0 0;font-size:18px;font-weight:800">${win.length > 1 ? esc(win.join(' and ')) + ' tied' : esc(win[0] || '') + ' won'} with ${g.top_score} points${me ? ` · you came ${ordinal(me.rank)} with ${me.score}` : ''}.</p></div>
+      ${me && me.rank === 1 ? crown : ''}</section>
+    ${game.scorecard(g)}
+  </div>`;
+}
+
+async function earlierGames(el, room, skipRound) {
+  if (!el) return;
+  const key = room.id + ':' + room.round + ':' + room.status;
+  if (R && R.earlierKey === key && R.earlierHtml != null) { el.innerHTML = R.earlierHtml; return; }
+  const {data} = await sb.from('game_results').select('*').eq('room_id', room.id).order('finished_at', {ascending: false}).limit(6);
+  const list = (data || []).filter(g => g.round !== skipRound);
+  const html = list.length ? `<div class="earlier"><h3>Earlier games in this room</h3><div class="glist">${list.slice(0, 5).map(gameItem).join('')}</div></div>` : '';
+  if (R) { R.earlierKey = key; R.earlierHtml = html; }
+  if (el.isConnected) el.innerHTML = html;
 }
 
 async function loadRooms() {
@@ -428,6 +500,7 @@ function drawLobby() {
       <h3 style="margin-top:24px">Players <span class="muted" style="font-family:Nunito;font-size:16px;font-weight:800">${players.length} of ${room.max_players}</span></h3>
       <ul class="plist">${players.map(p => `<li>${av(p.seat, p.name)}<span class="nm">${esc(p.name)}${p.user_id === user.id ? ' (you)' : ''}</span>${p.user_id === room.host_id ? '<span class="pill playing">Host</span>' : ''}</li>`).join('')}
       ${players.length < 2 ? '<li class="ghost">Waiting for friends to join…</li>' : ''}</ul>
+      <div id="eg"></div>
     </section>
     <section class="card"><h3>Rules</h3>
       ${host ? `<div id="re"></div>` : `<p style="font-weight:800;margin:0 0 10px">${esc(g.rulesSummary(room.rules))}</p>`}
@@ -437,6 +510,7 @@ function drawLobby() {
                : `<div class="waiting"><span>Waiting for ${esc(hostP?.name || 'the host')} to start</span><span class="dots"><i></i><i></i><i></i></span></div>`}
         <button class="danger" id="lv" type="button">${host ? 'Close room' : 'Leave room'}</button>
       </div></section></div>`;
+  earlierGames($('#eg'), room, null);
   if (host) g.bindRulesEditor($('#re'), room.rules, r => { clearTimeout(R.ru); R.ru = setTimeout(() => rpc('room_update_rules', {p_room: room.id, p_rules: r}), 400); });
   $('#cp').onclick = () => copy(link);
   if ($('#sh')) $('#sh').onclick = () => navigator.share({title: room.name, text: `Join my ${g.title} room on Game Night`, url: link}).catch(() => {});
@@ -463,7 +537,13 @@ function drawResults(celebrate) {
     <div class="podium">${ranked.map(p => { const rs = p.state?.results || []; return `<div class="pod${p.score === top ? ' w' : ''}"><span class="rk">${ranked.findIndex(x => x.score === p.score) + 1}</span>${av(p.seat, p.name)}<span class="n">${esc(p.name)}${p.user_id === user.id ? ' (you)' : ''}<br><small>${rs.length} results · ${rs.filter(r => r.cancelled).length} cancelled</small>${g.resultChips(p)}</span><span class="t">${p.score}</span></div>`; }).join('')}</div>
     ${host ? `<div class="row2"><button class="btn gold" id="pa" type="button">Play again</button><button class="btn" id="bl" type="button">Back to lobby</button></div><p class="small muted">Back to lobby lets new friends join and the rules change.</p>`
            : `<div class="waiting"><span>Waiting for ${esc(hostP?.name || 'the host')} to start another game</span><span class="dots"><i></i><i></i><i></i></span></div>`}
-    <div class="actions"><button class="danger" id="lv" type="button">${host ? 'Close room' : 'Leave room'}</button></div></div></div>`;
+    <div class="actions"><a class="btn" id="fsc" hidden style="display:grid;place-items:center;text-decoration:none;border-radius:14px" href="#/history">See full scorecard</a><button class="danger" id="lv" type="button">${host ? 'Close room' : 'Leave room'}</button></div>
+    <div id="eg" style="text-align:left"></div></div></div>`;
+  (async () => {
+    const {data: gr} = await sb.from('game_results').select('id').eq('room_id', room.id).eq('round', room.round).maybeSingle();
+    const a = $('#fsc'); if (gr && a) { a.href = '#/game/' + gr.id; a.hidden = false; }
+  })();
+  earlierGames($('#eg'), room, room.round);
   if ($('#pa')) $('#pa').onclick = e => rpc('room_start', {p_room: room.id}, e.currentTarget);
   if ($('#bl')) $('#bl').onclick = e => rpc('room_reopen', {p_room: room.id}, e.currentTarget);
   $('#lv').onclick = e => confirmTap(e.currentTarget, host ? 'Tap again to close for everyone' : 'Tap again to leave', () => leave(host));

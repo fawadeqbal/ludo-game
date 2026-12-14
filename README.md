@@ -15,6 +15,10 @@ Play dice games with friends online. Sign in with email, create a room, set its 
 |---|---|---|---|
 | ![](docs/screenshots/5-join-invite-phone.png) | ![](docs/screenshots/8-your-turn-phone.png) | ![](docs/screenshots/7-friend-watching-phone.png) | ![](docs/screenshots/9-results.png) |
 
+| Your games | Scorecard | Scorecard on a phone |
+|---|---|---|
+| ![](docs/screenshots/12-history.png) | ![](docs/screenshots/13-scorecard.png) | ![](docs/screenshots/15-scorecard-phone.png) |
+
 ## Double six dice rules
 
 - The room's host picks **1 or 2 dice** and **how many results** each player rolls.
@@ -26,10 +30,18 @@ Play dice games with friends online. Sign in with email, create a room, set its 
 
 Dice are rolled on the server, so nobody can fake a roll.
 
+## Game history and scorecards
+
+Every finished game is saved, even after you leave the room or the host closes it.
+
+- **Your games** (`#/history`): games played, wins, best and average score, and every past game with your place. Filter to just your wins.
+- **Scorecard** (`#/game/<id>`): a result-by-result table for all players, and each player's every roll, chains, cancelled results and stats.
+- The results screen links to the full scorecard, and the lobby lists earlier games in that room.
+
 ## Connect Supabase (one time)
 
 1. Create a free project at [supabase.com](https://supabase.com/dashboard/projects).
-2. Open **SQL Editor**, paste all of [`supabase/migrations/0001_game_rooms.sql`](supabase/migrations/0001_game_rooms.sql), and run it.
+2. Open **SQL Editor** and run each file in [`supabase/migrations`](supabase/migrations) in order: `0001_game_rooms.sql`, then `0002_game_history.sql`.
 3. Open **Authentication > URL Configuration**. Set **Site URL** to `https://fawadeqbal.github.io/ludo-game/` and add the same address under **Redirect URLs**. This makes confirmation and password reset emails come back to the game.
 4. Optional, but easier for friends: in **Authentication > Sign In / Providers > Email**, turn off **Confirm email**. Supabase's built-in email only sends a few emails per hour, so confirmations can be slow or missing until you add your own SMTP.
 5. Open **Project Settings > API** (or the **Connect** button). Copy the **Project URL** and the **publishable** (or anon) key into [`js/config.js`](js/config.js), then push to `main`. GitHub Pages redeploys by itself.
@@ -40,7 +52,7 @@ Until step 5 is done, the site shows an "Almost ready" page with a link to the o
 
 - Plain HTML, CSS and JavaScript, no build step. Hosted on GitHub Pages.
 - [Supabase](https://supabase.com) for email sign-in, the database and live updates (Realtime).
-- `supabase/migrations/` holds the database: `game_rooms`, `room_players`, `room_events`, row level security so players only see rooms they're in, and functions for every action (`room_create`, `room_join`, `room_start`, `dice_roll`, and so on).
+- `supabase/migrations/` holds the database: `game_rooms`, `room_players`, `room_events`, `game_results` (saved games), row level security so players only see rooms they're in, and functions for every action (`room_create`, `room_join`, `room_start`, `dice_roll`, and so on).
 - `js/app.js` runs sign-in, the games hub, rooms, the lobby and results for any game.
 - `js/games/double-six.js` is the Double six dice game.
 

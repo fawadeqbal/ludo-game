@@ -170,6 +170,27 @@ function animate(ev, ctx) {
 
 function unmount() { view = null; }
 
+// Detailed scorecard for a saved game (a row of public.game_results).
+function scorecard(g) {
+  const ps = g.players, n = Math.max(g.rules.results || 0, ...ps.map(p => (p.results || []).length));
+  const cell = r => !r ? '<td class="na">–</td>' : `<td class="${r.cancelled ? 'zero' : r.rolls.length > 1 ? 'big6' : ''}" title="${esc(r.rolls.map(x => x.join('+')).join(' then '))}">${r.cancelled ? '0' : r.value}</td>`;
+  const matrix = `<div class="scroll"><table class="matrix"><thead><tr><th>Result</th>${ps.map(p => `<th>${GN.av(p.seat, p.name)}<span>${esc(p.name)}</span></th>`).join('')}</tr></thead>
+    <tbody>${Array.from({length: n}, (_, k) => `<tr><th>${k + 1}</th>${ps.map(p => cell((p.results || [])[k])).join('')}</tr>`).join('')}</tbody>
+    <tfoot><tr><th>Total</th>${ps.map(p => `<td>${p.score}</td>`).join('')}</tr><tr><th>Place</th>${ps.map(p => `<td>${GN.ordinal(p.rank)}</td>`).join('')}</tr></tfoot></table></div>`;
+  const stats = p => {
+    const rs = p.results || [], ok = rs.filter(r => !r.cancelled), rolls = rs.flatMap(r => r.rolls);
+    const best = ok.length ? Math.max(...ok.map(r => r.value)) : 0;
+    return [['Best result', best], ['Average', rs.length ? (p.score / rs.length).toFixed(1) : '0'], ['Chains', rs.filter(r => r.rolls.length > 1).length],
+      [g.rules.dice === 1 ? 'Sixes' : 'Double sixes', rolls.filter(isSix).length], ['Cancelled', rs.filter(r => r.cancelled).length], ['Rolls', rolls.length]];
+  };
+  const detail = ps.map(p => `<section class="pcard${p.rank === 1 ? ' win' : ''}"><div class="ph">${GN.av(p.seat, p.name)}<div class="grow"><b>${esc(p.name)}</b><div class="small muted">${GN.ordinal(p.rank)} place</div></div><span class="tot">${p.score}</span></div>
+    <div class="stats">${stats(p).map(([k, v]) => `<div><b>${v}</b><span>${k}</span></div>`).join('')}</div>
+    <ol class="rlist">${(p.results || []).map((r, k) => `<li class="${r.cancelled ? 'cx' : ''}"><span class="rn">${k + 1}</span><span class="rr">${r.rolls.map(x => `<i class="${isSix(x) ? 's6' : ''}">${x.join('+')}</i>`).join('<em>→</em>')}</span><b>${r.cancelled ? '0' : r.value}</b>${r.cancelled ? '<small>Cancelled: three ' + pairs(g.rules.dice) + '</small>' : r.rolls.length > 1 ? '<small>Chain of ' + r.rolls.length + ' rolls</small>' : ''}</li>`).join('') || '<li class="na">No results rolled</li>'}</ol></section>`).join('');
+  return `<section class="card"><h3>Result by result</h3>${matrix}<p class="small muted" style="margin:10px 0 0">Gold cells are double six chains. Struck cells were cancelled. Hover or long-press a cell to see its rolls.</p></section>
+    <h3 class="sech">Every roll</h3><div class="pcards">${detail}</div>`;
+}
+
+
 const art = `<svg viewBox="0 0 150 110" aria-hidden="true"><ellipse cx="75" cy="98" rx="60" ry="8" fill="rgba(0,0,0,.3)"/>
 <g transform="rotate(-10 45 58)"><rect x="12" y="25" width="64" height="64" rx="14" fill="#fffaf0"/><g fill="#1d1416"><circle cx="28" cy="41" r="6"/><circle cx="60" cy="41" r="6"/><circle cx="28" cy="57" r="6"/><circle cx="60" cy="57" r="6"/><circle cx="28" cy="73" r="6"/><circle cx="60" cy="73" r="6"/></g></g>
 <g transform="rotate(12 105 52)"><rect x="74" y="20" width="64" height="64" rx="14" fill="#ffc94d"/><g fill="#2a1418"><circle cx="90" cy="36" r="6"/><circle cx="122" cy="36" r="6"/><circle cx="90" cy="52" r="6"/><circle cx="122" cy="52" r="6"/><circle cx="90" cy="68" r="6"/><circle cx="122" cy="68" r="6"/></g></g></svg>`;
@@ -178,7 +199,7 @@ GAMES.double_six = {
   id: 'double_six', title: 'Double six dice',
   blurb: 'Roll 1 or 2 dice. A double six rolls again and adds up, but three in a row scores zero.',
   art, defaults: {dice: 2, results: 5},
-  rulesSummary, rulesHtml, rulesEditor, bindRulesEditor, resultChips,
+  rulesSummary, rulesHtml, rulesEditor, bindRulesEditor, resultChips, scorecard,
   mount, update, animate, startTumble, stopTumble, unmount,
   canAct: ctx => ctx.myTurn, keyAction: ctx => ctx.onRoll()
 };
