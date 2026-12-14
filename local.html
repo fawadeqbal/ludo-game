@@ -28,6 +28,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 h1,h2,h3{font-family:"Lilita One",Nunito,sans-serif;font-weight:400;line-height:1.05;margin:0;letter-spacing:.01em}
 header{display:flex;align-items:center;gap:12px;padding:14px max(16px,4vw);color:#fff}
 header h1{font-size:clamp(26px,4vw,36px);flex:1;text-shadow:0 3px 0 rgba(0,0,0,.25)}
+@media(max-width:400px){header{padding:12px;gap:8px}header h1{font-size:24px;white-space:nowrap}header button{padding:8px 10px}}
 header button{background:rgba(255,255,255,.14);color:#fff;padding:8px 14px;display:flex;gap:8px;align-items:center}
 header svg{width:20px;height:20px}
 header button.arm{background:var(--gold);color:#2a1418}header button.arm span{display:inline!important}

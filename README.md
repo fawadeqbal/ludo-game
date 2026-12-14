@@ -31,6 +31,10 @@ Play dice games with friends online. Sign in with email, create a room, set its 
 |---|---|---|---|
 | ![](docs/screenshots/t3-create-tournament.png) | ![](docs/screenshots/t11-semi-lobby-phone.png) | ![](docs/screenshots/t8-tie-replay.png) | ![](docs/screenshots/t10b-award-sheet.png) |
 
+| Friends | Search players | Invite on the home screen | Profile photo |
+|---|---|---|---|
+| ![](docs/screenshots/f5-friends-list-phone.png) | ![](docs/screenshots/f2-search-phone.png) | ![](docs/screenshots/f7-home-invite-phone.png) | ![](docs/screenshots/f0-profile-photo-phone.png) |
+
 | Leaderboard | Your games | Scorecard | Scorecard on a phone |
 |---|---|---|---|
 | ![](docs/screenshots/16-leaderboard.png) | ![](docs/screenshots/12-history.png) | ![](docs/screenshots/13-scorecard.png) | ![](docs/screenshots/15-scorecard-phone.png) |
@@ -63,6 +67,13 @@ Knockout cups with fixtures and stages (`#/tournaments`, the Tournament button).
 
 The home screen shows "Your Semi-final is ready" when you have a match to play. Match results also count in history and the leaderboard.
 
+## Friends and profile photos
+
+- **Friends** (`#/friends`, the Friends tile): search players by name or friend code, send a request, and accept or decline requests sent to you. "People you've played with" suggests players from your past games. A green dot shows which friends are online right now.
+- **Your friend code and link** (`#/add/<code>`): share it on WhatsApp or anywhere; opening it shows your card with an Add friend button.
+- **Invite friends** from a room lobby or a tournament's sign-up page, or from a friend's Invite button. The invite pops up on their home screen with a Join button.
+- **Profile photo**: tap your picture on the profile screen to upload one. It's cropped to a square, shrunk to a small file, stored in Supabase Storage, and shown as your avatar everywhere (lobbies, the game, results, scorecards, the leaderboard, tournaments and friends).
+
 ## Game history and scorecards
 
 Every finished game is saved, even after you leave the room or the host closes it.
@@ -75,7 +86,7 @@ Every finished game is saved, even after you leave the room or the host closes i
 ## Connect Supabase (one time)
 
 1. Create a free project at [supabase.com](https://supabase.com/dashboard/projects).
-2. Open **SQL Editor**, paste all of [`supabase/setup.sql`](supabase/setup.sql), and press **Run**. It holds the four files in `supabase/migrations`, in order. If you already ran the first three, run only [`0004_tournaments.sql`](supabase/migrations/0004_tournaments.sql).
+2. Open **SQL Editor**, paste all of [`supabase/setup.sql`](supabase/setup.sql), and press **Run**. It holds the five files in `supabase/migrations`, in order. If you already ran the first four, run only [`0005_friends_and_photos.sql`](supabase/migrations/0005_friends_and_photos.sql). It also creates the `avatars` Storage bucket for profile photos.
 3. Open **Authentication > URL Configuration**. Set **Site URL** to `https://fawadeqbal.github.io/ludo-game/` and add the same address under **Redirect URLs**. This makes confirmation and password reset emails come back to the game.
 4. Optional, but easier for friends: in **Authentication > Sign In / Providers > Email**, turn off **Confirm email**. Supabase's built-in email only sends a few emails per hour, so confirmations can be slow or missing until you add your own SMTP.
 5. Open **Project Settings > API** (or the **Connect** button). Copy the **Project URL** and the **publishable** (or anon) key into [`js/config.js`](js/config.js), then push to `main`. GitHub Pages redeploys by itself.
@@ -86,7 +97,7 @@ Until step 5 is done, the site shows an "Almost ready" page with a link to the o
 
 - Plain HTML, CSS and JavaScript, no build step. Hosted on GitHub Pages.
 - [Supabase](https://supabase.com) for email sign-in, the database and live updates (Realtime).
-- `supabase/migrations/` holds the database: `game_rooms`, `room_players`, `room_events`, `game_results` (saved games), `tournaments`, `tournament_players`, `tournament_matches`, row level security so players only see rooms they're in, and functions for every action (`room_create`, `room_join`, `room_start`, `dice_roll`, and so on).
+- `supabase/migrations/` holds the database: `game_rooms`, `room_players`, `room_events`, `game_results` (saved games), `tournaments`, `tournament_players`, `tournament_matches`, `profiles`, `friendships`, `game_invites`, row level security so players only see rooms they're in, and functions for every action (`room_create`, `room_join`, `room_start`, `dice_roll`, and so on).
 - `js/app.js` runs sign-in, the games hub, rooms, the lobby and results for any game.
 - `js/games/double-six.js` is the Double six dice game.
 
@@ -100,4 +111,4 @@ The rooms, invite links, lobby and results screens work for every game.
 
 ## Testing
 
-`tests/e2e_tournament.py` runs a five-player tournament (byes, a tie and replay, a walkover, the final and the champion). `tests/e2e.py` plays a full two-player game in a browser against `tests/mock-supabase.js`, a stand-in backend that follows the same rules as the SQL functions.
+`tests/e2e_friends.py` covers search, requests, online dots, invites and a profile photo on two phones. `tests/responsive.py` opens every screen at 320, 360, 375, 390, 414 and 430 px wide and reports anything wider than the screen. `tests/e2e_tournament.py` runs a five-player tournament (byes, a tie and replay, a walkover, the final and the champion). `tests/e2e.py` plays a full two-player game in a browser against `tests/mock-supabase.js`, a stand-in backend that follows the same rules as the SQL functions.

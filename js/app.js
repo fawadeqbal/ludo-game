@@ -14,7 +14,29 @@ try {
 } catch (e) { console.error(e); }
 
 /* ---------- small helpers ---------- */
-const av = (i, n) => `<span class="av" style="background:${COLORS[(i || 0) % COLORS.length]}">${esc(((n || '?').trim()[0] || '?').toUpperCase())}</span>`;
+// Avatar: the player's photo when they have one, otherwise their initial on a colour.
+const AVS = new Map();
+const avUrl = path => sb.storage.from('avatars').getPublicUrl(path).data.publicUrl;
+const av = (i, n, uid) => { const ph = uid && AVS.get(uid); return `<span class="av${ph ? ' ph' : ''}" style="background:${COLORS[(i || 0) % COLORS.length]}"${uid ? ` data-uid="${esc(uid)}"` : ''}>${esc(((n || '?').trim()[0] || '?').toUpperCase())}${ph ? `<img src="${esc(avUrl(ph))}" data-p="${esc(ph)}" alt="" decoding="async" onerror="this.parentNode.classList.remove('ph');this.remove()">` : ''}</span>`; };
+let avQ = new Set(), avT = null;
+function paintAvatars(root = document) {
+  root.querySelectorAll('.av[data-uid]').forEach(el => {
+    const id = el.dataset.uid;
+    if (!AVS.has(id)) { avQ.add(id); return; }
+    const ph = AVS.get(id), img = el.querySelector('img');
+    if (ph && (!img || img.dataset.p !== ph)) { el.classList.add('ph'); el.querySelector('img')?.remove(); const m = document.createElement('img'); m.alt = ''; m.decoding = 'async'; m.dataset.p = ph; m.src = avUrl(ph); m.onerror = () => { m.remove(); el.classList.remove('ph'); }; el.appendChild(m); }
+    if (!ph && img) { img.remove(); el.classList.remove('ph'); }
+  });
+  if (avQ.size && !avT) avT = setTimeout(async () => {
+    const ids = [...avQ].slice(0, 300); ids.forEach(i => avQ.delete(i)); avT = null;
+    if (!sb || !user) return;
+    const {data, error} = await sb.rpc('profile_avatars', {p_ids: ids});
+    if (error) { ids.forEach(i => AVS.set(i, null)); return; }
+    ids.forEach(i => AVS.set(i, null)); (data || []).forEach(r => AVS.set(r.user_id, r.avatar_path));
+    paintAvatars();
+  }, 40);
+}
+new MutationObserver(() => { clearTimeout(paintAvatars.t); paintAvatars.t = setTimeout(() => paintAvatars(), 30); }).observe(document.body, {childList: true, subtree: true});
 const nameOf = u => (u?.user_metadata?.name || '').trim() || (u?.email || 'Player').split('@')[0];
 const base = () => location.origin + location.pathname;
 const inviteLink = code => base() + '#/join/' + code;
@@ -86,6 +108,8 @@ function route() {
   if (a === 'profile') return renderProfile();
   if (a === 'game') return renderScorecard(b);
   if (a === 'tournaments') return renderTournaments();
+  if (a === 'friends') return renderFriends();
+  if (a === 'add') return renderAdd(b.toUpperCase());
   if (a === 'tnew') return renderTNew();
   if (a === 't') return renderTournament(b.toUpperCase());
   return renderHome();
@@ -94,8 +118,8 @@ function route() {
 function updateMe() {
   const me = $('#me');
   $('#lb').hidden = !user;
-  if (user) { me.hidden = false; me.innerHTML = `${av(0, nameOf(user))}<span>${esc(nameOf(user))}</span>`; me.title = 'Your profile'; me.href = '#/profile'; }
-  else me.hidden = true;
+  if (user) { me.hidden = false; me.innerHTML = `${av(0, nameOf(user), user.id)}<span>${esc(nameOf(user))}</span>`; me.title = 'Your profile'; me.href = '#/profile'; startSocial(); }
+  else { me.hidden = true; stopSocial(); }
 }
 
 /* ---------- no backend yet ---------- */
@@ -203,11 +227,12 @@ async function myStats() {
 function renderHome() {
   const nm = nameOf(user);
   app.innerHTML = `<div class="menu">
-    <a class="pbar" href="#/profile" aria-label="Your profile">${av(0, nm)}<span class="pinfo"><b>${esc(nm)}</b><span class="lvl" id="lvl">Level 1</span><span class="xp"><i id="xpb" style="width:0%"></i></span></span><span class="trophies" title="Wins">${ICONS.trophy}<b id="wins">0</b></span></a>
+    <a class="pbar" href="#/profile" aria-label="Your profile">${av(0, nm, user.id)}<span class="pinfo"><b>${esc(nm)}</b><span class="lvl" id="lvl">Level 1</span><span class="xp"><i id="xpb" style="width:0%"></i></span></span><span class="trophies" title="Wins">${ICONS.trophy}<b id="wins">0</b></span></a>
     <div class="scene" id="scene" role="img" aria-label="Two dice">
       <h1 class="logo"><span>Game</span><span>Night</span></h1>
       <button class="dice2" id="dice2" type="button" aria-label="Roll the dice for fun">${cubeHtml('hc0', 'l')}${cubeHtml('hc1', 'r')}</button>
     </div>
+    <div class="invs" id="invs" hidden></div>
     <div class="cont" id="cont" hidden></div>
     <nav class="mbtns" aria-label="Main menu">
       <a class="mbtn play" href="#/play">${ICONS.play}<span><b>Play</b><small>Create a room and invite friends</small></span></a>
@@ -217,13 +242,15 @@ function renderHome() {
     </nav>
     <nav class="tiles" aria-label="More">
       <a href="#/leaderboard">${ICONS.trophy}<span>Leaderboard</span></a>
+      <a href="#/friends" class="frt">${ICONS.friends}<span>Friends</span><b class="badge" data-badge="friends" hidden></b></a>
       <a href="#/history">${ICONS.games}<span>My games</span></a>
       <a href="#/rooms">${ICONS.rooms}<span>Rooms</span></a>
-      <button type="button" id="howb">${ICONS.help}<span>How to play</span></button>
     </nav>
+    <button type="button" class="howl" id="howb">${ICONS.help}<span>How to play</span></button>
   </div>`;
   $('#joinb').onclick = joinSheet;
   $('#howb').onclick = howSheet;
+  paintBadges(); drawInvites(); loadSocial();
   let rot = [0, 0];
   $('#dice2').onclick = () => {
     beep('roll'); buzz(20);
@@ -285,6 +312,7 @@ function howSheet() {
     <li><b>Invite</b><span>Send the room link or code to friends. They sign in and join the lobby.</span></li>
     <li><b>Roll</b><span>Players take turns. Everyone sees every roll live, on their own phone.</span></li>
     <li><b>Win</b><span>Highest total wins. Every game is saved to My games and the leaderboard.</span></li>
+    <li><b>Friends</b><span>Search players by name, add them as friends, and invite them straight into your rooms and tournaments.</span></li>
     <li><b>Tournaments</b><span>Make a knockout cup, invite players, draw the fixtures and play it stage by stage to the Final.</span></li></ol>
     <h3 style="margin-top:18px">Double six dice</h3>${g.rulesHtml({dice: 2})}`);
 }
@@ -296,7 +324,7 @@ function renderPlay() {
 }
 
 function renderRooms() {
-  app.innerHTML = `${backLink()}<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px"><h1 class="sech" style="margin:0;font-size:clamp(34px,5vw,48px);flex:1">Rooms</h1><button class="tbtn" id="joinb" type="button" style="padding:8px 16px">Join with code</button><a class="tbtn" href="#/play" style="background:var(--gold);color:var(--gold-ink);padding:8px 16px">New room</a></div>
+  app.innerHTML = `${backLink()}<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px"><h1 class="sech" style="margin:0;font-size:clamp(34px,5vw,48px);flex:1 1 auto">Rooms</h1><button class="tbtn" id="joinb" type="button" style="padding:8px 16px">Join with code</button><a class="tbtn" href="#/play" style="background:var(--gold);color:var(--gold-ink);padding:8px 16px">New room</a></div>
     <section class="card"><div class="rooms" id="rl"><div class="empty">Loading your rooms…</div></div></section>`;
   $('#joinb').onclick = joinSheet;
   loadRooms();
@@ -305,7 +333,9 @@ function renderRooms() {
 async function renderProfile() {
   const nm = nameOf(user);
   app.innerHTML = `${backLink()}<div class="center" style="min-height:auto"><section class="card mid" style="text-align:center">
-    <div class="bigav">${av(0, nm)}</div><h2 id="pnm">${esc(nm)}</h2><p class="muted" style="margin:0 0 14px">${esc(user.email)}</p>
+    <div class="bigav"><button class="avup" id="avb" type="button" aria-label="Change your photo">${av(0, nm, user.id)}<span class="cam" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span></button><input type="file" id="avf" accept="image/*" hidden></div>
+    <div class="avacts"><button class="sec" id="avc" type="button">${AVS.get(user.id) ? 'Change photo' : 'Add a photo'}</button><button class="lnk" id="avr" type="button" ${AVS.get(user.id) ? '' : 'hidden'}>Remove photo</button></div>
+    <h2 id="pnm">${esc(nm)}</h2><p class="muted" style="margin:0 0 14px">${esc(user.email)}</p>
     <div class="kpis" id="pk" style="text-align:left"></div>
     <div class="lvlbar"><span id="plv">Level 1</span><span class="xp"><i id="pxb" style="width:0%"></i></span><small id="pnext" class="muted"></small></div>
     <form id="nf" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:18px;text-align:left"><label class="f" style="flex:1 1 220px;margin:0">Your name<input class="in" id="nn" maxlength="24" value="${esc(nm)}"></label><button class="sec" type="submit" style="align-self:end;background:var(--accent);color:var(--accent-ink)">Save name</button></form>
@@ -318,12 +348,56 @@ async function renderProfile() {
     user = data.user; updateMe(); $('#pnm').textContent = nameOf(user); toast('Name saved. New rooms will use it.');
   };
   $('#sndp').onclick = e => { $('#snd').click(); e.currentTarget.textContent = sound ? 'Sound is on' : 'Sound is off'; };
+  const pick = () => $('#avf').click();
+  $('#avb').onclick = pick; $('#avc').onclick = pick;
+  $('#avf').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) await setPhoto(f); };
+  $('#avr').onclick = e => confirmTap(e.currentTarget, 'Tap again to remove', () => setPhoto(null));
+  sb.rpc('my_profile').then(({data}) => { if (!data || !$('#avc')) return; AVS.set(user.id, data.avatar_path || null); paintAvatars(); syncPhotoButtons(); });
   $('#out').onclick = async () => { await sb.auth.signOut(); user = null; updateMe(); go('#/login'); };
   const s = await myStats(); if (!$('#pk')) return;
   const L = levelOf(s.games, s.wins);
   $('#pk').innerHTML = [['Games', s.games], ['Wins', s.wins, 1], ['Win rate', (s.games ? Math.round(s.wins / s.games * 100) : 0) + '%'], ['Best game', s.best]].map(([k, v, hi]) => `<div class="${hi ? 'hi' : ''}"><b>${v}</b><span>${k}</span></div>`).join('');
   $('#plv').textContent = 'Level ' + L.level; $('#pxb').style.width = L.into + '%';
   $('#pnext').textContent = `${100 - L.into} XP to level ${L.level + 1}. A game gives 20 XP, a win 30 more.`;
+}
+
+function syncPhotoButtons() {
+  const has = !!AVS.get(user.id);
+  if ($('#avc')) $('#avc').textContent = has ? 'Change photo' : 'Add a photo';
+  if ($('#avr')) $('#avr').hidden = !has;
+}
+// Crop to a centred square and shrink, so photos are small and look the same everywhere.
+async function squarePhoto(file, size = 320) {
+  let src;
+  try { src = await createImageBitmap(file, {imageOrientation: 'from-image'}); }
+  catch (e) { src = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error("That image couldn't be opened")); i.src = URL.createObjectURL(file); }); }
+  const w = src.width, h = src.height, s = Math.min(w, h), c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+  g.drawImage(src, (w - s) / 2, (h - s) / 2, s, s, 0, 0, size, size);
+  const blob = (type, q) => new Promise(r => c.toBlob(r, type, q));
+  let b = await blob('image/webp', .86);
+  if (!b || b.type !== 'image/webp') b = await blob('image/jpeg', .88);
+  return b;
+}
+async function setPhoto(file) {
+  const btn = $('#avc'); busy(btn, true, file ? 'Uploading…' : 'Removing…');
+  try {
+    const old = AVS.get(user.id);
+    let path = null;
+    if (file) {
+      if (!/^image\//.test(file.type)) throw new Error('Choose a photo (JPG, PNG or similar)');
+      const b = await squarePhoto(file);
+      path = `${user.id}/${Date.now()}.${b.type === 'image/webp' ? 'webp' : 'jpg'}`;
+      const {error} = await sb.storage.from('avatars').upload(path, b, {contentType: b.type, cacheControl: '31536000', upsert: false});
+      if (error) throw error;
+    }
+    const {error: e2} = await sb.rpc('profile_set_avatar', {p_path: path});
+    if (e2) { if (path) sb.storage.from('avatars').remove([path]); throw e2; }
+    if (old) sb.storage.from('avatars').remove([old]);
+    AVS.set(user.id, path); paintAvatars(); toast(file ? 'Photo saved. Friends see it everywhere.' : 'Photo removed');
+  } catch (e) { toast(errMsg(e)); }
+  busy(btn, false); syncPhotoButtons();
 }
 
 /* ---------- history and scorecards ---------- */
@@ -346,7 +420,7 @@ async function loadGames(el, shape, emptyText) {
 }
 
 async function renderHistory() {
-  app.innerHTML = `${backLink()}<div class="page"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><h1 class="sech" style="margin:0;font-size:clamp(34px,5vw,48px);flex:1">Your games</h1><a class="tbtn" href="#/leaderboard" style="background:var(--gold);color:var(--gold-ink);padding:8px 16px">Leaderboard</a></div><div class="kpis" id="kp"></div>
+  app.innerHTML = `${backLink()}<div class="page"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><h1 class="sech" style="margin:0;font-size:clamp(34px,5vw,48px);flex:1 1 auto">Your games</h1><a class="tbtn" href="#/leaderboard" style="background:var(--gold);color:var(--gold-ink);padding:8px 16px">Leaderboard</a></div><div class="kpis" id="kp"></div>
     <section class="card"><div class="filters" role="group" aria-label="Show"><button type="button" data-f="all" aria-pressed="true">All games</button><button type="button" data-f="wins" aria-pressed="false">Wins</button></div><div class="glist" id="gl"><div class="empty">Loading your games…</div></div></section></div>`;
   const data = await loadGames($('#gl'), q => q.limit(200), 'No finished games yet. Create a room, play a game, and it will be saved here.');
   if (parse().a !== 'history') return;
@@ -389,9 +463,9 @@ const lbShow = (r, k) => k === 'rate' ? Math.round(lbVal(r, k) * 100) + '%' : k 
 async function renderLeaderboard() {
   const gid = 'double_six', g = GAMES[gid];
   app.innerHTML = `${backLink()}<div class="page">
-    <div style="display:flex;align-items:end;gap:12px;flex-wrap:wrap"><div style="flex:1"><h1 class="sech" style="margin:0;font-size:clamp(34px,5vw,48px)">Leaderboard</h1><p style="color:#fff;margin:6px 0 0;opacity:.9">${esc(g.title)} · games with 2 or more players</p></div><a class="tbtn" href="#/history" style="padding:8px 16px">Your games</a></div>
+    <div style="display:flex;align-items:end;gap:12px;flex-wrap:wrap"><div style="flex:1 1 auto"><h1 class="sech" style="margin:0;font-size:clamp(34px,5vw,48px)">Leaderboard</h1><p style="color:#fff;margin:6px 0 0;opacity:.9">${esc(g.title)} · games with 2 or more players</p></div><a class="tbtn" href="#/history" style="padding:8px 16px">Your games</a></div>
     <section class="card lbf">
-      <div class="seg" role="group" aria-label="Period">${[['all', 'All time'], ['month', 'Last 30 days'], ['week', 'Last 7 days']].map(([k, l]) => `<button type="button" data-p="${k}" aria-pressed="${LB.period === k}">${l}</button>`).join('')}</div>
+      <div class="seg" role="group" aria-label="Period">${[['all', 'All time'], ['month', '30 days'], ['week', '7 days']].map(([k, l]) => `<button type="button" data-p="${k}" aria-pressed="${LB.period === k}">${l}</button>`).join('')}</div>
       <div class="seg" role="group" aria-label="Players">${[['all', 'Everyone'], ['mine', 'Played with me']].map(([k, l]) => `<button type="button" data-s="${k}" aria-pressed="${LB.scope === k}">${l}</button>`).join('')}</div>
       <div class="chips" role="group" aria-label="Rank by"><span class="small muted" style="align-self:center;font-weight:800">Rank by</span>${LB_SORTS.map(([k, l]) => `<button type="button" data-o="${k}" aria-pressed="${LB.sort === k}">${l}</button>`).join('')}</div>
     </section>
@@ -411,11 +485,11 @@ async function renderLeaderboard() {
   let place = 0, prev = null;
   rows.forEach((r, i) => { const v = lbVal(r, k); if (v !== prev) { place = i + 1; prev = v; } r.place = place; });
   const me = rows.find(r => r.is_me);
-  const podium = [rows[1], rows[0], rows[2]].map((r, i) => r ? `<div class="pd pd${[2, 1, 3][i]}${r.is_me ? ' me' : ''}">${av(rows.indexOf(r), r.name)}<b>${esc(r.name)}</b><span class="v">${lbShow(r, k)}</span><span class="l">${esc(label)}</span><div class="blk">${ordinal(r.place)}</div></div>` : '<div></div>').join('');
+  const podium = [rows[1], rows[0], rows[2]].map((r, i) => r ? `<div class="pd pd${[2, 1, 3][i]}${r.is_me ? ' me' : ''}">${av(rows.indexOf(r), r.name, r.user_id)}<b>${esc(r.name)}</b><span class="v">${lbShow(r, k)}</span><span class="l">${esc(label)}</span><div class="blk">${ordinal(r.place)}</div></div>` : '<div></div>').join('');
   el.innerHTML = `${me ? `<div class="kpis" style="margin-bottom:20px"><div class="hi"><b>${ordinal(me.place)}</b><span>Your place of ${rows.length}</span></div><div><b>${me.wins}</b><span>Your wins</span></div><div><b>${me.games ? Math.round(me.wins / me.games * 100) : 0}%</b><span>Your win rate</span></div><div><b>${me.best}</b><span>Your best game</span></div></div>` : ''}
     <section class="podium3">${podium}</section>
     <section class="card"><div class="lhead"><span>#</span><span>Player</span><span>Games</span><span>Wins</span><span>Win %</span><span>Best</span><span>Avg</span><span>Points</span></div>
-    <ol class="lrows">${rows.map((r, i) => `<li class="${r.is_me ? 'me' : ''}${r.place <= 3 ? ' t' + r.place : ''}"><span class="rk">${r.place}</span><span class="who2">${av(i, r.name)}<b>${esc(r.name)}</b>${r.is_me ? '<span class="pill lobby">You</span>' : ''}</span>
+    <ol class="lrows">${rows.map((r, i) => `<li class="${r.is_me ? 'me' : ''}${r.place <= 3 ? ' t' + r.place : ''}"><span class="rk">${r.place}</span><span class="who2">${av(i, r.name, r.user_id)}<b>${esc(r.name)}</b>${r.is_me ? '<span class="pill lobby">You</span>' : ''}</span>
       ${[['Games', r.games], ['Wins', r.wins], ['Win %', Math.round(r.wins / r.games * 100) + '%'], ['Best', r.best], ['Avg', (+r.avg_score).toFixed(1)], ['Points', r.points]].map(([l, v], j) => `<span class="st${['games', 'wins', 'rate', 'best', 'avg', 'points'][j] === k ? ' on' : ''}" data-l="${l}">${v}</span>`).join('')}</li>`).join('')}</ol></section>`;
 }
 
@@ -673,8 +747,9 @@ function drawLobby() {
       <b>Invite friends with this link</b>
       <div class="invite"><input class="in" id="inv" readonly value="${esc(link)}" aria-label="Invite link"><button class="sec" id="cp" type="button">Copy link</button>
       ${navigator.share ? '<button class="sec" id="sh" type="button">Share</button>' : ''}<a class="wa" href="https://wa.me/?text=${msg}" target="_blank" rel="noopener">${waIcon}WhatsApp</a></div>
+      <button class="invfb" id="ivb" type="button">${ICONS.friends}Invite friends</button>
       <h3 style="margin-top:24px">Players <span class="muted" style="font-family:Nunito;font-size:16px;font-weight:800">${players.length} of ${room.max_players}</span></h3>
-      <ul class="plist">${players.map(p => `<li>${av(p.seat, p.name)}<span class="nm">${esc(p.name)}${p.user_id === user.id ? ' (you)' : ''}</span>${p.user_id === room.host_id ? '<span class="pill playing">Host</span>' : ''}</li>`).join('')}
+      <ul class="plist">${players.map(p => `<li>${av(p.seat, p.name, p.user_id)}<span class="nm">${esc(p.name)}${p.user_id === user.id ? ' (you)' : ''}</span>${p.user_id === room.host_id ? '<span class="pill playing">Host</span>' : ''}</li>`).join('')}
       ${players.length < 2 ? '<li class="ghost">Waiting for friends to join…</li>' : ''}</ul>
       <div id="eg"></div>
     </section>
@@ -688,6 +763,7 @@ function drawLobby() {
   earlierGames($('#eg'), room, null);
   if (host) g.bindRulesEditor($('#re'), room.rules, r => { clearTimeout(R.ru); R.ru = setTimeout(() => rpc('room_update_rules', {p_room: room.id, p_rules: r}), 400); });
   $('#cp').onclick = () => copy(link);
+  $('#ivb').onclick = () => inviteFriendsSheet(room.code, room.name, players.map(p => p.user_id));
   if ($('#sh')) $('#sh').onclick = () => navigator.share({title: room.name, text: `Join my ${g.title} room on Game Night`, url: link}).catch(() => {});
   if ($('#st')) $('#st').onclick = e => rpc('room_start', {p_room: room.id}, e.currentTarget);
   $('#lv').onclick = e => confirmTap(e.currentTarget, host ? 'Tap again to close for everyone' : 'Tap again to leave', () => leave(host));
@@ -709,10 +785,10 @@ function drawResults(celebrate) {
   app.innerHTML = `${backLink()}<div class="center" style="min-height:auto"><div class="card mid" style="text-align:center">${crown}
     <h2>${winners.length > 1 ? "It's a tie!" : iWon ? 'You win!' : esc(winners[0]?.name || '') + ' wins!'}</h2>
     <p class="lead">${winners.length > 1 ? esc(winners.map(w => w.name).join(' and ')) + ' share the top score of ' + top + '.' : 'Top score of ' + top + '.'} ${esc(room.name)} · ${esc(g.rulesSummary(room.rules))}</p>
-    <div class="podium">${ranked.map(p => { const rs = p.state?.results || []; return `<div class="pod${p.score === top ? ' w' : ''}"><span class="rk">${ranked.findIndex(x => x.score === p.score) + 1}</span>${av(p.seat, p.name)}<span class="n">${esc(p.name)}${p.user_id === user.id ? ' (you)' : ''}<br><small>${rs.length} results · ${rs.filter(r => r.cancelled).length} cancelled</small>${g.resultChips(p)}</span><span class="t">${p.score}</span></div>`; }).join('')}</div>
+    <div class="podium">${ranked.map(p => { const rs = p.state?.results || []; return `<div class="pod${p.score === top ? ' w' : ''}"><span class="rk">${ranked.findIndex(x => x.score === p.score) + 1}</span>${av(p.seat, p.name, p.user_id)}<span class="n">${esc(p.name)}${p.user_id === user.id ? ' (you)' : ''}<br><small>${rs.length} results · ${rs.filter(r => r.cancelled).length} cancelled</small>${g.resultChips(p)}</span><span class="t">${p.score}</span></div>`; }).join('')}</div>
     ${host ? `<div class="row2"><button class="btn gold" id="pa" type="button">Play again</button><button class="btn" id="bl" type="button">Back to lobby</button></div><p class="small muted">Back to lobby lets new friends join and the rules change.</p>`
            : `<div class="waiting"><span>Waiting for ${esc(hostP?.name || 'the host')} to start another game</span><span class="dots"><i></i><i></i><i></i></span></div>`}
-    <div class="actions"><a class="btn" id="fsc" hidden style="display:grid;place-items:center;text-decoration:none;border-radius:14px" href="#/history">See full scorecard</a><button class="danger" id="lv" type="button">${host ? 'Close room' : 'Leave room'}</button></div>
+    <div class="actions"><a class="btn soft" id="fsc" hidden href="#/history">See full scorecard</a><button class="danger" id="lv" type="button">${host ? 'Close room' : 'Leave room'}</button></div>
     <div id="eg" style="text-align:left"></div></div></div>`;
   (async () => {
     const {data: gr} = await sb.from('game_results').select('id').eq('room_id', room.id).eq('round', room.round).maybeSingle();
@@ -906,7 +982,7 @@ function matchCard(d, m) {
     const w = decided && m.winner_id && id === m.winner_id, l = decided && m.status === 'done' && id && id !== m.winner_id;
     const ix = d.players.findIndex(p => p.user_id === id);
     if (!id) return `<div class="bp tbd"><span class="av ghost">?</span><span class="nm">${m.status === 'bye' && side === 1 ? 'Bye' : esc(feederText(d, m, side))}</span></div>`;
-    return `<div class="bp${w ? ' w' : ''}${l ? ' l' : ''}${id === me ? ' me' : ''}">${av(ix, name)}<span class="nm">${esc(name)}${id === me ? ' <i>you</i>' : ''}</span><b>${m.status === 'done' && score != null && !m.walkover ? score : w ? '✓' : ''}</b></div>`;
+    return `<div class="bp${w ? ' w' : ''}${l ? ' l' : ''}${id === me ? ' me' : ''}">${av(ix, name, id)}<span class="nm">${esc(name)}${id === me ? ' <i>you</i>' : ''}</span><b>${m.status === 'done' && score != null && !m.walkover ? score : w ? '✓' : ''}</b></div>`;
   };
   const chip = {waiting: ['Waiting', ''], ready: [mine ? 'Your match' : 'Ready', mine ? 'go' : 'rd'], playing: [m.replays ? 'Replay' : 'Live', 'live'], done: [m.walkover ? 'Walkover' : 'Done', 'dn'], bye: ['Bye', 'dn']}[m.status];
   const act = (mine && (m.status === 'ready' || m.status === 'playing')) || (host && (m.status === 'ready' || m.status === 'playing'));
@@ -923,7 +999,7 @@ function myMatchHtml(d) {
   const vs = (m, waitingSide) => {
     const opp = m.p1_id === me ? [m.p2_id, m.p2_name, 1] : [m.p1_id, m.p1_name, 0];
     const oi = d.players.findIndex(p => p.user_id === opp[0]), mi = d.players.findIndex(p => p.user_id === me);
-    return `<div class="vs"><div class="vsp">${av(mi, meP.name)}<b>You</b></div><span class="vsx">VS</span><div class="vsp">${opp[0] ? av(oi, opp[1]) : '<span class="av ghost">?</span>'}<b>${opp[0] ? esc(opp[1]) : esc(feederText(d, m, opp[2]))}</b></div></div>`;
+    return `<div class="vs"><div class="vsp">${av(mi, meP.name, me)}<b>You</b></div><span class="vsx">VS</span><div class="vsp">${opp[0] ? av(oi, opp[1], opp[0]) : '<span class="av ghost">?</span>'}<b>${opp[0] ? esc(opp[1]) : esc(feederText(d, m, opp[2]))}</b></div></div>`;
   };
   if (now) {
     return `<section class="card mymatch ready"><p class="kick">${now.status === 'playing' ? (now.replays ? 'Replay after a tie' : 'Match in progress') : 'Your match is ready'}</p><h2>${stageName(t.rounds, now.round)}</h2>
@@ -957,9 +1033,10 @@ function regHtml(d) {
     <section class="card"><h3>Invite players</h3><p class="muted small" style="margin:0">Tournament code</p><div class="codebig">${esc(t.code)}</div>
       <div class="invite"><input class="in" id="inv" readonly value="${esc(link)}" aria-label="Invite link"><button class="sec" id="cp" type="button">Copy link</button>
       ${navigator.share ? '<button class="sec" id="sh" type="button">Share</button>' : ''}<a class="wa" href="https://wa.me/?text=${msg}" target="_blank" rel="noopener">${waIcon}WhatsApp</a></div>
+      <button class="invfb" id="ivb" type="button">${ICONS.friends}Invite friends</button>
       <h3 style="margin-top:22px">Players <span class="muted cnt">${n} of ${t.max_players}</span></h3>
       <div class="fill"><i style="width:${Math.min(100, n / t.max_players * 100)}%"></i></div>
-      <ul class="plist">${d.players.map((p, i) => `<li>${av(i, p.name)}<span class="nm">${esc(p.name)}${p.user_id === user.id ? ' (you)' : ''}</span>${p.user_id === t.host_id ? '<span class="pill playing">Organiser</span>' : host ? `<button class="rm" type="button" data-kick="${p.user_id}" aria-label="Remove ${esc(p.name)}">Remove</button>` : ''}</li>`).join('')}
+      <ul class="plist">${d.players.map((p, i) => `<li>${av(i, p.name, p.user_id)}<span class="nm">${esc(p.name)}${p.user_id === user.id ? ' (you)' : ''}</span>${p.user_id === t.host_id ? '<span class="pill playing">Organiser</span>' : host ? `<button class="rm" type="button" data-kick="${p.user_id}" aria-label="Remove ${esc(p.name)}">Remove</button>` : ''}</li>`).join('')}
       ${n < t.max_players ? `<li class="ghost">${n < 2 ? 'Waiting for players to join…' : 'More players can still join'}</li>` : ''}</ul></section>
     <section class="card"><h3>Rules</h3>
       ${host ? `<div id="re"></div><div class="field"><b>Players</b><div class="chips" id="mx">${maxChips(t.max_players, Math.max(2, n))}</div></div>` : `<p style="font-weight:800;margin:0 0 10px">${esc(g.rulesSummary(t.rules))} · up to ${t.max_players} players</p>`}
@@ -989,7 +1066,7 @@ function playHtml(d) {
     ${myMatchHtml(d)}
     <section class="card bcard"><div class="bhead"><h3>Fixtures</h3><small class="muted">${rounds > 2 ? 'Swipe to see every stage' : ''}</small></div>
       <div class="bracket">${cols.join('')}</div></section>
-    <section class="card"><h3>Players</h3><ul class="standings">${ord.map(p => { const i = d.players.indexOf(p), s = standing(p); return `<li class="${s === 'Champion' ? 'ch' : s === 'Still in' ? 'in' : 'out'}">${av(i, p.name)}<span class="nm">${esc(p.name)}${p.user_id === me ? ' (you)' : ''}</span><span class="w">${wins(p.user_id)} win${wins(p.user_id) === 1 ? '' : 's'}</span><span class="st">${s}</span></li>`; }).join('')}</ul></section>
+    <section class="card"><h3>Players</h3><ul class="standings">${ord.map(p => { const i = d.players.indexOf(p), s = standing(p); return `<li class="${s === 'Champion' ? 'ch' : s === 'Still in' ? 'in' : 'out'}">${av(i, p.name, p.user_id)}<span class="nm">${esc(p.name)}${p.user_id === me ? ' (you)' : ''}</span><span class="w">${wins(p.user_id)} win${wins(p.user_id) === 1 ? '' : 's'}</span><span class="st">${s}</span></li>`; }).join('')}</ul></section>
     ${t.host_id === me ? `<div class="actions" style="max-width:420px;margin:0 auto"><button class="danger" id="tl2" type="button">Delete tournament</button></div>` : ''}`;
 }
 
@@ -1030,6 +1107,7 @@ function drawT(d) {
 function bindT(d) {
   const t = d.t, host = t.host_id === user.id;
   if ($('#cp')) $('#cp').onclick = () => copy(tLink(t.code));
+  if ($('#ivb')) $('#ivb').onclick = () => inviteFriendsSheet(t.code, t.name, d.players.map(p => p.user_id));
   if ($('#sh')) $('#sh').onclick = () => navigator.share({title: t.name, text: `Join my tournament on Game Night`, url: tLink(t.code)}).catch(() => {});
   if (host && $('#re')) {
     let rules = t.rules, max = t.max_players;
@@ -1064,7 +1142,7 @@ async function openMatch(id, btn) {
 function matchSheet(d, id) {
   const m = d.matches.find(x => x.id === id); if (!m) return;
   const t = d.t, me = user.id, host = t.host_id === me, mine = m.p1_id === me || m.p2_id === me, open = m.status === 'ready' || m.status === 'playing';
-  const side = (pid, name, score, s) => { const i = d.players.findIndex(p => p.user_id === pid); return `<div class="vsp${m.winner_id && pid === m.winner_id ? ' w' : ''}">${pid ? av(i, name) : '<span class="av ghost">?</span>'}<b>${pid ? esc(name) : m.status === 'bye' && s ? 'Bye' : esc(feederText(d, m, s))}</b>${m.status === 'done' && !m.walkover && score != null ? `<span class="sc">${score}</span>` : ''}</div>`; };
+  const side = (pid, name, score, s) => { const i = d.players.findIndex(p => p.user_id === pid); return `<div class="vsp${m.winner_id && pid === m.winner_id ? ' w' : ''}">${pid ? av(i, name, pid) : '<span class="av ghost">?</span>'}<b>${pid ? esc(name) : m.status === 'bye' && s ? 'Bye' : esc(feederText(d, m, s))}</b>${m.status === 'done' && !m.walkover && score != null ? `<span class="sc">${score}</span>` : ''}</div>`; };
   const note = {waiting: 'Waiting for the players from the previous stage.', ready: 'Ready to play. Either player can open the match.', playing: m.replays ? `Tied ${m.p1_score} to ${m.p2_score}, so it's being replayed.` : 'Being played right now.',
     done: m.walkover ? `${esc(m.winner_name)} went through on a walkover.` : `${esc(m.winner_name)} went through.`, bye: `${esc(m.p1_name)} goes straight through to the next stage.`}[m.status];
   const s = sheet(`<p class="kick">${esc(t.name)}</p><h2>${stageName(t.rounds, m.round)}</h2>
@@ -1088,7 +1166,7 @@ function drawMatchLobby() {
   const {room, players, match, tour} = R, g = R.game;
   const st = tour ? stageName(tour.rounds, match.round) : 'Tournament match';
   const p = s => players.find(x => x.seat === s);
-  const side = s => { const x = p(s); return `<div class="vsp">${av(s, x?.name)}<b>${esc(x?.name || '?')}${x && x.user_id === user.id ? ' (you)' : ''}</b></div>`; };
+  const side = s => { const x = p(s); return `<div class="vsp">${av(s, x?.name, x?.user_id)}<b>${esc(x?.name || '?')}${x && x.user_id === user.id ? ' (you)' : ''}</b></div>`; };
   const opp = players.find(x => x.user_id !== user.id);
   app.innerHTML = `${backLink(matchBack(), 'Tournament')}<div class="center" style="min-height:auto"><section class="card mid mlobby">
     <p class="kick">${esc(tour?.name || 'Tournament')} · ${st}</p><h2>${match.replays ? 'Replay' : 'Match day'}</h2>
@@ -1111,7 +1189,7 @@ function drawMatchResults(celebrate) {
     : match.status !== 'done' ? '' : iWon ? (final ? `You won ${esc(tour?.name || 'the tournament')}.` : `On to the ${stageName(tour.rounds, match.round + 1)}.`) : final ? 'Runner-up. What a final!' : 'Knocked out. Good game!';
   app.innerHTML = `${backLink(matchBack(), 'Tournament')}<div class="center" style="min-height:auto"><div class="card mid" style="text-align:center">${crown}
     <p class="kick">${esc(tour?.name || 'Tournament')} · ${st}</p><h2>${title}</h2><p class="lead">${sub}</p>
-    <div class="podium">${ranked.map(p => { const rs = p.state?.results || []; return `<div class="pod${!tie && p.user_id === match.winner_id ? ' w' : ''}"><span class="rk">${ranked.findIndex(x => x.score === p.score) + 1}</span>${av(p.seat, p.name)}<span class="n">${esc(p.name)}${p.user_id === me ? ' (you)' : ''}<br><small>${rs.length} results · ${rs.filter(r => r.cancelled).length} cancelled</small>${g.resultChips(p)}</span><span class="t">${p.score}</span></div>`; }).join('')}</div>
+    <div class="podium">${ranked.map(p => { const rs = p.state?.results || []; return `<div class="pod${!tie && p.user_id === match.winner_id ? ' w' : ''}"><span class="rk">${ranked.findIndex(x => x.score === p.score) + 1}</span>${av(p.seat, p.name, p.user_id)}<span class="n">${esc(p.name)}${p.user_id === me ? ' (you)' : ''}<br><small>${rs.length} results · ${rs.filter(r => r.cancelled).length} cancelled</small>${g.resultChips(p)}</span><span class="t">${p.score}</span></div>`; }).join('')}</div>
     ${tie ? `<button class="btn gold pulseb" id="rp" type="button">Replay match</button>` : `<a class="btn gold" href="${matchBack()}">Back to tournament</a>`}
     <div class="actions"><a class="btn soft" id="fsc" hidden href="#/history">See full scorecard</a>${tie ? `<a class="btn soft" href="${matchBack()}">Back to tournament</a>` : ''}</div></div></div>`;
   (async () => {
@@ -1120,6 +1198,235 @@ function drawMatchResults(celebrate) {
   })();
   if ($('#rp')) $('#rp').onclick = e => rpc('room_start', {p_room: room.id}, e.currentTarget);
   if (celebrate && iWon) { confetti(); beep('win'); }
+}
+
+/* ---------- friends: search, requests, presence and invites ---------- */
+let ME = null;            // {uid, channel, online:Set, requests, invites, code}
+const addLink = code => base() + '#/add/' + code;
+ICONS.friends = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 20c.7-3.6 3.3-5.6 6.5-5.6s5.8 2 6.5 5.6"/><path d="M19 8v6M16 11h6"/></svg>';
+ICONS.search = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>';
+const isOn = id => !!(ME && ME.online.has(id));
+const dot = id => `<i class="odot${isOn(id) ? ' on' : ''}" data-on="${esc(id)}" aria-hidden="true"></i>`;
+const fav = (id, name, live = true) => `<span class="fav">${av(colorIx(id), name, id)}${live ? dot(id) : ''}</span>`;
+function colorIx(id) { let h = 0; for (const c of String(id || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % COLORS.length; }
+
+function startSocial() {
+  if (!sb || !user) return;
+  if (ME && ME.uid === user.id) return;
+  stopSocial();
+  ME = {uid: user.id, online: new Set(), requests: 0, invites: []};
+  const me = ME, f = id => `${id}=eq.${user.id}`;
+  ME.channel = sb.channel('me:' + user.id)
+    .on('postgres_changes', {event: '*', schema: 'public', table: 'friendships', filter: f('addressee_id')}, p => onSocial('req', p))
+    .on('postgres_changes', {event: '*', schema: 'public', table: 'friendships', filter: f('requester_id')}, p => onSocial('mine', p))
+    .on('postgres_changes', {event: '*', schema: 'public', table: 'game_invites', filter: f('to_id')}, p => onSocial('inv', p))
+    .subscribe();
+  try {
+    ME.presence = sb.channel('online', {config: {presence: {key: user.id}}})
+      .on('presence', {event: 'sync'}, () => { if (ME !== me) return; ME.online = new Set(Object.keys(ME.presence.presenceState())); paintOnline(); })
+      .subscribe(async s => { if (s === 'SUBSCRIBED' && ME === me) { try { await ME.presence.track({at: Date.now()}); } catch (e) {} } });
+  } catch (e) {}
+  loadSocial();
+}
+function stopSocial() {
+  if (!ME) return;
+  try { ME.channel && sb.removeChannel(ME.channel); ME.presence && sb.removeChannel(ME.presence); } catch (e) {}
+  ME = null;
+}
+function paintOnline() { document.querySelectorAll('[data-on]').forEach(el => el.classList.toggle('on', isOn(el.dataset.on))); document.querySelectorAll('[data-onl]').forEach(el => { el.hidden = !isOn(el.dataset.onl); }); }
+
+// Counts for badges, and the invites shown on the home screen.
+async function loadSocial() {
+  if (!ME) return;
+  const me = ME;
+  const [fr, inv] = await Promise.all([
+    sb.from('friendships').select('id,requester_id,addressee_id,status').eq('addressee_id', user.id).eq('status', 'pending'),
+    sb.from('game_invites').select('*').eq('to_id', user.id).order('created_at', {ascending: false}).limit(20)
+  ]);
+  if (ME !== me) return;
+  const fresh = Date.now() - 2 * 864e5;
+  ME.requests = (fr.data || []).length;
+  ME.invites = (inv.data || []).filter(i => new Date(i.created_at).getTime() > fresh);
+  paintBadges();
+  if (parse().a === '' && $('#invs')) drawInvites();
+}
+function paintBadges() {
+  const n = ME ? ME.requests : 0;
+  document.querySelectorAll('[data-badge=friends]').forEach(b => { b.textContent = n; b.hidden = !n; });
+}
+function onSocial(kind, p) {
+  const row = p.new || {};
+  if (kind === 'req' && p.eventType === 'INSERT') { beep('join'); toast('New friend request'); }
+  if (kind === 'mine' && p.eventType === 'UPDATE' && row.status === 'accepted') { beep('join'); toast('Your friend request was accepted'); }
+  if (kind === 'inv' && p.eventType === 'INSERT') { beep('turn'); buzz([80, 40, 80]); toast(`${row.from_name || 'A friend'} invited you to ${row.title || 'a game'}`); }
+  loadSocial();
+  if (parse().a === 'friends') renderFriends(true);
+}
+
+function drawInvites() {
+  const el = $('#invs'); if (!el || !ME) return;
+  const list = ME.invites.slice(0, 3);
+  el.hidden = !list.length;
+  el.innerHTML = list.map(i => `<div class="inv" data-i="${esc(i.id)}">${fav(i.from_id, i.from_name)}<span class="it"><small>${esc(i.from_name)} invited you to ${i.kind === 'tournament' ? 'a tournament' : 'play'}</small><b>${esc(i.title)}</b></span>
+    <button class="go" type="button" data-go="${esc(i.kind === 'tournament' ? '#/t/' : '#/join/')}${esc(i.code)}">Join</button><button class="x" type="button" aria-label="Dismiss">×</button></div>`).join('');
+  el.onclick = async e => {
+    const card = e.target.closest('.inv'); if (!card) return;
+    const go_ = e.target.closest('[data-go]'), x = e.target.closest('.x');
+    if (!go_ && !x) return;
+    card.remove(); ME.invites = ME.invites.filter(i => i.id !== card.dataset.i); if (!el.children.length) el.hidden = true;
+    sb.rpc('invite_dismiss', {p_id: card.dataset.i});
+    if (go_) go(go_.dataset.go);
+  };
+}
+
+// One row for a player, with the right button for where you stand with them.
+function personRow(p, opts = {}) {
+  const rel = p.relation, sub = [];
+  if (opts.sub) sub.push(opts.sub);
+  else {
+    if (rel === 'friend') sub.push(`<span data-onl="${esc(p.user_id)}" ${isOn(p.user_id) ? '' : 'hidden'} class="onl">Online now · </span>`);
+    if (p.games_together) sub.push(`${p.games_together} game${p.games_together === 1 ? '' : 's'} together`);
+    else if (rel !== 'friend') sub.push('No games together yet');
+    else sub.push('Friends');
+  }
+  const btn = rel === 'friend' ? `<button class="fbtn gold" type="button" data-act="invite">Invite</button><button class="fbtn more" type="button" data-act="more" aria-label="More for ${esc(p.name)}">⋯</button>`
+    : rel === 'sent' ? `<button class="fbtn ghost" type="button" data-act="cancel">Requested</button>`
+    : rel === 'received' ? `<button class="fbtn ok" type="button" data-act="accept">Accept</button>${p.friendship_id ? `<button class="fbtn ghost" type="button" data-act="decline">Decline</button>` : ''}`
+    : `<button class="fbtn add" type="button" data-act="add">${ICONS.friends}<span>Add</span></button>`;
+  return `<li class="prow${rel === 'received' && p.friendship_id ? ' two' : ''}" data-u="${esc(p.user_id)}" data-n="${esc(p.name)}"${p.friendship_id ? ` data-f="${esc(p.friendship_id)}"` : ''}>${fav(p.user_id, p.name, rel === 'friend')}<span class="pn"><b>${esc(p.name)}</b><small>${sub.join('')}</small></span><span class="pa">${btn}</span></li>`;
+}
+
+async function renderFriends(soft) {
+  if (!soft || !$('#fpage')) {
+    app.innerHTML = `${backLink()}<div class="thead"><h1 class="sech">Friends</h1></div>
+      <div class="fgrid" id="fpage"><div class="fcol">
+        <section class="card"><form class="sbox" id="fs" role="search">${ICONS.search}<input class="in" id="fq" type="search" placeholder="Name or friend code" autocomplete="off" enterkeyhint="search" aria-label="Search players"></form><ul class="plist2" id="fres"></ul></section>
+        <section class="card" id="freq" hidden><h3>Friend requests</h3><ul class="plist2"></ul></section>
+        <section class="card" id="ffr"><h3>Your friends <span class="muted cnt" id="fcnt"></span></h3><ul class="plist2"><li class="empty">Loading…</li></ul></section>
+      </div><div class="fcol">
+        <section class="card mycode"><h3>Your friend code</h3><p class="muted small" style="margin:0">Friends can type it in search, or open your link.</p><div class="codebig" id="fcode">······</div>
+          <div class="invite"><button class="sec" id="fcp" type="button">Copy link</button>${navigator.share ? '<button class="sec" id="fsh" type="button">Share</button>' : ''}<a class="wa" id="fwa" href="#" target="_blank" rel="noopener">${waIcon}WhatsApp</a></div></section>
+        <section class="card" id="fsug" hidden><h3>People you've played with</h3><ul class="plist2"></ul></section>
+        <section class="card" id="fsent" hidden><h3>Requests you sent</h3><ul class="plist2"></ul></section>
+      </div></div>`;
+    bindFriends();
+    sb.rpc('my_profile').then(({data}) => { if (!data || !$('#fcode')) return; $('#fcode').textContent = data.friend_code; const l = addLink(data.friend_code);
+      $('#fcp').onclick = () => copy(l); if ($('#fsh')) $('#fsh').onclick = () => navigator.share({title: 'Add me on Game Night', url: l}).catch(() => {});
+      $('#fwa').href = 'https://wa.me/?text=' + encodeURIComponent(`Add me as a friend on Game Night: ${l}`); });
+  }
+  const [{data: list, error}, {data: sug}] = await Promise.all([sb.rpc('friends_list'), sb.rpc('friend_suggestions')]);
+  if (parse().a !== 'friends' || !$('#fpage')) return;
+  if (error) { $('#ffr ul').innerHTML = `<li class="err">${esc(errMsg(error))}</li>`; return; }
+  const fr = list.filter(x => x.relation === 'friend').sort((a, b) => isOn(b.user_id) - isOn(a.user_id) || a.name.localeCompare(b.name));
+  const rq = list.filter(x => x.relation === 'received'), sent = list.filter(x => x.relation === 'sent');
+  $('#fcnt').textContent = fr.length || '';
+  $('#ffr ul').innerHTML = fr.length ? fr.map(p => personRow(p)).join('') : `<li class="empty">No friends yet. Search for players above, or share your friend code.</li>`;
+  $('#freq').hidden = !rq.length; $('#freq ul').innerHTML = rq.map(p => personRow(p, {sub: 'Wants to be your friend'})).join('');
+  $('#fsent').hidden = !sent.length; $('#fsent ul').innerHTML = sent.map(p => personRow(p, {sub: 'Waiting for an answer'})).join('');
+  $('#fsug').hidden = !(sug && sug.length); $('#fsug ul').innerHTML = (sug || []).map(p => personRow(p)).join('');
+  if (ME) { ME.requests = rq.length; paintBadges(); }
+}
+
+function bindFriends() {
+  let t = null, last = '';
+  const search = async () => {
+    const q = $('#fq').value.trim(), el = $('#fres'); if (!el) return;
+    if (q.length < 2) { el.innerHTML = q ? '<li class="hint">Type at least 2 letters</li>' : ''; last = ''; return; }
+    if (q === last) return; last = q;
+    el.innerHTML = '<li class="hint">Searching…</li>';
+    const {data, error} = await sb.rpc('player_search', {p_q: q});
+    if (!$('#fres') || $('#fq').value.trim() !== q) return;
+    if (error) { el.innerHTML = `<li class="err">${esc(errMsg(error))}</li>`; return; }
+    el.innerHTML = data.length ? data.map(p => personRow(p)).join('') : `<li class="hint">No players called "${esc(q)}". Check the spelling, or ask them for their friend code.</li>`;
+  };
+  $('#fq').oninput = () => { clearTimeout(t); t = setTimeout(search, 280); };
+  $('#fs').onsubmit = e => { e.preventDefault(); clearTimeout(t); last = ''; search(); };
+  $('#fpage').onclick = async e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const row = b.closest('.prow'), uid = row.dataset.u, name = row.dataset.n, act = b.dataset.act;
+    if (act === 'invite') return inviteSheet({user_id: uid, name});
+    if (act === 'more') return friendMore(uid, name);
+    if (act === 'cancel') return confirmTap(b, 'Cancel request?', async () => { const {error} = await sb.rpc('friend_remove', {p_user: uid}); if (error) return toast(errMsg(error)); toast('Request cancelled'); renderFriends(true); refreshSearchRow(uid, 'none'); });
+    busy(b, true, '…');
+    if (act === 'decline') { const {error} = await sb.rpc('friend_respond', {p_id: row.dataset.f, p_accept: false}); if (error) { busy(b, false); return toast(errMsg(error)); } toast('Request declined'); return renderFriends(true); }
+    const {data, error} = await sb.rpc('friend_request', {p_user: uid});
+    if (error) { busy(b, false); return toast(errMsg(error)); }
+    beep('join');
+    toast(data === 'friend' ? `You and ${name} are friends now` : `Friend request sent to ${name}`);
+    refreshSearchRow(uid, data); renderFriends(true);
+  };
+}
+function refreshSearchRow(uid, rel) {
+  const r = $(`#fres .prow[data-u="${CSS.escape(uid)}"]`); if (!r) return;
+  r.outerHTML = personRow({user_id: uid, name: r.dataset.n, relation: rel});
+}
+function friendMore(uid, name) {
+  const s = sheet(`<div class="fhead">${fav(uid, name)}<div><h2>${esc(name)}</h2><p class="muted" style="margin:0">${isOn(uid) ? 'Online now' : 'Your friend'}</p></div></div>
+    <div class="actions"><button class="btn gold" id="fi" type="button">Invite to a game</button><button class="danger" id="fr" type="button">Remove friend</button></div>`);
+  $('#fi', s.el).onclick = () => { s.close(); inviteSheet({user_id: uid, name}); };
+  $('#fr', s.el).onclick = e => confirmTap(e.currentTarget, `Tap again to remove ${name}`, async () => { const {error} = await sb.rpc('friend_remove', {p_user: uid}); if (error) return toast(errMsg(error)); s.close(); toast('Friend removed'); renderFriends(true); });
+}
+
+// Invite one friend: pick one of your open rooms or tournaments, or start a new room.
+async function inviteSheet(fr) {
+  const s = sheet(`<div class="fhead">${fav(fr.user_id, fr.name)}<div><h2>Invite ${esc(fr.name)}</h2><p class="muted" style="margin:0">They get it on their home screen${isOn(fr.user_id) ? ' right away' : ''}.</p></div></div><ul class="plist2" id="ivl"><li class="hint">Loading your games…</li></ul>
+    <div class="actions"><a class="btn gold" href="#/play">Create a new room</a><a class="btn soft" href="#/tnew">New tournament</a></div>`);
+  const [{data: rooms}, {data: tours}] = await Promise.all([
+    sb.from('game_rooms').select('id,code,name,status,match_id,room_players(count)').in('status', ['lobby', 'finished']).order('updated_at', {ascending: false}).limit(10),
+    sb.from('tournaments').select('id,code,name,status').eq('status', 'registration').order('updated_at', {ascending: false}).limit(10)
+  ]);
+  const items = [...(rooms || []).filter(r => !r.match_id).map(r => ({code: r.code, name: r.name, sub: `Room · ${r.room_players?.[0]?.count ?? 1} in ${r.status === 'lobby' ? 'the lobby' : 'the room'}`, icon: ICONS.play})),
+    ...(tours || []).map(t => ({code: t.code, name: t.name, sub: 'Tournament · sign-up open', icon: ICONS.cup}))];
+  const el = $('#ivl', s.el); if (!el) return;
+  el.innerHTML = items.length ? items.map(i => `<li class="prow"><span class="gi">${i.icon}</span><span class="pn"><b>${esc(i.name)}</b><small>${esc(i.sub)}</small></span><span class="pa"><button class="fbtn gold" type="button" data-code="${esc(i.code)}">Invite</button></span></li>`).join('')
+    : '<li class="hint">You have no open rooms or tournaments. Create one, then invite from its lobby.</li>';
+  el.onclick = async e => {
+    const b = e.target.closest('[data-code]'); if (!b || b.disabled) return;
+    busy(b, true, '…');
+    const {error} = await sb.rpc('invite_friend', {p_to: fr.user_id, p_code: b.dataset.code});
+    if (error) { busy(b, false); return toast(errMsg(error)); }
+    b.textContent = 'Invited ✓'; b.disabled = true; b.className = 'fbtn ghost'; beep('join');
+  };
+}
+
+// From a lobby: invite any of your friends into this room or tournament.
+async function inviteFriendsSheet(code, title, memberIds) {
+  const s = sheet(`<h2>Invite friends</h2><p class="lead">To ${esc(title)}. They get the invite on their home screen.</p><ul class="plist2" id="ivf"><li class="hint">Loading your friends…</li></ul>
+    <div class="actions"><a class="btn soft" href="#/friends">Find more friends</a></div>`);
+  const {data, error} = await sb.rpc('friends_list');
+  const el = $('#ivf', s.el); if (!el) return;
+  if (error) { el.innerHTML = `<li class="err">${esc(errMsg(error))}</li>`; return; }
+  const fr = data.filter(x => x.relation === 'friend').sort((a, b) => isOn(b.user_id) - isOn(a.user_id) || a.name.localeCompare(b.name));
+  el.innerHTML = fr.length ? fr.map(p => { const inIt = memberIds.includes(p.user_id); return `<li class="prow">${fav(p.user_id, p.name)}<span class="pn"><b>${esc(p.name)}</b><small>${isOn(p.user_id) ? 'Online now' : p.games_together ? `${p.games_together} games together` : 'Friend'}</small></span><span class="pa">${inIt ? '<button class="fbtn ghost" type="button" disabled>Joined</button>' : `<button class="fbtn gold" type="button" data-to="${esc(p.user_id)}">Invite</button>`}</span></li>`; }).join('')
+    : '<li class="hint">No friends yet. Add players from the Friends screen, or send the invite link instead.</li>';
+  el.onclick = async e => {
+    const b = e.target.closest('[data-to]'); if (!b || b.disabled) return;
+    busy(b, true, '…');
+    const {error: e2} = await sb.rpc('invite_friend', {p_to: b.dataset.to, p_code: code});
+    if (e2) { busy(b, false); return toast(errMsg(e2)); }
+    b.textContent = 'Invited ✓'; b.disabled = true; b.className = 'fbtn ghost'; beep('join');
+  };
+}
+
+// A shared "add me" link.
+async function renderAdd(code) {
+  app.innerHTML = `<div class="loading"><div class="spinner"></div><p>Finding player…</p></div>`;
+  const {data: p, error} = await sb.rpc('friend_code_preview', {p_code: code});
+  if (parse().a !== 'add') return;
+  if (error || !p) { app.innerHTML = `${backLink('#/friends', 'Friends')}<div class="center"><div class="card narrow"><h2>Player not found</h2><p class="lead">No player has the friend code <b>${esc(code)}</b>.</p><a class="btn gold" href="#/friends">Search for friends</a></div></div>`; return; }
+  const btn = p.relation === 'me' ? `<p class="lead">This is your own friend code. Share the link so friends can add you.</p><a class="btn gold" href="#/friends">Go to Friends</a>`
+    : p.relation === 'friend' ? `<div class="waiting">You're already friends</div><div class="actions"><button class="btn gold" id="ai" type="button">Invite to a game</button></div>`
+    : p.relation === 'sent' ? `<div class="waiting">Request sent. Waiting for ${esc(p.name)}.</div>`
+    : `<button class="btn gold" id="aa" type="button">${p.relation === 'received' ? 'Accept friend request' : 'Add friend'}</button>`;
+  app.innerHTML = `${backLink('#/friends', 'Friends')}<div class="center" style="min-height:auto"><div class="card narrow addc"><div class="bigav">${fav(p.user_id, p.name, p.relation === 'friend')}</div><h2>${esc(p.name)}</h2>
+    <p class="muted" style="margin:0 0 16px">${p.games_together ? `${p.games_together} games together` : 'Game Night player'}</p><div id="ax"></div>${btn}</div></div>`;
+  if ($('#ai')) $('#ai').onclick = () => inviteSheet({user_id: p.user_id, name: p.name});
+  if ($('#aa')) $('#aa').onclick = async e => {
+    busy(e.currentTarget, true, 'Sending…');
+    const {data, error: e2} = await sb.rpc('friend_request', {p_user: p.user_id});
+    if (e2) { busy(e.currentTarget, false); $('#ax').innerHTML = `<div class="err">${esc(errMsg(e2))}</div>`; return; }
+    beep('join'); toast(data === 'friend' ? `You and ${p.name} are friends now` : `Friend request sent to ${p.name}`); go('#/friends');
+  };
 }
 
 /* ---------- global controls ---------- */

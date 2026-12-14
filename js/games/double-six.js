@@ -67,7 +67,7 @@ function scoreboard(ctx) {
   return players.map((p, i) => {
     const on = !fin && p.seat === room.turn_seat, n = results(p).length;
     const st = fin ? `${n} of ${room.rules.results} results` : on ? `rolling · ${n} of ${room.rules.results}` : p.seat < room.turn_seat ? `done · ${n} of ${room.rules.results}` : 'waiting';
-    return `<div class="pl${on ? ' on' : ''}${fin && p.score === top ? ' win' : ''}"><div class="tp">${GN.av(p.seat, p.name)}<span class="nm">${esc(p.name)}${p.user_id === ctx.me ? ' (you)' : ''}</span><span class="tot">${p.score}</span></div>
+    return `<div class="pl${on ? ' on' : ''}${fin && p.score === top ? ' win' : ''}"><div class="tp">${GN.av(p.seat, p.name, p.user_id)}<span class="nm">${esc(p.name)}${p.user_id === ctx.me ? ' (you)' : ''}</span><span class="tot">${p.score}</span></div>
     <div class="sub">${st}</div><div class="bar"><i style="width:${p.score / max * 100}%"></i></div>${resultChips(p)}</div>`;
   }).join('');
 }
@@ -98,7 +98,7 @@ function strip(ctx) {
   const {room, players} = ctx, t = room.rules.results;
   return players.map(p => {
     const n = results(p).length, on = p.seat === room.turn_seat, done = n >= t && !on;
-    return `<div class="sp${on ? ' on' : ''}${done ? ' done' : ''}${p.user_id === ctx.me ? ' me' : ''}" style="--p:${Math.min(100, n / t * 100)}"><div class="ring">${GN.av(p.seat, p.name)}${done ? '<i class="ck">✓</i>' : ''}</div><b>${p.user_id === ctx.me ? 'You' : esc(p.name)}</b><span>${p.score}</span></div>`;
+    return `<div class="sp${on ? ' on' : ''}${done ? ' done' : ''}${p.user_id === ctx.me ? ' me' : ''}" style="--p:${Math.min(100, n / t * 100)}"><div class="ring">${GN.av(p.seat, p.name, p.user_id)}${done ? '<i class="ck">✓</i>' : ''}</div><b>${p.user_id === ctx.me ? 'You' : esc(p.name)}</b><span>${p.score}</span></div>`;
   }).join('');
 }
 
@@ -164,7 +164,7 @@ function update(ctx) {
   $('#strip', el).innerHTML = strip(ctx);
   $('#strip .sp.on', el)?.scrollIntoView({block: 'nearest', inline: 'center', behavior: 'smooth'});
   $('#who', el).className = 'turn' + (mine ? ' mine' : '');
-  $('#who', el).innerHTML = mine ? 'Your turn' : `${GN.av(cur.seat, cur.name)}<span>${esc(cur.name)} is rolling</span>`;
+  $('#who', el).innerHTML = mine ? 'Your turn' : `${GN.av(cur.seat, cur.name, cur.user_id)}<span>${esc(cur.name)} is rolling</span>`;
   $('#prog', el).innerHTML = Array.from({length: target}, (_, k) => { const r = rs[k]; return `<i class="${r ? (r.cancelled ? 'x' : 'd') : (k === rs.length ? 'c' : '')}"></i>`; }).join('');
   $('#pl', el).textContent = `Result ${Math.min(rs.length + 1, target)} of ${target}`;
   const last = ctx.last && ctx.last.round === room.round ? ctx.last : null;
@@ -178,7 +178,7 @@ function update(ctx) {
   $('#tbl', el).classList.toggle('myturn', mine);
   $('#act', el).innerHTML = mine
     ? `<button class="rollb" id="roll" type="button"${ctx.rolling ? ' disabled' : ''}><span>Roll</span></button>`
-    : `<div class="wait">${GN.av(cur.seat, cur.name)}<span>${esc(cur.name)}'s turn</span><span class="dots"><i></i><i></i><i></i></span></div>`;
+    : `<div class="wait">${GN.av(cur.seat, cur.name, cur.user_id)}<span>${esc(cur.name)}'s turn</span><span class="dots"><i></i><i></i><i></i></span></div>`;
   $('#hr', el).innerHTML = (ctx.isHost && !mine && !ctx.room.match_id ? `<button class="gb wide" id="skip" type="button">Skip</button>` : '') + `<button class="gb wide sco" id="gsc2" type="button">${SVG.trophy}<span>Scores</span></button>`;
   $('#sb', el).innerHTML = scoreboard(ctx);
   const ss = document.getElementById('ssb'); if (ss) ss.innerHTML = scoreboard(ctx);
@@ -227,7 +227,7 @@ function unmount() { view = null; document.body.classList.remove('ingame'); }
 function scorecard(g) {
   const ps = g.players, n = Math.max(g.rules.results || 0, ...ps.map(p => (p.results || []).length));
   const cell = r => !r ? '<td class="na">–</td>' : `<td class="${r.cancelled ? 'zero' : r.rolls.length > 1 ? 'big6' : ''}" title="${esc(r.rolls.map(x => x.join('+')).join(' then '))}">${r.cancelled ? '0' : r.value}</td>`;
-  const matrix = `<div class="scroll"><table class="matrix"><thead><tr><th>Result</th>${ps.map(p => `<th>${GN.av(p.seat, p.name)}<span>${esc(p.name)}</span></th>`).join('')}</tr></thead>
+  const matrix = `<div class="scroll"><table class="matrix"><thead><tr><th>Result</th>${ps.map(p => `<th>${GN.av(p.seat, p.name, p.user_id)}<span>${esc(p.name)}</span></th>`).join('')}</tr></thead>
     <tbody>${Array.from({length: n}, (_, k) => `<tr><th>${k + 1}</th>${ps.map(p => cell((p.results || [])[k])).join('')}</tr>`).join('')}</tbody>
     <tfoot><tr><th>Total</th>${ps.map(p => `<td>${p.score}</td>`).join('')}</tr><tr><th>Place</th>${ps.map(p => `<td>${GN.ordinal(p.rank)}</td>`).join('')}</tr></tfoot></table></div>`;
   const stats = p => {
@@ -236,7 +236,7 @@ function scorecard(g) {
     return [['Best result', best], ['Average', rs.length ? (p.score / rs.length).toFixed(1) : '0'], ['Chains', rs.filter(r => r.rolls.length > 1).length],
       [g.rules.dice === 1 ? 'Sixes' : 'Double sixes', rolls.filter(isSix).length], ['Cancelled', rs.filter(r => r.cancelled).length], ['Rolls', rolls.length]];
   };
-  const detail = ps.map(p => `<section class="pcard${p.rank === 1 ? ' win' : ''}"><div class="ph">${GN.av(p.seat, p.name)}<div class="grow"><b>${esc(p.name)}</b><div class="small muted">${GN.ordinal(p.rank)} place</div></div><span class="tot">${p.score}</span></div>
+  const detail = ps.map(p => `<section class="pcard${p.rank === 1 ? ' win' : ''}"><div class="ph">${GN.av(p.seat, p.name, p.user_id)}<div class="grow"><b>${esc(p.name)}</b><div class="small muted">${GN.ordinal(p.rank)} place</div></div><span class="tot">${p.score}</span></div>
     <div class="stats">${stats(p).map(([k, v]) => `<div><b>${v}</b><span>${k}</span></div>`).join('')}</div>
     <ol class="rlist">${(p.results || []).map((r, k) => `<li class="${r.cancelled ? 'cx' : ''}"><span class="rn">${k + 1}</span><span class="rr">${r.rolls.map(x => `<i class="${isSix(x) ? 's6' : ''}">${x.join('+')}</i>`).join('<em>→</em>')}</span><b>${r.cancelled ? '0' : r.value}</b>${r.cancelled ? '<small>Cancelled: three ' + pairs(g.rules.dice) + '</small>' : r.rolls.length > 1 ? '<small>Chain of ' + r.rolls.length + ' rolls</small>' : ''}</li>`).join('') || '<li class="na">No results rolled</li>'}</ol></section>`).join('');
   return `<section class="card"><h3>Result by result</h3>${matrix}<p class="small muted" style="margin:10px 0 0">Gold cells are double six chains. Struck cells were cancelled. Hover or long-press a cell to see its rolls.</p></section>

@@ -19,7 +19,7 @@ async def roll(p, dice, wait=1800):
   await p.evaluate(f"window.__force.push(...{dice})")
   await p.wait_for_selector('#roll:not([disabled])', timeout=10000); await p.click('#roll'); await p.wait_for_timeout(wait)
 async def shot(p, name, full=False, wait=500):
-  await p.wait_for_timeout(wait); await p.screenshot(path=OUT+name, full_page=full); print('shot', name)
+  await p.bring_to_front(); await p.wait_for_timeout(wait); await p.screenshot(path=OUT+name, full_page=full); print('shot', name)
 async def main():
   os.makedirs(OUT, exist_ok=True)
   async with async_playwright() as pw:

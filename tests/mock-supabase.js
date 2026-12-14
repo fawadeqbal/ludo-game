@@ -1,10 +1,13 @@
 // In-browser stand-in for Supabase used only for UI tests. Mirrors the SQL functions' rules.
 (function(){
 const K='mockdb';
-const load=()=>{const db=JSON.parse(localStorage.getItem(K)||'{"users":[],"rooms":[],"players":[],"events":[],"seq":1}');db.tours=db.tours||[];db.tplayers=db.tplayers||[];db.tmatches=db.tmatches||[];return db};
+const load=()=>{const db=JSON.parse(localStorage.getItem(K)||'{"users":[],"rooms":[],"players":[],"events":[],"seq":1}');db.tours=db.tours||[];db.tplayers=db.tplayers||[];db.tmatches=db.tmatches||[];db.friendships=db.friendships||[];db.invites=db.invites||[];db.codes=db.codes||{};return db};
 const save=(db,changes)=>{localStorage.setItem(K,JSON.stringify(db));localStorage.setItem('mockchg',JSON.stringify({changes,n:Math.random()}));fire(changes)};
 const chans=[];
 function fire(changes){for(const c of changes){for(const ch of chans){for(const l of ch.ls){if(l.type!=='postgres_changes')continue;const f=l.filter;if(f.table!==c.table)continue;if(f.event!=='*'&&f.event!==c.event)continue;if(f.filter){const [col,v]=f.filter.split('=eq.');if(String(c.row[col])!==v)continue}setTimeout(()=>l.cb({new:c.row,eventType:c.event}),30)}}}}
+const pres=()=>{const m=JSON.parse(localStorage.getItem('mockpres')||'{}'),o={};for(const k in m)if(Date.now()-m[k]<120000)o[k]=[{at:m[k]}];return o};
+const presSync=()=>{for(const ch of chans)for(const l of ch.ls)if(l.type==='presence')setTimeout(()=>l.cb({}),10)};
+window.addEventListener('storage',e=>{if(e.key==='mockpres')presSync();});
 window.addEventListener('storage',e=>{if(e.key==='mockchg'&&e.newValue)fire(JSON.parse(e.newValue).changes);if(e.key==='mockbc'&&e.newValue){const m=JSON.parse(e.newValue);for(const ch of chans)if(ch.name===m.name)for(const l of ch.ls)if(l.type==='broadcast'&&l.filter.event===m.event)l.cb({payload:m.payload})}});
 const uid=()=>{const s=sessionStorage.getItem('mockuser');return s?JSON.parse(s):null};
 const uuid=()=>crypto.randomUUID();
@@ -27,6 +30,11 @@ function matchFinished(db,room,ch){const m=db.tmatches.find(x=>x.id===room.match
  const sc=id=>(db.players.find(p=>p.room_id===room.id&&p.user_id===id)||{score:0}).score;const s1=sc(m.p1_id),s2=sc(m.p2_id);m.p1_score=s1;m.p2_score=s2;m.updated_at=now();
  if(s1===s2){m.replays++;m.status='playing';tch(ch,'tournament_matches',m);ev(db,room,null,null,'tie',{score:s1},ch);return}
  m.status='done';m.winner_id=s1>s2?m.p1_id:m.p2_id;m.winner_name=s1>s2?m.p1_name:m.p2_name;tch(ch,'tournament_matches',m);advanceWinner(db,m,ch)}
+function profile(db,id){const x=db.users.find(y=>y.id===id);if(!x)return null;if(!db.codes[id]){let c;do{c=Array.from({length:6},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('')}while(Object.values(db.codes).includes(c));db.codes[id]=c}
+ return{user_id:id,name:(x.name||x.email.split('@')[0]).slice(0,24),friend_code:db.codes[id]}}
+const pairOf=(db,a,b)=>db.friendships.find(f=>(f.requester_id===a&&f.addressee_id===b)||(f.requester_id===b&&f.addressee_id===a));
+function relation(db,a,b){const f=pairOf(db,a,b);return !f?'none':f.status==='accepted'?'friend':f.requester_id===a?'sent':'received'}
+const together=(db,a,b)=>(db.results||[]).filter(g=>g.player_ids.includes(a)&&g.player_ids.includes(b)).length;
 function thost(db,u,id){const t=db.tours.find(x=>x.id===id);if(!t||t.host_id!==u.id)throw 'Only the organiser can do that';return t}
 function pname(u){return (u.user_metadata.name||u.email.split('@')[0]).slice(0,24)}
 function clean(r){const d=r.dice??2,n=r.results??5;if(![1,2].includes(d))throw 'Choose 1 or 2 dice';if(n<1||n>50)throw 'Results must be between 1 and 50';return{dice:d,results:n}}
@@ -83,8 +91,33 @@ const RPC={
   db.players.push({room_id:room.id,user_id:m.p1_id,name:m.p1_name,seat:0,score:0,state:{},joined_at:now()},{room_id:room.id,user_id:m.p2_id,name:m.p2_name,seat:1,score:0,state:{},joined_at:now()});m.room_id=room.id;tch(ch,'tournament_matches',m);return room.code},
  tournament_award(db,u,{p_match,p_winner},ch){const m=db.tmatches.find(x=>x.id===p_match);if(!m)throw 'Match not found';thost(db,u,m.tournament_id);if(!['ready','playing'].includes(m.status))throw "This match can't be awarded now";if(p_winner!==m.p1_id&&p_winner!==m.p2_id)throw 'Pick one of the two players';
   m.winner_id=p_winner;m.winner_name=p_winner===m.p1_id?m.p1_name:m.p2_name;m.status='done';m.walkover=true;tch(ch,'tournament_matches',m);const r=m.room_id&&db.rooms.find(x=>x.id===m.room_id);if(r&&r.status!=='finished'){r.status='finished';r.turn_seat=null;r.state={};tch(ch,'game_rooms',r)}advanceWinner(db,m,ch);return null},
+ my_profile(db,u){return{...profile(db,u.id),avatar_path:(db.avatars||{})[u.id]||null}},
+ profile_set_avatar(db,u,{p_path}){if(p_path&&p_path.split('/')[0]!==u.id)throw "That photo isn't yours";db.avatars=db.avatars||{};if(p_path)db.avatars[u.id]=p_path;else delete db.avatars[u.id];return null},
+ profile_avatars(db,u,{p_ids}){const a=db.avatars||{};return p_ids.filter(i=>a[i]).map(i=>({user_id:i,avatar_path:a[i]}))},
+ player_search(db,u,{p_q}){const q=(p_q||'').trim().toLowerCase();if(q.length<2)return[];db.users.forEach(x=>profile(db,x.id));
+  return db.users.filter(x=>x.id!==u.id).map(x=>profile(db,x.id)).filter(p=>p.name.toLowerCase().includes(q)||p.friend_code===q.toUpperCase())
+   .map(p=>({user_id:p.user_id,name:p.name,relation:relation(db,u.id,p.user_id),games_together:together(db,u.id,p.user_id),_c:p.friend_code===q.toUpperCase(),_s:p.name.toLowerCase().startsWith(q)}))
+   .sort((a,b)=>b._c-a._c||b._s-a._s||b.games_together-a.games_together||a.name.localeCompare(b.name)).slice(0,20).map(({_c,_s,...r})=>r)},
+ friends_list(db,u){return db.friendships.filter(f=>f.requester_id===u.id||f.addressee_id===u.id).map(f=>{const o=f.requester_id===u.id?f.addressee_id:f.requester_id;return{friendship_id:f.id,user_id:o,name:(profile(db,o)||{name:'Player'}).name,relation:relation(db,u.id,o),since:f.responded_at||f.created_at,games_together:together(db,u.id,o)}}).sort((a,b)=>a.name.localeCompare(b.name))},
+ friend_suggestions(db,u){const m={};for(const g of (db.results||[]).filter(g=>g.player_ids.includes(u.id)))for(const p of g.players){if(p.user_id===u.id)continue;const r=m[p.user_id]=m[p.user_id]||{user_id:p.user_id,name:p.name,relation:'none',games_together:0,last:g.finished_at};r.games_together++;if(g.finished_at>r.last)r.last=g.finished_at}
+  return Object.values(m).filter(r=>relation(db,u.id,r.user_id)==='none').sort((a,b)=>a.last<b.last?1:-1).slice(0,10).map(({last,...r})=>({...r,name:(profile(db,r.user_id)||r).name}))},
+ friend_request(db,u,{p_user},ch){if(!p_user||p_user===u.id)throw "You can't add yourself";if(!profile(db,p_user))throw 'Player not found';const f=pairOf(db,u.id,p_user);
+  if(f){if(f.status==='accepted')return 'friend';if(f.requester_id===u.id)return 'sent';f.status='accepted';f.responded_at=now();tch(ch,'friendships',f);return 'friend'}
+  const n={id:uuid(),requester_id:u.id,addressee_id:p_user,status:'pending',created_at:now(),responded_at:null};db.friendships.push(n);tch(ch,'friendships',n,'INSERT');return 'sent'},
+ friend_request_code(db,u,{p_code},ch){const id=Object.keys(db.codes).find(k=>db.codes[k]===p_code.trim().toUpperCase());if(!id)throw 'No player has that friend code';const p=profile(db,id);return{user_id:id,name:p.name,relation:RPC.friend_request(db,u,{p_user:id},ch)}},
+ friend_code_preview(db,u,{p_code}){db.users.forEach(x=>profile(db,x.id));const id=Object.keys(db.codes).find(k=>db.codes[k]===p_code.trim().toUpperCase());if(!id)return null;const p=profile(db,id);
+  return{user_id:id,name:p.name,me:id===u.id,relation:id===u.id?'me':relation(db,u.id,id),games_together:together(db,u.id,id)}},
+ friend_respond(db,u,{p_id,p_accept},ch){const f=db.friendships.find(x=>x.id===p_id);if(!f||f.addressee_id!==u.id||f.status!=='pending')throw 'Request not found';
+  if(p_accept){f.status='accepted';f.responded_at=now();tch(ch,'friendships',f)}else{db.friendships=db.friendships.filter(x=>x!==f);tch(ch,'friendships',f,'DELETE')}return null},
+ friend_remove(db,u,{p_user},ch){const f=pairOf(db,u.id,p_user);if(f){db.friendships=db.friendships.filter(x=>x!==f);tch(ch,'friendships',f,'DELETE')}
+  db.invites=db.invites.filter(i=>!((i.from_id===u.id&&i.to_id===p_user)||(i.from_id===p_user&&i.to_id===u.id)));return null},
+ invite_friend(db,u,{p_to,p_code},ch){if(relation(db,u.id,p_to)!=='friend')throw 'You can only invite friends';const code=p_code.trim().toUpperCase();let kind,title;const r=db.rooms.find(x=>x.code===code);
+  if(r){if(r.match_id)throw 'Tournament match rooms are just for their two players';if(!member(db,r.id,u.id))throw 'Join the room first';if(member(db,r.id,p_to))throw 'Already in this room';kind='room';title=r.name}
+  else{const t=db.tours.find(x=>x.code===code);if(!t)throw 'Room or tournament not found';if(!tmember(db,t.id,u.id))throw 'Join the tournament first';if(t.status!=='registration')throw 'This tournament has already started';if(tmember(db,t.id,p_to))throw 'Already in this tournament';kind='tournament';title=t.name}
+  let i=db.invites.find(x=>x.from_id===u.id&&x.to_id===p_to&&x.code===code);const fresh=!i;if(!i){i={id:uuid(),from_id:u.id,to_id:p_to,code};db.invites.push(i)}Object.assign(i,{from_name:profile(db,u.id).name,kind,title,created_at:now()});tch(ch,'game_invites',i,fresh?'INSERT':'UPDATE');return null},
+ invite_dismiss(db,u,{p_id},ch){const i=db.invites.find(x=>x.id===p_id&&x.to_id===u.id);if(i){db.invites=db.invites.filter(x=>x!==i);tch(ch,'game_invites',i,'DELETE')}return null},
  leaderboard(db,u,{p_game,p_since,p_scope}){const gs=(db.results||[]).filter(g=>g.game===p_game&&g.players.length>=2&&(!p_since||g.finished_at>=p_since)&&(p_scope!=='mine'||g.player_ids.includes(u.id)));const m={};
-  for(const g of gs)for(const p of g.players){const r=m[p.user_id]=m[p.user_id]||{name:p.name,games:0,wins:0,best:0,sum:0,points:0,last_played:g.finished_at,is_me:p.user_id===u.id};r.games++;if(p.rank===1)r.wins++;r.best=Math.max(r.best,p.score);r.points+=p.score;r.name=p.name;r.last_played=g.finished_at}
+  for(const g of gs)for(const p of g.players){const r=m[p.user_id]=m[p.user_id]||{user_id:p.user_id,name:p.name,games:0,wins:0,best:0,sum:0,points:0,last_played:g.finished_at,is_me:p.user_id===u.id};r.games++;if(p.rank===1)r.wins++;r.best=Math.max(r.best,p.score);r.points+=p.score;r.name=p.name;r.last_played=g.finished_at}
   return Object.values(m).map(r=>({...r,avg_score:(r.points/r.games).toFixed(1)})).sort((a,b)=>b.wins-a.wins||b.avg_score-a.avg_score)},
  dice_roll(db,u,{p_room},ch){const r=db.rooms.find(x=>x.id===p_room);if(!r)throw 'Room not found';if(r.status!=='playing')throw 'The game is not running';const p=db.players.find(x=>x.room_id===p_room&&x.user_id===u.id);if(!p)throw 'You are not in this room';if(p.seat!==r.turn_seat)throw 'It is not your turn';
   const target=r.rules.results,dice=Array.from({length:r.rules.dice},die),chain=[...(r.state.chain||[]),dice],six=dice.every(v=>v===6);let results=(p.state.results||[]).slice(),outcome,value=null;
@@ -99,8 +132,8 @@ function host(db,u,id){const r=db.rooms.find(x=>x.id===id);if(!r)throw 'Room not
 class Q{constructor(t){this.t=t;this.f=[];this.o=null;this.l=null;this.one=false;this.cols=''}
  select(c){this.cols=c||'';return this}eq(c,v){this.f.push([c,v]);return this}in(c,vs){this.f.push([c,vs,'in']);return this}order(c,o){this.o=[c,o&&o.ascending===false?-1:1];return this}limit(n){this.l=n;return this}maybeSingle(){this.one=true;return this}
  then(res,rej){return new Promise(r=>setTimeout(r,40)).then(()=>{const u=uid();if(!u)return{data:this.one?null:[],error:null};const db=load();
-  const src={game_rooms:db.rooms,room_players:db.players,room_events:db.events,game_results:db.results||[],tournaments:db.tours,tournament_players:db.tplayers,tournament_matches:db.tmatches}[this.t];const roomOf=x=>this.t==='game_rooms'?x.id:x.room_id;
-  const vis=x=>this.t==='game_results'?x.player_ids.includes(u.id):this.t==='tournaments'?tmember(db,x.id,u.id):this.t.startsWith('tournament_')?tmember(db,x.tournament_id,u.id):member(db,roomOf(x),u.id);
+  const src={game_rooms:db.rooms,room_players:db.players,room_events:db.events,game_results:db.results||[],tournaments:db.tours,tournament_players:db.tplayers,tournament_matches:db.tmatches,friendships:db.friendships,game_invites:db.invites}[this.t];const roomOf=x=>this.t==='game_rooms'?x.id:x.room_id;
+  const vis=x=>this.t==='friendships'?[x.requester_id,x.addressee_id].includes(u.id):this.t==='game_invites'?[x.from_id,x.to_id].includes(u.id):this.t==='game_results'?x.player_ids.includes(u.id):this.t==='tournaments'?tmember(db,x.id,u.id):this.t.startsWith('tournament_')?tmember(db,x.tournament_id,u.id):member(db,roomOf(x),u.id);
   let rows=src.filter(vis).filter(x=>this.f.every(([c,v,op])=>op==='in'?v.includes(x[c]):x[c]===v));
   if(this.o)rows.sort((a,b)=>(a[this.o[0]]>b[this.o[0]]?1:-1)*this.o[1]);if(this.l)rows=rows.slice(0,this.l);
   rows=rows.map(x=>{const y=JSON.parse(JSON.stringify(x));if(this.cols.includes('room_players(count)'))y.room_players=[{count:db.players.filter(p=>p.room_id===x.id).length}];if(this.cols.includes('tournament_players(count)'))y.tournament_players=[{count:db.tplayers.filter(p=>p.tournament_id===x.id).length}];return y});
@@ -116,8 +149,13 @@ function client(){
    async updateUser({data}){const u=uid();u.user_metadata={...u.user_metadata,...data};sessionStorage.setItem('mockuser',JSON.stringify(u));const db=load();const x=db.users.find(x=>x.id===u.id);if(x&&data.name)x.name=data.name;save(db,[]);emit('USER_UPDATED');return{data:{user:u},error:null}},
    async resetPasswordForEmail(){return{error:null}}},
   from:t=>new Q(t),
+  storage:{from:()=>({
+   async upload(path,blob){if(blob.size>524288)return err('The object exceeded the maximum allowed size');const url=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(blob)});const m=JSON.parse(localStorage.getItem('mockfiles')||'{}');m[path]=url;localStorage.setItem('mockfiles',JSON.stringify(m));return{data:{path},error:null}},
+   getPublicUrl(path){const m=JSON.parse(localStorage.getItem('mockfiles')||'{}');return{data:{publicUrl:m[path]||'data:,'}}},
+   async remove(paths){const m=JSON.parse(localStorage.getItem('mockfiles')||'{}');paths.forEach(x=>delete m[x]);localStorage.setItem('mockfiles',JSON.stringify(m));return{data:[],error:null}}})},
   async rpc(n,a){await new Promise(r=>setTimeout(r,120));const u=uid();if(!u)return err('Sign in first');const db=load();const ch=[];try{const d=RPC[n](db,u,a,ch);save(db,ch);return{data:d,error:null}}catch(e){return err(String(e))}},
-  channel(name){const c={name,ls:[],on(type,filter,cb){this.ls.push({type,filter,cb});return this},subscribe(cb){chans.push(this);setTimeout(()=>cb&&cb('SUBSCRIBED'),20);return this},send(m){localStorage.setItem('mockbc',JSON.stringify({name,event:m.event,payload:m.payload,n:Math.random()}))}};return c},
+  channel(name){const c={name,ls:[],on(type,filter,cb){this.ls.push({type,filter,cb});return this},subscribe(cb){chans.push(this);setTimeout(()=>cb&&cb('SUBSCRIBED'),20);if(this.ls.some(l=>l.type==='presence'))setTimeout(presSync,40);return this},
+   async track(){const u=uid();if(!u)return;const m=JSON.parse(localStorage.getItem('mockpres')||'{}');m[u.id]=Date.now();localStorage.setItem('mockpres',JSON.stringify(m));presSync()},presenceState:()=>pres(),send(m){localStorage.setItem('mockbc',JSON.stringify({name,event:m.event,payload:m.payload,n:Math.random()}))}};return c},
   removeChannel(c){const i=chans.indexOf(c);if(i>=0)chans.splice(i,1)}
  }}
 window.supabase={createClient:()=>client()};
