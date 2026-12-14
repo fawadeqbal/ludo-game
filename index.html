@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Double six dice</title>
+<meta name="claude:search" content="A pass-and-play dice game for friends sharing one phone or laptop. Each player picks one or two dice and how many results to roll; a double six rolls again and adds up, three in a row cancels the result. Big 3D dice tumble on a red felt table with a live scoreboard and a winner screen. Similar to a party dice game or a dice score keeper.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--felt:light-dark(#9b1b2e,#5c0d1a);--felt2:light-dark(#c42a40,#7d1426);--rim:light-dark(#5a3420,#2c1a10);
+--card:light-dark(#fffaf1,#221416);--ink:light-dark(#2a1418,#f7ece6);--muted:light-dark(#7a5a5e,#c5a8ab);
+--line:light-dark(#ecdccd,#3d2528);--accent:#2ec4b6;--gold:#ffc94d;--bad:light-dark(#c0392b,#ff7a6b);--die:#fffaf0;--pip:#1d1416}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--felt);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;
+background-image:radial-gradient(ellipse 70% 55% at 50% 30%,var(--felt2),transparent 70%),repeating-linear-gradient(45deg,rgba(0,0,0,.035) 0 2px,transparent 2px 5px)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:14px;min-height:44px;padding:10px 18px;font-weight:800}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+h1,h2,h3{font-family:"Lilita One",Nunito,sans-serif;font-weight:400;line-height:1.05;margin:0;letter-spacing:.01em}
+header{display:flex;align-items:center;gap:12px;padding:14px max(16px,4vw);color:#fff}
+header h1{font-size:clamp(26px,4vw,36px);flex:1;text-shadow:0 3px 0 rgba(0,0,0,.25)}
+header button{background:rgba(255,255,255,.14);color:#fff;padding:8px 14px;display:flex;gap:8px;align-items:center}
+header svg{width:20px;height:20px}
+@media(max-width:600px){header button span{display:none}}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:20px;padding:0 max(16px,4vw) 28px;max-width:1240px;margin:0 auto}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}}
+.table{position:relative;border-radius:28px;border:12px solid var(--rim);box-shadow:inset 0 0 60px rgba(0,0,0,.45),0 14px 30px rgba(0,0,0,.35),inset 0 2px 0 rgba(255,255,255,.08);
+background:radial-gradient(ellipse at 50% 40%,var(--felt2),var(--felt) 75%);min-height:520px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px;color:#fff;text-align:center;overflow:hidden}
+.table::before{content:"";position:absolute;inset:14px;border:2px dashed rgba(255,255,255,.12);border-radius:16px;pointer-events:none}
+.who{display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.22);padding:6px 16px 6px 6px;border-radius:99px;font-weight:800}
+.av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-family:"Lilita One";font-size:18px;color:#1d1416;flex:none}
+.prog{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:12px 0 4px}
+.prog i{width:14px;height:14px;border-radius:50%;background:rgba(255,255,255,.2);display:block}
+.prog i.d{background:var(--gold)}.prog i.x{background:#2a0a10;box-shadow:inset 0 0 0 2px var(--bad)}.prog i.c{background:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.3)}
+.stage{perspective:900px;display:flex;gap:clamp(24px,6vw,56px);justify-content:center;align-items:center;min-height:190px;margin:10px 0}
+.stage button.hit{all:unset;cursor:pointer;display:flex;gap:inherit;border-radius:20px;padding:10px}
+.stage button.hit:focus-visible{outline:3px solid var(--accent)}
+.dwrap{position:relative;width:var(--s);height:var(--s);--s:clamp(92px,16vw,128px)}
+.dwrap::after{content:"";position:absolute;left:8%;right:8%;bottom:-26px;height:18px;border-radius:50%;background:rgba(0,0,0,.35);filter:blur(4px)}
+.cube{position:absolute;inset:0;transform-style:preserve-3d;transition:transform 1.05s cubic-bezier(.2,.75,.25,1)}
+.face{position:absolute;inset:0;background:var(--die);border-radius:18%;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:14%;
+box-shadow:inset 0 -6px 12px rgba(0,0,0,.12),inset 0 4px 6px rgba(255,255,255,.9);backface-visibility:hidden}
+.face b{width:70%;aspect-ratio:1;border-radius:50%;background:var(--pip);place-self:center;box-shadow:inset 0 2px 3px rgba(0,0,0,.6)}
+.f1 b{background:#c42a40;width:95%}
+.f1{transform:translateZ(calc(var(--s)/2))}.f6{transform:rotateY(180deg) translateZ(calc(var(--s)/2))}
+.f3{transform:rotateY(90deg) translateZ(calc(var(--s)/2))}.f4{transform:rotateY(-90deg) translateZ(calc(var(--s)/2))}
+.f2{transform:rotateX(90deg) translateZ(calc(var(--s)/2))}.f5{transform:rotateX(-90deg) translateZ(calc(var(--s)/2))}
+.hop{animation:hop 1.05s cubic-bezier(.3,.6,.4,1)}
+@keyframes hop{0%{transform:translateY(0)}25%{transform:translateY(-70px)}55%{transform:translateY(0)}70%{transform:translateY(-16px)}85%,100%{transform:translateY(0)}}
+.six .face{background:#fff4c9}
+.msg{min-height:58px;font-size:clamp(17px,2.4vw,21px);font-weight:800;max-width:520px;margin:16px auto 0}
+.msg small{display:block;font-weight:600;font-size:15px;opacity:.85}
+.chain{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;min-height:44px;margin:6px 0 14px}
+.chip{background:rgba(255,255,255,.95);color:#1d1416;border-radius:12px;padding:6px 12px;font-weight:900;font-size:17px}
+.chip.s6{background:var(--gold)}.chain .op{opacity:.7;font-weight:900}
+.warn{color:var(--gold)}.bust{color:#ffb3a8}
+.roll{background:var(--gold);color:#2a1418;font-family:"Lilita One";font-size:26px;padding:14px 46px;border-radius:99px;box-shadow:0 6px 0 #b8862a,0 10px 22px rgba(0,0,0,.3);transition:transform .08s}
+.roll:active:not(:disabled){transform:translateY(4px);box-shadow:0 2px 0 #b8862a}
+.hint{font-size:14px;opacity:.75;margin-top:10px}
+.sheet{background:var(--card);color:var(--ink);border-radius:22px;padding:clamp(18px,3vw,28px);width:min(560px,100%);text-align:left;box-shadow:0 20px 40px rgba(0,0,0,.35);position:relative;z-index:1}
+.sheet h2{font-size:clamp(28px,4vw,40px);margin-bottom:6px}
+.sheet p{margin:0 0 14px;color:var(--muted)}
+.prow{display:grid;grid-template-columns:36px minmax(0,1fr) auto 44px;gap:8px;align-items:center;margin-bottom:10px}
+.prow input{width:100%;min-height:46px;border-radius:12px;border:2px solid var(--line);background:transparent;padding:8px 12px;font-size:16px;font-weight:700}
+.seg{display:flex;background:var(--line);border-radius:12px;padding:3px}
+.seg button{min-height:40px;padding:6px 10px;border-radius:10px;background:transparent;font-weight:800;display:flex;gap:4px;align-items:center}
+.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.seg svg{width:16px;height:16px}
+.ghost{background:transparent;border:2px dashed var(--line);width:100%;color:var(--muted)}
+.x{background:transparent;color:var(--muted);padding:0;font-size:24px}
+.go{background:var(--accent);color:#06302c;width:100%;font-size:20px;font-family:"Lilita One";font-weight:400;margin-top:8px;min-height:54px}
+.rules{display:grid;gap:8px;margin:16px 0 4px;padding:0;list-style:none;font-size:15px}
+.rules li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start}
+.rules em{font-style:normal;background:var(--gold);color:#2a1418;border-radius:8px;padding:1px 8px;font-weight:900;white-space:nowrap}
+.stepper{display:flex;align-items:center;gap:12px;justify-content:center;margin:10px 0}
+.stepper button{width:56px;height:56px;border-radius:50%;background:var(--line);font-size:28px;padding:0}
+.stepper input{width:110px;text-align:center;font-family:"Lilita One";font-size:48px;border:0;background:transparent;-moz-appearance:textfield}
+.stepper input::-webkit-inner-spin-button{-webkit-appearance:none}
+.chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:8px}
+.chips button{background:var(--line);min-width:52px;padding:8px 12px}
+.chips button[aria-pressed=true]{background:var(--accent);color:#06302c}
+.big{font-family:"Lilita One";font-size:clamp(64px,12vw,104px);line-height:1;color:var(--gold);text-shadow:0 5px 0 rgba(0,0,0,.25)}
+aside{background:var(--card);border-radius:22px;padding:18px;align-self:start;box-shadow:0 14px 30px rgba(0,0,0,.3)}
+aside h3{font-size:24px;margin-bottom:10px}
+.sb{display:grid;gap:10px}
+.pl{border:2px solid var(--line);border-radius:16px;padding:10px 12px;transition:border-color .3s,transform .3s}
+.pl.on{border-color:var(--accent);transform:scale(1.02);box-shadow:0 6px 18px rgba(46,196,182,.25)}
+.pl.win{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 14%,transparent)}
+.pl .top{display:flex;align-items:center;gap:10px}
+.pl .nm{flex:1;font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl .tot{font-family:"Lilita One";font-size:30px}
+.pl .sub{font-size:13px;color:var(--muted);margin-top:2px}
+.bar{height:8px;border-radius:9px;background:var(--line);margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent);border-radius:9px;transition:width .6s}
+.pl.win .bar i{background:var(--gold)}
+.rs{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.rs span{font-size:13px;font-weight:800;background:var(--line);border-radius:8px;padding:2px 8px}
+.rs span.big6{background:var(--gold);color:#2a1418}.rs span.zero{background:transparent;color:var(--bad);text-decoration:line-through;box-shadow:inset 0 0 0 1.5px var(--bad)}
+.empty{color:var(--muted);font-size:15px}
+.podium{display:grid;gap:10px;margin:14px 0}
+.pod{display:grid;grid-template-columns:34px 40px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--line)}
+.pod.w{background:var(--gold);color:#2a1418}
+.pod .rk{font-family:"Lilita One";font-size:24px;text-align:center}
+.pod .t{font-family:"Lilita One";font-size:28px}
+.pod .n{font-weight:900}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sec{background:var(--line);color:var(--ink)}
+.crown{width:84px;height:60px;margin:0 auto 4px;display:block}
+.toast{position:fixed;left:50%;top:18px;transform:translate(-50%,-200%);background:var(--card);color:var(--ink);padding:10px 18px;border-radius:99px;font-weight:800;box-shadow:0 8px 20px rgba(0,0,0,.3);transition:transform .3s;z-index:9}
+.toast.on{transform:translate(-50%,0)}
+.cf{position:fixed;top:-20px;width:10px;height:14px;z-index:8;pointer-events:none;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+.flash{animation:flash .6s}
+@keyframes flash{0%{box-shadow:inset 0 0 60px rgba(0,0,0,.45),0 0 0 0 var(--gold)}40%{box-shadow:inset 0 0 120px rgba(255,201,77,.6),0 0 0 8px var(--gold)}100%{}}
+.shake{animation:shake .5s}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+@media(prefers-reduced-motion:reduce){.cube{transition-duration:.15s}.hop,.shake,.flash,.cf{animation:none}.pl{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Double six dice</h1>
+  <button id="snd" type="button" aria-pressed="true" title="Sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path id="sw" d="M17 9a4 4 0 0 1 0 6M19.5 6.5a8 8 0 0 1 0 11"/></svg><span>Sound</span></button>
+  <button id="newg" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v5h5"/></svg><span>New game</span></button>
+</header>
+<main>
+  <section class="table" id="tbl" aria-live="polite"></section>
+  <aside><h3>Scoreboard</h3><div class="sb" id="sb"></div></aside>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+{
+const COLORS=['#2ec4b6','#ffc94d','#ff8fa3','#8ecae6','#b9e769','#f4a261','#cdb4db','#ffd6a5'];
+const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+const ORI={1:[0,0],2:[-90,0],3:[0,-90],4:[0,90],5:[90,0],6:[0,180]};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tbl=$('#tbl'),sb=$('#sb');
+let S,sound=true,rolling=false,spin=[[0,0],[0,0]],ac;
+window.__force=[];
+
+function fresh(players){return{phase:'setup',cur:0,chain:[],last:null,msg:null,players:players||[{name:'Player 1',dice:2},{name:'Player 2',dice:2}].map(p=>({name:p.name,dice:p.dice,target:5,results:[]}))}}
+function total(p){return p.results.reduce((a,r)=>a+r.value,0)}
+function save(){try{localStorage.setItem('d6names',JSON.stringify(S.players.map(p=>({name:p.name,dice:p.dice}))))}catch(e){}}
+
+/* ---------- sound ---------- */
+function beep(kind){if(!sound)return;try{ac=ac||new AudioContext();const t=ac.currentTime;
+ if(kind==='roll'){for(let i=0;i<7;i++){const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=180+Math.random()*260;g.gain.setValueAtTime(.05,t+i*.09);g.gain.exponentialRampToValueAtTime(.001,t+i*.09+.05);o.connect(g).connect(ac.destination);o.start(t+i*.09);o.stop(t+i*.09+.06)}return}
+ const notes={six:[523,659,784,1047],bust:[392,330,262,196],ok:[523,784],win:[523,659,784,1047,1319]}[kind];
+ notes.forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.type=kind==='bust'?'sawtooth':'triangle';o.frequency.value=f;g.gain.setValueAtTime(.08,t+i*.1);g.gain.exponentialRampToValueAtTime(.001,t+i*.1+.25);o.connect(g).connect(ac.destination);o.start(t+i*.1);o.stop(t+i*.1+.3)})}catch(e){}}
+function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
+function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>el.classList.remove('on'),1800)}
+function confetti(){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;for(let i=0;i<70;i++){const c=document.createElement('i');c.className='cf';c.style.left=Math.random()*100+'vw';c.style.background=COLORS[i%COLORS.length];c.style.animationDuration=(1.8+Math.random()*1.6)+'s';c.style.animationDelay=Math.random()*.6+'s';document.body.appendChild(c);setTimeout(()=>c.remove(),4200)}}
+
+/* ---------- pieces ---------- */
+const av=(i,n)=>`<span class="av" style="background:${COLORS[i%8]}">${esc((n||'?').trim()[0]||'?').toUpperCase()}</span>`;
+const dieSvg=n=>`<svg viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="14" height="14" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.6"/>${n===1?'<circle cx="8" cy="8" r="1.8"/>':'<circle cx="5" cy="5" r="1.6"/><circle cx="11" cy="11" r="1.6"/>'}</svg>`;
+function cube(i,v){const o=ORI[v||(i?3:5)];return`<div class="dwrap" id="w${i}"><div class="cube" id="c${i}" style="transform:rotateX(${o[0]}deg) rotateY(${o[1]}deg)">${[1,2,3,4,5,6].map(f=>`<div class="face f${f}">${Array.from({length:9},(_,k)=>PIPS[f].includes(k)?'<b></b>':'<span></span>').join('')}</div>`).join('')}</div></div>`}
+const chipFor=r=>`<span class="chip${r.length===2?(r[0]===6&&r[1]===6?' s6':''):(r[0]===6?' s6':'')}">${r.join(' + ')}</span>`;
+const crown=`<svg class="crown" viewBox="0 0 84 60"><path d="M8 50 4 14l20 16L42 4l18 26 20-16-4 36z" fill="#ffc94d" stroke="#b8862a" stroke-width="3" stroke-linejoin="round"/><rect x="8" y="48" width="68" height="9" rx="3" fill="#e0a92c"/><circle cx="42" cy="34" r="6" fill="#c42a40"/><circle cx="22" cy="40" r="4" fill="#2ec4b6"/><circle cx="62" cy="40" r="4" fill="#2ec4b6"/></svg>`;
+
+/* ---------- screens ---------- */
+function render(){
+ const P=S.players,p=P[S.cur];
+ if(S.phase==='setup'){
+  tbl.innerHTML=`<div class="sheet"><h2>Who's playing?</h2><p>Add everyone at the table and pick 1 or 2 dice for each player. You'll pass the device around.</p>
+  <div id="plist">${P.map((q,i)=>`<div class="prow">${av(i,q.name)}<input id="pn${i}" value="${esc(q.name)}" maxlength="18" aria-label="Player ${i+1} name" data-i="${i}">
+  <div class="seg" role="group" aria-label="Dice">${[1,2].map(n=>`<button type="button" data-dice="${i}" data-n="${n}" aria-pressed="${q.dice===n}">${dieSvg(n)}${n}</button>`).join('')}</div>
+  <button class="x" type="button" data-del="${i}" aria-label="Remove player" ${P.length<2?'disabled':''}>×</button></div>`).join('')}</div>
+  <button class="ghost" id="add" type="button" ${P.length>=8?'disabled':''}>+ Add player</button>
+  <ul class="rules"><li><em>6 + 6</em><span>Double six rolls again and keeps adding to the same result.</span></li>
+  <li><em>6+6 ×3</em><span>A third double six in a row cancels that result. It scores 0 and still counts as used.</span></li>
+  <li><em>6+3</em><span>Any other roll ends the result. Example: 6+6, 6+6, 6+3 = 33.</span></li>
+  <li><em>1 die</em><span>Same idea: a 6 rolls again, three 6s in a row cancel it.</span></li></ul>
+  <button class="go" id="start" type="button">Start game</button></div>`;
+ }else if(S.phase==='intro'){
+  tbl.innerHTML=`<div class="sheet" style="text-align:center"><div class="who" style="display:inline-flex;margin-bottom:12px">${av(S.cur,p.name)}<span>Player ${S.cur+1} of ${P.length}</span></div>
+  <h2>${esc(p.name)}, your turn</h2><p style="text-align:center">How many results do you want to roll? Your score is the sum of all of them.</p>
+  <div class="stepper"><button type="button" id="minus" aria-label="Fewer">−</button><input id="tg" type="number" inputmode="numeric" min="1" max="99" value="${p.target}" aria-label="Number of results"><button type="button" id="plus" aria-label="More">+</button></div>
+  <div class="chips">${[1,3,5,6,10].map(n=>`<button type="button" data-t="${n}" aria-pressed="${p.target===n}">${n}</button>`).join('')}</div>
+  <div class="seg" role="group" aria-label="Dice" style="width:max-content;margin:6px auto 0">${[1,2].map(n=>`<button type="button" data-dice="${S.cur}" data-n="${n}" aria-pressed="${p.dice===n}">${dieSvg(n)}${n} ${n===1?'die':'dice'}</button>`).join('')}</div>
+  <button class="go" id="begin" type="button">Let's roll</button></div>`;
+ }else if(S.phase==='play'||S.phase==='turnEnd'){
+  const done=S.phase==='turnEnd',n=p.dice,last=S.last;
+  const prog=Array.from({length:p.target},(_,k)=>{const r=p.results[k];return`<i class="${r?(r.cancelled?'x':'d'):(k===p.results.length?'c':'')}"></i>`}).join('');
+  const chainSrc=S.chain.length?S.chain:(last?last.rolls:[]);
+  const chainSum=chainSrc.flat().reduce((a,b)=>a+b,0);
+  const chain=chainSrc.length?chainSrc.map(chipFor).join('<span class="op">→</span>')+(S.chain.length?`<span class="op">so far ${chainSum}</span>`:(last.cancelled?`<span class="op bust">= 0</span>`:`<span class="op">= ${last.value}</span>`)):'';
+  tbl.innerHTML=`<div class="who">${av(S.cur,p.name)}<span>${esc(p.name)} · ${n===2?'2 dice':'1 die'}</span></div>
+  <div class="prog" aria-label="Results">${prog}</div><div style="font-weight:800;opacity:.85">${done?`All ${p.target} results rolled`:`Result ${p.results.length+1} of ${p.target}`}</div>
+  ${done?`<div style="margin:18px 0 6px"><div style="font-weight:800">${esc(p.name)} scored</div><div class="big">${total(p)}</div></div>`:
+  `<div class="stage"><button class="hit" id="hit" type="button" aria-label="Roll the dice">${Array.from({length:n},(_,i)=>cube(i,S.face&&S.face[i])).join('')}</button></div>`}
+  <div class="chain">${chain}</div>
+  <div class="msg">${S.msg||'Tap the dice or press Roll.<small>Space or Enter works too.</small>'}</div>
+  ${done?(S.cur<P.length-1?`<button class="roll" id="next" type="button">Pass to ${esc(P[S.cur+1].name)}</button><div class="hint">Hand the device to the next player</div>`:`<button class="roll" id="fin" type="button">See final scores</button>`)
+  :`<button class="roll" id="roll" type="button" style="margin-top:14px">Roll</button><div class="hint">${n===2?'Double six rolls again':'A six rolls again'} · three in a row cancels</div>`}`;
+ }else{
+  const ranked=P.map((q,i)=>({q,i,t:total(q)})).sort((a,b)=>b.t-a.t),top=ranked[0].t,winners=ranked.filter(r=>r.t===top);
+  tbl.innerHTML=`<div class="sheet" style="text-align:center">${crown}<h2>${winners.length>1?'It\'s a tie!':esc(winners[0].q.name)+' wins!'}</h2>
+  <p style="text-align:center">${winners.length>1?winners.map(w=>esc(w.q.name)).join(' and ')+' share the top score of '+top+'.':'Top score of '+top+'.'}</p>
+  <div class="podium">${ranked.map((r,k)=>`<div class="pod${r.t===top?' w':''}"><span class="rk">${ranked.findIndex(x=>x.t===r.t)+1}</span>${av(r.i,r.q.name)}<span class="n" style="text-align:left">${esc(r.q.name)}<br><small style="font-weight:700;opacity:.75">${r.q.results.length} results · ${r.q.results.filter(x=>x.cancelled).length} cancelled</small></span><span class="t">${r.t}</span></div>`).join('')}</div>
+  <div class="row2"><button class="sec" id="again" type="button">Play again</button><button class="go" style="margin:0" id="edit" type="button">New players</button></div></div>`;
+ }
+ renderBoard();
+}
+function renderBoard(){
+ const P=S.players,max=Math.max(1,...P.map(total)),fin=S.phase==='final',top=Math.max(...P.map(total));
+ sb.innerHTML=P.map((p,i)=>{const t=total(p),on=!fin&&S.phase!=='setup'&&i===S.cur,played=p.results.length>0;
+  return`<div class="pl${on?' on':''}${fin&&t===top?' win':''}"><div class="top">${av(i,p.name)}<span class="nm">${esc(p.name)}</span><span class="tot">${t}</span></div>
+  <div class="sub">${p.dice===2?'2 dice':'1 die'} · ${played||on?`${p.results.length} of ${p.target} results`:(S.phase==='setup'?'ready':i<S.cur||fin?'done':'waiting')}</div>
+  <div class="bar"><i style="width:${t/max*100}%"></i></div>
+  ${played?`<div class="rs">${p.results.map(r=>`<span class="${r.cancelled?'zero':r.rolls.length>1?'big6':''}" title="${r.rolls.map(x=>x.join('+')).join(', ')}">${r.cancelled?r.rolls.map(x=>x.join('+')).join(' ')+'':r.value}</span>`).join('')}</div>`:''}</div>`}).join('')||'<div class="empty">No players yet</div>';
+}
+
+/* ---------- rules ---------- */
+function rollOnce(){
+ if(rolling||S.phase!=='play')return;
+ const p=S.players[S.cur],n=p.dice;
+ const vals=window.__force.length?window.__force.shift():Array.from({length:n},()=>1+Math.floor(Math.random()*6));
+ rolling=true;$('#roll')&&($('#roll').disabled=true);beep('roll');buzz(30);
+ const fast=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ vals.forEach((v,i)=>{const c=$('#c'+i),w=$('#w'+i);if(!c)return;const o=ORI[v];
+  spin[i]=[spin[i][0]+720+(i?360:0),spin[i][1]+720+(i?0:360)];
+  c.style.transform=`rotateX(${o[0]+spin[i][0]}deg) rotateY(${o[1]+spin[i][1]}deg)`;
+  w.classList.remove('hop','six');void w.offsetWidth;w.classList.add('hop')});
+ setTimeout(()=>settle(vals),fast?200:1080);
+}
+function settle(vals){
+ const p=S.players[S.cur],isSix=vals.every(v=>v===6);S.face=vals;
+ S.chain.push(vals);
+ if(isSix&&S.chain.length>=3){
+  const r={rolls:S.chain,value:0,cancelled:true};p.results.push(r);S.last=r;S.chain=[];
+  S.msg=`<span class="bust">Three ${p.dice===2?'double sixes':'sixes'} in a row! This result is cancelled and scores 0.</span><small>It still counts as one of your ${p.target} results.</small>`;
+  beep('bust');buzz([80,60,80]);tbl.classList.add('shake');
+ }else if(isSix){
+  const k=S.chain.length;
+  S.msg=k===1?`<span class="warn">${p.dice===2?'Double six':'Six'}! Roll again.</span><small>Everything you roll now adds to this result.</small>`
+   :`<span class="warn">Another ${p.dice===2?'double six':'six'}! Roll again, carefully.</span><small>One more in a row cancels this whole result.</small>`;
+  beep('six');buzz(60);tbl.classList.add('flash');
+ }else{
+  const val=S.chain.flat().reduce((a,b)=>a+b,0),r={rolls:S.chain,value:val,cancelled:false};p.results.push(r);S.last=r;S.chain=[];
+  S.msg=r.rolls.length>1?`<span class="warn">Chain finished: ${val} points!</span><small>${r.rolls.map(x=>x.join('+')).join(' then ')}</small>`:`${val} point${val===1?'':'s'}.`;
+  beep(r.rolls.length>1?'six':'ok');
+ }
+ if(p.results.length>=p.target&&!S.chain.length){S.phase='turnEnd';if(S.cur===S.players.length-1)S.msg=`That was the last turn.`;else S.msg=null}
+ rolling=false;render();
+ if(S.phase==='play'){vals.forEach((v,i)=>{const w=$('#w'+i);if(isSix&&w)w.classList.add('six')});spin=[[0,0],[0,0]];}
+ setTimeout(()=>tbl.classList.remove('shake','flash'),650);
+}
+
+/* ---------- events ---------- */
+tbl.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;const P=S.players;
+ if(b.dataset.dice){P[+b.dataset.dice].dice=+b.dataset.n;save();render();return}
+ if(b.dataset.del){P.splice(+b.dataset.del,1);save();render();return}
+ if(b.dataset.t){P[S.cur].target=+b.dataset.t;render();return}
+ switch(b.id){
+  case'add':P.push({name:'Player '+(P.length+1),dice:2,target:5,results:[]});render();$('#pn'+(P.length-1)).select();break;
+  case'start':P.forEach((q,i)=>q.name=q.name.trim()||'Player '+(i+1));save();S.phase='intro';S.cur=0;render();break;
+  case'minus':case'plus':{const p=P[S.cur];p.target=Math.min(99,Math.max(1,p.target+(b.id==='plus'?1:-1)));render();break}
+  case'begin':S.phase='play';S.chain=[];S.last=null;S.msg=null;S.face=null;render();$('#roll').focus();break;
+  case'roll':case'hit':rollOnce();break;
+  case'next':S.cur++;S.phase='intro';S.last=null;S.msg=null;S.face=null;render();toast(P[S.cur].name+', you\'re up!');break;
+  case'fin':S.phase='final';render();beep('win');confetti();break;
+  case'again':S=fresh(P.map(q=>({name:q.name,dice:q.dice})));S.phase='intro';render();break;
+  case'edit':S=fresh(P.map(q=>({name:q.name,dice:q.dice})));render();break;
+ }
+});
+tbl.addEventListener('input',e=>{
+ if(e.target.dataset.i!=null){const i=+e.target.dataset.i;S.players[i].name=e.target.value;e.target.previousElementSibling.outerHTML=av(i,e.target.value);renderBoard()}
+ if(e.target.id==='tg'){const v=parseInt(e.target.value,10);if(v>=1&&v<=99){S.players[S.cur].target=v;document.querySelectorAll('[data-t]').forEach(c=>c.setAttribute('aria-pressed',+c.dataset.t===v))}}
+});
+tbl.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.i!=null){$('#start').click()}if(e.key==='Enter'&&e.target.id==='tg')$('#begin').click()});
+document.addEventListener('keydown',e=>{if(S.phase==='play'&&(e.key===' '||e.key==='Enter')&&!/INPUT/.test(e.target.tagName)){e.preventDefault();rollOnce()}});
+$('#snd').onclick=()=>{sound=!sound;$('#snd').setAttribute('aria-pressed',sound);$('#sw').style.display=sound?'':'none';toast(sound?'Sound on':'Sound off')};
+$('#newg').onclick=()=>{if(S.phase==='setup')return;const b=$('#newg');if(b.dataset.arm){delete b.dataset.arm;b.lastChild.textContent='New game';S=fresh(S.players.map(q=>({name:q.name,dice:q.dice})));render()}else{b.dataset.arm=1;b.lastChild.textContent='Tap again to reset';setTimeout(()=>{delete b.dataset.arm;b.lastChild.textContent='New game'},2500)}};
+
+function start(d){
+ let names=null;try{names=JSON.parse(localStorage.getItem('d6names'))}catch(e){}
+ S=d&&d.players?d:fresh(Array.isArray(names)&&names.length?names:null);
+ if(S.phase==='play'&&S.chain==null)S.chain=[];
+ render();
+}
+window.claude?.hot?.snapshot?.(()=>S);
+window.__state=()=>S;window.__set=s=>{S=s;render()};
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
