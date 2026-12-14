@@ -90,6 +90,7 @@
     'Send the link': 'لنک بھیجیں', 'Check your email': 'اپنی ای میل دیکھیں', 'I opened the link': 'میں نے لنک کھول لیا', 'Send it again': 'دوبارہ بھیجیں',
     'Use another email': 'دوسری ای میل استعمال کریں', 'Your progress is saved': 'آپ کی پیش رفت محفوظ ہو گئی', 'Later': 'بعد میں', 'Save password': 'پاس ورڈ محفوظ کریں',
     'Guest account. Your progress is only on this phone.': 'مہمان اکاؤنٹ۔ آپ کی پیش رفت صرف اس فون پر ہے۔',
+    'Create your account': 'اپنا اکاؤنٹ بنائیں', 'You keep': 'آپ کے پاس رہے گا', 'You unlock': 'آپ کے لیے کھلے گا', 'Continue with Google': 'گوگل کے ساتھ جاری رکھیں', 'Use my email': 'میری ای میل استعمال کریں', 'Save with my email': 'میری ای میل سے محفوظ کریں', 'Send me the link': 'مجھے لنک بھیجیں', 'Change email': 'ای میل بدلیں', 'Set a password later': 'پاس ورڈ بعد میں رکھیں', 'Your progress is saved!': 'آپ کی پیش رفت محفوظ ہو گئی!', 'Sign out and lose it': 'سائن آؤٹ کریں اور کھو دیں', 'Save my progress first': 'پہلے میری پیش رفت محفوظ کریں', 'Create my account': 'میرا اکاؤنٹ بنائیں', 'Back to the menu': 'واپس مینو', 'Waiting for the link': 'لنک کا انتظار', 'Sign out of the guest?': 'مہمان سے سائن آؤٹ کریں؟', 'Done': 'ہو گیا', 'Find friends': 'دوست ڈھونڈیں', 'Play ranked': 'رینکڈ کھیلیں', 'Sign in to it': 'اس میں سائن ان کریں',
   };
   // Words that come with a number or a name.
   const PAT = [
