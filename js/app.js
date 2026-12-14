@@ -38,9 +38,21 @@ function paintAvatars(root = document) {
 }
 new MutationObserver(() => { clearTimeout(paintAvatars.t); paintAvatars.t = setTimeout(() => paintAvatars(), 30); }).observe(document.body, {childList: true, subtree: true});
 const nameOf = u => (u?.user_metadata?.name || '').trim() || (u?.email || 'Player').split('@')[0];
+document.addEventListener('click', e => { const a = e.target.closest('a[data-hist]'); if (a && NAVN > 0) { e.preventDefault(); history.back(); } });
+// Tap a player (anything marked data-prof) to open their profile. Buttons and links inside keep their own job.
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-prof]'); if (!el || !user) return;
+  const ctl = e.target.closest('button, a, input, label, select');
+  if (ctl && ctl !== el && el.contains(ctl)) return;
+  e.preventDefault(); go('#/u/' + el.dataset.prof);
+});
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-prof]')) { e.preventDefault(); e.target.click(); } });
+let NAVN = 0; window.addEventListener('hashchange', () => { NAVN++; });
+// full: the whole element acts as a link. Rows that hold their own buttons get the tap only.
+const profAttr = (uid, full = true) => !uid ? '' : full ? ` data-prof="${esc(uid)}" tabindex="0" role="link"` : ` data-prof="${esc(uid)}"`;
 const base = () => location.origin + location.pathname;
 const inviteLink = code => base() + '#/join/' + code;
-const backLink = (href = '#/', label = 'Home') => `<a class="back" href="${href}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>${label}</a>`;
+const backLink = (href = '#/', label = 'Home', hist = false) => `<a class="back" href="${href}"${hist ? ' data-hist' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>${label}</a>`;
 const crown = `<svg class="crown" viewBox="0 0 84 60" aria-hidden="true"><path d="M8 50 4 14l20 16L42 4l18 26 20-16-4 36z" fill="#ffc94d" stroke="#b8862a" stroke-width="3" stroke-linejoin="round"/><rect x="8" y="48" width="68" height="9" rx="3" fill="#e0a92c"/><circle cx="42" cy="34" r="6" fill="#c42a40"/><circle cx="22" cy="40" r="4" fill="#2ec4b6"/><circle cx="62" cy="40" r="4" fill="#2ec4b6"/></svg>`;
 const waIcon = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3z"/></svg>`;
 
@@ -108,6 +120,7 @@ function route() {
   if (a === 'play') return renderPlay();
   if (a === 'rooms') return renderRooms();
   if (a === 'profile') return renderProfile();
+  if (a === 'u') return renderPlayer(b);
   if (a === 'game') return renderScorecard(b);
   if (a === 'tournaments') return renderTournaments();
   if (a === 'friends') return renderFriends();
@@ -349,7 +362,8 @@ async function renderProfile() {
     <div class="lvlbar"><span id="plv">Level 1</span><span class="xp"><i id="pxb" style="width:0%"></i></span><small id="pnext" class="muted"></small></div>
     <form id="nf" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:18px;text-align:left"><label class="f" style="flex:1 1 220px;margin:0">Your name<input class="in" id="nn" maxlength="24" value="${esc(nm)}"></label><button class="sec" type="submit" style="align-self:end;background:var(--accent);color:var(--accent-ink)">Save name</button></form>
     <div class="actions"><button class="sec" id="sndp" type="button">${sound ? 'Sound is on' : 'Sound is off'}</button><button class="danger" id="out" type="button">Sign out</button></div>
-  </section></div>`;
+  </section></div><div class="page achp" id="ach"></div>`;
+  loadAchievements(user.id, $('#ach'));
   $('#nf').onsubmit = async e => {
     e.preventDefault(); const n = $('#nn').value.trim(); if (!n) return;
     const {data, error} = await sb.auth.updateUser({data: {name: n}});
@@ -368,6 +382,99 @@ async function renderProfile() {
   $('#pk').innerHTML = [['Games', s.games], ['Wins', s.wins, 1], ['Win rate', (s.games ? Math.round(s.wins / s.games * 100) : 0) + '%'], ['Best game', s.best]].map(([k, v, hi]) => `<div class="${hi ? 'hi' : ''}"><b>${v}</b><span>${k}</span></div>`).join('');
   $('#plv').textContent = 'Level ' + L.level; $('#pxb').style.width = L.into + '%';
   $('#pnext').textContent = `${100 - L.into} XP to level ${L.level + 1}. A game gives 20 XP, a win 30 more.`;
+}
+
+/* ---------- player profiles and achievements ---------- */
+// Badges come from the player's saved games (2 or more players) and tournaments.
+const BADGES = [
+  {id: 'champ', icon: '🏆', name: 'Champion', desc: 'Win a tournament', v: p => p.tournaments.titles.length, goal: 1, n: true},
+  {id: 'final', icon: '🥈', name: 'Finalist', desc: 'Reach a tournament final', v: p => p.tournaments.titles.length + p.tournaments.finals.length, goal: 1, n: true},
+  {id: 'first', icon: '🎲', name: 'First win', desc: 'Win a game against friends', v: p => p.stats.wins, goal: 1},
+  {id: 'streak', icon: '🔥', name: 'Hat-trick', desc: 'Win 3 games in a row', v: p => p.streak, goal: 3},
+  {id: 'w10', icon: '⭐', name: 'Ten wins', desc: 'Win 10 games', v: p => p.stats.wins, goal: 10},
+  {id: 'w50', icon: '👑', name: 'Dice royalty', desc: 'Win 50 games', v: p => p.stats.wins, goal: 50},
+  {id: 'g25', icon: '🎮', name: 'Regular', desc: 'Play 25 games', v: p => p.stats.games, goal: 25},
+  {id: 'g100', icon: '💯', name: 'Veteran', desc: 'Play 100 games', v: p => p.stats.games, goal: 100},
+  {id: 'high', icon: '🎰', name: 'High roller', desc: 'Score 30 or more in one result', v: p => p.dice.best_result || 0, goal: 30},
+  {id: 'chain3', icon: '⚡', name: 'Living dangerously', desc: 'Roll 2 double sixes in a row and keep the result', v: p => p.dice.longest_chain || 0, goal: 3},
+  {id: 'chains', icon: '🌋', name: 'Chain master', desc: 'Score 10 double six chains', v: p => p.dice.chains || 0, goal: 10},
+  {id: 'bust', icon: '💥', name: 'So close', desc: 'Lose a result to three double sixes', v: p => p.dice.cancels || 0, goal: 1},
+  {id: 'snake', icon: '🪜', name: 'Ladder climber', desc: 'Win a game of Snakes and ladders', v: p => p.by_game?.snakes?.wins || 0, goal: 1, game: 'snakes'}
+];
+const shortDate = ts => { try { return new Date(ts).toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'}); } catch (e) { return ''; } };
+
+function achievementsHtml(p) {
+  const t = p.tournaments, ds = p.by_game?.double_six || {}, mine = p.me;
+  const badges = BADGES.filter(b => !b.game || GAMES[b.game]).map(b => { const v = b.v(p) || 0; return {...b, v, got: v >= b.goal}; })
+    .sort((a, b) => b.got - a.got);
+  const got = badges.filter(b => b.got).length;
+  const cab = [['🏆', 'Champion', t.titles.length, 'gold'], ['🥈', 'Runner-up', t.finals.length, 'silver'], ['🥉', 'Semi-finals', t.semis, 'bronze']];
+  const trophy = (x, sub) => `<li><span class="ti">${x.ic}</span><span class="tn"><b>${esc(x.name)}</b><small>${sub}</small></span></li>`;
+  const list = [...t.titles.map(x => trophy({...x, ic: '🏆'}, `Champion · ${x.players} players · ${esc(shortDate(x.at))}`)),
+    ...t.finals.map(x => trophy({...x, ic: '🥈'}, `Runner-up${x.champion ? ' to ' + esc(x.champion) : ''} · ${x.players} players · ${esc(shortDate(x.at))}`))].join('');
+  const recent = (p.recent || []).map(r => `<span class="rf r${Math.min(r.rank, 3)}" title="${esc((GAMES[r.game]?.title || r.game) + ' · ' + shortDate(r.at))}">${r.rank === 1 ? 'W' : ordinal(r.rank)}</span>`).join('');
+  return `<section class="card trophies2"><h3>Trophy cabinet</h3>
+      <div class="cab">${cab.map(([ic, l, n, c]) => `<div class="cb ${c}${n ? '' : ' none'}"><span class="ci">${ic}</span><b>${n}</b><span>${l}</span></div>`).join('')}</div>
+      ${list ? `<ul class="trl">${list}</ul>` : `<p class="muted small" style="margin:10px 0 0">${mine ? 'No tournament titles yet. Win a tournament and it shows up here.' : 'No tournament titles yet.'}</p>`}
+      <p class="muted small" style="margin:10px 0 0">${t.played} tournament${t.played === 1 ? '' : 's'} played</p></section>
+    <section class="card"><h3>Badges <span class="muted cnt">${got} of ${badges.length}</span></h3>
+      <ul class="badges">${badges.map(b => `<li class="bd${b.got ? ' got' : ''}"><span class="bi">${b.icon}</span><b>${esc(b.name)}${b.n && b.v > 1 ? ` ×${b.v}` : ''}</b><small>${esc(b.desc)}</small>${b.got ? '' : `<span class="bdp"><i style="width:${Math.min(100, Math.round(b.v / b.goal * 100))}%"></i></span><small class="bv">${Math.min(b.v, b.goal)} of ${b.goal}</small>`}</li>`).join('')}</ul></section>
+    <section class="card"><h3>Records</h3>
+      <div class="kpis recs">${[['Best game', ds.best ?? 0], ['Average', ds.avg != null ? (+ds.avg).toFixed(1) : '0'], ['Best result', p.dice.best_result || 0], ['Longest win streak', p.streak]].map(([k, v]) => `<div><b>${v}</b><span>${k}</span></div>`).join('')}</div>
+      ${recent ? `<div class="rform"><span class="small muted">Last games</span><span class="rfs">${recent}</span></div>` : ''}
+      <p class="muted small" style="margin:10px 0 0">Double six records. Games with 2 or more players count.</p></section>`;
+}
+
+async function loadAchievements(uid, el) {
+  if (!el) return;
+  el.innerHTML = '<div class="loading" style="min-height:20vh"><div class="spinner"></div></div>';
+  const {data, error} = await sb.rpc('player_profile', {p_user: uid});
+  if (!el.isConnected) return;
+  if (error || !data) { el.innerHTML = ''; return; }
+  el.innerHTML = achievementsHtml(data);
+}
+
+// Another player's profile: photo, level, stats, trophies and badges. Anyone signed in can open it.
+async function renderPlayer(uid) {
+  if (!/^[0-9a-f-]{36}$/i.test(uid || '')) return go('#/');
+  if (uid === user.id) return renderProfile();
+  app.innerHTML = `${backLink('#/', 'Back', true)}<div class="loading"><div class="spinner"></div><p>Opening profile…</p></div>`;
+  const {data: p, error} = await sb.rpc('player_profile', {p_user: uid});
+  if (parse().a !== 'u' || parse().b !== uid) return;
+  if (error || !p) {
+    const old = error && (error.code === 'PGRST202' || /player_profile/.test(error.message || ''));
+    app.innerHTML = `${backLink('#/', 'Back', true)}<div class="center"><div class="card narrow"><h2>${old ? 'Profiles are almost ready' : 'Player not found'}</h2><p class="lead">${old ? 'Player profiles need the latest database update (0010_achievements.sql).' : "This player doesn't exist any more."}</p></div></div>`;
+    return;
+  }
+  AVS.set(uid, p.avatar_path || null);
+  const L = levelOf(p.all.games, p.all.wins), st = p.stats, rate = st.games ? Math.round(st.wins / st.games * 100) : 0;
+  app.innerHTML = `${backLink('#/', 'Back', true)}<div class="page achp">
+    <section class="card phero">
+      <div class="bigav">${av(colorIx(uid), p.name, uid)}${p.tournaments.titles.length ? `<span class="crownb" title="Tournament champion">🏆</span>` : ''}</div>
+      <h2>${esc(p.name)}</h2>
+      <p class="muted" style="margin:0 0 12px"><b class="lvlp">Level ${L.level}</b>${p.games_together ? ` · ${p.games_together} game${p.games_together === 1 ? '' : 's'} with you` : ''}${st.last_played ? ` · last played ${esc(shortDate(st.last_played))}` : ''}</p>
+      <div class="relb" id="relb"></div>
+      <div class="kpis">${[['Games', st.games], ['Wins', st.wins, 1], ['Win rate', rate + '%'], ['Titles', p.tournaments.titles.length]].map(([k, v, hi]) => `<div class="${hi ? 'hi' : ''}"><b>${v}</b><span>${k}</span></div>`).join('')}</div>
+    </section>
+    ${achievementsHtml(p)}</div>`;
+  paintRel(p);
+}
+
+function paintRel(p) {
+  const el = $('#relb'); if (!el) return;
+  const r = p.relation;
+  el.innerHTML = r === 'friend' ? `<span class="pill fr">✓ Friends</span><button class="fbtn gold" type="button" id="rinv">Invite to a game</button>`
+    : r === 'sent' ? `<span class="pill">Friend request sent</span>`
+    : r === 'received' ? `<button class="fbtn ok" type="button" id="radd">Accept friend request</button>`
+    : `<button class="fbtn add" type="button" id="radd">${ICONS.friends}<span>Add friend</span></button>`;
+  const inv = $('#rinv'); if (inv) inv.onclick = () => inviteSheet({user_id: p.user_id, name: p.name});
+  const add = $('#radd'); if (add) add.onclick = async () => {
+    busy(add, true, '…');
+    const {data, error} = await sb.rpc('friend_request', {p_user: p.user_id});
+    if (error) { busy(add, false); return toast(errMsg(error)); }
+    beep('join'); toast(data === 'friend' ? `You and ${p.name} are friends now` : `Friend request sent to ${p.name}`);
+    p.relation = data; paintRel(p);
+  };
 }
 
 function syncPhotoButtons() {
@@ -464,42 +571,54 @@ async function renderScorecard(id) {
   </div>`;
 }
 
-const LB = {period: 'all', scope: 'all', sort: 'wins', game: 'double_six'};
+const LB = {period: 'all', scope: 'all', sort: 'wins', game: 'double_six', results: null};
 const LB_SORTS = [['wins', 'Wins'], ['rate', 'Win rate'], ['avg', 'Average'], ['best', 'Best game'], ['points', 'Total points']];
 const lbVal = (r, k) => k === 'rate' ? (r.games ? r.wins / r.games : 0) : k === 'avg' ? +r.avg_score : k === 'best' ? r.best : k === 'points' ? +r.points : r.wins;
 const lbShow = (r, k) => k === 'rate' ? Math.round(lbVal(r, k) * 100) + '%' : k === 'avg' ? (+r.avg_score).toFixed(1) : lbVal(r, k);
 
 async function renderLeaderboard() {
   const gid = GAMES[LB.game] ? LB.game : 'double_six', g = GAMES[gid];
+  // "Results per player" only exists in Double six. Points only compare fairly between games with the same number of results.
+  const res = gid === 'double_six' ? LB.results : null;
   app.innerHTML = `${backLink()}<div class="page">
-    <div style="display:flex;align-items:end;gap:12px;flex-wrap:wrap"><div style="flex:1 1 auto"><h1 class="sech" style="margin:0;font-size:clamp(34px,5vw,48px)">Leaderboard</h1><p style="color:#fff;margin:6px 0 0;opacity:.9">${esc(g.title)} · games with 2 or more players</p></div><a class="tbtn" href="#/history" style="padding:8px 16px">Your games</a></div>
+    <div style="display:flex;align-items:end;gap:12px;flex-wrap:wrap"><div style="flex:1 1 auto"><h1 class="sech" style="margin:0;font-size:clamp(34px,5vw,48px)">Leaderboard</h1><p style="color:#fff;margin:6px 0 0;opacity:.9">${esc(g.title)} · ${res ? `games of ${res} result${res === 1 ? '' : 's'} each` : 'games with 2 or more players'}</p></div><a class="tbtn" href="#/history" style="padding:8px 16px">Your games</a></div>
     <section class="card lbf">
       ${Object.keys(GAMES).length > 1 ? `<div class="seg" role="group" aria-label="Game">${Object.values(GAMES).map(x => `<button type="button" data-g="${x.id}" aria-pressed="${gid === x.id}">${esc(x.title)}</button>`).join('')}</div>` : ''}
       <div class="seg" role="group" aria-label="Period">${[['all', 'All time'], ['month', '30 days'], ['week', '7 days']].map(([k, l]) => `<button type="button" data-p="${k}" aria-pressed="${LB.period === k}">${l}</button>`).join('')}</div>
       <div class="seg" role="group" aria-label="Players">${[['all', 'Everyone'], ['mine', 'Played with me']].map(([k, l]) => `<button type="button" data-s="${k}" aria-pressed="${LB.scope === k}">${l}</button>`).join('')}</div>
+      ${gid === 'double_six' ? `<div class="chips lbr" id="lbr" role="group" aria-label="Results per player" hidden></div>` : ''}
       <div class="chips" role="group" aria-label="Rank by"><span class="small muted" style="align-self:center;font-weight:800">Rank by</span>${LB_SORTS.map(([k, l]) => `<button type="button" data-o="${k}" aria-pressed="${LB.sort === k}">${l}</button>`).join('')}</div>
     </section>
     <div id="lbb"><div class="loading" style="min-height:30vh"><div class="spinner"></div></div></div></div>`;
   $('.lbf').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.g) LB.game = b.dataset.g; if (b.dataset.p) LB.period = b.dataset.p; if (b.dataset.s) LB.scope = b.dataset.s; if (b.dataset.o) LB.sort = b.dataset.o;
+    // Picking a number of results ranks by points within that setting.
+    if (b.dataset.r != null) { LB.results = b.dataset.r ? +b.dataset.r : null; if (LB.results) LB.sort = 'points'; }
     renderLeaderboard();
   };
+  if (gid === 'double_six') sb.rpc('leaderboard_results', {p_game: gid}).then(({data: rs, error: re}) => {
+    const el = $('#lbr'); if (!el || re || !rs) return;
+    if (rs.length < 2 && !res) return;
+    el.innerHTML = `<span class="small muted lbl">Results each</span><button type="button" data-r="" aria-pressed="${!res}">All</button>${rs.map(x => `<button type="button" data-r="${x.results}" aria-pressed="${res === x.results}" title="${x.games} game${x.games === 1 ? '' : 's'}">${x.results}</button>`).join('')}`;
+    el.hidden = false;
+  });
   const since = LB.period === 'all' ? null : new Date(Date.now() - (LB.period === 'week' ? 7 : 30) * 864e5).toISOString();
-  const {data, error} = await sb.rpc('leaderboard', {p_game: gid, p_since: since, p_scope: LB.scope});
+  const args = {p_game: gid, p_since: since, p_scope: LB.scope}; if (res) args.p_results = res;
+  const {data, error} = await sb.rpc('leaderboard', args);
   const el = $('#lbb'); if (!el || parse().a !== 'leaderboard') return;
   if (error) { el.innerHTML = `<div class="card"><div class="err">${esc(errMsg(error))}</div></div>`; return; }
-  if (!data.length) { el.innerHTML = `<div class="card"><div class="empty">No games in this period yet. Finish a game with friends and the leaderboard fills up.</div></div>`; return; }
+  if (!data.length) { el.innerHTML = `<div class="card"><div class="empty">${res ? `No games of ${res} result${res === 1 ? '' : 's'} each in this period yet.` : 'No games in this period yet. Finish a game with friends and the leaderboard fills up.'}</div></div>`; return; }
   const k = LB.sort, label = LB_SORTS.find(x => x[0] === k)[1];
   const rows = [...data].sort((a, b) => lbVal(b, k) - lbVal(a, k) || b.wins - a.wins || b.avg_score - a.avg_score);
   let place = 0, prev = null;
   rows.forEach((r, i) => { const v = lbVal(r, k); if (v !== prev) { place = i + 1; prev = v; } r.place = place; });
   const me = rows.find(r => r.is_me);
-  const podium = [rows[1], rows[0], rows[2]].map((r, i) => r ? `<div class="pd pd${[2, 1, 3][i]}${r.is_me ? ' me' : ''}">${av(rows.indexOf(r), r.name, r.user_id)}<b>${esc(r.name)}</b><span class="v">${lbShow(r, k)}</span><span class="l">${esc(label)}</span><div class="blk">${ordinal(r.place)}</div></div>` : '<div></div>').join('');
+  const podium = [rows[1], rows[0], rows[2]].map((r, i) => r ? `<div class="pd pd${[2, 1, 3][i]}${r.is_me ? ' me' : ''}"${profAttr(r.user_id)}>${av(rows.indexOf(r), r.name, r.user_id)}<b>${esc(r.name)}</b><span class="v">${lbShow(r, k)}</span><span class="l">${esc(label)}</span><div class="blk">${ordinal(r.place)}</div></div>` : '<div></div>').join('');
   el.innerHTML = `${me ? `<div class="kpis" style="margin-bottom:20px"><div class="hi"><b>${ordinal(me.place)}</b><span>Your place of ${rows.length}</span></div><div><b>${me.wins}</b><span>Your wins</span></div><div><b>${me.games ? Math.round(me.wins / me.games * 100) : 0}%</b><span>Your win rate</span></div><div><b>${me.best}</b><span>Your best game</span></div></div>` : ''}
     <section class="podium3">${podium}</section>
     <section class="card"><div class="lhead"><span>#</span><span>Player</span><span>Games</span><span>Wins</span><span>Win %</span><span>Best</span><span>Avg</span><span>Points</span></div>
-    <ol class="lrows">${rows.map((r, i) => `<li class="${r.is_me ? 'me' : ''}${r.place <= 3 ? ' t' + r.place : ''}"><span class="rk">${r.place}</span><span class="who2">${av(i, r.name, r.user_id)}<b>${esc(r.name)}</b>${r.is_me ? '<span class="pill lobby">You</span>' : ''}</span>
+    <ol class="lrows">${rows.map((r, i) => `<li class="${r.is_me ? 'me' : ''}${r.place <= 3 ? ' t' + r.place : ''}"${profAttr(r.user_id)}><span class="rk">${r.place}</span><span class="who2">${av(i, r.name, r.user_id)}<b>${esc(r.name)}</b>${r.is_me ? '<span class="pill lobby">You</span>' : ''}</span>
       ${[['Games', r.games], ['Wins', r.wins], ['Win %', Math.round(r.wins / r.games * 100) + '%'], ['Best', r.best], ['Avg', (+r.avg_score).toFixed(1)], ['Points', r.points]].map(([l, v], j) => `<span class="st${['games', 'wins', 'rate', 'best', 'avg', 'points'][j] === k ? ' on' : ''}" data-l="${l}">${v}</span>`).join('')}</li>`).join('')}</ol></section>`;
 }
 
@@ -880,7 +999,7 @@ function drawLobby() {
       ${navigator.share ? '<button class="sec" id="sh" type="button">Share</button>' : ''}<a class="wa" href="https://wa.me/?text=${msg}" target="_blank" rel="noopener">${waIcon}WhatsApp</a></div>
       <button class="invfb" id="ivb" type="button">${ICONS.friends}Invite friends</button>
       <h3 style="margin-top:24px">Players <span class="muted" style="font-family:Nunito;font-size:16px;font-weight:800">${players.length} of ${room.max_players}</span></h3>
-      <ul class="plist">${players.map(p => `<li>${av(p.seat, p.name, p.user_id)}<span class="nm">${esc(p.name)}${p.user_id === user.id ? ' (you)' : ''}</span>${p.user_id === room.host_id ? '<span class="pill playing">Host</span>' : ''}</li>`).join('')}
+      <ul class="plist">${players.map(p => `<li${profAttr(p.user_id, false)}>${av(p.seat, p.name, p.user_id)}<span class="nm">${esc(p.name)}${p.user_id === user.id ? ' (you)' : ''}</span>${p.user_id === room.host_id ? '<span class="pill playing">Host</span>' : ''}</li>`).join('')}
       ${players.length < 2 ? '<li class="ghost">Waiting for friends to join…</li>' : ''}</ul>
       <div id="eg"></div>
     </section>
@@ -916,7 +1035,7 @@ function drawResults(celebrate) {
   app.innerHTML = `${backLink()}<div class="center" style="min-height:auto"><div class="card mid" style="text-align:center">${crown}
     <h2>${winners.length > 1 ? "It's a tie!" : iWon ? 'You win!' : esc(winners[0]?.name || '') + ' wins!'}</h2>
     <p class="lead">${winners.length > 1 ? esc(winners.map(w => w.name).join(' and ')) + ' share the top score of ' + top + '.' : g.unit === 'square' ? 'First to square 100.' : 'Top score of ' + top + '.'} ${esc(room.name)} · ${esc(g.rulesSummary(room.rules))}</p>
-    <div class="podium">${ranked.map(p => { const rs = p.state?.results || []; return `<div class="pod${p.score === top ? ' w' : ''}"><span class="rk">${ranked.findIndex(x => x.score === p.score) + 1}</span>${av(p.seat, p.name, p.user_id)}<span class="n">${esc(p.name)}${p.user_id === user.id ? ' (you)' : ''}<br><small>${g.podiumNote ? esc(g.podiumNote(p)) : `${rs.length} results · ${rs.filter(r => r.cancelled).length} cancelled`}</small>${g.resultChips(p)}</span><span class="t">${p.score}</span></div>`; }).join('')}</div>
+    <div class="podium">${ranked.map(p => { const rs = p.state?.results || []; return `<div class="pod${p.score === top ? ' w' : ''}"${profAttr(p.user_id)}><span class="rk">${ranked.findIndex(x => x.score === p.score) + 1}</span>${av(p.seat, p.name, p.user_id)}<span class="n">${esc(p.name)}${p.user_id === user.id ? ' (you)' : ''}<br><small>${g.podiumNote ? esc(g.podiumNote(p)) : `${rs.length} results · ${rs.filter(r => r.cancelled).length} cancelled`}</small>${g.resultChips(p)}</span><span class="t">${p.score}</span></div>`; }).join('')}</div>
     ${host ? `<div class="row2"><button class="btn gold" id="pa" type="button">Play again</button><button class="btn" id="bl" type="button">Back to lobby</button></div><p class="small muted">Back to lobby lets new friends join and the rules change.</p>`
            : `<div class="waiting"><span>Waiting for ${esc(hostP?.name || 'the host')} to start another game</span><span class="dots"><i></i><i></i><i></i></span></div>`}
     <div class="actions"><a class="btn soft" id="fsc" hidden href="#/history">See full scorecard</a><button class="danger" id="lv" type="button">${host ? 'Close room' : 'Leave room'}</button></div>
@@ -1185,7 +1304,7 @@ function regHtml(d) {
       <button class="invfb" id="ivb" type="button">${ICONS.friends}Invite friends</button>
       <h3 style="margin-top:22px">Players <span class="muted cnt">${n} of ${t.max_players}</span></h3>
       <div class="fill"><i style="width:${Math.min(100, n / t.max_players * 100)}%"></i></div>
-      <ul class="plist">${d.players.map((p, i) => `<li>${av(i, p.name, p.user_id)}<span class="nm">${esc(p.name)}${p.user_id === user.id ? ' (you)' : ''}</span>${p.user_id === t.host_id ? '<span class="pill playing">Organiser</span>' : host ? `<button class="rm" type="button" data-kick="${p.user_id}" aria-label="Remove ${esc(p.name)}">Remove</button>` : ''}</li>`).join('')}
+      <ul class="plist">${d.players.map((p, i) => `<li${profAttr(p.user_id, false)}>${av(i, p.name, p.user_id)}<span class="nm">${esc(p.name)}${p.user_id === user.id ? ' (you)' : ''}</span>${p.user_id === t.host_id ? '<span class="pill playing">Organiser</span>' : host ? `<button class="rm" type="button" data-kick="${p.user_id}" aria-label="Remove ${esc(p.name)}">Remove</button>` : ''}</li>`).join('')}
       ${n < t.max_players ? `<li class="ghost">${n < 2 ? 'Waiting for players to join…' : 'More players can still join'}</li>` : ''}</ul></section>
     <section class="card"><h3>Rules</h3>
       ${host ? `<div id="re"></div><div class="field"><b>Players</b><div class="chips" id="mx">${maxChips(t.max_players, Math.max(2, n))}</div></div>` : `<p style="font-weight:800;margin:0 0 10px">${esc(g.rulesSummary(t.rules))} · up to ${t.max_players} players</p>`}
@@ -1216,7 +1335,7 @@ function playHtml(d) {
     ${liveHtml(d)}
     <section class="card bcard"><div class="bhead"><h3>Fixtures</h3><small class="muted">${rounds > 2 ? 'Swipe to see every stage' : ''}</small></div>
       <div class="bracket">${cols.join('')}</div></section>
-    <section class="card"><h3>Players</h3><ul class="standings">${ord.map(p => { const i = d.players.indexOf(p), s = standing(p); return `<li class="${s === 'Champion' ? 'ch' : s === 'Still in' ? 'in' : 'out'}">${av(i, p.name, p.user_id)}<span class="nm">${esc(p.name)}${p.user_id === me ? ' (you)' : ''}</span><span class="w">${wins(p.user_id)} win${wins(p.user_id) === 1 ? '' : 's'}</span><span class="st">${s}</span></li>`; }).join('')}</ul></section>
+    <section class="card"><h3>Players</h3><ul class="standings">${ord.map(p => { const i = d.players.indexOf(p), s = standing(p); return `<li class="${s === 'Champion' ? 'ch' : s === 'Still in' ? 'in' : 'out'}"${profAttr(p.user_id)}>${av(i, p.name, p.user_id)}<span class="nm">${esc(p.name)}${p.user_id === me ? ' (you)' : ''}</span><span class="w">${wins(p.user_id)} win${wins(p.user_id) === 1 ? '' : 's'}</span><span class="st">${s}</span></li>`; }).join('')}</ul></section>
     ${t.host_id === me ? `<div class="actions" style="max-width:420px;margin:0 auto"><button class="danger" id="tl2" type="button">Delete tournament</button></div>` : ''}`;
 }
 
@@ -1361,7 +1480,7 @@ function drawMatchResults(celebrate) {
     : iWon ? (final ? `You won ${esc(tour?.name || 'the tournament')}.` : `On to the ${stageName(tour.rounds, match.round + 1)}.`) : final ? 'Runner-up. What a final!' : 'Knocked out. Good game!';
   app.innerHTML = `${backLink(matchBack(), 'Tournament')}<div class="center" style="min-height:auto"><div class="card mid" style="text-align:center">${crown}
     <p class="kick">${esc(tour?.name || 'Tournament')} · ${st}</p><h2>${title}</h2><p class="lead">${sub}</p>
-    <div class="podium">${ranked.map(p => { const rs = p.state?.results || []; return `<div class="pod${!tie && p.user_id === match.winner_id ? ' w' : ''}"><span class="rk">${ranked.findIndex(x => x.score === p.score) + 1}</span>${av(p.seat, p.name, p.user_id)}<span class="n">${esc(p.name)}${p.user_id === me ? ' (you)' : ''}<br><small>${g.podiumNote ? esc(g.podiumNote(p)) : `${rs.length} results · ${rs.filter(r => r.cancelled).length} cancelled`}</small>${g.resultChips(p)}</span><span class="t">${p.score}</span></div>`; }).join('')}</div>
+    <div class="podium">${ranked.map(p => { const rs = p.state?.results || []; return `<div class="pod${!tie && p.user_id === match.winner_id ? ' w' : ''}"${profAttr(p.user_id)}><span class="rk">${ranked.findIndex(x => x.score === p.score) + 1}</span>${av(p.seat, p.name, p.user_id)}<span class="n">${esc(p.name)}${p.user_id === me ? ' (you)' : ''}<br><small>${g.podiumNote ? esc(g.podiumNote(p)) : `${rs.length} results · ${rs.filter(r => r.cancelled).length} cancelled`}</small>${g.resultChips(p)}</span><span class="t">${p.score}</span></div>`; }).join('')}</div>
     ${tie && !w ? readyBtn('rp', 'Replay match', readySet(room), players.find(x => x.user_id !== me)) : `<a class="btn gold" href="${matchBack()}">Back to tournament</a>`}
     <div class="actions"><a class="btn soft" id="fsc" hidden href="#/history">See full scorecard</a>${tie && !w ? `<a class="btn soft" href="${matchBack()}">Back to tournament</a>` : ''}</div></div></div>`;
   (async () => {
@@ -1500,7 +1619,7 @@ function personRow(p, opts = {}) {
     : rel === 'sent' ? `<button class="fbtn ghost" type="button" data-act="cancel">Requested</button>`
     : rel === 'received' ? `<button class="fbtn ok" type="button" data-act="accept">Accept</button>${p.friendship_id ? `<button class="fbtn ghost" type="button" data-act="decline">Decline</button>` : ''}`
     : `<button class="fbtn add" type="button" data-act="add">${ICONS.friends}<span>Add</span></button>`;
-  return `<li class="prow${rel === 'received' && p.friendship_id ? ' two' : ''}" data-u="${esc(p.user_id)}" data-n="${esc(p.name)}"${p.friendship_id ? ` data-f="${esc(p.friendship_id)}"` : ''}>${fav(p.user_id, p.name, rel === 'friend')}<span class="pn"><b>${esc(p.name)}</b><small>${sub.join('')}</small></span><span class="pa">${btn}</span></li>`;
+  return `<li class="prow${rel === 'received' && p.friendship_id ? ' two' : ''}"${profAttr(p.user_id, false)} data-u="${esc(p.user_id)}" data-n="${esc(p.name)}"${p.friendship_id ? ` data-f="${esc(p.friendship_id)}"` : ''}>${fav(p.user_id, p.name, rel === 'friend')}<span class="pn"><b>${esc(p.name)}</b><small>${sub.join('')}</small></span><span class="pa">${btn}</span></li>`;
 }
 
 async function renderFriends(soft) {
@@ -1569,7 +1688,7 @@ function refreshSearchRow(uid, rel) {
 }
 function friendMore(uid, name) {
   const s = sheet(`<div class="fhead">${fav(uid, name)}<div><h2>${esc(name)}</h2><p class="muted" style="margin:0">${isOn(uid) ? 'Online now' : 'Your friend'}</p></div></div>
-    <div class="actions"><button class="btn gold" id="fi" type="button">Invite to a game</button><button class="danger" id="fr" type="button">Remove friend</button></div>`);
+    <div class="actions"><button class="btn gold" id="fi" type="button">Invite to a game</button><a class="btn soft" href="#/u/${esc(uid)}">View profile</a><button class="danger" id="fr" type="button">Remove friend</button></div>`);
   $('#fi', s.el).onclick = () => { s.close(); inviteSheet({user_id: uid, name}); };
   $('#fr', s.el).onclick = e => confirmTap(e.currentTarget, `Tap again to remove ${name}`, async () => { const {error} = await sb.rpc('friend_remove', {p_user: uid}); if (error) return toast(errMsg(error)); s.close(); toast('Friend removed'); renderFriends(true); });
 }

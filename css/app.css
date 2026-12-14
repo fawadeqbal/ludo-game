@@ -847,3 +847,59 @@ background:conic-gradient(var(--tc,var(--accent)) calc(var(--f,1) * 360deg),rgba
 .tmrs button{min-width:56px}
 @media(max-width:360px){.tmr{font-size:14px;padding-right:9px}.tmr svg{width:24px;height:24px}}
 @media(prefers-reduced-motion:reduce){.tmr.low,.rring.low .rollb{animation:none}}
+
+/* ---------- player profiles and achievements ---------- */
+[data-prof]{cursor:pointer}
+[data-prof]:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.lrows li[data-prof]:hover,.plist li[data-prof]:hover,.standings li[data-prof]:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.achp{max-width:760px;margin:20px auto 0;width:100%}
+.achp:empty{display:none}
+.phero{text-align:center}
+.phero h2{margin:0 0 2px}
+.phero .bigav{position:relative;display:inline-block}
+.phero .kpis{margin-top:16px;text-align:left}
+.phero .kpis div{background:var(--soft);box-shadow:none;text-align:center}
+.phero .kpis .hi{background:var(--gold)}
+.crownb{position:absolute;right:-6px;bottom:4px;font-size:30px;filter:drop-shadow(0 3px 4px rgba(0,0,0,.35))}
+.lvlp{color:var(--ink)}
+.relb{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;min-height:44px}
+.relb .pill{padding:6px 14px;font-size:14px}
+.relb .pill.fr{background:var(--accent);color:var(--accent-ink)}
+.cab{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.cb{display:grid;justify-items:center;gap:2px;padding:14px 6px 12px;border-radius:18px;text-align:center;background:var(--soft)}
+.cb .ci{font-size:34px;line-height:1.1}
+.cb b{font-family:"Lilita One";font-weight:400;font-size:34px;line-height:1}
+.cb span:last-child{font-weight:800;font-size:13px;color:var(--muted)}
+.cb.gold{background:linear-gradient(160deg,#ffe08a,#ffc94d);color:#3a2606}
+.cb.silver{background:linear-gradient(160deg,#f1f3f6,#c9d0d8);color:#26303a}
+.cb.bronze{background:linear-gradient(160deg,#f5c9a0,#d9925a);color:#3a1d06}
+.cb.gold span:last-child,.cb.silver span:last-child,.cb.bronze span:last-child{color:inherit;opacity:.8}
+.cb.none{background:var(--soft);color:var(--muted)}
+.cb.none .ci{filter:grayscale(1);opacity:.45}
+.cb.none span:last-child{color:var(--muted);opacity:1}
+.trl{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.trl li{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:var(--soft)}
+.trl .ti{font-size:26px;flex:none}
+.trl .tn{display:grid;min-width:0}
+.trl .tn b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trl small{color:var(--muted);font-weight:700}
+.badges{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,46%),1fr));gap:10px}
+.bd{display:grid;justify-items:center;align-content:start;text-align:center;gap:3px;padding:14px 10px 12px;border-radius:18px;background:var(--soft);color:var(--muted)}
+.bd .bi{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font-size:28px;background:var(--line);filter:grayscale(1);opacity:.55}
+.bd b{color:var(--ink);font-size:15px;line-height:1.2;margin-top:4px}
+.bd small{font-size:12px;font-weight:700;line-height:1.3}
+.bd.got{background:color-mix(in srgb,var(--gold) 22%,var(--card));box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--gold) 70%,transparent)}
+.bd.got .bi{filter:none;opacity:1;background:radial-gradient(circle at 35% 30%,#fff3c4,var(--gold));box-shadow:0 6px 14px rgba(0,0,0,.2)}
+.bd.got b{color:var(--ink)}
+.bdp{width:80%;height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:6px}
+.bdp i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.bd .bv{font-weight:900}
+.kpis.recs{grid-template-columns:repeat(auto-fit,minmax(min(130px,44%),1fr))}
+.kpis.recs div{background:var(--soft);box-shadow:none}
+.kpis.recs b{font-size:clamp(26px,4vw,34px)}
+.rform{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+.rfs{display:flex;gap:6px;flex-wrap:wrap}
+.rf{min-width:34px;height:34px;padding:0 6px;border-radius:10px;display:grid;place-items:center;font-weight:900;font-size:13px;background:var(--line);color:var(--muted)}
+.rf.r1{background:var(--accent);color:var(--accent-ink)}
+.lbr .lbl{align-self:center;font-weight:800}
+.lbr button{min-width:44px}

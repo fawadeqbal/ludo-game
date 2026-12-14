@@ -43,6 +43,10 @@ Play dice games with friends online. Sign in with email, create a room, set its 
 |---|---|---|---|
 | ![](docs/screenshots/f5-friends-list-phone.png) | ![](docs/screenshots/f2-search-phone.png) | ![](docs/screenshots/f7-home-invite-phone.png) | ![](docs/screenshots/f0-profile-photo-phone.png) |
 
+| Player profile | Badges | Your achievements | Leaderboard by results each |
+|---|---|---|---|
+| ![](docs/screenshots/p2-player-profile-phone.png) | ![](docs/screenshots/p3-player-badges-phone.png) | ![](docs/screenshots/p4-my-achievements-phone.png) | ![](docs/screenshots/p1-leaderboard-results-filter-phone.png) |
+
 | Leaderboard | Your games | Scorecard | Scorecard on a phone |
 |---|---|---|---|
 | ![](docs/screenshots/16-leaderboard.png) | ![](docs/screenshots/12-history.png) | ![](docs/screenshots/13-scorecard.png) | ![](docs/screenshots/15-scorecard-phone.png) |
@@ -98,6 +102,14 @@ The home screen shows "Your Semi-final is ready" when you have a match to play. 
 
 **Watch live.** Everyone in a tournament can watch any of its matches. A "Live now" card on the tournament page and the home screen, or a tap on a live match in the bracket, opens the match read-only: every roll lands on the watchers' phones as it happens, and the result shows at the end. Watchers can send quick cheers (👏 🔥 😮 🍀 😂) that float up on the players' and other watchers' screens, and the players see who is watching by name and photo (tap to see everyone). Watchers can't roll or change anything.
 
+## Player profiles and achievements
+
+- **Tap any player** on the leaderboard, in a room lobby, a tournament's player list or standings, a results podium, a scorecard or your Friends page to open their profile (`#/u/<id>`). It shows their photo, level, games, wins, win rate and tournament titles, with an Add friend (or Invite to a game) button. It never shows their email or friend code.
+- **Trophy cabinet**: how many tournaments they won, how many finals they lost (runner-up) and how many semi-finals they reached, with each title and final listed by name and date.
+- **Badges**: Champion, Finalist, First win, Hat-trick (3 wins in a row), Ten wins, Dice royalty (50 wins), Regular (25 games), Veteran (100 games), High roller (30+ in one result), Living dangerously (a chain of 2 double sixes kept), Chain master (10 chains), So close (a result lost to three double sixes) and Ladder climber (a Snakes and ladders win). Locked badges show progress, like "3 of 10".
+- **Records**: best game, average, best single result, longest win streak, and the last few games.
+- Your own profile shows the same achievements under your card. Stats and badges count games with 2 or more players, like the leaderboard.
+
 ## Friends and profile photos
 
 - **Friends** (`#/friends`, the Friends tile): search players by name or friend code, send a request, and accept or decline requests sent to you. "People you've played with" suggests players from your past games. A green dot shows which friends are online right now.
@@ -112,12 +124,12 @@ Every finished game is saved, even after you leave the room or the host closes i
 - **Your games** (`#/history`): games played, wins, best and average score, and every past game with your place. Filter to just your wins.
 - **Scorecard** (`#/game/<id>`): a result-by-result table for all players, and each player's every roll, chains, cancelled results and stats.
 - The results screen links to the full scorecard, and the lobby lists earlier games in that room.
-- **Leaderboard** (`#/leaderboard`, the trophy button): every player's games, wins, win rate, best game, average and total points, with a top-3 podium. Rank by any of those, pick all time, last 30 days or last 7 days, and show everyone or only people you've played with. Only games with 2 or more players count.
+- **Leaderboard** (`#/leaderboard`, the trophy button): every player's games, wins, win rate, best game, average and total points, with a top-3 podium. Rank by any of those, pick all time, last 30 days or last 7 days, and show everyone or only people you've played with. In Double six you can also pick **Results each** (for example only games of 3 results): a game of 10 results scores far more than a game of 3, so this ranks players by points among games with the same setting. Only games with 2 or more players count.
 
 ## Connect Supabase (one time)
 
 1. Create a free project at [supabase.com](https://supabase.com/dashboard/projects).
-2. Open **SQL Editor**, paste all of [`supabase/setup.sql`](supabase/setup.sql), and press **Run**. It holds the nine files in `supabase/migrations`, in order, and also creates the `avatars` Storage bucket for profile photos. Already ran the first seven? Run [`0008_roll_timer.sql`](supabase/migrations/0008_roll_timer.sql), which adds the roll timer, the automatic roll, and the rule that both players press Start in a tournament match. Then run [`0009_snakes_and_ladders.sql`](supabase/migrations/0009_snakes_and_ladders.sql), which adds Snakes and ladders. Already ran 0008? Run only 0009.
+2. Open **SQL Editor**, paste all of [`supabase/setup.sql`](supabase/setup.sql), and press **Run**. It holds the ten files in `supabase/migrations`, in order, and also creates the `avatars` Storage bucket for profile photos. Already set up? Run only the files you haven't run yet, in order: [`0008_roll_timer.sql`](supabase/migrations/0008_roll_timer.sql) (roll timer, automatic roll, both players press Start), [`0009_snakes_and_ladders.sql`](supabase/migrations/0009_snakes_and_ladders.sql) (Snakes and ladders), [`0010_achievements.sql`](supabase/migrations/0010_achievements.sql) (player profiles, achievements and the leaderboard's results filter).
 3. Open **Authentication > URL Configuration**. Set **Site URL** to `https://fawadeqbal.github.io/ludo-game/` and add the same address under **Redirect URLs**. This makes confirmation and password reset emails come back to the game.
 4. Optional, but easier for friends: in **Authentication > Sign In / Providers > Email**, turn off **Confirm email**. Supabase's built-in email only sends a few emails per hour, so confirmations can be slow or missing until you add your own SMTP.
 5. Open **Project Settings > API** (or the **Connect** button). Copy the **Project URL** and the **publishable** (or anon) key into [`js/config.js`](js/config.js), then push to `main`. GitHub Pages redeploys by itself.
@@ -143,4 +155,4 @@ The rooms, invite links, lobby and results screens work for every game.
 
 ## Testing
 
-`tests/e2e_snakes.py` plays a full Snakes and ladders game on two phones (ladders, a snake bite, six again, an overshoot, the win, the scorecard and the leaderboard) and checks the board fits a 360 px phone. `tests/e2e_timer.py` plays with a 10 second timer: the countdown, the red last 5 seconds, an automatic roll when time runs out, and the other player's phone rolling for someone who closed the app (the stand-in backend runs the clock only when a test sets `localStorage.mocktimer`). `tests/e2e_invites.py` checks that invites pop up once, stay listed with a count, and clear on join or decline. `tests/e2e_watch.py` has two players and two watchers on phones: the watchers wait in the match room, see every roll, cheer, and see the result, and can't roll. `tests/e2e_friends.py` covers search, requests, online dots, invites and a profile photo on two phones. `tests/responsive.py` opens every screen at 320, 360, 375, 390, 414 and 430 px wide and reports anything wider than the screen. `tests/e2e_tournament.py` runs a five-player tournament (byes, a tie and replay, a walkover, the final and the champion). `tests/e2e.py` plays a full two-player game in a browser against `tests/mock-supabase.js`, a stand-in backend that follows the same rules as the SQL functions.
+`tests/e2e_snakes.py` plays a full Snakes and ladders game on two phones (ladders, a snake bite, six again, an overshoot, the win, the scorecard and the leaderboard) and checks the board fits a 360 px phone. `tests/e2e_profile.py` filters the leaderboard by results each, opens a player's profile from it, checks their trophy cabinet and badges, sends a friend request, and opens your own achievements. `tests/e2e_timer.py` plays with a 10 second timer: the countdown, the red last 5 seconds, an automatic roll when time runs out, and the other player's phone rolling for someone who closed the app (the stand-in backend runs the clock only when a test sets `localStorage.mocktimer`). `tests/e2e_invites.py` checks that invites pop up once, stay listed with a count, and clear on join or decline. `tests/e2e_watch.py` has two players and two watchers on phones: the watchers wait in the match room, see every roll, cheer, and see the result, and can't roll. `tests/e2e_friends.py` covers search, requests, online dots, invites and a profile photo on two phones. `tests/responsive.py` opens every screen at 320, 360, 375, 390, 414 and 430 px wide and reports anything wider than the screen. `tests/e2e_tournament.py` runs a five-player tournament (byes, a tie and replay, a walkover, the final and the champion). `tests/e2e.py` plays a full two-player game in a browser against `tests/mock-supabase.js`, a stand-in backend that follows the same rules as the SQL functions.

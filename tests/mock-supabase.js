@@ -129,9 +129,28 @@ const RPC={
   let i=db.invites.find(x=>x.from_id===u.id&&x.to_id===p_to&&x.code===code);const fresh=!i;if(!i){i={id:uuid(),from_id:u.id,to_id:p_to,code};db.invites.push(i)}Object.assign(i,{from_name:profile(db,u.id).name,kind,title,created_at:now()});tch(ch,'game_invites',i,fresh?'INSERT':'UPDATE');return null},
  invite_dismiss(db,u,{p_id},ch){const i=db.invites.find(x=>x.id===p_id&&x.to_id===u.id);if(i&&!i.dismissed_at){i.dismissed_at=now();tch(ch,'game_invites',i,'UPDATE')}return null},
  invite_decline(db,u,{p_id},ch){const i=db.invites.find(x=>x.id===p_id&&x.to_id===u.id);if(i){db.invites=db.invites.filter(x=>x!==i);tch(ch,'game_invites',i,'DELETE')}return null},
- leaderboard(db,u,{p_game,p_since,p_scope}){const gs=(db.results||[]).filter(g=>g.game===p_game&&g.players.length>=2&&(!p_since||g.finished_at>=p_since)&&(p_scope!=='mine'||g.player_ids.includes(u.id)));const m={};
+ leaderboard(db,u,{p_game,p_since,p_scope,p_results}){const gs=(db.results||[]).filter(g=>g.game===p_game&&g.players.length>=2&&(!p_since||g.finished_at>=p_since)&&(p_scope!=='mine'||g.player_ids.includes(u.id))&&(p_results==null||g.rules.results===p_results));const m={};
   for(const g of gs)for(const p of g.players){const r=m[p.user_id]=m[p.user_id]||{user_id:p.user_id,name:p.name,games:0,wins:0,best:0,sum:0,points:0,last_played:g.finished_at,is_me:p.user_id===u.id};r.games++;if(p.rank===1)r.wins++;r.best=Math.max(r.best,p.score);r.points+=p.score;r.name=p.name;r.last_played=g.finished_at}
   return Object.values(m).map(r=>({...r,avg_score:(r.points/r.games).toFixed(1)})).sort((a,b)=>b.wins-a.wins||b.avg_score-a.avg_score)},
+ // Same as 0010: settings played, and a player's public profile with achievements.
+ leaderboard_results(db,u,{p_game}){const m={};for(const g of (db.results||[]))if(g.game===p_game&&g.players.length>=2&&typeof g.rules.results==='number')m[g.rules.results]=(m[g.rules.results]||0)+1;return Object.keys(m).map(Number).sort((a,b)=>a-b).map(k=>({results:k,games:m[k]}))},
+ player_profile(db,u,{p_user}){const x=db.users.find(y=>y.id===p_user);if(!x)return null;const pr=profile(db,p_user);
+  const mine=(db.results||[]).filter(g=>g.player_ids.includes(p_user)).map(g=>({g,me:g.players.find(p=>p.user_id===p_user)})).sort((a,b)=>a.g.finished_at<b.g.finished_at?-1:1);
+  const real=mine.filter(o=>o.g.players.length>=2),by={};
+  for(const {g,me} of real){const b=by[g.game]=by[g.game]||{games:0,wins:0,best:0,points:0};b.games++;if(me.rank===1)b.wins++;b.best=Math.max(b.best,me.score);b.points+=me.score;b.avg=+(b.points/b.games).toFixed(1)}
+  const rs=real.filter(o=>o.g.game==='double_six').flatMap(o=>o.me.results||[]).filter(r=>Array.isArray(r.rolls)),ok=rs.filter(r=>!r.cancelled);
+  let st=0,run=0;for(const {me} of real){run=me.rank===1?run+1:0;st=Math.max(st,run)}
+  const tps=db.tplayers.filter(p=>p.user_id===p_user).map(p=>({p,t:db.tours.find(t=>t.id===p.tournament_id)})).filter(o=>o.t);
+  const tn=t=>db.tplayers.filter(p=>p.tournament_id===t.id).length;
+  return{user_id:p_user,name:pr.name,avatar_path:(db.avatars||{})[p_user]||null,since:x.created_at||null,me:p_user===u.id,relation:p_user===u.id?'me':relation(db,u.id,p_user),
+   games_together:p_user===u.id?0:together(db,u.id,p_user),all:{games:mine.length,wins:mine.filter(o=>o.me.rank===1).length},
+   stats:{games:real.length,wins:real.filter(o=>o.me.rank===1).length,last_played:real.length?real[real.length-1].g.finished_at:null},by_game:by,
+   dice:{best_result:ok.length?Math.max(...ok.map(r=>r.value)):0,chains:ok.filter(r=>r.rolls.length>1).length,longest_chain:ok.length?Math.max(...ok.map(r=>r.rolls.length)):0,cancels:rs.filter(r=>r.cancelled).length,results:rs.length},
+   streak:st,recent:real.slice(-8).reverse().map(({g,me})=>({game:g.game,rank:me.rank,players:g.players.length,score:me.score,at:g.finished_at})),
+   tournaments:{played:tps.filter(o=>o.t.status!=='registration').length,
+    titles:tps.filter(o=>o.t.status==='finished'&&o.t.champion_id===p_user).map(o=>({name:o.t.name,at:o.t.finished_at,players:tn(o.t)})),
+    finals:tps.filter(o=>o.t.status==='finished'&&o.p.out_round===o.t.rounds&&o.t.champion_id!==p_user).map(o=>({name:o.t.name,at:o.t.finished_at,players:tn(o.t),champion:o.t.champion_name})),
+    semis:tps.filter(o=>o.t.rounds>=2&&o.p.out_round===o.t.rounds-1).length}}},
  server_now(){return new Date().toISOString()},
  room_auto_roll(db,u,{p_room},ch){if(!member(db,p_room,u.id)&&!watcher(db,p_room,u.id))throw 'Room not found';const r=db.rooms.find(x=>x.id===p_room);if(!r)throw 'Room not found';
   if(r.status!=='playing'||!r.turn_deadline||Date.now()<Date.parse(r.turn_deadline))return null;const p=db.players.find(x=>x.room_id===p_room&&x.seat===r.turn_seat);if(!p){ev(db,r,null,r.turn_seat,'skip',{},ch);advance(db,r,ch);return null}
