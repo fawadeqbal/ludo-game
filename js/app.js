@@ -86,6 +86,8 @@ function chrome() {
     const box = h.parentElement; h.removeAttribute('style'); h.classList.add('sbt'); slot.replaceWith(h);
     const w = box && box.querySelector(':scope > .wallink'); if (w) acts.appendChild(w);
     if (box && box !== app && !box.children.length && !box.textContent.trim()) box.remove();
+    // What's left beside the heading is the page's actions: one tidy row of equal buttons.
+    else if (box && box !== app && !box.classList.contains('page') && [...box.children].every(x => x.matches('a,button'))) { box.removeAttribute('style'); box.classList.add('pacts'); }
   } else if (SCREEN_TITLE[a]) slot.textContent = SCREEN_TITLE[a];
   app.querySelectorAll(':scope > [data-bar]').forEach(x => acts.appendChild(x));
   bar.classList.toggle('t', !!(h || SCREEN_TITLE[a]));
@@ -1236,50 +1238,66 @@ const LB_SORTS = [['wins', 'Wins'], ['rate', 'Win rate'], ['avg', 'Average'], ['
 const lbVal = (r, k) => k === 'rate' ? (r.games ? r.wins / r.games : 0) : k === 'avg' ? +r.avg_score : k === 'best' ? r.best : k === 'points' ? +r.points : r.wins;
 const lbShow = (r, k) => k === 'rate' ? Math.round(lbVal(r, k) * 100) + '%' : k === 'avg' ? (+r.avg_score).toFixed(1) : lbVal(r, k);
 
+const FILTER_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>';
+// The leaderboard, the way games show it: pick the game and period, see the podium and the list, your own row stays at the bottom.
+// Everything else (who, rolls, what to rank by) sits behind the filter button.
 async function renderLeaderboard() {
   const gid = GAMES[LB.game] ? LB.game : 'double_six', g = GAMES[gid];
-  // "Rolls each" only exists in Double six. Points only compare fairly between games with the same number of rolls.
   const res = gid === 'double_six' ? LB.results : null;
-  app.innerHTML = `${backLink()}<div class="page">
-    <div style="display:flex;align-items:end;gap:12px;flex-wrap:wrap"><div style="flex:1 1 auto"><h1 class="sech" style="margin:0;font-size:clamp(34px,5vw,48px)">Leaderboard</h1><p style="color:#fff;margin:6px 0 0;opacity:.9">${esc(g.title)} · ${res ? `games of ${res} roll${res === 1 ? '' : 's'} each` : 'games with 2 or more players'}</p></div><a class="tbtn" href="#/history" style="padding:8px 16px">Your games</a></div>
-    <section class="card lbf">
-      ${Object.keys(GAMES).length > 1 ? `<div class="seg" role="group" aria-label="Game">${Object.values(GAMES).map(x => `<button type="button" data-g="${x.id}" aria-pressed="${gid === x.id}">${esc(x.title)}</button>`).join('')}</div>` : ''}
-      <div class="seg" role="group" aria-label="Period">${[['all', 'All time'], ['month', '30 days'], ['week', '7 days']].map(([k, l]) => `<button type="button" data-p="${k}" aria-pressed="${LB.period === k}">${l}</button>`).join('')}</div>
-      <div class="seg" role="group" aria-label="Players">${[['all', 'Everyone'], ['mine', 'Played with me']].map(([k, l]) => `<button type="button" data-s="${k}" aria-pressed="${LB.scope === k}">${l}</button>`).join('')}</div>
-      ${gid === 'double_six' ? `<div class="chips lbr" id="lbr" role="group" aria-label="Rolls for each player" hidden></div>` : ''}
-      <div class="chips" role="group" aria-label="Rank by"><span class="small muted" style="align-self:center;font-weight:800">Rank by</span>${LB_SORTS.map(([k, l]) => `<button type="button" data-o="${k}" aria-pressed="${LB.sort === k}">${l}</button>`).join('')}</div>
-    </section>
+  const label = LB_SORTS.find(x => x[0] === LB.sort)[1];
+  const extra = (LB.scope !== 'all') + (LB.sort !== 'wins') + !!res;
+  app.innerHTML = `${backLink()}<button class="ib gear lbfb" type="button" id="lbfb" data-bar aria-label="Filter and sort">${FILTER_ICON}${extra ? `<i class="dot">${extra}</i>` : ''}</button>
+    <div class="page lbp"><h1 class="sech">Leaderboard</h1>
+    ${Object.keys(GAMES).length > 1 ? `<div class="tabs gtabs" role="tablist">${Object.values(GAMES).map(x => `<button type="button" role="tab" data-g="${x.id}" aria-selected="${gid === x.id}">${esc(x.title)}</button>`).join('')}</div>` : ''}
+    <div class="pills3" role="group" aria-label="Period">${[['all', 'All time'], ['month', '30 days'], ['week', '7 days']].map(([k, l]) => `<button type="button" data-p="${k}" aria-pressed="${LB.period === k}">${l}</button>`).join('')}</div>
+    <p class="lbcap">Ranked by <b>${esc(label)}</b> · ${LB.scope === 'mine' ? 'players you played with' : 'everyone'}${res ? ` · ${res} roll${res === 1 ? '' : 's'} each` : ''}</p>
     <div id="lbb"><div class="loading" style="min-height:30vh"><div class="spinner"></div></div></div></div>`;
-  $('.lbf').onclick = e => {
-    const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.g) LB.game = b.dataset.g; if (b.dataset.p) LB.period = b.dataset.p; if (b.dataset.s) LB.scope = b.dataset.s; if (b.dataset.o) LB.sort = b.dataset.o;
-    // Picking a number of rolls ranks by points within that setting.
-    if (b.dataset.r != null) { LB.results = b.dataset.r ? +b.dataset.r : null; if (LB.results) LB.sort = 'points'; }
+  $('.lbp').onclick = e => {
+    const b = e.target.closest('button[data-g],button[data-p]'); if (!b) return;
+    if (b.dataset.g) LB.game = b.dataset.g; if (b.dataset.p) LB.period = b.dataset.p;
     renderLeaderboard();
   };
-  if (gid === 'double_six') sb.rpc('leaderboard_results', {p_game: gid}).then(({data: rs, error: re}) => {
-    const el = $('#lbr'); if (!el || re || !rs) return;
-    if (rs.length < 2 && !res) return;
-    el.innerHTML = `<span class="small muted lbl">Rolls each</span><button type="button" data-r="" aria-pressed="${!res}">All</button>${rs.map(x => `<button type="button" data-r="${x.results}" aria-pressed="${res === x.results}" title="${x.games} game${x.games === 1 ? '' : 's'}">${x.results}</button>`).join('')}`;
-    el.hidden = false;
-  });
+  $('#lbfb').onclick = () => lbFilters(gid, res);
   const since = LB.period === 'all' ? null : new Date(Date.now() - (LB.period === 'week' ? 7 : 30) * 864e5).toISOString();
   const args = {p_game: gid, p_since: since, p_scope: LB.scope}; if (res) args.p_results = res;
   const {data, error} = await sb.rpc('leaderboard', args);
   const el = $('#lbb'); if (!el || parse().a !== 'leaderboard') return;
-  if (error) { el.innerHTML = `<div class="card"><div class="err">${esc(errMsg(error))}</div></div>`; return; }
-  if (!data.length) { el.innerHTML = `<div class="card"><div class="empty">${res ? `No games of ${res} roll${res === 1 ? '' : 's'} each in this period yet.` : 'No games in this period yet. Finish a game with friends and the leaderboard fills up.'}</div></div>`; return; }
-  const k = LB.sort, label = LB_SORTS.find(x => x[0] === k)[1];
+  if (error) { el.innerHTML = `<div class="card"><div class="err">${esc(errMsg(error))}</div><button class="btn soft" type="button" onclick="location.reload()">Try again</button></div>`; return; }
+  if (!data.length) { el.innerHTML = `<div class="card empty2"><span class="ei">🏆</span><b>No one here yet</b><p>${res ? `No games of ${res} roll${res === 1 ? '' : 's'} each in this period.` : 'Finish a game with friends and the leaderboard fills up.'}</p><a class="btn gold" href="#/play">Play a game</a></div>`; return; }
+  const k = LB.sort;
   const rows = [...data].sort((a, b) => lbVal(b, k) - lbVal(a, k) || b.wins - a.wins || b.avg_score - a.avg_score);
   let place = 0, prev = null;
   rows.forEach((r, i) => { const v = lbVal(r, k); if (v !== prev) { place = i + 1; prev = v; } r.place = place; });
   const me = rows.find(r => r.is_me);
-  const podium = [rows[1], rows[0], rows[2]].map((r, i) => r ? `<div class="pd pd${[2, 1, 3][i]}${r.is_me ? ' me' : ''}"${profAttr(r.user_id)}>${av(rows.indexOf(r), r.name, r.user_id)}<b>${esc(r.name)}</b><span class="v">${lbShow(r, k)}</span><span class="l">${esc(label)}</span><div class="blk">${ordinal(r.place)}</div></div>` : '<div></div>').join('');
-  el.innerHTML = `${me ? `<div class="kpis" style="margin-bottom:20px"><div class="hi"><b>${ordinal(me.place)}</b><span>Your place of ${rows.length}</span></div><div><b>${me.wins}</b><span>Your wins</span></div><div><b>${me.games ? Math.round(me.wins / me.games * 100) : 0}%</b><span>Your win rate</span></div><div><b>${me.best}</b><span>Your best game</span></div></div>` : ''}
+  const sub = r => `${r.games} game${r.games === 1 ? '' : 's'} · ${r.games ? Math.round(r.wins / r.games * 100) : 0}% wins`;
+  const row = (r, cls = '') => `<li class="${cls}${r.is_me ? ' me' : ''}"${profAttr(r.user_id)}><span class="rk">${r.place}</span>${av(rows.indexOf(r), r.name, r.user_id)}<span class="nm2"><b>${esc(r.name)}${r.is_me ? ' <small class="you">You</small>' : ''}</b><small>${sub(r)}</small></span><span class="val">${lbShow(r, k)}</span></li>`;
+  const podium = [rows[1], rows[0], rows[2]].map((r, i) => r ? `<div class="pd pd${[2, 1, 3][i]}${r.is_me ? ' me' : ''}"${profAttr(r.user_id)}>${av(rows.indexOf(r), r.name, r.user_id)}<b>${esc(r.name)}</b><span class="v">${lbShow(r, k)}</span><div class="blk">${ordinal(r.place)}</div></div>` : '<div></div>').join('');
+  const rest = rows.slice(3);
+  el.innerHTML = `${me ? `<ol class="lbl2 mine" aria-label="Your place">${row(me)}</ol>` : `<p class="lbnote">You're not on this list yet. Finish a game with friends to join it.</p>`}
     <section class="podium3">${podium}</section>
-    <section class="card"><div class="lhead"><span>#</span><span>Player</span><span>Games</span><span>Wins</span><span>Win %</span><span>Best</span><span>Avg</span><span>Points</span></div>
-    <ol class="lrows">${rows.map((r, i) => `<li class="${r.is_me ? 'me' : ''}${r.place <= 3 ? ' t' + r.place : ''}"${profAttr(r.user_id)}><span class="rk">${r.place}</span><span class="who2">${av(i, r.name, r.user_id)}<b>${esc(r.name)}</b>${ttl(r.user_id)}${r.is_me ? '<span class="pill lobby">You</span>' : ''}</span>
-      ${[['Games', r.games], ['Wins', r.wins], ['Win %', Math.round(r.wins / r.games * 100) + '%'], ['Best', r.best], ['Avg', (+r.avg_score).toFixed(1)], ['Points', r.points]].map(([l, v], j) => `<span class="st${['games', 'wins', 'rate', 'best', 'avg', 'points'][j] === k ? ' on' : ''}" data-l="${l}">${v}</span>`).join('')}</li>`).join('')}</ol></section>`;
+    ${rest.length ? `<ol class="lbl2" aria-label="${esc(label)}">${rest.map(r => row(r)).join('')}</ol>` : ''}`;
+}
+function lbFilters(gid, res) {
+  const s = sheet(`<h2>Filter and sort</h2>
+    <label class="f">Players</label><div class="chips" data-k="s">${[['all', 'Everyone'], ['mine', 'Played with me']].map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${LB.scope === k}">${l}</button>`).join('')}</div>
+    <label class="f" style="margin-top:12px">Rank by</label><div class="chips" data-k="o">${LB_SORTS.map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${LB.sort === k}">${l}</button>`).join('')}</div>
+    ${gid === 'double_six' ? `<div id="lbr2" hidden><label class="f" style="margin-top:12px">Rolls for each player</label><div class="chips" data-k="r"></div><p class="small muted" style="margin:6px 0 0">Points only compare fairly between games with the same number of rolls.</p></div>` : ''}
+    <div class="actions"><button class="btn gold" type="button" data-done>Show results</button><a class="btn soft" href="#/history">Your games</a><button class="lnk" type="button" data-reset>Reset filters</button></div>`);
+  const pick = {s: LB.scope, o: LB.sort, r: res};
+  s.el.querySelector('.sheetm').addEventListener('click', e => {
+    const b = e.target.closest('[data-v]'); if (!b) return;
+    const box = b.parentElement, k = box.dataset.k;
+    pick[k] = k === 'r' ? (b.dataset.v ? +b.dataset.v : null) : b.dataset.v;
+    if (k === 'r' && pick.r) { pick.o = 'points'; s.el.querySelectorAll('[data-k=o] button').forEach(x => x.setAttribute('aria-pressed', x.dataset.v === 'points')); }
+    box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  });
+  s.el.querySelector('[data-done]').onclick = () => { LB.scope = pick.s; LB.sort = pick.o; LB.results = pick.r; s.close(); renderLeaderboard(); };
+  s.el.querySelector('[data-reset]').onclick = () => { LB.scope = 'all'; LB.sort = 'wins'; LB.results = null; s.close(); renderLeaderboard(); };
+  if (gid === 'double_six') sb.rpc('leaderboard_results', {p_game: gid}).then(({data: rs, error: re}) => {
+    const w = s.el.querySelector('#lbr2'); if (!w || re || !rs || (rs.length < 2 && !res)) return;
+    w.querySelector('.chips').innerHTML = `<button type="button" data-v="" aria-pressed="${!res}">All</button>${rs.map(x => `<button type="button" data-v="${x.results}" aria-pressed="${res === x.results}">${x.results}</button>`).join('')}`;
+    w.hidden = false;
+  });
 }
 
 async function earlierGames(el, room, skipRound) {
@@ -2868,10 +2886,10 @@ function howTo(k, id) {
 async function renderShop() {
   const t = parse().b; if (t && SHOP_TABS.some(x => x[0] === t)) SHOP_TAB = t;
   app.innerHTML = `${backLink()}<div class="page"><div class="shoph"><h1 class="sech" style="margin:0">Locker</h1><a class="wallink" href="#/wallet" id="scoins" aria-label="Wallet"></a></div>
-    <p class="intro">Tap a look to try it on. Coins and gems come from playing, daily rewards, challenges and Lucky dice. They're play money: nothing here costs real money.</p>
-    <div class="actions inl"><a class="sec" href="#/inventory">${ICONS.locker}<span>Your inventory</span></a><a class="sec" href="#/wallet">${COIN}<span>Wallet</span></a><a class="sec" href="#/daily">${ICONS.gift}<span>Daily</span></a></div>
     <div class="tabs shopt" role="tablist">${SHOP_TABS.map(([k, l]) => `<button type="button" role="tab" data-k="${k}" aria-selected="${k === SHOP_TAB}">${KICON[k] || ''}<span>${l}</span></button>`).join('')}</div>
-    <div class="shopg" id="shopg"><div class="loading" style="min-height:20vh"><div class="spinner"></div></div></div></div>`;
+    <div class="shopg" id="shopg"><div class="loading" style="min-height:20vh"><div class="spinner"></div></div></div>
+    <div class="actions inl"><a class="sec" href="#/inventory">${ICONS.locker}<span>Your inventory</span></a><a class="sec" href="#/daily">${ICONS.gift}<span>Free coins daily</span></a></div>
+    <p class="intro small">Tap a look to try it on. Coins and gems come from playing, daily rewards, challenges and Lucky dice. They're play money: nothing here costs real money.</p></div>`;
   $('.shopt').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; SHOP_TAB = b.dataset.k; $('.shopt').querySelectorAll('[data-k]').forEach(x => x.setAttribute('aria-selected', x === b)); drawShop(); };
   if (!PG) await loadProgress();
   if (parse().a !== 'shop') return;
@@ -2988,19 +3006,24 @@ async function renderInventory() {
 function drawInventory() {
   const g = $('#invg'); if (!g || !PG) return;
   $('#icoins').innerHTML = coinsHtml(PG.coins) + (eco() ? gemsHtml(PG.gems) : '');
-  const items = eco() ? Object.entries(ITEMS).map(([id, [ic, name, what]]) => {
-    const n = PG.items?.[id] || 0;
-    return `<li class="invr${n ? '' : ' none'}"><span class="ii">${ic}</span><span class="itx"><b>${esc(name)} <span class="qty">×${n}</span></b><small>${esc(what)}</small></span>${id === 'boost' ? `<button class="btn gold" type="button" data-useitem="boost"${n ? '' : ' disabled'}>Use</button>` : `<span class="pill">Automatic</span>`}</li>`;
-  }).join('') : '';
+  // Only what you own. Items you have none of are one link to the shop, not rows of ×0.
+  const owned = eco() ? Object.entries(ITEMS).filter(([id]) => (PG.items?.[id] || 0) > 0) : [];
+  const items = owned.map(([id, [ic, name, what]]) => {
+    const n = PG.items[id];
+    return `<li class="invr"><span class="ii">${ic}<i class="qty">×${n}</i></span><span class="itx"><b>${esc(name)}</b><small>${esc(what)}</small></span>${id === 'boost' ? `<button class="btn gold" type="button" data-useitem="boost">Use</button>` : ''}</li>`;
+  }).join('');
   const boost = PG.boost_games > 0 ? `<p class="bnote">🚀 Your next ${PG.boost_games} game${PG.boost_games === 1 ? '' : 's'} with friends pay${PG.boost_games === 1 ? 's' : ''} double coins.</p>` : '';
+  const head = (ic, title, count, href) => `<div class="invh"><h3>${ic}${title}${count ? ` <span class="muted">${count}</span>` : ''}</h3><a class="invmore" href="${href}">Shop ›</a></div>`;
   const looks = Object.keys(KIND_NAME).filter(k => eco() || !['sound', 'stickers'].includes(k)).map(k => {
     const mine = SHOP[k].filter(([id]) => owns(k, id));
-    return `<section class="invk"><h3>${KICON[k]}${KIND_NAME[k]} <span class="muted">${mine.length} of ${SHOP[k].length}</span></h3><div class="shopg mini">${mine.map(([id, name]) => {
+    return `<section class="invk">${head(KICON[k], KIND_NAME[k], `${mine.length} of ${SHOP[k].length}`, '#/shop/' + k)}<div class="shopg mini">${mine.map(([id, name]) => {
       const on = (PG.equipped || {})[k] === id;
       return `<div class="item${on ? ' on' : ''}"><button class="pvb" type="button" data-pv="${id}" data-k="${k}" aria-label="Look at ${esc(name)}">${previewOf(k, id, name)}</button><b>${esc(name)}</b><span class="bb">${k === 'stickers' ? '<span class="pill playing">Yours</span>' : on ? '<span class="pill playing">In use</span>' : `<button class="sec use" type="button" data-use="${id}" data-k="${k}">Use</button>`}</span></div>`;
-    }).join('')}<a class="item more" href="#/shop/${k}"><span class="tprev">${KICON.plus}</span><b>Get more</b></a></div></section>`;
+    }).join('')}</div></section>`;
   }).join('');
-  g.innerHTML = `${eco() ? `<section class="invk"><h3>${KICON.items}Items</h3>${boost}<ul class="invl">${items}</ul><a class="sec" href="#/shop/items">${KICON.plus}<span>Get more items</span></a></section>` : ''}${looks}`;
+  const itemsSec = eco() ? `<section class="invk">${head(KICON.items, 'Items', '', '#/shop/items')}${boost}${items ? `<ul class="invl">${items}</ul><p class="invnote">Challenge swaps and streak freezes are used for you when you need them.</p>`
+    : `<a class="invempty" href="#/shop/items"><span>🧰</span><b>No items yet</b><small>Coin boosts, challenge swaps and streak freezes are in the shop.</small></a>`}</section>` : '';
+  g.innerHTML = itemsSec + looks;
   g.onclick = async e => {
     const pv = e.target.closest('[data-pv]'); if (pv) return previewSheet(pv.dataset.k, pv.dataset.pv);
     const u = e.target.closest('[data-use]'); if (u) return takeItem(u, u.dataset.k, u.dataset.use, false);
