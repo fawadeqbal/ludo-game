@@ -77,6 +77,13 @@ The home screen works like a game's main menu: the Game Night logo with two floa
 - **Monthly seasons**: every month (Pakistan time) starts a fresh ranked leaderboard from 0. When a month ends, its top 3 keep a 🥇 🥈 🥉 season badge on their profile. The Ranked screen shows this season and the last three.
 - A player's profile shows their tier this season and their season badges.
 
+## Chat, emotes, stickers and voice
+
+- **Chat** in every room and tournament match: tap the chat button on the right edge. Players can chat, and so can tournament members watching a match. New messages show as a short note when the chat is closed, with a count on the button.
+- **Quick emotes** (😂 🔥 👏 😮 😡 🎉 😭 🙏) and **stickers** (GG, Lucky!, Too good, Next time, Haha, Ouch, Hurry up, Wow) float up from the sender's avatar for everyone in the room.
+- **Live voice chat**: tap Voice to join. Then the mic button mutes you, the speaker button turns everyone else off on your phone, and the red button leaves voice. Whoever is talking gets a glowing green ring on their avatar. Without a microphone you can still listen.
+- Voice goes phone to phone (WebRTC), set up over the room's live channel. On mobile data it needs a relay server: see [docs/voice-relay.md](docs/voice-relay.md) for the coturn set-up in [`relay/`](relay). Until a relay is set up, voice uses STUN only, which works on most Wi-Fi.
+
 ## Play vs computer
 
 Pick a game, 1 to 3 computer players and the rules, and play on your own phone with the same dice, animations and scorecard as an online room. The computer follows the same rules as the server (chase, super over, snakes, ladders). Practice games don't pay coins or count on the leaderboard.
@@ -163,7 +170,7 @@ Every finished game is saved, even after you leave the room or the host closes i
 ## Connect Supabase (one time)
 
 1. Create a free project at [supabase.com](https://supabase.com/dashboard/projects).
-2. Open **SQL Editor**, paste all of [`supabase/setup.sql`](supabase/setup.sql), and press **Run**. It holds the fourteen files in `supabase/migrations`, in order, and also creates the `avatars` Storage bucket for profile photos. Already set up? Run only the files you haven't run yet, in order: [`0008_roll_timer.sql`](supabase/migrations/0008_roll_timer.sql) (roll timer, automatic roll, both players press Start), [`0009_snakes_and_ladders.sql`](supabase/migrations/0009_snakes_and_ladders.sql) (Snakes and ladders), [`0010_achievements.sql`](supabase/migrations/0010_achievements.sql) (player profiles, achievements and the leaderboard's results filter), [`0011_profile_details.sql`](supabase/migrations/0011_profile_details.sql) (tap a badge, trophy, record or game to open its details), [`0012_double_six_chase.sql`](supabase/migrations/0012_double_six_chase.sql) (Double six chase and super over), [`0013_rewards.sql`](supabase/migrations/0013_rewards.sql) (coins, daily reward, challenges, the locker, titles, head to head and quick rematch), [`0014_ranked_seasons.sql`](supabase/migrations/0014_ranked_seasons.sql) (quick match, ranked tiers and monthly seasons).
+2. Open **SQL Editor**, paste all of [`supabase/setup.sql`](supabase/setup.sql), and press **Run**. It holds the fifteen files in `supabase/migrations`, in order, and also creates the `avatars` Storage bucket for profile photos. Already set up? Run only the files you haven't run yet, in order: [`0008_roll_timer.sql`](supabase/migrations/0008_roll_timer.sql) (roll timer, automatic roll, both players press Start), [`0009_snakes_and_ladders.sql`](supabase/migrations/0009_snakes_and_ladders.sql) (Snakes and ladders), [`0010_achievements.sql`](supabase/migrations/0010_achievements.sql) (player profiles, achievements and the leaderboard's results filter), [`0011_profile_details.sql`](supabase/migrations/0011_profile_details.sql) (tap a badge, trophy, record or game to open its details), [`0012_double_six_chase.sql`](supabase/migrations/0012_double_six_chase.sql) (Double six chase and super over), [`0013_rewards.sql`](supabase/migrations/0013_rewards.sql) (coins, daily reward, challenges, the locker, titles, head to head and quick rematch), [`0014_ranked_seasons.sql`](supabase/migrations/0014_ranked_seasons.sql) (quick match, ranked tiers and monthly seasons), [`0015_chat_voice.sql`](supabase/migrations/0015_chat_voice.sql) (room chat, emotes, stickers and the voice relay settings).
 3. Open **Authentication > URL Configuration**. Set **Site URL** to `https://fawadeqbal.github.io/ludo-game/` and add the same address under **Redirect URLs**. This makes confirmation and password reset emails come back to the game.
 4. Optional, but easier for friends: in **Authentication > Sign In / Providers > Email**, turn off **Confirm email**. Supabase's built-in email only sends a few emails per hour, so confirmations can be slow or missing until you add your own SMTP.
 5. Open **Project Settings > API** (or the **Connect** button). Copy the **Project URL** and the **publishable** (or anon) key into [`js/config.js`](js/config.js), then push to `main`. GitHub Pages redeploys by itself.
@@ -177,6 +184,7 @@ Until step 5 is done, the site shows an "Almost ready" page with a link to the o
 - `supabase/migrations/` holds the database: `game_rooms`, `room_players`, `room_events`, `game_results` (saved games), `tournaments`, `tournament_players`, `tournament_matches`, `profiles`, `friendships`, `game_invites`, row level security so players only see rooms they're in, and functions for every action (`room_create`, `room_join`, `room_start`, `dice_roll`, `room_auto_roll`, and so on).
 - `js/app.js` runs sign-in, the games hub, rooms, the lobby and results for any game.
 - `js/games/double-six.js` is the Double six dice game.
+- `js/voice.js` is the voice chat: one WebRTC connection to each other player in voice, a level meter for the talking ring, and the relay passwords from `voice_ice()`.
 - `js/cpu.js` runs games against the computer on the phone, using the same game screens.
 - `js/games/snakes.js` and `css/snakes.css` are Snakes and ladders: the board, snakes, ladders and pawns are drawn as SVG and animated in the browser.
 

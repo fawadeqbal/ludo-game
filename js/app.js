@@ -278,6 +278,12 @@ const ICONS = {
   games: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5z"/><path d="M9 10h7M9 14h7M9 18h4"/></svg>',
   rooms: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a2 2 0 0 1 2-2h8l6 3v15"/><path d="M2 21h20M14 12v.01"/></svg>',
   help: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.5v.01"/></svg>',
+  chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg>',
+  mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>',
+  micoff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 10V6a3 3 0 0 0-5.7-1.3M9 9v2a3 3 0 0 0 4.6 2.5M5.5 11a6.5 6.5 0 0 0 10.6 5M18.5 11c0 .6-.1 1.2-.2 1.7M12 17.5V21M3 3l18 18"/></svg>',
+  spk: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>',
+  spkoff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="m17 9 5 6M22 9l-5 6"/></svg>',
+  hang: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 9c-3.2 0-6.2 1-8.6 2.8-.6.5-.7 1.3-.3 1.9l1.4 2c.4.6 1.2.8 1.9.5l2.6-1.2c.5-.2.8-.8.7-1.4l-.3-1.8c1.6-.5 3.6-.5 5.2 0l-.3 1.8c-.1.6.2 1.2.7 1.4l2.6 1.2c.7.3 1.5.1 1.9-.5l1.4-2c.4-.6.3-1.4-.3-1.9C18.2 10 15.2 9 12 9z"/></svg>',
   bolt: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 2 4 13.5h6.5L9 22l10-12h-6.6z"/></svg>',
   medal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10l-3 6h-4z"/><circle cx="12" cy="15" r="6"/><path d="m12 12 1 2 2 .3-1.5 1.4.4 2.1-1.9-1-1.9 1 .4-2.1L9 14.3l2-.3z" fill="currentColor" stroke="none"/></svg>',
   bot: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 13v1M15 13v1M9.5 17h5"/><circle cx="12" cy="3.5" r="1"/></svg>',
@@ -897,7 +903,8 @@ async function syncClock() {
 
 function leaveRoomView() {
   if (!R) return;
-  R.alive = false; clearInterval(R.poll); clearTimeout(R.rt); clearTimeout(R.tt);
+  window.VOICE?.leave(); $('#rbar')?.remove();
+  R.alive = false; clearInterval(R.poll); clearTimeout(R.tt); clearTimeout(R.rt);
   try { R.channel && sb.removeChannel(R.channel); } catch (e) {}
   if (R.game && R.mode === 'playing') R.game.unmount();
   document.body.classList.remove('ingame');
@@ -961,12 +968,15 @@ function subscribe(id) {
     .on('broadcast', {event: 'rolling'}, () => { if (R && R.mode === 'playing' && !R.busy) { R.game.startTumble(); clearTimeout(R.tt); R.tt = setTimeout(() => { R && !R.busy && R.game.stopTumble(); }, 5000); } })
     .on('broadcast', {event: 'closed'}, () => { if (R) { toast('The host closed the room'); renderClosed(); } })
     .on('broadcast', {event: 'cheer'}, m => showCheer(m.payload))
+    .on('broadcast', {event: 'rtc'}, m => window.VOICE?.signal(m.payload))
+    .on('postgres_changes', {event: 'INSERT', schema: 'public', table: 'room_messages', filter: 'room_id=eq.' + id}, p => onChat(p.new))
     .on('presence', {event: 'sync'}, () => paintWatchers())
     .subscribe(async s => {
       if (R) R.live = s === 'SUBSCRIBED';
       if (s === 'SUBSCRIBED' && R && R.channel === ch && R.match) { try { await ch.track({w: !!R.watch, n: nameOf(user)}); } catch (e) {} }
     });
   R.channel = ch;
+  loadChat(id);
   // A safety net: if live updates drop, keep the room fresh anyway.
   R.poll = setInterval(() => { if (!R || document.hidden) return; if (!R.live || Date.now() - (R.fetched || 0) > 20000) refresh(); }, 5000);
 }
@@ -1124,7 +1134,7 @@ function apply(d) {
     const cur = d.players.find(p => p.seat === d.room.turn_seat);
     if (cur && cur.user_id === user.id) { beep('turn'); buzz([100, 50, 100]); }
   }
-  paintWatchers();
+  paintWatchers(); roomBar();
   if (st === 'lobby' && prev && prevPlayers.length && d.players.length > prevPlayers.length) {
     const nw = d.players.find(p => !prevPlayers.some(q => q.user_id === p.user_id));
     if (nw && nw.user_id !== user.id) toast(`${nw.name} joined`);
@@ -2238,6 +2248,112 @@ async function loadRankLine(uid) {
   const r = data && data[0], el = $('#rkl'); if (!r || !el || (!r.tier && !(r.medals || []).length)) return;
   el.hidden = false;
   el.innerHTML = `${r.tier ? tierChip(r.tier) : ''}${(r.medals || []).map(a => `<span class="medal">${MEDAL[a.place]} ${esc(seasonName(a.season))}</span>`).join('')}`;
+}
+
+
+/* ---------- chat, emotes, stickers and voice in rooms (0015) ---------- */
+let CHAT_OK = true;
+const EMOTES = ['😂', '🔥', '👏', '😮', '😡', '🎉', '😭', '🙏'];
+const STICKERS = {gg: ['🤝', 'GG'], lucky: ['🍀', 'Lucky!'], toogood: ['😎', 'Too good'], nexttime: ['😤', 'Next time'], haha: ['🤣', 'Haha'], ouch: ['💥', 'Ouch'], hurry: ['⏰', 'Hurry up'], wow: ['🤩', 'Wow']};
+const stickerHtml = id => { const s = STICKERS[id]; return s ? `<span class="stk stk-${id}"><i>${s[0]}</i>${esc(s[1])}</span>` : ''; };
+async function loadChat(id) {
+  if (!R || !CHAT_OK) return;
+  const room = id || R.room?.id; if (!room) return;
+  const {data, error} = await sb.from('room_messages').select('*').eq('room_id', room).order('id', {ascending: false}).limit(60);
+  if (error) { if (error.code === '42P01' || error.code === 'PGRST205' || /room_messages/.test(error.message || '')) CHAT_OK = false; roomBar(); return; }
+  if (!R) return;
+  R.msgs = (data || []).reverse(); R.unread = 0; drawChat(); roomBar();
+}
+function onChat(m) {
+  if (!R || !m) return;
+  R.msgs = R.msgs || [];
+  if (R.msgs.some(x => x.id === m.id)) return;
+  R.msgs.push(m); if (R.msgs.length > 120) R.msgs.shift();
+  const open = !!$('#chatl'), mine = m.user_id === user.id;
+  if (!open && !mine) R.unread = (R.unread || 0) + 1;
+  drawChat(); roomBar();
+  if (mine && open) return;
+  if (m.kind === 'emote') floatFx(m.body, m.name, m.user_id);
+  else if (m.kind === 'sticker') floatFx(stickerHtml(m.body), m.name, m.user_id, true);
+  else if (!open && !mine) { toast(`${m.name.split(' ')[0]}: ${m.body.slice(0, 80)}`); beep('ok'); }
+}
+// An emote or sticker floats up from the sender's avatar, or across the screen if their avatar isn't showing.
+function floatFx(content, name, uid, big) {
+  let layer = $('#chatfx');
+  if (!layer) { layer = document.createElement('div'); layer.id = 'chatfx'; layer.className = 'chatfx'; layer.setAttribute('aria-hidden', 'true'); document.body.append(layer); }
+  while (layer.childElementCount > 10) layer.firstElementChild.remove();
+  const at = [...document.querySelectorAll(`.av[data-uid="${CSS.escape(uid)}"]`)].map(e => e.getBoundingClientRect()).find(r => r.width && r.bottom > 0 && r.top < innerHeight);
+  const c = document.createElement('div');
+  c.className = 'fx' + (big ? ' big' : '');
+  c.style.left = at ? (at.left + at.width / 2) + 'px' : (15 + Math.random() * 70) + '%';
+  c.style.top = at ? at.top + 'px' : '70%';
+  c.innerHTML = `${big ? content : `<span>${esc(content)}</span>`}<small>${esc(String(name || '').split(' ')[0])}</small>`;
+  layer.append(c); setTimeout(() => c.remove(), 2600);
+}
+async function say(kind, body, btn) {
+  if (!R || !R.room) return;
+  if (btn) btn.disabled = true;
+  const {error} = await sb.rpc('room_say', {p_room: R.room.id, p_kind: kind, p_body: body});
+  if (btn) btn.disabled = false;
+  if (error) { toast(errMsg(error)); return false; }
+  buzz(15); return true;
+}
+function chatSheet() {
+  if (!R) return;
+  const s = sheet(`<h2>Room chat</h2>
+    <ol class="chatl" id="chatl" aria-live="polite"></ol>
+    <div class="emotes" role="group" aria-label="Quick emotes">${EMOTES.map(e => `<button type="button" data-e="${e}" aria-label="Send ${e}">${e}</button>`).join('')}<button type="button" class="stkt" id="stkt" aria-expanded="false">Stickers</button></div>
+    <div class="stks" id="stks" hidden>${Object.keys(STICKERS).map(k => `<button type="button" data-s="${k}">${stickerHtml(k)}</button>`).join('')}</div>
+    <form class="chatf" id="chatf"><input id="chati" maxlength="200" autocomplete="off" placeholder="Say something…" aria-label="Message"><button class="btn gold" type="submit">Send</button></form>`);
+  R.unread = 0; roomBar(); drawChat();
+  const el = s.el;
+  el.querySelector('.emotes').onclick = e => { const b = e.target.closest('[data-e]'); if (b) { say('emote', b.dataset.e, b); floatFx(b.dataset.e, nameOf(user), user.id); } };
+  el.querySelector('#stkt').onclick = e => { const p = el.querySelector('#stks'); p.hidden = !p.hidden; e.currentTarget.setAttribute('aria-expanded', !p.hidden); };
+  el.querySelector('#stks').onclick = e => { const b = e.target.closest('[data-s]'); if (b) { say('sticker', b.dataset.s, b); floatFx(stickerHtml(b.dataset.s), nameOf(user), user.id, true); } };
+  el.querySelector('#chatf').onsubmit = async e => {
+    e.preventDefault(); const i = el.querySelector('#chati'), t = i.value.trim(); if (!t) return;
+    i.value = ''; if (!(await say('text', t))) i.value = t; i.focus();
+  };
+  setTimeout(() => el.querySelector('#chati')?.focus({preventScroll: true}), 50);
+}
+function drawChat() {
+  const el = $('#chatl'); if (!el || !R) return;
+  const ms = R.msgs || [];
+  el.innerHTML = ms.length ? ms.map(m => `<li class="${m.user_id === user.id ? 'me' : ''} k-${m.kind}">${m.user_id === user.id ? '' : av(colorIx(m.user_id), m.name, m.user_id)}<span class="cb"><small>${m.user_id === user.id ? 'You' : esc(m.name)}</small>${m.kind === 'sticker' ? stickerHtml(m.body) : m.kind === 'emote' ? `<span class="ce">${esc(m.body)}</span>` : esc(m.body)}</span></li>`).join('')
+    : `<li class="hint">No messages yet. Say hi, or send an emote.</li>`;
+  el.scrollTop = el.scrollHeight; paintAvatars();
+}
+// The floating room bar: chat, and voice controls with who's in voice.
+function roomBar() {
+  if (!R || !R.room || (!R.players?.some(p => p.user_id === user.id) && !R.watch)) { $('#rbar')?.remove(); return; }
+  let bar = $('#rbar');
+  if (!bar) { bar = document.createElement('div'); bar.id = 'rbar'; bar.className = 'rbar'; document.body.append(bar); bar.onclick = roomBarClick; }
+  const v = window.VOICE ? VOICE.state() : {on: false, peers: []}, n = R.unread || 0;
+  const chips = v.on ? [{id: user.id, name: nameOf(user), muted: v.muted}, ...v.peers].map(p => `<span class="vchip${p.muted ? ' muted' : ''}${p.id !== user.id && !p.live ? ' wait' : ''}" data-vid="${esc(p.id)}" title="${esc(p.name)}${p.muted ? ' (muted)' : ''}">${esc((p.name || '?').trim()[0].toUpperCase())}</span>`).join('') : '';
+  bar.innerHTML = `${CHAT_OK ? `<button type="button" class="rb" data-a="chat" aria-label="Chat${n ? `, ${n} new` : ''}">${ICONS.chat}${n ? `<b class="badge">${n > 9 ? '9+' : n}</b>` : ''}</button>` : ''}
+    ${window.VOICE && VOICE.supported() ? (v.on ? `<button type="button" class="rb${v.muted ? ' off' : ' live'}" data-a="mute" aria-label="${v.listenOnly ? 'No microphone' : v.muted ? 'Unmute' : 'Mute'}" aria-pressed="${!v.muted}"${v.listenOnly ? ' disabled' : ''}>${v.muted ? ICONS.micoff : ICONS.mic}</button>
+      <button type="button" class="rb${v.deaf ? ' off' : ''}" data-a="spk" aria-label="${v.deaf ? 'Turn the speaker on' : 'Turn the speaker off'}" aria-pressed="${!v.deaf}">${v.deaf ? ICONS.spkoff : ICONS.spk}</button>
+      <button type="button" class="rb hang" data-a="leave" aria-label="Leave voice">${ICONS.hang}</button><span class="vchips">${chips}</span>`
+      : `<button type="button" class="rb" data-a="join" aria-label="Join voice chat">${ICONS.mic}<span>Voice</span></button>`) : ''}`;
+  window.VOICE?.repaint();
+}
+async function roomBarClick(e) {
+  const b = e.target.closest('[data-a]'); if (!b || !R) return;
+  const a = b.dataset.a;
+  if (a === 'chat') return chatSheet();
+  if (a === 'join') {
+    if (!R.channel) return;
+    b.disabled = true; toast('Joining voice…');
+    const st = await VOICE.join({channel: R.channel, me: user.id, name: nameOf(user), onChange: () => roomBar(),
+      getIce: async () => { const {data, error} = await sb.rpc('voice_ice'); if (error || !data) throw error; return data; }});
+    if (st.listenOnly) toast("Your microphone is off for Game Night, so you can listen but not talk. Allow the microphone in your browser's settings to talk.");
+    else { toast('You are in voice. Tap the mic to mute.'); beep('join'); }
+    roomBar(); return;
+  }
+  if (a === 'mute') { const st = VOICE.mute(); buzz(20); toast(st.muted ? 'Muted' : 'Mic on'); }
+  if (a === 'spk') { const st = VOICE.speaker(); toast(st.deaf ? 'Speaker off' : 'Speaker on'); }
+  if (a === 'leave') { VOICE.leave(); toast('You left voice'); }
+  roomBar();
 }
 
 async function boot() {

@@ -83,6 +83,10 @@ function board(db,s){return(db.rank||[]).filter(r=>r.season===s&&r.games>0).sort
 function awards(db,id){const out=[];const ss=[...new Set((db.rank||[]).map(r=>r.season))].filter(x=>x<season());for(const s of ss)board(db,s).slice(0,3).forEach(r=>{if(r.user_id===id)out.push({season:s,place:r.place})});return out.sort((a,b)=>a.season<b.season?1:-1)}
 function ev(db,room,u,seat,kind,data,ch){const e={id:db.seq++,room_id:room.id,user_id:u,seat,round:room.round,kind,data,created_at:new Date().toISOString()};db.events.push(e);ch.push({table:'room_events',event:'INSERT',row:e});return e}
 const RPC={
+ room_say(db,u,{p_room,p_kind,p_body},ch){const p=db.players.find(x=>x.room_id===p_room&&x.user_id===u.id);if(!p&&!watcher(db,p_room,u.id))throw 'Join the room to chat';const b=String(p_body||'').trim();if(!b)throw 'Type a message first';if(b.length>200)throw 'Keep it under 200 characters';
+  if(p_kind==='emote'&&!['😂','🔥','👏','😮','😡','🎉','😭','🙏'].includes(b))throw 'Unknown emote';if(p_kind==='sticker'&&!['gg','lucky','toogood','nexttime','haha','ouch','hurry','wow'].includes(b))throw 'Unknown sticker';
+  db.msgs=db.msgs||[];const m={id:db.seq++,room_id:p_room,user_id:u.id,name:p?p.name:pname(u),kind:p_kind,body:b,created_at:now()};db.msgs.push(m);ch.push({table:'room_messages',event:'INSERT',row:m});return m.id},
+ voice_ice(){return[{urls:['stun:stun.l.google.com:19302']}]},
  my_progress(db,u){return myProg(db,u.id)},
  claim_daily(db,u){const p=prog(db,u.id);if(p.last===today())throw 'You already claimed today. Come back tomorrow';const yest=new Date(Date.now()-864e5).toISOString().slice(0,10);
   p.streak=p.last===yest?p.streak+1:1;p.best=Math.max(p.best,p.streak);p.last=today();const day=((p.streak-1)%7)+1,c=[20,25,30,35,40,50,150][day-1],xp=day===7?100:10;p.coins+=c;p.bonus_xp+=xp;return{day,coins:c,xp,streak:p.streak}},
@@ -250,7 +254,7 @@ function host(db,u,id){const r=db.rooms.find(x=>x.id===id);if(!r)throw 'Room not
 class Q{constructor(t){this.t=t;this.f=[];this.o=null;this.l=null;this.one=false;this.cols=''}
  select(c){this.cols=c||'';return this}eq(c,v){this.f.push([c,v]);return this}in(c,vs){this.f.push([c,vs,'in']);return this}order(c,o){this.o=[c,o&&o.ascending===false?-1:1];return this}limit(n){this.l=n;return this}maybeSingle(){this.one=true;return this}
  then(res,rej){return new Promise(r=>setTimeout(r,40)).then(()=>{const u=uid();if(!u)return{data:this.one?null:[],error:null};const db=load();
-  const src={game_rooms:db.rooms,room_players:db.players,room_events:db.events,game_results:db.results||[],tournaments:db.tours,tournament_players:db.tplayers,tournament_matches:db.tmatches,friendships:db.friendships,game_invites:db.invites}[this.t];const roomOf=x=>this.t==='game_rooms'?x.id:x.room_id;
+  const src={game_rooms:db.rooms,room_players:db.players,room_events:db.events,game_results:db.results||[],tournaments:db.tours,tournament_players:db.tplayers,tournament_matches:db.tmatches,friendships:db.friendships,game_invites:db.invites,room_messages:db.msgs||[]}[this.t];const roomOf=x=>this.t==='game_rooms'?x.id:x.room_id;
   const vis=x=>this.t==='friendships'?[x.requester_id,x.addressee_id].includes(u.id):this.t==='game_invites'?[x.from_id,x.to_id].includes(u.id):this.t==='game_results'?x.player_ids.includes(u.id):this.t==='tournaments'?tmember(db,x.id,u.id):this.t.startsWith('tournament_')?tmember(db,x.tournament_id,u.id):member(db,roomOf(x),u.id)||watcher(db,roomOf(x),u.id);
   let rows=src.filter(vis).filter(x=>this.f.every(([c,v,op])=>op==='in'?v.includes(x[c]):x[c]===v));
   if(this.o)rows.sort((a,b)=>(a[this.o[0]]>b[this.o[0]]?1:-1)*this.o[1]);if(this.l)rows=rows.slice(0,this.l);
