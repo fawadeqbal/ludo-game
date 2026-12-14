@@ -639,6 +639,8 @@ svg.cup{display:block}
 .pod.w .av{box-shadow:0 0 0 2px var(--gold-ink)}
 @media(max-width:520px){.mrow .mbtn{flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;padding:12px 14px}.mrow .mbtn b{font-size:clamp(19px,6.2vw,25px)}.mrow .mbtn svg{width:26px;height:26px}.mrow .mbtn small{font-size:13px;line-height:1.25}}
 @media (max-width:560px){#inst .inst-t{display:none}}
+/* small phones: with the Install button there, the top bar sound switch moves out (it is also in Profile and in the game) */
+@media (max-width:400px){.top:has(#inst) #snd{display:none}}
 
 /* ---------- friends ---------- */
 .tiles a{position:relative}
@@ -701,7 +703,7 @@ main{overflow-x:clip}
 .toast{max-width:calc(100vw - 24px);text-align:center}
 @media(max-width:400px){
   .top{gap:8px;padding-left:12px;padding-right:12px}
-  .brand{font-size:22px;gap:8px}.brand svg{width:34px;height:34px}
+  .brand{font-size:22px;gap:8px}.brand svg,.brand img{width:34px;height:34px}
   .topr{gap:6px}.tbtn{min-width:42px;min-height:42px;padding:6px 9px}
   main{padding-left:12px;padding-right:12px}
   .card{padding:18px 16px;border-radius:20px}
@@ -712,7 +714,7 @@ main{overflow-x:clip}
   .bcol{flex-basis:200px}.bcol.champ{flex-basis:132px}
 }
 @media(max-width:350px){
-  .brand{font-size:20px}.brand svg{width:30px;height:30px}
+  .brand{font-size:20px}.brand svg,.brand img{width:30px;height:30px}
   .tiles{gap:6px}.tiles a,.tiles button{padding:12px 2px}.tiles span{font-size:11.5px}
   .mbtn{padding:12px 14px;gap:12px}.mbtn small{font-size:13px}
   .vsx{width:48px;height:48px;font-size:22px}

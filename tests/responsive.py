@@ -90,7 +90,7 @@ CHECK = r"""() => {
 async def main():
   async with async_playwright() as pw:
     b=await pw.chromium.launch(**({'executable_path': os.environ['CHROME']} if os.environ.get('CHROME') else {}), args=['--no-sandbox'])
-    ctx=await b.new_context(device_scale_factor=1, has_touch=True, is_mobile=True)
+    ctx=await b.new_context(device_scale_factor=1, has_touch=True, is_mobile=True, **({'user_agent': os.environ['UA']} if os.environ.get('UA') else {}))
     await ctx.route('**/supabase.js', lambda r: r.fulfill(body=MOCK, content_type='application/javascript'))
     await ctx.route('**/js/config.js', lambda r: r.fulfill(body=CFG, content_type='application/javascript'))
     p=await ctx.new_page(); errs=[]
