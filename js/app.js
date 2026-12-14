@@ -1020,7 +1020,7 @@ function subscribe(id) {
     .on('postgres_changes', {event: 'INSERT', schema: 'public', table: 'room_messages', filter: 'room_id=eq.' + id}, p => onChat(p.new))
     .on('presence', {event: 'sync'}, () => paintWatchers())
     .subscribe(async s => {
-      if (R) R.live = s === 'SUBSCRIBED';
+      if (R && R.channel === ch) { R.live = s === 'SUBSCRIBED'; if (R.live) window.VOICE?.resync(); }
       if (s === 'SUBSCRIBED' && R && R.channel === ch && R.match) { try { await ch.track({w: !!R.watch, n: nameOf(user)}); } catch (e) {} }
     });
   R.channel = ch;
@@ -2653,9 +2653,11 @@ function roomBar() {
   let bar = $('#rbar');
   if (!bar) { bar = document.createElement('div'); bar.id = 'rbar'; bar.className = 'rbar'; document.body.append(bar); bar.onclick = roomBarClick; }
   const v = window.VOICE ? VOICE.state() : {on: false, peers: []}, n = R.unread || 0;
-  const chips = v.on ? [{id: user.id, name: nameOf(user), muted: v.muted}, ...v.peers].map(p => `<span class="vchip${p.muted ? ' muted' : ''}${p.id !== user.id && !p.live ? ' wait' : ''}" data-vid="${esc(p.id)}" title="${esc(p.name)}${p.muted ? ' (muted)' : ''}">${esc((p.name || '?').trim()[0].toUpperCase())}</span>`).join('') : '';
+  const stName = {connecting: 'connecting', reconnecting: 'reconnecting'};
+  const chips = v.on && !v.joining ? [{id: user.id, name: nameOf(user), muted: v.muted, live: true}, ...v.peers].map(p => `<span class="vchip${p.muted ? ' muted' : ''}${p.id !== user.id && !p.live ? ' wait' : ''}" data-vid="${esc(p.id)}" title="${esc(p.name)}${p.muted ? ' (muted)' : ''}${p.id !== user.id && !p.live ? ` (${stName[p.state] || 'connecting'})` : ''}">${esc((p.name || '?').trim()[0].toUpperCase())}</span>`).join('') : '';
   bar.innerHTML = `${CHAT_OK ? `<button type="button" class="rb" data-a="chat" aria-label="Chat${n ? `, ${n} new` : ''}">${ICONS.chat}${n ? `<b class="badge">${n > 9 ? '9+' : n}</b>` : ''}</button>` : ''}
-    ${window.VOICE && VOICE.supported() ? (v.on ? `<button type="button" class="rb${v.muted ? ' off' : ' live'}" data-a="mute" aria-label="${v.listenOnly ? 'No microphone' : v.muted ? 'Unmute' : 'Mute'}" aria-pressed="${!v.muted}"${v.listenOnly ? ' disabled' : ''}>${v.muted ? ICONS.micoff : ICONS.mic}</button>
+    ${window.VOICE && VOICE.supported() ? (v.on && v.joining ? `<button type="button" class="rb" data-a="leave" aria-label="Joining voice. Tap to cancel">${ICONS.mic}<span>…</span></button>`
+      : v.on ? `<button type="button" class="rb${v.muted ? ' off' : ' live'}" data-a="mute" aria-label="${v.listenOnly ? 'Turn the microphone on' : v.muted ? 'Unmute' : 'Mute'}" aria-pressed="${!v.muted}">${v.muted ? ICONS.micoff : ICONS.mic}</button>
       <button type="button" class="rb${v.deaf ? ' off' : ''}" data-a="spk" aria-label="${v.deaf ? 'Turn the speaker on' : 'Turn the speaker off'}" aria-pressed="${!v.deaf}">${v.deaf ? ICONS.spkoff : ICONS.spk}</button>
       <button type="button" class="rb hang" data-a="leave" aria-label="Leave voice">${ICONS.hang}</button><span class="vchips">${chips}</span>`
       : `<button type="button" class="rb" data-a="join" aria-label="Join voice chat">${ICONS.mic}<span>Voice</span></button>`) : ''}`;
@@ -2666,17 +2668,30 @@ async function roomBarClick(e) {
   const a = b.dataset.a;
   if (a === 'chat') return chatSheet();
   if (a === 'join') {
-    if (!R.channel) return;
+    if (!R.channel || b.disabled) return;
     b.disabled = true; toast('Joining voice…');
-    const st = await VOICE.join({channel: R.channel, me: user.id, name: nameOf(user), onChange: () => roomBar(),
-      getIce: async () => { const {data, error} = await sb.rpc('voice_ice'); if (error || !data) throw error; return data; }});
-    if (st.listenOnly) toast("Your microphone is off for Game Night, so you can listen but not talk. Allow the microphone in your browser's settings to talk.");
+    const st = await VOICE.join({channel: () => R && R.channel, me: user.id, name: nameOf(user), onChange: voiceChanged,
+      getIce: async () => { const {data, error} = await sb.rpc('voice_ice'); if (error || !data) throw error || new Error('no ice'); return data; }});
+    if (!st.on) { roomBar(); return; }   // cancelled while joining
+    if (st.listenOnly) toast(st.micError === 'NotAllowedError' ? "The microphone isn't allowed for Game Night, so you can listen but not talk. Allow it in your browser's settings, then tap the mic."
+      : st.micError === 'NotFoundError' ? 'No microphone found, so you can listen but not talk.'
+      : 'The microphone didn\'t start, so you can listen for now. Tap the mic to try again.');
     else { toast('You are in voice. Tap the mic to mute.'); beep('join'); }
     roomBar(); return;
   }
-  if (a === 'mute') { const st = VOICE.mute(); buzz(20); toast(st.muted ? 'Muted' : 'Mic on'); }
+  if (a === 'mute') { const st = VOICE.mute(); buzz(20); toast(st.asking ? 'Turning the microphone on…' : st.muted ? 'Muted' : 'Mic on'); }
   if (a === 'spk') { const st = VOICE.speaker(); toast(st.deaf ? 'Speaker off' : 'Speaker on'); }
-  if (a === 'leave') { VOICE.leave(); toast('You left voice'); }
+  if (a === 'leave') { const was = VOICE.state(); VOICE.leave(); toast(was.joining ? 'Voice cancelled' : 'You left voice'); }
+  roomBar();
+}
+// Voice tells the room bar about every change, and why it ended when it did.
+let VNOTE = {};
+function voiceChanged(st) {
+  if (!st.on && st.reason === 'full') toast(`Voice is full (${VOICE.MAX} people). Try again when someone leaves.`);
+  if (!st.on && st.reason === 'elsewhere') toast('You joined voice on another tab or phone, so it ended here.');
+  if (st.on && st.needTap && !VNOTE.tap) { VNOTE.tap = 1; toast('Tap anywhere to hear voice'); }
+  if (st.on && st.micLost && !VNOTE.mic) { VNOTE.mic = 1; toast('Your microphone stopped. You can still listen. Tap the mic to try again.'); }
+  if (!st.on) VNOTE = {};
   roomBar();
 }
 
