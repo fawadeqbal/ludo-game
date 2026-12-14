@@ -16,9 +16,12 @@ async def page(ctx, w, h, tag):
   return p
 async def signup(p, name, email):
   await p.click('[data-m="up"]'); await p.fill('#an', name); await p.fill('#ae', email); await p.fill('#ap', 'secret123'); await p.click('#ab')
-async def roll(p, dice, wait=1700):
+async def roll(p, dice, wait=1700, shot=None, at=1250, who=None):
   await p.evaluate(f"window.__force.push(...{dice})")
-  await p.wait_for_selector('#roll:not([disabled])', timeout=8000); await p.click('#roll'); await p.wait_for_timeout(wait)
+  await p.wait_for_selector('#roll:not([disabled])', timeout=8000); await p.click('#roll')
+  if shot:
+    await (who or p).wait_for_timeout(at); await (who or p).screenshot(path=OUT+shot); await p.wait_for_timeout(max(0, wait-at))
+  else: await p.wait_for_timeout(wait)
 async def main():
   import os; os.makedirs(OUT, exist_ok=True)
   async with async_playwright() as pw:
@@ -49,12 +52,12 @@ async def main():
     await S.wait_for_timeout(1500); await S.screenshot(path=OUT+'7-friend-watching-phone.png', full_page=True)
     await roll(A,'[6,6]'); await roll(A,'[6,3]')
     await A.screenshot(path=OUT+'6b-chain-33.png')
-    await roll(A,'[6,6]'); await roll(A,'[6,6]'); await roll(A,'[6,6]')
+    await roll(A,'[6,6]'); await roll(A,'[6,6]'); await roll(A,'[6,6]', shot='6f-cancel-stamp-phone.png', at=1500, who=S)
     await A.screenshot(path=OUT+'6c-cancelled.png')
     await roll(A,'[2,1]')
     await S.wait_for_selector('#roll', timeout=8000); await S.wait_for_timeout(2500)
     await S.screenshot(path=OUT+'8-your-turn-phone.png', full_page=True)
-    await roll(S,'[5,4]'); await roll(S,'[6,6]'); await roll(S,'[3,3]'); await roll(S,'[1,1]')
+    await roll(S,'[5,4]'); await roll(S,'[6,6]', shot='6d-double-six-phone.png'); await roll(S,'[3,3]', shot='6e-plus-18-phone.png', at=1300); await roll(S,'[1,1]')
     await A.wait_for_selector('.podium', timeout=8000); await S.wait_for_selector('.podium', timeout=8000); await A.wait_for_timeout(2500)
     await A.screenshot(path=OUT+'9-results.png'); await S.screenshot(path=OUT+'9b-results-phone.png', full_page=True)
     print('Ali board', await A.eval_on_selector_all('.pod', "els=>els.map(e=>e.innerText.replace(/\\n/g,' | '))"))

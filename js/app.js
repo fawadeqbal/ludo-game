@@ -60,7 +60,7 @@ async function copy(text) {
 }
 const ordinal = n => { n = +n; const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
 const fmtDate = ts => { try { return new Date(ts).toLocaleString(undefined, {weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'}); } catch (e) { return ''; } };
-window.GN = {av, esc, toast, beep, buzz, confetti, ordinal};
+window.GN = {av, esc, toast, beep, buzz, confetti, ordinal, sheet};
 
 /* ---------- routing ---------- */
 const parse = () => { const [a, b] = location.hash.replace(/^#\/?/, '').split('/'); return {a: a || '', b: b ? decodeURIComponent(b) : ''}; };
@@ -472,6 +472,7 @@ function leaveRoomView() {
   R.alive = false; clearInterval(R.poll); clearTimeout(R.rt); clearTimeout(R.tt);
   try { R.channel && sb.removeChannel(R.channel); } catch (e) {}
   if (R.game && R.mode === 'playing') R.game.unmount();
+  document.body.classList.remove('ingame');
   R = null;
 }
 
@@ -586,15 +587,14 @@ function apply(d) {
     if (R.mode === 'playing') R.game.unmount();
     R.mode = st;
     if (st === 'lobby') drawLobby();
-    else if (st === 'playing') { app.innerHTML = backLink() + '<div id="gv"></div>'; R.game.mount($('#gv'), ctx()); if (prev && prev.status !== 'playing') { toast('Game started!'); beep('turn'); } }
+    else if (st === 'playing') { app.innerHTML = '<div id="gv"></div>'; R.game.mount($('#gv'), ctx()); if (prev && prev.status !== 'playing') beep('turn'); }
     else drawResults(prev && prev.status === 'playing');
   } else if (st === 'lobby') drawLobby();
   else if (st === 'playing') R.game.update(ctx());
   else drawResults(false);
   if (st === 'playing' && prev && prev.status === 'playing' && prev.turn_seat !== d.room.turn_seat) {
     const cur = d.players.find(p => p.seat === d.room.turn_seat);
-    if (cur && cur.user_id === user.id) { toast('Your turn!'); beep('turn'); buzz([100, 50, 100]); }
-    else if (cur) toast(`${cur.name}'s turn`);
+    if (cur && cur.user_id === user.id) { beep('turn'); buzz([100, 50, 100]); }
   }
   if (st === 'lobby' && prev && prevPlayers.length && d.players.length > prevPlayers.length) {
     const nw = d.players.find(p => !prevPlayers.some(q => q.user_id === p.user_id));

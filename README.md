@@ -15,9 +15,13 @@ Play dice games with friends online. Sign in with email, create a room, set its 
 |---|---|---|---|
 | ![](docs/screenshots/2c-choose-game.png) | ![](docs/screenshots/3-create-room.png) | ![](docs/screenshots/4-lobby-invite.png) | ![](docs/screenshots/2e-join-sheet-phone.png) |
 
-| Invite on a phone | Your turn | Watching a friend | Results |
+| Your turn | Double six | Cancelled | Watching a friend |
 |---|---|---|---|
-| ![](docs/screenshots/5-join-invite-phone.png) | ![](docs/screenshots/8-your-turn-phone.png) | ![](docs/screenshots/7-friend-watching-phone.png) | ![](docs/screenshots/9-results.png) |
+| ![](docs/screenshots/8-your-turn-phone.png) | ![](docs/screenshots/6d-double-six-phone.png) | ![](docs/screenshots/6f-cancel-stamp-phone.png) | ![](docs/screenshots/7-friend-watching-phone.png) |
+
+| Invite on a phone | Results | Game on a wide screen |
+|---|---|---|
+| ![](docs/screenshots/5-join-invite-phone.png) | ![](docs/screenshots/9-results.png) | ![](docs/screenshots/6b-chain-33.png) |
 
 | Leaderboard | Your games | Scorecard | Scorecard on a phone |
 |---|---|---|---|

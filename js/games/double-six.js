@@ -80,7 +80,7 @@ function messageFor(ev, mine) {
     : `<span class="warn">Another ${pair(n)}! ${mine ? 'Roll again, carefully.' : 'Rolling again.'}</span><small>One more in a row cancels this whole result.</small>`;
   return d.chain.length > 1
     ? `<span class="warn">Chain finished: ${d.value} points!</span><small>${d.chain.map(x => x.join('+')).join(' then ')}</small>`
-    : `${mine ? 'You' : who} scored ${d.value} point${d.value === 1 ? '' : 's'}.`;
+    : `${mine ? 'You' : who} scored ${d.value}`;
 }
 
 function chainHtml(chain, done) {
@@ -88,24 +88,69 @@ function chainHtml(chain, done) {
   return chain.map(chip).join('<span class="op">→</span>') + (done == null ? `<span class="op">so far ${sum(chain)}</span>` : `<span class="op${done === 0 && chain.length >= 3 && isSix(chain[chain.length - 1]) ? ' bust' : ''}">= ${done}</span>`);
 }
 
+const SVG = {
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+  trophy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>',
+  snd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="sw" d="M17 9a4 4 0 0 1 0 6M19.5 6.5a8 8 0 0 1 0 11"/></svg>'
+};
+
+function strip(ctx) {
+  const {room, players} = ctx, t = room.rules.results;
+  return players.map(p => {
+    const n = results(p).length, on = p.seat === room.turn_seat, done = n >= t && !on;
+    return `<div class="sp${on ? ' on' : ''}${done ? ' done' : ''}${p.user_id === ctx.me ? ' me' : ''}" style="--p:${Math.min(100, n / t * 100)}"><div class="ring">${GN.av(p.seat, p.name)}${done ? '<i class="ck">✓</i>' : ''}</div><b>${p.user_id === ctx.me ? 'You' : esc(p.name)}</b><span>${p.score}</span></div>`;
+  }).join('');
+}
+
+function fx(html, cls, ms = 1400) {
+  if (!view) return;
+  const f = $('#fx', view.el); if (!f) return;
+  const d = document.createElement('div'); d.className = 'pop ' + cls; d.innerHTML = html; f.appendChild(d);
+  setTimeout(() => d.remove(), ms);
+}
+function banner(title, sub, mine) {
+  if (!view) return;
+  const g = $('.gs', view.el); if (!g) return;
+  g.querySelectorAll('.tb').forEach(x => x.remove());
+  const d = document.createElement('div'); d.className = 'tb' + (mine ? ' mine' : '');
+  d.innerHTML = `<div><b>${title}</b>${sub ? `<span>${sub}</span>` : ''}</div>`; g.appendChild(d);
+  setTimeout(() => d.remove(), 1700);
+}
+
 function mount(el, ctx) {
-  const n = ctx.room.rules.dice;
-  el.innerHTML = `<div class="play"><section class="table" id="tbl">
-    <div class="who" id="who"></div>
-    <div class="prog" id="prog" aria-label="Results"></div><div id="pl" style="font-weight:800;opacity:.85"></div>
-    <div class="stage"><button class="hit" id="hit" type="button" aria-label="Roll the dice">${Array.from({length: n}, (_, i) => cube(i, ctx.last && ctx.last.round === ctx.room.round ? ctx.last.data.dice[i] : 0)).join('')}</button></div>
-    <div class="chain" id="chain"></div><div class="msg" id="msg"></div>
-    <div id="act"></div></section>
-    <aside class="sbcard"><h3>Scoreboard</h3><div class="rl">${esc(rulesSummary(ctx.room.rules))}</div><div class="sb" id="sb"></div></aside></div>`;
-  view = {el, msgFor: null, msg: '', ctx};
+  const {room} = ctx, n = room.rules.dice;
+  document.body.classList.add('ingame');
+  const lastDice = ctx.last && ctx.last.round === room.round ? ctx.last.data.dice : [];
+  el.innerHTML = `<div class="gs">
+    <header class="gbar"><a class="gb" href="#/" aria-label="Back to the menu">${SVG.back}</a>
+      <div class="gt"><b>${esc(room.name)}</b><span>${esc(rulesSummary(room.rules))} · Room ${esc(room.code)}</span></div>
+      <button class="gb sco" id="gsc" type="button" aria-label="Scores">${SVG.trophy}</button><button class="gb" id="gsnd" type="button" aria-label="Sound on or off">${SVG.snd}</button></header>
+    <div class="strip" id="strip"></div>
+    <section class="felt" id="tbl">
+      <div class="turn" id="who"></div>
+      <div class="stage"><button class="hit" id="hit" type="button" aria-label="Roll the dice">${Array.from({length: n}, (_, i) => cube(i, lastDice[i])).join('')}</button></div>
+      <div class="chain" id="chain"></div>
+      <div class="msg" id="msg"></div>
+      <div class="fx" id="fx" aria-hidden="true"></div>
+    </section>
+    <footer class="hud"><div class="hl"><div class="prog" id="prog" aria-label="Results"></div><span id="pl"></span></div><div class="hc" id="act"></div><div class="hr" id="hr"></div></footer>
+    <aside class="side"><h3>Scoreboard</h3><div class="rl">${esc(rulesSummary(room.rules))}</div><div class="sb" id="sb"></div></aside>
+  </div>`;
+  view = {el, msgFor: null, msg: '', ctx, turnSeat: room.turn_seat, sheet: null};
   spin = [[0, 0], [0, 0]];
-  $('#hit', el).onclick = () => view.ctx.myTurn && view.ctx.onRoll();
-  el.addEventListener('click', e => {
+  const sndSync = () => { const on = $('#snd')?.getAttribute('aria-pressed') !== 'false'; const s = $('#gsnd .sw', el); if (s) s.style.display = on ? '' : 'none'; };
+  sndSync();
+  el.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.id === 'roll') view.ctx.onRoll();
+    if (b.id === 'roll' || (b.id === 'hit' && view.ctx.myTurn)) view.ctx.onRoll();
     if (b.id === 'skip') view.ctx.onSkip();
-  });
+    if (b.id === 'gsnd') { $('#snd')?.click(); sndSync(); }
+    if (b.id === 'gsc' || b.id === 'gsc2') { view.sheet = GN.sheet(`<h2>Scores</h2><p class="lead">${esc(rulesSummary(view.ctx.room.rules))}</p><div class="sb" id="ssb">${scoreboard(view.ctx)}</div>`); }
+  };
   update(ctx);
+  const anyPlayed = ctx.players.some(p => results(p).length) || (room.state && room.state.chain);
+  const cur = ctx.players.find(p => p.seat === room.turn_seat);
+  if (!anyPlayed && cur) setTimeout(() => banner("Let's roll!", cur.user_id === ctx.me ? 'You go first' : esc(cur.name) + ' goes first', cur.user_id === ctx.me), 150);
 }
 
 function update(ctx) {
@@ -115,23 +160,28 @@ function update(ctx) {
   if (!cur) return;
   const mine = cur.user_id === ctx.me, rs = results(cur), target = room.rules.results;
   const chain = room.state && room.state.chain;
-  $('#who', el).className = 'who' + (mine ? ' mine' : '');
-  $('#who', el).innerHTML = `${GN.av(cur.seat, cur.name)}<span>${mine ? 'Your turn' : esc(cur.name) + "'s turn"} · ${room.rules.dice === 2 ? '2 dice' : '1 die'}</span>`;
+  if (view.turnSeat !== room.turn_seat) { view.turnSeat = room.turn_seat; banner(mine ? 'Your turn!' : esc(cur.name) + "'s turn", `${target} result${target === 1 ? '' : 's'} to roll`, mine); }
+  $('#strip', el).innerHTML = strip(ctx);
+  $('#strip .sp.on', el)?.scrollIntoView({block: 'nearest', inline: 'center', behavior: 'smooth'});
+  $('#who', el).className = 'turn' + (mine ? ' mine' : '');
+  $('#who', el).innerHTML = mine ? 'Your turn' : `${GN.av(cur.seat, cur.name)}<span>${esc(cur.name)} is rolling</span>`;
   $('#prog', el).innerHTML = Array.from({length: target}, (_, k) => { const r = rs[k]; return `<i class="${r ? (r.cancelled ? 'x' : 'd') : (k === rs.length ? 'c' : '')}"></i>`; }).join('');
   $('#pl', el).textContent = `Result ${Math.min(rs.length + 1, target)} of ${target}`;
   const last = ctx.last && ctx.last.round === room.round ? ctx.last : null;
   if (chain && chain.length) $('#chain', el).innerHTML = chainHtml(chain);
-  else if (last && last.data.outcome !== 'again') $('#chain', el).innerHTML = (last.seat !== cur.seat ? `<span class="op">${esc(last.data.name || '')}:</span>` : '') + chainHtml(last.data.chain, last.data.value);
+  else if (last && last.data.outcome !== 'again') $('#chain', el).innerHTML = (last.seat !== cur.seat ? `<span class="op">${esc(last.data.name || '')}</span>` : '') + chainHtml(last.data.chain, last.data.value);
   else $('#chain', el).innerHTML = '';
   let msg = view.msgFor === (last && last.id) && last && last.seat === cur.seat ? view.msg : '';
-  if (!msg) msg = mine ? (chain && chain.length ? `<span class="warn">${room.rules.dice === 2 ? 'Double six' : 'Six'}! Roll again.</span><small>Everything you roll now adds to this result.</small>` : 'Your turn! Tap the dice or press Roll.<small>Space or Enter works too.</small>') : `Waiting for ${esc(cur.name)} to roll…`;
+  if (!msg) msg = mine ? (chain && chain.length ? `<span class="warn">${room.rules.dice === 2 ? 'Double six' : 'Six'}! Roll again</span>` : 'Tap the dice or press Roll') : '';
   $('#msg', el).innerHTML = msg;
   $('#hit', el).setAttribute('aria-disabled', !mine);
-  const skip = ctx.isHost && !mine ? `<div><button class="skip" id="skip" type="button">Skip ${esc(cur.name)}'s turn</button></div>` : '';
+  $('#tbl', el).classList.toggle('myturn', mine);
   $('#act', el).innerHTML = mine
-    ? `<button class="roll" id="roll" type="button"${ctx.rolling ? ' disabled' : ''}>Roll</button><div class="hint">${room.rules.dice === 2 ? 'Double six rolls again' : 'A six rolls again'} · three in a row cancels</div>`
-    : `<div class="wait">${GN.av(cur.seat, cur.name)}<span>${esc(cur.name)} is rolling</span><span class="dots"><i></i><i></i><i></i></span></div>${skip}`;
+    ? `<button class="rollb" id="roll" type="button"${ctx.rolling ? ' disabled' : ''}><span>Roll</span></button>`
+    : `<div class="wait">${GN.av(cur.seat, cur.name)}<span>${esc(cur.name)}'s turn</span><span class="dots"><i></i><i></i><i></i></span></div>`;
+  $('#hr', el).innerHTML = (ctx.isHost && !mine ? `<button class="gb wide" id="skip" type="button">Skip</button>` : '') + `<button class="gb wide sco" id="gsc2" type="button">${SVG.trophy}<span>Scores</span></button>`;
   $('#sb', el).innerHTML = scoreboard(ctx);
+  const ss = document.getElementById('ssb'); if (ss) ss.innerHTML = scoreboard(ctx);
 }
 
 function startTumble() {
@@ -145,7 +195,7 @@ function stopTumble() { if (view) view.el.querySelectorAll('.cube').forEach(c =>
 function animate(ev, ctx) {
   return new Promise(res => {
     if (!view) return res();
-    const el = view.el, d = ev.data, mine = ev.user_id === ctx.me;
+    const el = view.el, d = ev.data, mine = ev.user_id === ctx.me, n = d.dice.length;
     stopTumble();
     d.dice.forEach((v, i) => {
       const c = $('#c' + i, el), w = $('#w' + i, el); if (!c) return;
@@ -160,15 +210,18 @@ function animate(ev, ctx) {
       $('#msg', el).innerHTML = view.msg;
       $('#chain', el).innerHTML = chainHtml(d.chain, d.outcome === 'again' ? null : d.value);
       const t = $('#tbl', el);
-      if (d.outcome === 'cancel') { GN.beep('bust'); GN.buzz([80, 60, 80]); t.classList.add('shake'); }
-      else if (d.outcome === 'again') { GN.beep('six'); GN.buzz(60); t.classList.add('flash'); d.dice.forEach((_, i) => $('#w' + i, el)?.classList.add('six')); }
-      else GN.beep(d.chain.length > 1 ? 'six' : 'ok');
-      setTimeout(() => { t.classList.remove('shake', 'flash'); res(); }, d.outcome === 'again' ? 500 : 900);
+      if (d.outcome === 'cancel') { GN.beep('bust'); GN.buzz([80, 60, 80]); t.classList.add('shake'); fx('Cancelled', 'stamp', 1500); }
+      else if (d.outcome === 'again') {
+        GN.beep('six'); GN.buzz(60); t.classList.add('flash'); d.dice.forEach((_, i) => $('#w' + i, el)?.classList.add('six'));
+        fx(`${n === 2 ? 'Double six!' : 'Six!'}<small>${d.chain.length === 1 ? 'Roll again' : 'Chain ×' + d.chain.length + ' · careful!'}</small>`, 'big6', 1400);
+      } else { GN.beep(d.chain.length > 1 ? 'six' : 'ok'); fx('+' + d.value, d.chain.length > 1 ? 'plus gold' : 'plus', 1300); }
+      setTimeout(() => { t.classList.remove('shake', 'flash'); res(); }, d.outcome === 'again' ? 700 : 1000);
     }, fast() ? 200 : 1080);
   });
 }
 
-function unmount() { view = null; }
+function unmount() { view = null; document.body.classList.remove('ingame'); }
+
 
 // Detailed scorecard for a saved game (a row of public.game_results).
 function scorecard(g) {
