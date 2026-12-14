@@ -1,7 +1,7 @@
 // In-browser stand-in for Supabase used only for UI tests. Mirrors the SQL functions' rules.
 (function(){
 const K='mockdb';
-const load=()=>JSON.parse(localStorage.getItem(K)||'{"users":[],"rooms":[],"players":[],"events":[],"seq":1}');
+const load=()=>{const db=JSON.parse(localStorage.getItem(K)||'{"users":[],"rooms":[],"players":[],"events":[],"seq":1}');db.tours=db.tours||[];db.tplayers=db.tplayers||[];db.tmatches=db.tmatches||[];return db};
 const save=(db,changes)=>{localStorage.setItem(K,JSON.stringify(db));localStorage.setItem('mockchg',JSON.stringify({changes,n:Math.random()}));fire(changes)};
 const chans=[];
 function fire(changes){for(const c of changes){for(const ch of chans){for(const l of ch.ls){if(l.type!=='postgres_changes')continue;const f=l.filter;if(f.table!==c.table)continue;if(f.event!=='*'&&f.event!==c.event)continue;if(f.filter){const [col,v]=f.filter.split('=eq.');if(String(c.row[col])!==v)continue}setTimeout(()=>l.cb({new:c.row,eventType:c.event}),30)}}}}
@@ -12,10 +12,26 @@ const err=m=>({data:null,error:{message:m}});
 window.__force=window.__force||[];
 const die=()=>window.__force.length?window.__force.shift():1+Math.floor(Math.random()*6);
 function member(db,room,u){return db.players.some(p=>p.room_id===room&&p.user_id===u)}
+function tmember(db,t,u){return db.tplayers.some(p=>p.tournament_id===t&&p.user_id===u)}
+const now=()=>new Date().toISOString();
+const newCode=db=>{let c;do{c=Array.from({length:6},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('')}while(db.rooms.some(r=>r.code===c)||db.tours.some(t=>t.code===c));return c};
+const stage=(rs,r)=>({0:'Final',1:'Semi-final',2:'Quarter-final'})[rs-r]||'Round '+r;
+function tch(ch,table,row,event='UPDATE'){ch.push({table,event,row})}
+function advanceWinner(db,m,ch){const t=db.tours.find(x=>x.id===m.tournament_id);const loser=m.winner_id===m.p1_id?m.p2_id:m.p1_id;
+ if(loser){const p=db.tplayers.find(x=>x.tournament_id===t.id&&x.user_id===loser);if(p){p.out_round=m.round;tch(ch,'tournament_players',p)}}
+ if(m.round>=t.rounds){t.status='finished';t.champion_id=m.winner_id;t.champion_name=m.winner_name;t.finished_at=now();t.updated_at=now();tch(ch,'tournaments',t);return}
+ const nx=db.tmatches.find(x=>x.tournament_id===t.id&&x.round===m.round+1&&x.slot===Math.floor(m.slot/2));
+ if(m.slot%2===0){nx.p1_id=m.winner_id;nx.p1_name=m.winner_name}else{nx.p2_id=m.winner_id;nx.p2_name=m.winner_name}
+ if(nx.p1_id&&nx.p2_id&&nx.status==='waiting')nx.status='ready';nx.updated_at=now();tch(ch,'tournament_matches',nx);t.updated_at=now();tch(ch,'tournaments',t)}
+function matchFinished(db,room,ch){const m=db.tmatches.find(x=>x.id===room.match_id);if(!m||m.status==='done'||m.status==='bye')return;
+ const sc=id=>(db.players.find(p=>p.room_id===room.id&&p.user_id===id)||{score:0}).score;const s1=sc(m.p1_id),s2=sc(m.p2_id);m.p1_score=s1;m.p2_score=s2;m.updated_at=now();
+ if(s1===s2){m.replays++;m.status='playing';tch(ch,'tournament_matches',m);ev(db,room,null,null,'tie',{score:s1},ch);return}
+ m.status='done';m.winner_id=s1>s2?m.p1_id:m.p2_id;m.winner_name=s1>s2?m.p1_name:m.p2_name;tch(ch,'tournament_matches',m);advanceWinner(db,m,ch)}
+function thost(db,u,id){const t=db.tours.find(x=>x.id===id);if(!t||t.host_id!==u.id)throw 'Only the organiser can do that';return t}
 function pname(u){return (u.user_metadata.name||u.email.split('@')[0]).slice(0,24)}
 function clean(r){const d=r.dice??2,n=r.results??5;if(![1,2].includes(d))throw 'Choose 1 or 2 dice';if(n<1||n>50)throw 'Results must be between 1 and 50';return{dice:d,results:n}}
 function advance(db,room,ch){const nx=db.players.filter(p=>p.room_id===room.id&&p.seat>room.turn_seat).map(p=>p.seat).sort((a,b)=>a-b)[0];
- if(nx==null){room.status='finished';room.turn_seat=null;room.state={};saveResult(db,room);ev(db,room,null,null,'finish',{},ch)}else{room.turn_seat=nx;room.state={}}room.updated_at=new Date().toISOString();ch.push({table:'game_rooms',event:'UPDATE',row:room})}
+ if(nx==null){room.status='finished';room.turn_seat=null;room.state={};saveResult(db,room);ev(db,room,null,null,'finish',{},ch);if(room.match_id)matchFinished(db,room,ch)}else{room.turn_seat=nx;room.state={}}room.updated_at=new Date().toISOString();ch.push({table:'game_rooms',event:'UPDATE',row:room})}
 function saveResult(db,room){const ps=db.players.filter(p=>p.room_id===room.id);if(!ps.length)return;const rk=p=>1+ps.filter(q=>q.score>p.score).length;
  const start=db.events.filter(e=>e.room_id===room.id&&e.round===room.round&&e.kind==='start').pop();
  const players=ps.map(p=>({user_id:p.user_id,name:p.name,seat:p.seat,score:p.score,rank:rk(p),results:p.state.results||[]})).sort((a,b)=>a.rank-b.rank||a.seat-b.seat);
@@ -23,21 +39,50 @@ function saveResult(db,room){const ps=db.players.filter(p=>p.room_id===room.id);
 function ev(db,room,u,seat,kind,data,ch){const e={id:db.seq++,room_id:room.id,user_id:u,seat,round:room.round,kind,data,created_at:new Date().toISOString()};db.events.push(e);ch.push({table:'room_events',event:'INSERT',row:e});return e}
 const RPC={
  room_create(db,u,{p_game,p_name,p_rules},ch){const rules=clean(p_rules);let code;do{code=Array.from({length:6},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('')}while(db.rooms.some(r=>r.code===code));
-  const room={id:uuid(),code,game:p_game,name:(p_name||'').trim().slice(0,40)||'Game room',host_id:u.id,rules,status:'lobby',turn_seat:null,state:{},round:0,max_players:8,created_at:new Date().toISOString(),updated_at:new Date().toISOString()};
+  const room={id:uuid(),code,match_id:null,game:p_game,name:(p_name||'').trim().slice(0,40)||'Game room',host_id:u.id,rules,status:'lobby',turn_seat:null,state:{},round:0,max_players:8,created_at:new Date().toISOString(),updated_at:new Date().toISOString()};
   db.rooms.push(room);db.players.push({room_id:room.id,user_id:u.id,name:pname(u),seat:0,score:0,state:{},joined_at:new Date().toISOString()});ch.push({table:'game_rooms',event:'INSERT',row:room});return code},
  room_preview(db,u,{p_code}){const r=db.rooms.find(r=>r.code===p_code.trim().toUpperCase());if(!r)return null;const ps=db.players.filter(p=>p.room_id===r.id);
   return{code:r.code,game:r.game,name:r.name,rules:r.rules,status:r.status,max_players:r.max_players,players:ps.length,host:(ps.find(p=>p.user_id===r.host_id)||{}).name,member:ps.some(p=>p.user_id===u.id)}},
- room_join(db,u,{p_code},ch){const r=db.rooms.find(r=>r.code===p_code.trim().toUpperCase());if(!r)throw 'Room not found. Check the code.';if(member(db,r.id,u.id))return r.code;if(r.status!=='lobby')throw 'This game has already started. Ask the host to open the lobby again.';
+ room_join(db,u,{p_code},ch){const r=db.rooms.find(r=>r.code===p_code.trim().toUpperCase());if(!r)throw 'Room not found. Check the code.';if(member(db,r.id,u.id))return r.code;if(r.match_id)throw 'This room is for a tournament match';if(r.status!=='lobby')throw 'This game has already started. Ask the host to open the lobby again.';
   const ps=db.players.filter(p=>p.room_id===r.id);if(ps.length>=r.max_players)throw 'This room is full';const seat=Math.max(-1,...ps.map(p=>p.seat))+1;const p={room_id:r.id,user_id:u.id,name:pname(u),seat,score:0,state:{},joined_at:new Date().toISOString()};db.players.push(p);
   ch.push({table:'room_players',event:'INSERT',row:p});ev(db,r,u.id,seat,'join',{},ch);r.updated_at=new Date().toISOString();ch.push({table:'game_rooms',event:'UPDATE',row:r});return r.code},
- room_leave(db,u,{p_room},ch){const r=db.rooms.find(r=>r.id===p_room);if(!r)return null;const p=db.players.find(x=>x.room_id===p_room&&x.user_id===u.id);if(!p)return null;
+ room_leave(db,u,{p_room},ch){const r=db.rooms.find(r=>r.id===p_room);if(!r)return null;if(r.match_id)throw 'Tournament match rooms stay open. Go back to the tournament instead.';const p=db.players.find(x=>x.room_id===p_room&&x.user_id===u.id);if(!p)return null;
   if(r.host_id===u.id){(db.results||[]).forEach(g=>{if(g.room_id===p_room)g.room_id=null});db.rooms=db.rooms.filter(x=>x.id!==p_room);db.players=db.players.filter(x=>x.room_id!==p_room);db.events=db.events.filter(x=>x.room_id!==p_room);return null}
   if(r.status==='playing'&&r.turn_seat===p.seat)advance(db,r,ch);db.players=db.players.filter(x=>x!==p);ev(db,r,null,p.seat,'leave',{name:p.name},ch);ch.push({table:'game_rooms',event:'UPDATE',row:r});return null},
- room_update_rules(db,u,{p_room,p_rules},ch){const r=host(db,u,p_room);if(r.status==='playing')throw 'Rules can only change between games';r.rules=clean(p_rules);ch.push({table:'game_rooms',event:'UPDATE',row:r});return null},
- room_start(db,u,{p_room},ch){const r=host(db,u,p_room);if(r.status==='playing')throw 'The game is already running';db.players.filter(p=>p.room_id===p_room).forEach(p=>{p.score=0;p.state={}});
+ room_update_rules(db,u,{p_room,p_rules},ch){const r=host(db,u,p_room);if(r.match_id)throw 'Tournament rules are fixed';if(r.status==='playing')throw 'Rules can only change between games';r.rules=clean(p_rules);ch.push({table:'game_rooms',event:'UPDATE',row:r});return null},
+ room_start(db,u,{p_room},ch){let r=db.rooms.find(x=>x.id===p_room);if(!r)throw 'Room not found';
+  if(!r.match_id)r=host(db,u,p_room);else{if(!member(db,p_room,u.id))throw 'Only the two players can start this match';const m=db.tmatches.find(x=>x.id===r.match_id);if(m.status==='done'||m.status==='bye')throw 'This match is already decided';m.status='playing';tch(ch,'tournament_matches',m)}if(r.status==='playing')throw 'The game is already running';db.players.filter(p=>p.room_id===p_room).forEach(p=>{p.score=0;p.state={}});
   r.status='playing';r.round++;r.state={};r.turn_seat=Math.min(...db.players.filter(p=>p.room_id===p_room).map(p=>p.seat));ev(db,r,null,null,'start',{},ch);ch.push({table:'game_rooms',event:'UPDATE',row:r});return null},
- room_reopen(db,u,{p_room},ch){const r=host(db,u,p_room);db.players.filter(p=>p.room_id===p_room).forEach(p=>{p.score=0;p.state={}});r.status='lobby';r.turn_seat=null;r.state={};ch.push({table:'game_rooms',event:'UPDATE',row:r});return null},
- room_skip_turn(db,u,{p_room},ch){const r=host(db,u,p_room);if(r.status!=='playing')throw 'The game is not running';ev(db,r,null,r.turn_seat,'skip',{},ch);advance(db,r,ch);return null},
+ room_reopen(db,u,{p_room},ch){const r=host(db,u,p_room);if(r.match_id)throw "Tournament matches don't have a lobby";db.players.filter(p=>p.room_id===p_room).forEach(p=>{p.score=0;p.state={}});r.status='lobby';r.turn_seat=null;r.state={};ch.push({table:'game_rooms',event:'UPDATE',row:r});return null},
+ room_skip_turn(db,u,{p_room},ch){const r=host(db,u,p_room);if(r.match_id)throw 'In a tournament, the organiser can award the match instead';if(r.status!=='playing')throw 'The game is not running';ev(db,r,null,r.turn_seat,'skip',{},ch);advance(db,r,ch);return null},
+ tournament_create(db,u,{p_name,p_game,p_rules,p_max},ch){if(p_max<2||p_max>32)throw 'Choose between 2 and 32 players';const code=newCode(db);
+  const t={id:uuid(),code,name:(p_name||'').trim().slice(0,40)||'Tournament',game:p_game,rules:clean(p_rules),host_id:u.id,status:'registration',max_players:p_max,rounds:null,champion_id:null,champion_name:null,created_at:now(),updated_at:now()};
+  db.tours.push(t);db.tplayers.push({tournament_id:t.id,user_id:u.id,name:pname(u),out_round:null,joined_at:now()});tch(ch,'tournaments',t,'INSERT');return code},
+ tournament_preview(db,u,{p_code}){const t=db.tours.find(x=>x.code===p_code.trim().toUpperCase());if(!t)return null;const ps=db.tplayers.filter(p=>p.tournament_id===t.id);
+  return{code:t.code,name:t.name,game:t.game,rules:t.rules,status:t.status,max_players:t.max_players,champion:t.champion_name,players:ps.length,host:(ps.find(p=>p.user_id===t.host_id)||{}).name,member:ps.some(p=>p.user_id===u.id)}},
+ tournament_join(db,u,{p_code},ch){const t=db.tours.find(x=>x.code===p_code.trim().toUpperCase());if(!t)throw 'Tournament not found. Check the code.';if(tmember(db,t.id,u.id))return t.code;if(t.status!=='registration')throw 'This tournament has already started';
+  if(db.tplayers.filter(p=>p.tournament_id===t.id).length>=t.max_players)throw 'This tournament is full';const p={tournament_id:t.id,user_id:u.id,name:pname(u),out_round:null,joined_at:now()};db.tplayers.push(p);tch(ch,'tournament_players',p,'INSERT');t.updated_at=now();tch(ch,'tournaments',t);return t.code},
+ tournament_leave(db,u,{p_t},ch){const t=db.tours.find(x=>x.id===p_t);if(!t)return null;if(t.host_id===u.id){const ms=db.tmatches.filter(m=>m.tournament_id===p_t).map(m=>m.id);db.rooms.filter(r=>ms.includes(r.match_id)).forEach(r=>{if(r.status!=='finished'){db.rooms=db.rooms.filter(x=>x!==r);db.players=db.players.filter(x=>x.room_id!==r.id)}else r.match_id=null});
+   db.tours=db.tours.filter(x=>x!==t);db.tplayers=db.tplayers.filter(x=>x.tournament_id!==p_t);db.tmatches=db.tmatches.filter(x=>x.tournament_id!==p_t);tch(ch,'tournaments',{id:p_t},'DELETE');return null}
+  if(t.status!=='registration')throw "You can't leave once the tournament has started";db.tplayers=db.tplayers.filter(x=>!(x.tournament_id===p_t&&x.user_id===u.id));tch(ch,'tournament_players',{tournament_id:p_t},'DELETE');return null},
+ tournament_kick(db,u,{p_t,p_user},ch){const t=thost(db,u,p_t);if(t.status!=='registration')throw 'Players can only be removed before the start';if(p_user===t.host_id)throw "The organiser can't be removed";
+  db.tplayers=db.tplayers.filter(x=>!(x.tournament_id===p_t&&x.user_id===p_user));tch(ch,'tournament_players',{tournament_id:p_t},'DELETE');return null},
+ tournament_update(db,u,{p_t,p_name,p_rules,p_max},ch){const t=thost(db,u,p_t);if(t.status!=='registration')throw 'Settings can only change before the start';if(p_max<db.tplayers.filter(p=>p.tournament_id===p_t).length)throw 'More players have already joined';
+  t.name=(p_name||'').trim().slice(0,40)||t.name;t.rules=clean(p_rules);t.max_players=p_max;tch(ch,'tournaments',t);return null},
+ tournament_start(db,u,{p_t},ch){const t=thost(db,u,p_t);if(t.status!=='registration')throw 'The tournament has already started';const ps=db.tplayers.filter(p=>p.tournament_id===p_t).map(p=>[Math.random(),p]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+  if(window.__order)ps.sort((a,b)=>window.__order.indexOf(a.name)-window.__order.indexOf(b.name));
+  const n=ps.length;if(n<2)throw 'At least 2 players are needed';let size=2,rounds=1;while(size<n){size*=2;rounds++}
+  for(let r=1;r<=rounds;r++)for(let s=0;s<size/2**r;s++)db.tmatches.push({id:uuid(),tournament_id:p_t,round:r,slot:s,p1_id:null,p1_name:null,p2_id:null,p2_name:null,p1_score:null,p2_score:null,winner_id:null,winner_name:null,status:'waiting',room_id:null,replays:0,walkover:false,updated_at:now()});
+  t.status='playing';t.rounds=rounds;t.started_at=now();tch(ch,'tournaments',t);
+  for(let s=0;s<size/2;s++){const m=db.tmatches.find(x=>x.tournament_id===p_t&&x.round===1&&x.slot===s);const a=ps[s],b=ps[s+size/2];m.p1_id=a.user_id;m.p1_name=a.name;
+   if(b){m.p2_id=b.user_id;m.p2_name=b.name;m.status='ready'}else{m.status='bye';m.winner_id=a.user_id;m.winner_name=a.name;advanceWinner(db,m,ch)}tch(ch,'tournament_matches',m)}
+  return null},
+ tournament_match_room(db,u,{p_match},ch){const m=db.tmatches.find(x=>x.id===p_match);if(!m)throw 'Match not found';if(u.id!==m.p1_id&&u.id!==m.p2_id)throw 'Only the two players can open this match';
+  if(m.room_id){const r=db.rooms.find(x=>x.id===m.room_id);if(r)return r.code}if(!['ready','playing'].includes(m.status))throw "This match isn't ready yet";const t=db.tours.find(x=>x.id===m.tournament_id);const st=stage(t.rounds,m.round);
+  const room={id:uuid(),code:newCode(db),game:t.game,name:t.name.slice(0,37-st.length)+' · '+st,host_id:m.p1_id,rules:t.rules,status:'lobby',turn_seat:null,state:{},round:0,max_players:2,match_id:m.id,created_at:now(),updated_at:now()};db.rooms.push(room);
+  db.players.push({room_id:room.id,user_id:m.p1_id,name:m.p1_name,seat:0,score:0,state:{},joined_at:now()},{room_id:room.id,user_id:m.p2_id,name:m.p2_name,seat:1,score:0,state:{},joined_at:now()});m.room_id=room.id;tch(ch,'tournament_matches',m);return room.code},
+ tournament_award(db,u,{p_match,p_winner},ch){const m=db.tmatches.find(x=>x.id===p_match);if(!m)throw 'Match not found';thost(db,u,m.tournament_id);if(!['ready','playing'].includes(m.status))throw "This match can't be awarded now";if(p_winner!==m.p1_id&&p_winner!==m.p2_id)throw 'Pick one of the two players';
+  m.winner_id=p_winner;m.winner_name=p_winner===m.p1_id?m.p1_name:m.p2_name;m.status='done';m.walkover=true;tch(ch,'tournament_matches',m);const r=m.room_id&&db.rooms.find(x=>x.id===m.room_id);if(r&&r.status!=='finished'){r.status='finished';r.turn_seat=null;r.state={};tch(ch,'game_rooms',r)}advanceWinner(db,m,ch);return null},
  leaderboard(db,u,{p_game,p_since,p_scope}){const gs=(db.results||[]).filter(g=>g.game===p_game&&g.players.length>=2&&(!p_since||g.finished_at>=p_since)&&(p_scope!=='mine'||g.player_ids.includes(u.id)));const m={};
   for(const g of gs)for(const p of g.players){const r=m[p.user_id]=m[p.user_id]||{name:p.name,games:0,wins:0,best:0,sum:0,points:0,last_played:g.finished_at,is_me:p.user_id===u.id};r.games++;if(p.rank===1)r.wins++;r.best=Math.max(r.best,p.score);r.points+=p.score;r.name=p.name;r.last_played=g.finished_at}
   return Object.values(m).map(r=>({...r,avg_score:(r.points/r.games).toFixed(1)})).sort((a,b)=>b.wins-a.wins||b.avg_score-a.avg_score)},
@@ -54,10 +99,11 @@ function host(db,u,id){const r=db.rooms.find(x=>x.id===id);if(!r)throw 'Room not
 class Q{constructor(t){this.t=t;this.f=[];this.o=null;this.l=null;this.one=false;this.cols=''}
  select(c){this.cols=c||'';return this}eq(c,v){this.f.push([c,v]);return this}in(c,vs){this.f.push([c,vs,'in']);return this}order(c,o){this.o=[c,o&&o.ascending===false?-1:1];return this}limit(n){this.l=n;return this}maybeSingle(){this.one=true;return this}
  then(res,rej){return new Promise(r=>setTimeout(r,40)).then(()=>{const u=uid();if(!u)return{data:this.one?null:[],error:null};const db=load();
-  const src={game_rooms:db.rooms,room_players:db.players,room_events:db.events,game_results:db.results||[]}[this.t];const roomOf=x=>this.t==='game_rooms'?x.id:x.room_id;
-  let rows=src.filter(x=>this.t==='game_results'?x.player_ids.includes(u.id):member(db,roomOf(x),u.id)).filter(x=>this.f.every(([c,v,op])=>op==='in'?v.includes(x[c]):x[c]===v));
+  const src={game_rooms:db.rooms,room_players:db.players,room_events:db.events,game_results:db.results||[],tournaments:db.tours,tournament_players:db.tplayers,tournament_matches:db.tmatches}[this.t];const roomOf=x=>this.t==='game_rooms'?x.id:x.room_id;
+  const vis=x=>this.t==='game_results'?x.player_ids.includes(u.id):this.t==='tournaments'?tmember(db,x.id,u.id):this.t.startsWith('tournament_')?tmember(db,x.tournament_id,u.id):member(db,roomOf(x),u.id);
+  let rows=src.filter(vis).filter(x=>this.f.every(([c,v,op])=>op==='in'?v.includes(x[c]):x[c]===v));
   if(this.o)rows.sort((a,b)=>(a[this.o[0]]>b[this.o[0]]?1:-1)*this.o[1]);if(this.l)rows=rows.slice(0,this.l);
-  rows=rows.map(x=>{const y=JSON.parse(JSON.stringify(x));if(this.cols.includes('room_players(count)'))y.room_players=[{count:db.players.filter(p=>p.room_id===x.id).length}];return y});
+  rows=rows.map(x=>{const y=JSON.parse(JSON.stringify(x));if(this.cols.includes('room_players(count)'))y.room_players=[{count:db.players.filter(p=>p.room_id===x.id).length}];if(this.cols.includes('tournament_players(count)'))y.tournament_players=[{count:db.tplayers.filter(p=>p.tournament_id===x.id).length}];return y});
   return{data:this.one?(rows[0]||null):rows,error:null}}).then(res,rej)}}
 function client(){
  const ls=[];const sess=()=>{const u=uid();return u?{user:u,access_token:'x'}:null};

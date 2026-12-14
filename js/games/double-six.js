@@ -122,8 +122,8 @@ function mount(el, ctx) {
   document.body.classList.add('ingame');
   const lastDice = ctx.last && ctx.last.round === room.round ? ctx.last.data.dice : [];
   el.innerHTML = `<div class="gs">
-    <header class="gbar"><a class="gb" href="#/" aria-label="Back to the menu">${SVG.back}</a>
-      <div class="gt"><b>${esc(room.name)}</b><span>${esc(rulesSummary(room.rules))} · Room ${esc(room.code)}</span></div>
+    <header class="gbar"><a class="gb" href="${ctx.back || '#/'}" aria-label="${ctx.back ? 'Back to the tournament' : 'Back to the menu'}">${SVG.back}</a>
+      <div class="gt"><b>${esc(room.name)}</b><span>${esc(rulesSummary(room.rules))}${room.match_id ? ' · Tournament match' : ' · Room ' + esc(room.code)}</span></div>
       <button class="gb sco" id="gsc" type="button" aria-label="Scores">${SVG.trophy}</button><button class="gb" id="gsnd" type="button" aria-label="Sound on or off">${SVG.snd}</button></header>
     <div class="strip" id="strip"></div>
     <section class="felt" id="tbl">
@@ -179,7 +179,7 @@ function update(ctx) {
   $('#act', el).innerHTML = mine
     ? `<button class="rollb" id="roll" type="button"${ctx.rolling ? ' disabled' : ''}><span>Roll</span></button>`
     : `<div class="wait">${GN.av(cur.seat, cur.name)}<span>${esc(cur.name)}'s turn</span><span class="dots"><i></i><i></i><i></i></span></div>`;
-  $('#hr', el).innerHTML = (ctx.isHost && !mine ? `<button class="gb wide" id="skip" type="button">Skip</button>` : '') + `<button class="gb wide sco" id="gsc2" type="button">${SVG.trophy}<span>Scores</span></button>`;
+  $('#hr', el).innerHTML = (ctx.isHost && !mine && !ctx.room.match_id ? `<button class="gb wide" id="skip" type="button">Skip</button>` : '') + `<button class="gb wide sco" id="gsc2" type="button">${SVG.trophy}<span>Scores</span></button>`;
   $('#sb', el).innerHTML = scoreboard(ctx);
   const ss = document.getElementById('ssb'); if (ss) ss.innerHTML = scoreboard(ctx);
 }

@@ -23,13 +23,21 @@ Play dice games with friends online. Sign in with email, create a room, set its 
 |---|---|---|
 | ![](docs/screenshots/5-join-invite-phone.png) | ![](docs/screenshots/9-results.png) | ![](docs/screenshots/6b-chain-33.png) |
 
+| Tournament bracket | Your match is ready | Sign-up lobby | Champion |
+|---|---|---|---|
+| ![](docs/screenshots/t6-bracket-drawn.png) | ![](docs/screenshots/t6c-your-match-phone.png) | ![](docs/screenshots/t5b-registration-phone.png) | ![](docs/screenshots/t14-champion-tournament.png) |
+
+| Create a tournament | Match lobby | Tie, so replay | Organiser walkover |
+|---|---|---|---|
+| ![](docs/screenshots/t3-create-tournament.png) | ![](docs/screenshots/t11-semi-lobby-phone.png) | ![](docs/screenshots/t8-tie-replay.png) | ![](docs/screenshots/t10b-award-sheet.png) |
+
 | Leaderboard | Your games | Scorecard | Scorecard on a phone |
 |---|---|---|---|
 | ![](docs/screenshots/16-leaderboard.png) | ![](docs/screenshots/12-history.png) | ![](docs/screenshots/13-scorecard.png) | ![](docs/screenshots/15-scorecard-phone.png) |
 
 ## Main menu
 
-The home screen works like a game's main menu: the Game Night logo with two floating 3D dice (tap them to roll), your player card with level, XP bar and trophies, and a Continue button when you have a room open. The big buttons are **Play** (choose a game and create a room), **Join room** (type a code or paste an invite link) and **Play offline**. Below them are Leaderboard, My games, Rooms and How to play. You earn 20 XP for each game and 30 more for a win, and every 100 XP is a new level.
+The home screen works like a game's main menu: the Game Night logo with two floating 3D dice (tap them to roll), your player card with level, XP bar and trophies, and a Continue button when you have a room open. The big buttons are **Play** (choose a game and create a room), **Join** (type a room or tournament code, or paste an invite link), **Tournament** and **Play offline**. Below them are Leaderboard, My games, Rooms and How to play. You earn 20 XP for each game and 30 more for a win, and every 100 XP is a new level.
 
 ## Double six dice rules
 
@@ -41,6 +49,19 @@ The home screen works like a game's main menu: the Game Night logo with two floa
 - Highest total wins. The host can play again with the same players, or go back to the lobby to change rules and let new friends join.
 
 Dice are rolled on the server, so nobody can fake a roll.
+
+## Tournaments
+
+Knockout cups with fixtures and stages (`#/tournaments`, the Tournament button).
+
+1. **Create** a tournament: name it, set the dice rules for every match, and choose how many players can enter (up to 32).
+2. **Invite** players with the code or link (copy, share or WhatsApp). They sign in and join. Before the start, the organiser can change the rules and remove players.
+3. **Draw** the fixtures. Players are shuffled into a bracket with stages named Round 1, Quarter-final, Semi-final and Final. If the number of players isn't 4, 8, 16 or 32, some players get a bye straight into round 2.
+4. **Play** each match in its own room. Either player can open and start it, the rules are fixed, and the higher total goes through. A tie is replayed. The winner moves into the next stage automatically, and everyone sees the bracket update live.
+5. The organiser can **award a match** (a walkover) if a player can't play.
+6. After the Final, the **champion** gets a banner and confetti, and the players list shows how far everyone got.
+
+The home screen shows "Your Semi-final is ready" when you have a match to play. Match results also count in history and the leaderboard.
 
 ## Game history and scorecards
 
@@ -54,7 +75,7 @@ Every finished game is saved, even after you leave the room or the host closes i
 ## Connect Supabase (one time)
 
 1. Create a free project at [supabase.com](https://supabase.com/dashboard/projects).
-2. Open **SQL Editor**, paste all of [`supabase/setup.sql`](supabase/setup.sql), and press **Run**. It holds the three files in `supabase/migrations`, in order.
+2. Open **SQL Editor**, paste all of [`supabase/setup.sql`](supabase/setup.sql), and press **Run**. It holds the four files in `supabase/migrations`, in order. If you already ran the first three, run only [`0004_tournaments.sql`](supabase/migrations/0004_tournaments.sql).
 3. Open **Authentication > URL Configuration**. Set **Site URL** to `https://fawadeqbal.github.io/ludo-game/` and add the same address under **Redirect URLs**. This makes confirmation and password reset emails come back to the game.
 4. Optional, but easier for friends: in **Authentication > Sign In / Providers > Email**, turn off **Confirm email**. Supabase's built-in email only sends a few emails per hour, so confirmations can be slow or missing until you add your own SMTP.
 5. Open **Project Settings > API** (or the **Connect** button). Copy the **Project URL** and the **publishable** (or anon) key into [`js/config.js`](js/config.js), then push to `main`. GitHub Pages redeploys by itself.
@@ -65,7 +86,7 @@ Until step 5 is done, the site shows an "Almost ready" page with a link to the o
 
 - Plain HTML, CSS and JavaScript, no build step. Hosted on GitHub Pages.
 - [Supabase](https://supabase.com) for email sign-in, the database and live updates (Realtime).
-- `supabase/migrations/` holds the database: `game_rooms`, `room_players`, `room_events`, `game_results` (saved games), row level security so players only see rooms they're in, and functions for every action (`room_create`, `room_join`, `room_start`, `dice_roll`, and so on).
+- `supabase/migrations/` holds the database: `game_rooms`, `room_players`, `room_events`, `game_results` (saved games), `tournaments`, `tournament_players`, `tournament_matches`, row level security so players only see rooms they're in, and functions for every action (`room_create`, `room_join`, `room_start`, `dice_roll`, and so on).
 - `js/app.js` runs sign-in, the games hub, rooms, the lobby and results for any game.
 - `js/games/double-six.js` is the Double six dice game.
 
@@ -79,4 +100,4 @@ The rooms, invite links, lobby and results screens work for every game.
 
 ## Testing
 
-`tests/e2e.py` plays a full two-player game in a browser against `tests/mock-supabase.js`, a stand-in backend that follows the same rules as the SQL functions.
+`tests/e2e_tournament.py` runs a five-player tournament (byes, a tie and replay, a walkover, the final and the champion). `tests/e2e.py` plays a full two-player game in a browser against `tests/mock-supabase.js`, a stand-in backend that follows the same rules as the SQL functions.
