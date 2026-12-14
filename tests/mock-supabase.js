@@ -56,9 +56,36 @@ function advance(db,room,ch){if(room.game==='snakes'){const ss=db.players.filter
 function saveResult(db,room){const ps=db.players.filter(p=>p.room_id===room.id);if(!ps.length)return;const rk=p=>1+ps.filter(q=>q.score>p.score).length;
  const start=db.events.filter(e=>e.room_id===room.id&&e.round===room.round&&e.kind==='start').pop();
  const players=ps.map(p=>({user_id:p.user_id,name:p.name,seat:p.seat,score:p.score,rank:rk(p),results:p.state.results||[]})).sort((a,b)=>a.rank-b.rank||a.seat-b.seat);
- db.results=db.results||[];db.results.push({id:crypto.randomUUID(),room_id:room.id,room_code:room.code,room_name:room.name,game:room.game,round:room.round,rules:room.rules,players,player_ids:ps.map(p=>p.user_id),winner_names:players.filter(p=>p.rank===1).sort((a,b)=>a.seat-b.seat).map(p=>p.name),top_score:Math.max(...ps.map(p=>p.score)),started_at:start?start.created_at:null,finished_at:new Date().toISOString()})}
+ db.results=db.results||[];db.results.push({id:crypto.randomUUID(),room_id:room.id,room_code:room.code,room_name:room.name,game:room.game,round:room.round,rules:room.rules,players,player_ids:ps.map(p=>p.user_id),winner_names:players.filter(p=>p.rank===1).sort((a,b)=>a.seat-b.seat).map(p=>p.name),top_score:Math.max(...ps.map(p=>p.score)),started_at:start?start.created_at:null,finished_at:new Date().toISOString()});reward(db,db.results[db.results.length-1])}
+
+// Same idea as 0013_rewards.sql: coins, streaks, challenges and the locker (simplified for UI tests).
+const today=()=>new Date().toISOString().slice(0,10);
+const CHP={play3:[3,40,20],win2:[2,60,30],dsix2:[2,50,25]};
+const PRICE={dice:{classic:0,ruby:150,ocean:150,marble:200,midnight:250,neon:300,gold:600},theme:{classic:0,emerald:100,ocean:100,midnight:200,royal:250,wood:300},frame:{none:0,silver:150,neon:300,gold:500},title:{none:0,rookie:0,roller:400}};
+function prog(db,id){db.prog=db.prog||{};const p=db.prog[id]=db.prog[id]||{coins:0,bonus_xp:0,streak:0,best:0,last:null,owned:[],eq:{dice:'classic',theme:'classic',frame:'none',title:'none'},ch:{}};if(!p.ch[today()])p.ch={[today()]:{play3:0,win2:0,dsix2:0}};return p}
+function counts(db,id){const gs=(db.results||[]).filter(g=>g.players.length>1&&g.player_ids.includes(id));return{games:gs.length,wins:gs.filter(g=>g.players.find(p=>p.user_id===id).rank===1).length}}
+function myProg(db,id){const p=prog(db,id),c=counts(db,id),xp=c.games*20+c.wins*30+p.bonus_xp,yest=new Date(Date.now()-864e5).toISOString().slice(0,10);
+ const live=p.last===today()||p.last===yest?p.streak:0,ch=p.ch[today()];
+ const unlocked=[];for(const k in PRICE)for(const i in PRICE[k])if(PRICE[k][i]===0||p.owned.includes(k+':'+i))unlocked.push(k+':'+i);
+ return{coins:p.coins,xp,level:1+Math.floor(xp/100),into:xp%100,streak:live,best_streak:p.best,claimed_today:p.last===today(),next_day:(live%7)+1,
+  challenges:Object.keys(CHP).map(k=>({id:k,goal:CHP[k][0],xp:CHP[k][1],coins:CHP[k][2],progress:Math.min(ch[k],CHP[k][0]),done:ch[k]>=CHP[k][0]})),unlocked,equipped:{...p.eq},today:today()}}
+function reward(db,g){if(g.players.length<2)return;for(const pl of g.players){const p=prog(db,pl.user_id),ch=p.ch[today()];p.coins+=10+(pl.rank===1?15:0);
+ const step={play3:1,win2:pl.rank===1?1:0,dsix2:g.game==='double_six'?(pl.results||[]).flatMap(r=>r.rolls||[]).filter(d=>d.length>1&&d.every(v=>v===6)).length:0};
+ for(const k in step){const was=ch[k]>=CHP[k][0];ch[k]+=step[k];if(!was&&ch[k]>=CHP[k][0]){p.bonus_xp+=CHP[k][1];p.coins+=CHP[k][2]}}}}
 function ev(db,room,u,seat,kind,data,ch){const e={id:db.seq++,room_id:room.id,user_id:u,seat,round:room.round,kind,data,created_at:new Date().toISOString()};db.events.push(e);ch.push({table:'room_events',event:'INSERT',row:e});return e}
 const RPC={
+ my_progress(db,u){return myProg(db,u.id)},
+ claim_daily(db,u){const p=prog(db,u.id);if(p.last===today())throw 'You already claimed today. Come back tomorrow';const yest=new Date(Date.now()-864e5).toISOString().slice(0,10);
+  p.streak=p.last===yest?p.streak+1:1;p.best=Math.max(p.best,p.streak);p.last=today();const day=((p.streak-1)%7)+1,c=[20,25,30,35,40,50,150][day-1],xp=day===7?100:10;p.coins+=c;p.bonus_xp+=xp;return{day,coins:c,xp,streak:p.streak}},
+ shop_buy(db,u,{p_kind,p_id}){const p=prog(db,u.id),pr=(PRICE[p_kind]||{})[p_id];if(pr==null)throw "That item isn't in the shop";if(p.owned.includes(p_kind+':'+p_id)||pr===0)throw 'You already have this';
+  if(p.coins<pr)throw `You need ${pr-p.coins} more coins`;p.coins-=pr;p.owned.push(p_kind+':'+p_id);return myProg(db,u.id)},
+ shop_equip(db,u,{p_kind,p_id}){const p=prog(db,u.id),pr=(PRICE[p_kind]||{})[p_id];if(pr==null||(pr>0&&!p.owned.includes(p_kind+':'+p_id)))throw "You haven't unlocked this yet";p.eq[p_kind]=p_id;return myProg(db,u.id)},
+ profile_cosmetics(db,u,{p_ids}){return(p_ids||[]).map(id=>{const p=prog(db,id),c=counts(db,id);return{user_id:id,frame:p.eq.frame,title:p.eq.title,dice:p.eq.dice,champs:(db.tours||[]).filter(t=>t.champion_id===id).length,level:1+Math.floor((c.games*20+c.wins*30+p.bonus_xp)/100)}})},
+ head_to_head(db,u,{p_user}){const gs=(db.results||[]).filter(g=>g.player_ids.includes(u.id)&&g.player_ids.includes(p_user));let me=0,them=0;for(const g of gs){const a=g.players.find(p=>p.user_id===u.id),b=g.players.find(p=>p.user_id===p_user);if(a.rank<b.rank)me++;else if(b.rank<a.rank)them++}return{games:gs.length,me,them}},
+ room_rematch(db,u,{p_room},ch){const r=db.rooms.find(x=>x.id===p_room);if(!r)throw 'Room not found';if(r.match_id)throw 'Tournament matches use Start';const me=db.players.find(p=>p.room_id===p_room&&p.user_id===u.id);if(!me)throw 'Join the room first';
+  if(r.status!=='finished')throw 'The game is still running';const ps=db.players.filter(p=>p.room_id===p_room),want=(r.state&&r.state.rematch||[]).slice();if(!want.includes(u.id))want.push(u.id);
+  if(r.host_id!==u.id&&ps.some(p=>!want.includes(p.user_id))){r.state={...r.state,rematch:want};ev(db,r,u.id,me.seat,'rematch',{name:me.name},ch);ch.push({table:'game_rooms',event:'UPDATE',row:r});return 'asked'}
+  if(ps.length<2)throw 'You need at least 2 players';ps.forEach(p=>{p.score=0;p.state={}});r.status='playing';r.round++;r.state={};r.turn_seat=Math.min(...ps.map(p=>p.seat));r.turn_deadline=dl(r);ev(db,r,null,null,'start',{},ch);ch.push({table:'game_rooms',event:'UPDATE',row:r});return 'started'},
  my_rooms(db,u,{p_status,p_limit}){return db.rooms.filter(r=>member(db,r.id,u.id)&&(!p_status||p_status.includes(r.status))).sort((a,b)=>a.updated_at>b.updated_at?-1:1).slice(0,p_limit||20).map(r=>({id:r.id,code:r.code,name:r.name,game:r.game,status:r.status,rules:r.rules,updated_at:r.updated_at,host_id:r.host_id,match_id:r.match_id||null,players:db.players.filter(p=>p.room_id===r.id).length}))},
  room_create(db,u,{p_game,p_name,p_rules},ch){const rules=clean(p_rules,p_game);let code;do{code=Array.from({length:6},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('')}while(db.rooms.some(r=>r.code===code));
   const room={id:uuid(),code,match_id:null,game:p_game,name:(p_name||'').trim().slice(0,40)||'Game room',host_id:u.id,rules,status:'lobby',turn_seat:null,state:{},round:0,max_players:8,created_at:new Date().toISOString(),updated_at:new Date().toISOString()};

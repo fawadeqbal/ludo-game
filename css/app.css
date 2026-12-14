@@ -357,7 +357,7 @@ box-shadow:inset 0 -6px 12px rgba(0,0,0,.12),inset 0 4px 6px rgba(255,255,255,.9
 .mbtn.off{background:linear-gradient(#fffdf8,#f1e6d8);color:var(--gold-ink);box-shadow:0 6px 0 #c9b49b,0 12px 22px rgba(0,0,0,.25),inset 0 2px 0 #fff}
 .mbtn:active{transform:translateY(4px)}
 .mbtn.play:active{box-shadow:0 3px 0 #b8862a,inset 0 2px 0 rgba(255,255,255,.6)}
-.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;width:100%;margin-top:6px}
+.tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;width:100%;margin-top:6px}
 .tiles a,.tiles button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;justify-items:center;gap:6px;padding:14px 6px;border-radius:18px;background:rgba(0,0,0,.22);color:#fff;font-weight:800;font-size:14px;text-align:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
 .tiles a:hover,.tiles button:hover{background:rgba(0,0,0,.32)}
 .tiles a:focus-visible,.tiles button:focus-visible{outline:3px solid var(--accent)}
@@ -972,3 +972,94 @@ button.cb:active,.bd:active,.kp:active,.trl li.tap:active{transform:scale(.97)}
 .matrix tr.sor th{white-space:nowrap;color:var(--accent)}
 .rlist .rn.so{color:var(--accent);font-size:12px}
 @media(max-height:660px){.need{margin-top:4px;font-size:13px;padding:2px 12px}.need b{font-size:17px}}
+
+/* ---------- coins, daily reward, challenges, locker (0013) ---------- */
+.coin{width:20px;height:20px;flex:none;vertical-align:-4px}
+.coins{display:inline-flex;align-items:center;gap:5px;background:rgba(0,0,0,.28);color:#fff;border-radius:99px;padding:6px 12px 6px 8px;font-family:"Lilita One";font-size:18px}
+.pbar #coins:empty{display:none}
+.pbar .coins{margin-left:6px}
+.mbtn.cpu{background:linear-gradient(#c9b6ff,#9d84f2);color:#1d1240;box-shadow:0 6px 0 #6a54b8,0 12px 22px rgba(0,0,0,.25),inset 0 2px 0 rgba(255,255,255,.5)}
+.progc{display:grid;gap:12px;width:100%}
+.daily,.chal{background:var(--card);color:var(--ink);border-radius:20px;padding:14px 16px;box-shadow:0 8px 20px rgba(0,0,0,.25)}
+.daily{display:grid;grid-template-columns:1fr auto;gap:10px 12px;align-items:center}
+.daily.can{box-shadow:0 0 0 3px var(--gold),0 8px 20px rgba(0,0,0,.25)}
+.dh{display:grid}
+.dh b,.chh b{font-family:"Lilita One";font-weight:400;font-size:21px;letter-spacing:.02em}
+.ddots{grid-column:1/-1;display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.ddots i{height:14px;border-radius:99px;background:var(--line);display:grid;place-items:center;font-style:normal;font-size:16px}
+.ddots i.big{height:26px;margin-top:-6px;background:light-dark(#ffe9b3,#4a3a14)}
+.ddots i.d{background:var(--gold)}
+.ddots i.c{background:var(--accent);animation:pulse 1.2s ease-in-out infinite alternate}
+.daily .claim{grid-row:1;grid-column:2;min-height:44px;width:auto;padding:8px 22px}
+.chh{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:6px}
+.chal ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.chal li{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center}
+.chal .ci{font-size:22px;width:30px;text-align:center}
+.chal .ct{display:grid;gap:4px}
+.chal .ct b{font-size:15px;line-height:1.2}
+.cbar{height:7px;border-radius:99px;background:var(--line);overflow:hidden}
+.cbar i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.chal li.done .cbar i{background:var(--gold)}
+.chal .cr{display:grid;text-align:right;font-weight:900;font-size:15px}
+.chal .cr small{font-weight:800;color:var(--muted);font-size:12px}
+@keyframes pulse{to{opacity:.45}}
+.coinsl{display:inline-flex;align-items:center;gap:10px;text-decoration:none;margin:0 0 14px;font-weight:900}
+.coinsl .coins{background:var(--gold);color:var(--gold-ink)}
+.shoph{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.shoph .coins{font-size:22px}
+.shopt{grid-template-columns:repeat(4,1fr)}
+.shopg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.item{background:var(--card);border-radius:18px;padding:14px 12px;display:grid;justify-items:center;gap:6px;text-align:center;box-shadow:0 6px 16px rgba(0,0,0,.22)}
+.item.on{box-shadow:0 0 0 3px var(--accent),0 6px 16px rgba(0,0,0,.22)}
+.item.locked>span:first-child{filter:saturate(.6)}
+.item b{font-size:16px}
+.item small{color:var(--muted);font-weight:800;font-size:12px;min-height:2.4em;line-height:1.2}
+.item button{width:100%;min-height:40px;padding:6px 10px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.item .lock{font-size:22px;min-height:40px;display:grid;place-items:center}
+.mdie{display:flex;gap:8px;height:64px;align-items:center}
+.mface,.bprev .mface{position:relative;width:46px;height:46px;background:var(--die);border-radius:18%;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:14%;box-shadow:inset 0 -3px 0 rgba(0,0,0,.15),0 3px 8px rgba(0,0,0,.3)}
+.mface b{width:70%;aspect-ratio:1;border-radius:50%;background:var(--pip);place-self:center}
+.bprev{width:100%;height:64px;border-radius:14px;border:5px solid var(--rim);background:radial-gradient(ellipse at 50% 40%,var(--felt2),var(--felt) 80%);display:grid;place-items:center}
+.bprev .mface{width:30px;height:30px}
+.fprev{height:64px;display:grid;place-items:center}
+.fprev .av{width:52px;height:52px;font-size:24px}
+.tprev{height:64px;display:grid;place-items:center;font-family:"Lilita One";font-size:20px;color:var(--gold-ink);background:var(--gold);border-radius:12px;padding:0 12px;margin:0 6px;max-width:100%}
+
+/* board themes: your felt and table rim */
+html[data-board=emerald],[data-board=emerald]{--felt:#0f5a33;--felt2:#1d8a50;--rim:#4a2e18}
+html[data-board=ocean],[data-board=ocean]{--felt:#0d3f6b;--felt2:#1a6aa8;--rim:#2c2a3a}
+html[data-board=midnight],[data-board=midnight]{--felt:#12121f;--felt2:#2a2a4a;--rim:#0a0a10}
+html[data-board=royal],[data-board=royal]{--felt:#3d145e;--felt2:#6a2a9a;--rim:#c8a13a}
+html[data-board=wood],[data-board=wood]{--felt:#6b4220;--felt2:#a5703a;--rim:#3a2210}
+
+/* dice skins: set on the game view for the player rolling, and on previews */
+[data-dice=ruby]{--die:#c42a40;--pip:#fff3f0}
+[data-dice=ocean]{--die:#1e88c7;--pip:#f0fbff}
+[data-dice=marble]{--die:linear-gradient(135deg,#fdfcfa 0%,#e6e2dc 35%,#fbfaf7 55%,#d8d3cc 80%,#f4f2ee);--pip:#2a2a2a}
+[data-dice=midnight]{--die:#1c1c2e;--pip:#f6e7a8}
+[data-dice=neon]{--die:#111;--pip:#39ff88}
+[data-dice=neon] .face b,[data-dice=neon] .mface b{box-shadow:0 0 8px #39ff88}
+[data-dice=gold]{--die:linear-gradient(145deg,#ffe48a,#e0a92c 55%,#ffd35c);--pip:#5a3a08}
+[data-dice]:not([data-dice=classic]) .f1 b{background:var(--pip)}
+
+/* profile frames, shown on avatars everywhere */
+.av[class*=" fr-"]{box-shadow:0 0 0 3px var(--card),0 0 0 6px var(--frc,#ccc)}
+.av.fr-silver{--frc:#c9d1d9}
+.av.fr-neon{--frc:#39ff88;box-shadow:0 0 0 3px var(--card),0 0 0 6px #39ff88,0 0 14px #39ff88}
+.av.fr-gold{--frc:#ffc94d}
+.av.fr-fire{box-shadow:0 0 0 3px var(--card),0 0 0 6px #ff6a00,0 0 16px 2px #ff3d00;animation:fire 1.4s ease-in-out infinite alternate}
+.av.fr-loyal{--frc:#2ec4b6}
+.av.fr-champion{box-shadow:0 0 0 3px var(--card),0 0 0 6px #ffc94d,0 0 0 9px #c42a40}
+@keyframes fire{to{box-shadow:0 0 0 3px var(--card),0 0 0 6px #ffb000,0 0 22px 4px #ff6a00}}
+.ptitle{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;background:var(--gold);color:var(--gold-ink);font-size:11px;font-weight:900;letter-spacing:.02em;vertical-align:2px;white-space:nowrap}
+.ptitle[hidden]{display:none}
+h2+.ptitle{margin:-4px 0 8px}
+.h2h{display:grid;justify-items:center;gap:2px;margin:12px auto 4px;padding:10px 16px;border-radius:16px;background:var(--soft);max-width:280px}
+.h2h .hl{font-weight:900;font-size:14px;color:var(--muted)}
+.h2h b{font-family:"Lilita One";font-weight:400;font-size:30px;line-height:1}
+.h2h b small{font-family:Nunito;font-weight:800;font-size:14px;color:var(--muted)}
+.rmw{margin:0 0 10px;font-weight:900;color:var(--accent)}
+.pulse2{animation:pulse 1s ease-in-out infinite alternate}
+.cpu-re .field:has(.tmrs),.cpu-re .field:has([data-timer]){display:none}
+.setc{margin-top:16px}
+.setc h3{margin:0 0 10px}

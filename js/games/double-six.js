@@ -165,7 +165,7 @@ function mount(el, ctx) {
   const lastDice = ctx.last && ctx.last.round === room.round ? ctx.last.data.dice : [];
   el.innerHTML = `<div class="gs">
     <header class="gbar"><a class="gb" href="${ctx.back || '#/'}" aria-label="${ctx.back ? 'Back to the tournament' : 'Back to the menu'}">${SVG.back}</a>
-      <div class="gt"><b>${esc(room.name)}</b><span>${esc(rulesSummary(room.rules))}${room.match_id ? (ctx.watch ? ' · Watching live' : ' · Tournament match') : ' · Room ' + esc(room.code)}</span></div>
+      <div class="gt"><b>${esc(room.name)}</b><span>${esc(rulesSummary(room.rules))}${room.match_id ? (ctx.watch ? ' · Watching live' : ' · Tournament match') : room.id === 'cpu' ? ' · Practice vs computer' : ' · Room ' + esc(room.code)}</span></div>
       <button class="gb sco" id="gsc" type="button" aria-label="Scores">${SVG.trophy}</button><button class="gb" id="gsnd" type="button" aria-label="Sound on or off">${SVG.snd}</button></header>
     <div class="strip" id="strip"></div>
     <section class="felt" id="tbl">
