@@ -64,9 +64,34 @@ let NAVN = 0; window.addEventListener('hashchange', () => { NAVN++; });
 const profAttr = (uid, full = true) => !uid ? '' : full ? ` data-prof="${esc(uid)}" tabindex="0" role="link"` : ` data-prof="${esc(uid)}"`;
 const base = () => location.origin + location.pathname;
 const inviteLink = code => base() + '#/join/' + code;
-const backLink = (href = '#/', label = 'Home', hist = false) => `<a class="back" href="${href}"${hist ? ' data-hist' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>${label}</a>`;
+// The bar at the top of every screen but home: a back arrow, the screen's title and, where it matters, your coins.
+const backLink = (href = '#/', label = 'Home', hist = false) => `<header class="sbar"><a class="back" href="${href}"${hist ? ' data-hist' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="bl">${label}</span></a><div class="sbt"></div><div class="sba"></div></header>`;
 const crown = `<svg class="crown" viewBox="0 0 84 60" aria-hidden="true"><path d="M8 50 4 14l20 16L42 4l18 26 20-16-4 36z" fill="#ffc94d" stroke="#b8862a" stroke-width="3" stroke-linejoin="round"/><rect x="8" y="48" width="68" height="9" rx="3" fill="#e0a92c"/><circle cx="42" cy="34" r="6" fill="#c42a40"/><circle cx="22" cy="40" r="4" fill="#2ec4b6"/><circle cx="62" cy="40" r="4" fill="#2ec4b6"/></svg>`;
 const waIcon = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3z"/></svg>`;
+
+// Titles for screens whose page has no big heading of its own.
+const SCREEN_TITLE = {profile: 'Profile', new: 'New room', join: 'Join a game', room: 'Room', u: 'Player', game: 'Scorecard', replay: 'Replay', tnew: 'New tournament',
+  t: 'Tournament', cpu: 'Vs computer', quick: 'Quick match', add: 'Add friend', save: 'Your account', club: 'Club', cj: 'Join club', watch: 'Watching',
+  play: 'Choose a game', leaderboard: 'Leaderboard', reset: 'New password', ranked: 'Ranked'};
+// Runs after every screen draws: the full top bar shows on home only, and the page's heading and coins move up into the slim bar.
+function chrome() {
+  const {a} = parse();
+  document.body.dataset.screen = !sb ? 'setup' : !user ? 'auth' : (a || 'home');
+  document.body.classList.toggle('ingame', !!app.querySelector(':scope > #gv'));
+  const bar = app.querySelector(':scope > .sbar'); if (!bar || bar.dataset.ok) return;
+  bar.dataset.ok = '1';
+  const slot = bar.querySelector('.sbt'), acts = bar.querySelector('.sba');
+  const h = app.querySelector('h1.sech');
+  if (h) {
+    const box = h.parentElement; h.removeAttribute('style'); h.classList.add('sbt'); slot.replaceWith(h);
+    const w = box && box.querySelector(':scope > .wallink'); if (w) acts.appendChild(w);
+    if (box && box !== app && !box.children.length && !box.textContent.trim()) box.remove();
+  } else if (SCREEN_TITLE[a]) slot.textContent = SCREEN_TITLE[a];
+  app.querySelectorAll(':scope > [data-bar]').forEach(x => acts.appendChild(x));
+  bar.classList.toggle('t', !!(h || SCREEN_TITLE[a]));
+}
+new MutationObserver(chrome).observe(app, {childList: true});
+window.addEventListener('hashchange', () => setTimeout(chrome, 0));
 
 function toast(t) { if (isGuest() && /^(Save your progress|Guests play at free tables)/.test(String(t))) return saveSheet(String(t)); const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('on'), 2200); }
 // Settings kept on this phone: sound pack (classic, stadium or quiet) and haptics (vibration) on or off.
@@ -164,7 +189,7 @@ async function copy(text) {
 }
 const ordinal = n => { n = +n; const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
 const fmtDate = ts => { try { return new Date(ts).toLocaleString(undefined, {weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'}); } catch (e) { return ''; } };
-window.GN = {av, esc, toast, beep, buzz, confetti, ordinal, sheet};
+window.GN = {av, esc, toast, beep, buzz, confetti, ordinal, sheet, gameOpts};
 
 /* ---------- routing ---------- */
 const parse = () => { const [a, b] = location.hash.replace(/^#\/?/, '').split('/'); return {a: a || '', b: b ? decodeURIComponent(b) : ''}; };
@@ -201,6 +226,7 @@ function route() {
   if (a === 'play') return renderPlay();
   if (a === 'rooms') return renderRooms();
   if (a === 'profile') return renderProfile();
+  if (a === 'settings') return renderSettings();
   if (a === 'u') return renderPlayer(b);
   if (a === 'game') return renderScorecard(b);
   if (a === 'replay') return renderReplay(b);
@@ -714,12 +740,26 @@ function renderHome() {
   });
 }
 
+// Phones: keep sheets, and the field you're typing in, above the keyboard. iPhone browsers don't shrink the page
+// for the keyboard, so sheets follow the visible part of the screen instead.
+(() => {
+  const vv = window.visualViewport, root = document.documentElement;
+  const sync = () => { root.style.setProperty('--vvh', vv.height + 'px'); root.style.setProperty('--vvt', vv.offsetTop + 'px'); root.classList.toggle('kb', window.innerHeight - vv.height > 120); };
+  if (vv) { vv.addEventListener('resize', sync); vv.addEventListener('scroll', sync); sync(); }
+  const typing = el => el && el.matches && el.matches('input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),textarea,select');
+  let t = 0;
+  const show = () => { const f = document.activeElement; if (!typing(f)) return; f.scrollIntoView({block: 'center', behavior: 'smooth'}); };
+  document.addEventListener('focusin', e => { if (!typing(e.target)) return; clearTimeout(t); t = setTimeout(show, 350); });
+  if (vv) vv.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(show, 120); });
+})();
+
 function sheet(html) {
   const d = document.createElement('div');
   d.className = 'overlay';
   d.innerHTML = `<div class="sheetm" role="dialog" aria-modal="true"><button class="x" type="button" aria-label="Close">×</button>${html}</div>`;
   document.body.appendChild(d);
-  const close = () => { d.remove(); document.removeEventListener('keydown', esc_); };
+  document.documentElement.classList.add('lock');
+  const close = () => { d.remove(); document.removeEventListener('keydown', esc_); if (!$('.overlay')) document.documentElement.classList.remove('lock'); };
   const esc_ = e => { if (e.key === 'Escape') close(); };
   d.onclick = e => { if (e.target === d || e.target.closest('.x')) close(); };
   document.addEventListener('keydown', esc_);
@@ -768,40 +808,101 @@ function renderRooms() {
   loadRooms();
 }
 
+const CAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+const GEAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+const PEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
+
+// The top of every profile, yours or someone else's: photo, name, title, level, rank and club.
+function heroHtml(p, me) {
+  const uid = p.user_id || (me ? user.id : ''), titles = p.tournaments?.titles?.length || 0;
+  const L = me && PG ? PG : levelOf(p.all?.games || 0, p.all?.wins || 0);
+  const lvl = (!me && COS.get(uid)?.level) || L.level;
+  const avatar = me ? `<button class="avup" id="avb" type="button" aria-label="Change your photo">${av(0, p.name, uid)}<span class="cam">${CAM}</span></button>` : av(colorIx(uid), p.name, uid);
+  return `<section class="card hero">
+    <div class="hrow"><div class="hav">${avatar}${titles ? `<span class="crownb" title="Tournament champion">🏆</span>` : ''}</div>
+      <div class="hid"><div class="hnm"><h2 id="pnm">${esc(p.name)}</h2>${me ? `<button class="ib" id="pen" type="button" aria-label="Change your name">${PEN}</button>` : ''}</div>${ttl(uid)}
+        <div class="htags" id="htags"><span class="lvchip">${ICONS.star}Level <b id="plv">${lvl}</b></span></div></div></div>
+    ${me ? `<div class="hxp"><span class="xp"><i id="pxb" style="width:${L.into || 0}%"></i></span><small id="pnext">${100 - (L.into || 0)} XP to level ${L.level + 1}</small></div>` : ''}
+    ${me && isGuest() ? `<a class="gstrip" href="#/save"><b>Guest account</b><span>Your progress is only on this phone. Save it to keep it.</span><em>Save</em></a>` : ''}
+    ${me ? '' : `${p.stats?.last_played ? `<p class="hsub">Last played ${esc(shortDate(p.stats.last_played))}</p>` : ''}
+      <div class="relb" id="relb"></div><div class="h2h" id="h2h" hidden></div>`}
+  </section>`;
+}
+// Rank, season medals and club: filled in once they load.
+async function paintTags(uid) {
+  if (!RK_OK) return;
+  const {data} = await sb.rpc('profile_cosmetics', {p_ids: [uid]});
+  const r = data && data[0], el = $('#htags'); if (!r || !el) return;
+  if (r.level && $('#plv') && uid !== user.id) $('#plv').textContent = r.level;
+  el.insertAdjacentHTML('beforeend', `${r.tier ? tierChip(r.tier) : ''}${r.club ? `<span class="ctag">🛡️ ${esc(r.club)}</span>` : ''}${(r.medals || []).slice(0, 3).map(a => `<span class="medal">${MEDAL[a.place]} ${esc(seasonName(a.season))}</span>`).join('')}`);
+}
+// The stats grid. Each one opens the games behind it.
+function statsHtml(p, extra) {
+  const st = p.stats || {games: 0, wins: 0}, rate = st.games ? Math.round(st.wins / st.games * 100) : 0;
+  const cells = [['Games', st.games, 'data-gl="all"'], ['Wins', st.wins, 'data-gl="wins"', 1], ['Win rate', rate + '%', 'data-gl="all"'], ['Best streak', p.streak || 0, p.streak ? 'data-gl="streak"' : ''],
+    ['Titles', p.tournaments?.titles?.length || 0, 'data-tl="titles"'], ...(extra || [])];
+  return `<section class="pstats">${cells.map(([k, v, at, hi]) => `<button type="button" class="ps${hi ? ' hi' : ''}" ${at || 'disabled'}><b>${v}</b><span>${k}</span></button>`).join('')}</section>`;
+}
+
 async function renderProfile() {
   const nm = nameOf(user);
-  app.innerHTML = `${backLink()}<div class="center" style="min-height:auto"><section class="card mid" style="text-align:center">
-    <div class="bigav"><button class="avup" id="avb" type="button" aria-label="Change your photo">${av(0, nm, user.id)}<span class="cam" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span></button><input type="file" id="avf" accept="image/*" hidden></div>
-    <div class="avacts"><button class="sec" id="avc" type="button">${AVS.get(user.id) ? 'Change photo' : 'Add a photo'}</button><button class="lnk" id="avr" type="button" ${AVS.get(user.id) ? '' : 'hidden'}>Remove photo</button></div>
-    <h2 id="pnm">${esc(nm)}</h2>${ttl(user.id)}<p class="muted" style="margin:0 0 14px">${isGuest() ? 'Guest account. Your progress is only on this phone.' : esc(user.email)}</p>${isGuest() ? `<a class="btn gold gsavebtn" href="#/save">Save your progress</a>` : ''}<div id="pcoins"></div>
-    <div class="kpis" id="pk" style="text-align:left"></div>
-    <div class="lvlbar"><span id="plv">Level 1</span><span class="xp"><i id="pxb" style="width:0%"></i></span><small id="pnext" class="muted"></small></div>
-    <form id="nf" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:18px;text-align:left"><label class="f" style="flex:1 1 220px;margin:0">Your name<input class="in" id="nn" maxlength="24" value="${esc(nm)}"></label><button class="sec" type="submit" style="align-self:end;background:var(--accent);color:var(--accent-ink)">Save name</button></form>
-    <div class="actions"><button class="sec" id="sndp" type="button">${sound ? 'Sound is on' : 'Sound is off'}</button><button class="danger" id="out" type="button">Sign out</button></div>
-  </section>${settingsHtml()}</div><div class="page achp" id="ach"></div>`;
-  bindSettings($('.setc'));
-  loadAchievements(user.id, $('#ach'));
-  $('#nf').onsubmit = async e => {
-    e.preventDefault(); const n = $('#nn').value.trim(); if (!n) return;
+  app.innerHTML = `${backLink()}<a class="ib gear" href="#/settings" data-bar aria-label="Settings">${GEAR}</a><div class="page achp prof" id="ach">${heroHtml({name: nm, user_id: user.id}, true)}
+    <div class="loading" style="min-height:20vh"><div class="spinner"></div></div></div><input type="file" id="avf" accept="image/*" hidden>`;
+  bindMyHero();
+  const [{data, error}] = await Promise.all([sb.rpc('player_profile', {p_user: user.id}), loadProgress()]);
+  if (parse().a !== 'profile') return;
+  const el = $('#ach'); if (!el) return;
+  const p = data || {name: nm, user_id: user.id, stats: {games: 0, wins: 0}, all: {games: 0, wins: 0}, tournaments: {titles: [], finals: [], semis: 0, played: 0}, streak: 0, dice: {}, me: true};
+  p.name = nm; p.user_id = user.id;
+  const short = `<nav class="pshort" aria-label="Your things">
+    <a href="#/wallet"><span class="psi">${COIN}</span><b>${PG ? PG.coins : '—'}</b><small>Wallet</small></a>
+    <a href="#/shop">${KICON.dice}<b>Locker</b><small>Looks to try</small></a>
+    <a href="#/inventory">${ICONS.locker}<b>Inventory</b><small>What you own</small></a>
+    <a href="#/daily">${ICONS.gift}<b>Daily</b><small>Rewards</small></a></nav>`;
+  el.innerHTML = heroHtml(p, true) + statsHtml(p, [['Ranked', '—', 'data-rk']]) + short
+    + (error ? `<div class="card"><p class="lead" style="margin:0">${error.code === 'PGRST202' ? 'Trophies and badges need the latest database update (0010_achievements.sql).' : esc(errMsg(error))}</p></div>` : achievementsHtml(p));
+  bindMyHero(); bindProfile(el, p); paintTags(user.id); paintAvatars();
+  const rk = el.querySelector('[data-rk]'); if (rk) rk.onclick = () => go('#/ranked');
+  loadRanked().then(() => { const b = $('#ach [data-rk] b'); if (b) b.textContent = RK ? RK.points : '0'; });
+}
+// Your own hero card: tap the photo to change it, the pencil to change your name.
+function bindMyHero() {
+  const pick = () => isGuest() ? saveSheet('Save your progress to add a photo.') : photoSheet();
+  const avb = $('#avb'); if (avb) avb.onclick = pick;
+  const pen = $('#pen'); if (pen) pen.onclick = nameSheet;
+  const f = $('#avf'); if (f) f.onchange = async e => { const x = e.target.files[0]; e.target.value = ''; if (x) await setPhoto(x); };
+}
+function photoSheet() {
+  const has = !!AVS.get(user.id);
+  if (!has) return $('#avf').click();
+  const s = sheet(`<h2>Your photo</h2><div class="actions"><button class="btn gold" type="button" id="avc">Change photo</button><button class="btn danger" type="button" id="avr">Remove photo</button></div>`);
+  s.el.querySelector('#avc').onclick = () => { s.close(); $('#avf').click(); };
+  s.el.querySelector('#avr').onclick = e => confirmTap(e.currentTarget, 'Tap again to remove', async () => { s.close(); await setPhoto(null); });
+}
+function nameSheet() {
+  const s = sheet(`<h2>Your name</h2><p class="lead">Friends see it in rooms, on the leaderboard and on your profile.</p>
+    <form id="nf"><input class="in" id="nn" maxlength="24" autocomplete="nickname" enterkeyhint="done" value="${esc(nameOf(user))}" aria-label="Your name"><div class="actions"><button class="btn gold" type="submit">Save name</button></div></form>`);
+  const inp = s.el.querySelector('#nn'); inp.focus(); inp.select();
+  s.el.querySelector('#nf').onsubmit = async e => {
+    e.preventDefault(); const n = inp.value.trim(); if (!n) return;
+    const btn = e.target.querySelector('button'); busy(btn, true, '…');
     const {data, error} = await sb.auth.updateUser({data: {name: n}});
-    if (error) return toast(errMsg(error));
-    user = data.user; updateMe(); $('#pnm').textContent = nameOf(user); toast('Name saved. New rooms will use it.');
+    if (error) { busy(btn, false); return toast(errMsg(error)); }
+    user = data.user; updateMe(); s.close(); if ($('#pnm')) $('#pnm').textContent = nameOf(user); toast('Name saved. New rooms will use it.');
   };
-  $('#sndp').onclick = e => { $('#snd').click(); e.currentTarget.textContent = sound ? 'Sound is on' : 'Sound is off'; };
-  const pick = () => isGuest() ? saveSheet('Save your progress to add a photo.') : $('#avf').click();
-  $('#avb').onclick = pick; $('#avc').onclick = pick;
-  $('#avf').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) await setPhoto(f); };
-  $('#avr').onclick = e => confirmTap(e.currentTarget, 'Tap again to remove', () => setPhoto(null));
-  sb.rpc('my_profile').then(({data}) => { if (!data || !$('#avc')) return; AVS.set(user.id, data.avatar_path || null); paintAvatars(); syncPhotoButtons(); });
+}
+
+// Settings: sound, language, notifications and your account, on a page of their own.
+function renderSettings() {
   const signOut = async () => { await PUSH.forget(); await sb.auth.signOut(); user = null; updateMe(); go('#/login'); };
+  app.innerHTML = `${backLink('#/profile', 'Profile')}<div class="page setp"><h1 class="sech">Settings</h1>
+    <section class="card"><h3>Account</h3>
+      <div class="acct">${av(0, nameOf(user), user.id)}<span><b>${esc(nameOf(user))}</b><small>${isGuest() ? 'Guest account. Your progress is only on this phone.' : esc(user.email || '')}</small></span></div>
+      <div class="actions">${isGuest() ? `<a class="btn gold" href="#/save">Save your progress</a>` : ''}<button class="sec" type="button" id="sname">${PEN}<span>Change your name</span></button><button class="danger" id="out" type="button">Sign out</button></div></section>
+    ${settingsHtml()}</div>`;
+  bindSettings($('.setc'));
+  $('#sname').onclick = nameSheet;
   $('#out').onclick = () => isGuest() ? guestSignOut(signOut) : signOut();
-  const [s] = await Promise.all([myStats(), loadProgress()]); if (!$('#pk')) return;
-  const L = PG || levelOf(s.games, s.wins);
-  if (PG) $('#pcoins').innerHTML = `<a class="coinsl" href="#/wallet">${coinsHtml(PG.coins)}${eco() ? gemsHtml(PG.gems) : ''}<span>Wallet ›</span></a><a class="coinsl" href="#/inventory">${ICONS.locker}<span>Inventory ›</span></a>`;
-  loadRanked().then(() => { if (RK && $('#pcoins')) $('#pcoins').insertAdjacentHTML('beforeend', `<a class="coinsl" href="#/ranked">${tierChip(RK.tier)}<span>${RK.points} ranked points ›</span></a>`); });
-  $('#pk').innerHTML = [['Games', s.games], ['Wins', s.wins, 1], ['Win rate', (s.games ? Math.round(s.wins / s.games * 100) : 0) + '%'], ['Best game', s.best]].map(([k, v, hi]) => `<div class="${hi ? 'hi' : ''}"><b>${v}</b><span>${k}</span></div>`).join('');
-  $('#plv').textContent = 'Level ' + L.level; $('#pxb').style.width = L.into + '%';
-  $('#pnext').textContent = `${100 - L.into} XP to level ${L.level + 1}. A game gives 20 XP, a win 30 more${PG ? ', and daily rewards and challenges give more' : ''}.`;
 }
 
 /* ---------- player profiles and achievements ---------- */
@@ -965,19 +1066,9 @@ async function renderPlayer(uid) {
     return;
   }
   AVS.set(uid, p.avatar_path || null);
-  const L = levelOf(p.all.games, p.all.wins), st = p.stats, rate = st.games ? Math.round(st.wins / st.games * 100) : 0;
-  app.innerHTML = `${backLink('#/', 'Back', true)}<div class="page achp">
-    <section class="card phero">
-      <div class="bigav">${av(colorIx(uid), p.name, uid)}${p.tournaments.titles.length ? `<span class="crownb" title="Tournament champion">🏆</span>` : ''}</div>
-      <h2>${esc(p.name)}</h2>${ttl(uid)}
-      <p class="muted" style="margin:0 0 12px"><b class="lvlp">Level ${COS.get(uid)?.level || L.level}</b>${p.games_together ? ` · ${p.games_together} game${p.games_together === 1 ? '' : 's'} with you` : ''}${st.last_played ? ` · last played ${esc(shortDate(st.last_played))}` : ''}</p>
-      <div class="relb" id="relb"></div>
-      <div class="h2h" id="h2h" hidden></div>
-      <div class="rkline" id="rkl" hidden></div>
-      <div class="kpis">${[['Games', st.games, 0, 'data-gl="all"'], ['Wins', st.wins, 1, 'data-gl="wins"'], ['Win rate', rate + '%', 0, 'data-gl="all"'], ['Titles', p.tournaments.titles.length, 0, 'data-tl="titles"']].map(([k, v, hi, at]) => `<button type="button" class="kp${hi ? ' hi' : ''}" ${at}><b>${v}</b><span>${k}</span></button>`).join('')}</div>
-    </section>
-    ${achievementsHtml(p)}</div>`;
-  paintRel(p); bindProfile($('.achp'), p); loadH2H(uid); loadRankLine(uid);
+  p.user_id = uid;
+  app.innerHTML = `${backLink('#/', 'Back', true)}<div class="page achp prof">${heroHtml(p, false)}${statsHtml(p, [['With you', p.games_together || 0, p.games_together ? 'data-gl="all"' : '']])}${achievementsHtml(p)}</div>`;
+  paintRel(p); bindProfile($('.achp'), p); loadH2H(uid); paintTags(uid);
 }
 
 function paintRel(p) {
@@ -1682,6 +1773,32 @@ function gameMenu(to) {
     if (R) R.away = true;
     leaveRoomView(); go('#/');
   });
+}
+
+// The menu button in a game's top bar: sound, vibration and the way out, in one place.
+const VIB = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="18" rx="2"/><path d="M4 8v8M20 8v8"/></svg>';
+const NOTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>';
+function gameOpts(ctx) {
+  if ($('.overlay .gopts')) return;
+  const mine = inMyGame(), cpu = parse().a === 'cpu', watch = !!(R && R.watch);
+  const chips = (id, attr, cur, opts) => `<div class="chips" id="${id}" role="group">${opts.map(([k, l]) => `<button type="button" class="chip2" data-${attr}="${k}" aria-pressed="${k === cur}">${l}</button>`).join('')}</div>`;
+  const s = sheet(`<div class="gopts"><h2>Menu</h2>
+    <div class="gorow"><span>${ICONS.spk}Sound</span>${chips('gos', 's', sound ? 'on' : 'off', [['on', 'On'], ['off', 'Off']])}</div>
+    <div class="gorow"><span>${NOTE}Sound pack</span>${chips('gop', 'p', PREF.get('pack', 'classic'), [['classic', 'Classic'], ['stadium', 'Stadium'], ['quiet', 'Quiet']])}</div>
+    <div class="gorow"><span>${VIB}Vibration</span>${chips('goh', 'h', PREF.get('haptics', 'on'), [['on', 'On'], ['off', 'Off']])}</div>
+    <button class="btn gold" type="button" data-k>${watch ? 'Keep watching' : 'Keep playing'}</button>
+    <button class="btn danger" type="button" data-l>${mine ? 'Leave game' : cpu ? 'Quit practice' : watch ? 'Stop watching' : 'Leave'}</button></div>`);
+  const q = sel => s.el.querySelector(sel);
+  const mark = (box, b) => box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  q('#gos').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; if ((b.dataset.s === 'on') !== sound) $('#snd').click(); mark(e.currentTarget, b); document.querySelectorAll('#gsnd .sw').forEach(x => { x.style.display = sound ? '' : 'none'; }); };
+  q('#gop').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; PREF.set('pack', b.dataset.p); mark(e.currentTarget, b); beep('six'); };
+  q('#goh').onclick = e => { const b = e.target.closest('[data-h]'); if (!b) return; PREF.set('haptics', b.dataset.h); mark(e.currentTarget, b); buzz([60, 40, 60]); };
+  q('[data-k]').onclick = s.close;
+  q('[data-l]').onclick = e => {
+    if (mine) { s.close(); return gameMenu('#/'); }
+    if (cpu) return confirmTap(e.currentTarget, 'Tap again to quit', () => { s.close(); go((ctx && ctx.back) || '#/cpu'); });
+    s.close(); go((ctx && ctx.back) || '#/');
+  };
 }
 
 // Away players: tell everyone once, and when it's me, say I'm back as soon as the app is open again.
@@ -2606,6 +2723,21 @@ const ITEMS = {
   freeze: ['🧊', 'Streak freeze', 'Keeps your daily streak when you miss a day. Used for you, up to 3 days in a row.', null, 10]
 };
 const SHOP_TABS = [['dice', 'Dice'], ['theme', 'Boards'], ['frame', 'Frames'], ['title', 'Titles'], ['sound', 'Sounds'], ['stickers', 'Stickers'], ['items', 'Items']];
+// One small picture for each kind of thing in the locker, used on tabs, headings and buttons.
+const SV = d => `<svg class="ki" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const KICON = {
+  dice: SV('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>'),
+  theme: SV('<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M3.5 9.2h17M3.5 14.8h17M9.2 3.5v17M14.8 3.5v17"/>'),
+  frame: SV('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="10" r="3"/><path d="M6.6 18.2a6.5 6.5 0 0 1 10.8 0"/>'),
+  title: SV('<path d="M3.5 12.5V5a1.5 1.5 0 0 1 1.5-1.5h7.5l8 8a1.5 1.5 0 0 1 0 2.1l-6.4 6.4a1.5 1.5 0 0 1-2.1 0z"/><circle cx="8" cy="8" r="1.4" fill="currentColor"/>'),
+  sound: SV('<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9a4 4 0 0 1 0 6"/>'),
+  stickers: SV('<path d="M20.5 12A8.5 8.5 0 1 1 12 3.5h3.5l5 5z"/><path d="M15.5 3.5v5h5"/><path d="M8.5 13.5a4 4 0 0 0 7 0"/><circle cx="9" cy="10" r=".9" fill="currentColor"/>'),
+  items: SV('<path d="M6 8h12l-1.2 11.5a1.5 1.5 0 0 1-1.5 1.5H8.7a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>'),
+  plus: SV('<path d="M12 5v14M5 12h14"/>')
+};
+// A small picture for each line of the wallet's history.
+const WHY_ICON = {game: '🎲', game_boost: '🚀', challenge: '✅', all_challenges: '🏅', daily: '🎁', buy: '🛍️', item: '🧰', swap: '🔄', stake: '🪙', pot: '💰',
+  refund: '↩️', fee: '🎟️', prize: '🏆', champion: '👑', season: '🏆', level: '⭐', topup: '➕', exchange: '💎', lucky: '🍀', other: '⚙️'};
 const KIND_NAME = {dice: 'Dice', theme: 'Boards', frame: 'Frames', title: 'Titles', sound: 'Sounds', stickers: 'Sticker packs'};
 const owns = (k, id) => !!PG && (PG.unlocked || []).includes(k + ':' + id);
 const skinFor = uid => uid === user?.id ? (PG?.equipped?.dice || 'classic') : (COS.get(uid)?.dice || 'classic');
@@ -2736,9 +2868,9 @@ function howTo(k, id) {
 async function renderShop() {
   const t = parse().b; if (t && SHOP_TABS.some(x => x[0] === t)) SHOP_TAB = t;
   app.innerHTML = `${backLink()}<div class="page"><div class="shoph"><h1 class="sech" style="margin:0">Locker</h1><a class="wallink" href="#/wallet" id="scoins" aria-label="Wallet"></a></div>
-    <p class="muted" style="margin:4px 0 12px">Tap a look to try it on. Coins and gems come from playing, daily rewards, challenges and Lucky dice. They're play money: nothing here costs real money.</p>
-    <div class="actions inl"><a class="sec" href="#/inventory">${ICONS.locker} Your inventory</a><a class="sec" href="#/wallet">${COIN} Wallet</a></div>
-    <div class="tabs shopt" role="tablist">${SHOP_TABS.map(([k, l]) => `<button type="button" role="tab" data-k="${k}" aria-selected="${k === SHOP_TAB}">${l}</button>`).join('')}</div>
+    <p class="intro">Tap a look to try it on. Coins and gems come from playing, daily rewards, challenges and Lucky dice. They're play money: nothing here costs real money.</p>
+    <div class="actions inl"><a class="sec" href="#/inventory">${ICONS.locker}<span>Your inventory</span></a><a class="sec" href="#/wallet">${COIN}<span>Wallet</span></a><a class="sec" href="#/daily">${ICONS.gift}<span>Daily</span></a></div>
+    <div class="tabs shopt" role="tablist">${SHOP_TABS.map(([k, l]) => `<button type="button" role="tab" data-k="${k}" aria-selected="${k === SHOP_TAB}">${KICON[k] || ''}<span>${l}</span></button>`).join('')}</div>
     <div class="shopg" id="shopg"><div class="loading" style="min-height:20vh"><div class="spinner"></div></div></div></div>`;
   $('.shopt').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; SHOP_TAB = b.dataset.k; $('.shopt').querySelectorAll('[data-k]').forEach(x => x.setAttribute('aria-selected', x === b)); drawShop(); };
   if (!PG) await loadProgress();
@@ -2863,12 +2995,12 @@ function drawInventory() {
   const boost = PG.boost_games > 0 ? `<p class="bnote">🚀 Your next ${PG.boost_games} game${PG.boost_games === 1 ? '' : 's'} with friends pay${PG.boost_games === 1 ? 's' : ''} double coins.</p>` : '';
   const looks = Object.keys(KIND_NAME).filter(k => eco() || !['sound', 'stickers'].includes(k)).map(k => {
     const mine = SHOP[k].filter(([id]) => owns(k, id));
-    return `<section class="invk"><h3>${KIND_NAME[k]} <span class="muted">${mine.length} of ${SHOP[k].length}</span></h3><div class="shopg mini">${mine.map(([id, name]) => {
+    return `<section class="invk"><h3>${KICON[k]}${KIND_NAME[k]} <span class="muted">${mine.length} of ${SHOP[k].length}</span></h3><div class="shopg mini">${mine.map(([id, name]) => {
       const on = (PG.equipped || {})[k] === id;
       return `<div class="item${on ? ' on' : ''}"><button class="pvb" type="button" data-pv="${id}" data-k="${k}" aria-label="Look at ${esc(name)}">${previewOf(k, id, name)}</button><b>${esc(name)}</b><span class="bb">${k === 'stickers' ? '<span class="pill playing">Yours</span>' : on ? '<span class="pill playing">In use</span>' : `<button class="sec use" type="button" data-use="${id}" data-k="${k}">Use</button>`}</span></div>`;
-    }).join('')}<a class="item more" href="#/shop/${k}"><span class="tprev">+</span><b>Get more</b></a></div></section>`;
+    }).join('')}<a class="item more" href="#/shop/${k}"><span class="tprev">${KICON.plus}</span><b>Get more</b></a></div></section>`;
   }).join('');
-  g.innerHTML = `${eco() ? `<section class="invk"><h3>Items</h3>${boost}<ul class="invl">${items}</ul><a class="sec" href="#/shop/items">Get more items</a></section>` : ''}${looks}`;
+  g.innerHTML = `${eco() ? `<section class="invk"><h3>${KICON.items}Items</h3>${boost}<ul class="invl">${items}</ul><a class="sec" href="#/shop/items">${KICON.plus}<span>Get more items</span></a></section>` : ''}${looks}`;
   g.onclick = async e => {
     const pv = e.target.closest('[data-pv]'); if (pv) return previewSheet(pv.dataset.k, pv.dataset.pv);
     const u = e.target.closest('[data-use]'); if (u) return takeItem(u, u.dataset.k, u.dataset.use, false);
@@ -2897,7 +3029,7 @@ function whyText(w) {
 let WAL = [];
 async function renderWallet() {
   app.innerHTML = `${backLink()}<div class="page walp"><h1 class="sech">Wallet</h1><div id="walg"><div class="loading" style="min-height:20vh"><div class="spinner"></div></div></div>
-    <h3 style="margin-top:22px">History</h3><ol class="whist" id="whist"><li class="hint">Loading…</li></ol><button class="sec" id="wmore" type="button" hidden>Show older</button></div>`;
+    <h3 class="pgh">History</h3><ol class="whist" id="whist"><li class="hint">Loading…</li></ol><button class="sec" id="wmore" type="button" hidden>Show older</button></div>`;
   await loadProgress();
   if (parse().a !== 'wallet') return;
   if (!PG) { $('#walg').innerHTML = `<div class="card"><p class="lead" style="margin:0">The wallet needs the latest database update (0013_rewards.sql).</p></div>`; return; }
@@ -2913,7 +3045,7 @@ async function loadWallet(btn) {
   WAL = WAL.concat(data || []);
   const day = d => new Date(d).toLocaleDateString([], {day: 'numeric', month: 'short'}), tm = d => new Date(d).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
   const amt = (n, ic) => n ? `<span class="${n > 0 ? 'up' : 'dn'}">${n > 0 ? '+' : '−'}${Math.abs(n)}${ic}</span>` : '';
-  el.innerHTML = WAL.length ? WAL.map(w => `<li><span class="wt"><b>${esc(whyText(w.why))}</b><small>${day(w.at)} · ${tm(w.at)}</small></span><span class="wamt">${amt(w.coins, COIN)}${amt(w.gems, GEM)}</span></li>`).join('')
+  el.innerHTML = WAL.length ? WAL.map(w => `<li><span class="wi" aria-hidden="true">${WHY_ICON[String(w.why || 'other').split(':')[0]] || WHY_ICON.other}</span><span class="wt"><b>${esc(whyText(w.why))}</b><small>${day(w.at)} · ${tm(w.at)}</small></span><span class="wamt">${amt(w.coins, COIN)}${amt(w.gems, GEM)}</span></li>`).join('')
     : '<li class="hint">Nothing yet. Play a game or claim the daily reward to get started.</li>';
   $('#wmore').hidden = (data || []).length < 50;
 }
@@ -2923,7 +3055,7 @@ function drawWallet() {
   g.innerHTML = `<div class="wbal"><div class="wb">${COIN}<b>${PG.coins}</b><small>Coins</small></div>${e ? `<div class="wb g">${GEM}<b>${PG.gems}</b><small>Gems</small></div>` : ''}</div>
     <div class="wacts">${e && PG.topup ? `<button class="btn gold" id="wtop" type="button">Free top-up to 200 coins</button>` : ''}
       ${e ? `<button class="btn" id="wex" type="button"${PG.gems < 10 ? ' disabled' : ''}>Swap ${GEM}10 for ${COIN}300</button>` : ''}
-      <div class="row2"><a class="sec" href="#/inventory">${ICONS.locker} Inventory</a><a class="sec" href="#/shop">Locker</a></div></div>
+      <div class="row2"><a class="sec" href="#/inventory">${ICONS.locker}<span>Inventory</span></a><a class="sec" href="#/shop">${KICON.dice}<span>Locker</span></a></div></div>
     <details class="whow"><summary>How to earn coins and gems</summary><ul class="small">
       <li>${COIN} 10 for each game with friends, 15 more for a win. A coin boost doubles it.</li>
       <li>${COIN} The daily reward, today's challenges and Lucky dice.</li>
@@ -3050,6 +3182,7 @@ function cpuResults({won, players, room}) {
 function settingsHtml() {
   const pack = PREF.get('pack', 'classic'), hap = PREF.get('haptics', 'on');
   return `<section class="card setc" style="text-align:left"><h3>Sound and feel</h3>
+    <label class="f">Sound</label><div class="chips" id="sso" role="group" aria-label="Sound">${[['on', 'On'], ['off', 'Off']].map(([k, l]) => `<button type="button" class="chip2" data-o="${k}" aria-pressed="${(k === 'on') === sound}">${l}</button>`).join('')}</div>
     <label class="f">Sound pack</label><div class="chips" id="spk" role="group" aria-label="Sound pack">${[['classic', 'Classic'], ['stadium', 'Stadium crowd'], ['quiet', 'Quiet']].map(([k, l]) => `<button type="button" class="chip2" data-p="${k}" aria-pressed="${k === pack}">${l}</button>`).join('')}</div>
     <p class="small muted" style="margin:6px 0 12px">Stadium crowd cheers a double six or a ladder and groans at a cancel or a snake.${PG?.equipped?.sound && PG.equipped.sound !== 'classic' ? ` Right now the ${esc(itemOf('sound', PG.equipped.sound)?.[1] || '')} sounds from your locker are on. Pick "Settings pack" in the locker to use these again.` : ''}</p>
     <label class="f">Vibration</label><div class="chips" id="shp" role="group" aria-label="Vibration">${[['on', 'On'], ['off', 'Off']].map(([k, l]) => `<button type="button" class="chip2" data-h="${k}" aria-pressed="${k === hap}">${l}</button>`).join('')}</div>
@@ -3060,6 +3193,7 @@ function settingsHtml() {
 }
 function bindSettings(root) {
   if (!root) return;
+  root.querySelector('#sso').onclick = e => { const b = e.target.closest('[data-o]'); if (!b) return; if ((b.dataset.o === 'on') !== sound) $('#snd').click(); root.querySelectorAll('#sso [data-o]').forEach(x => x.setAttribute('aria-pressed', x === b)); };
   root.querySelector('#spk').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; PREF.set('pack', b.dataset.p); root.querySelectorAll('#spk [data-p]').forEach(x => x.setAttribute('aria-pressed', x === b)); beep('six'); setTimeout(() => beep('bust'), 1600); };
   root.querySelector('#shp').onclick = e => { const b = e.target.closest('[data-h]'); if (!b) return; PREF.set('haptics', b.dataset.h); root.querySelectorAll('#shp [data-h]').forEach(x => x.setAttribute('aria-pressed', x === b)); buzz([60, 40, 60]); };
   root.querySelector('#snt').onclick = async e => {
@@ -3244,13 +3378,6 @@ function tierEmblem(t) {
   return `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4 56 14v18c0 14-10 24-24 28C18 56 8 46 8 32V14z" fill="${c[0]}" stroke="${c[1]}" stroke-width="3"/>${t === 'diamond' ? '<path d="M22 26h20l-10 16z" fill="#fff" opacity=".85"/><path d="M22 26l5-6h10l5 6" fill="#e6fbff"/>' : `<path d="m32 18 4 9 10 1-7.5 6.5 2.5 10L32 39l-9 5.5 2.5-10L18 28l10-1z" fill="${c[1]}"/>`}</svg>`;
 }
 // On a player's profile: their tier this season and their season badges.
-async function loadRankLine(uid) {
-  if (!RK_OK) return;
-  const {data} = await sb.rpc('profile_cosmetics', {p_ids: [uid]});
-  const r = data && data[0], el = $('#rkl'); if (!r || !el || (!r.tier && !(r.medals || []).length)) return;
-  el.hidden = false;
-  el.innerHTML = `${r.tier ? tierChip(r.tier) : ''}${(r.medals || []).map(a => `<span class="medal">${MEDAL[a.place]} ${esc(seasonName(a.season))}</span>`).join('')}`;
-}
 
 
 /* ---------- clubs (0016) ---------- */

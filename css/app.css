@@ -1555,3 +1555,159 @@ main:has(> .menu.home){padding-bottom:max(10px,env(safe-area-inset-bottom));padd
 .pwm[data-s="1"] i:nth-child(-n+1),.pwm[data-s="2"] i:nth-child(-n+2),.pwm[data-s="3"] i{background:var(--accent)}
 .pwm[data-s="1"] i:first-child{background:var(--gold)}
 .waiting+.btn{margin-top:12px}
+
+/* ---------- screens: one top bar for home, a slim bar everywhere else (2026-12) ---------- */
+/* The full bar (logo, sound, leaderboard, wallet, profile) belongs to home and the sign-in screen. */
+body[data-screen]:not([data-screen=home]):not([data-screen=auth]):not([data-screen=setup]) .top{display:none}
+body[data-screen]:not([data-screen=home]):not([data-screen=auth]):not([data-screen=setup]) main{padding-top:0}
+/* The slim bar: back arrow, title, and coins where they matter. It stays put while the page scrolls. */
+.sbar{position:sticky;top:0;z-index:15;display:flex;align-items:center;gap:4px;min-height:56px;
+  margin:0 calc(-1 * max(16px,4vw,env(safe-area-inset-right))) 12px calc(-1 * max(16px,4vw,env(safe-area-inset-left)));padding:calc(env(safe-area-inset-top) + 6px) max(12px,4vw,env(safe-area-inset-right)) 6px max(4px,calc(4vw - 12px),env(safe-area-inset-left));
+  background:color-mix(in srgb,var(--felt) 86%,transparent);-webkit-backdrop-filter:saturate(1.4) blur(14px);backdrop-filter:saturate(1.4) blur(14px);
+  box-shadow:0 1px 0 rgba(255,255,255,.08),0 6px 14px -10px rgba(0,0,0,.5)}
+.sbar .back{margin:0;flex:none;min-width:44px;min-height:44px;padding:0 10px;border-radius:14px;justify-content:center}
+.sbar .back svg{width:22px;height:22px}
+.sbar .back:active{background:rgba(255,255,255,.14)}
+.sbar.t .back{padding:0}
+.sbar.t .back .bl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.sbar .sbt{flex:1 1 auto;min-width:0;margin:0;color:#fff;font-family:"Lilita One",Nunito,sans-serif;font-weight:400;font-size:clamp(22px,6vw,28px);line-height:1.1;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 2px 0 rgba(0,0,0,.18)}
+.sbar .sba{display:flex;align-items:center;gap:6px;flex:none}
+.sbar .sba:empty{display:none}
+.sbar .wallink{gap:4px;flex-wrap:nowrap}
+.sbar .wallink .coins{font-size:15px;padding:4px 9px 4px 6px;gap:4px}
+.sbar .wallink .coin,.sbar .wallink .gem{width:17px;height:17px}
+@media(max-width:360px){.sbar .wallink .gems{display:none}}
+/* Headings that used to sit under the back link no longer need their top gap. */
+.sbar+.page>.sech:first-child,.sbar+.thead,.sbar+div>.sech{margin-top:0}
+.thead:empty{display:none}
+
+/* In a game: the game's own slim bar, below the phone's notch or status bar. */
+.gbar{padding-top:max(10px,env(safe-area-inset-top));padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+.gb:active{transform:scale(.94);background:rgba(0,0,0,.36)}
+.gopts{display:grid;gap:12px}
+.gopts h2{margin-bottom:0}
+.gorow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line)}
+.gorow>span{display:inline-flex;align-items:center;gap:10px;font-weight:800}
+.gorow>span svg{width:22px;height:22px;color:var(--muted)}
+.gorow .chips{gap:6px}
+.gorow .chips button{min-height:40px;padding:6px 12px}
+.gopts .btn{margin:0}
+
+/* Keyboard: sheets follow the part of the screen you can see, so a field and its button stay above the keyboard. */
+.overlay{inset:auto 0 auto 0;top:var(--vvt,0px);height:var(--vvh,100%);height:var(--vvh,100dvh);overscroll-behavior:contain;
+  padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+.sheetm{max-height:calc(var(--vvh,100dvh) - 20px - env(safe-area-inset-top));overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+html.kb .overlay{padding-bottom:8px}
+html.kb .sheetm{padding-bottom:16px;animation:none}
+html.lock,html.lock body{overflow:hidden}
+/* No zoom when a field is tapped on iPhone: every field is at least 16px. */
+.invite .in{font-size:16px}
+input,select,textarea{font-size:max(16px,1em)}
+textarea{font:inherit;font-size:max(16px,1em)}
+/* Heights that ignore the browser's own bars. */
+.center{min-height:70svh}
+.loading{min-height:60svh}
+
+/* Safe areas: room at the bottom for the phone's home bar and Safari's toolbar. */
+main{padding-left:max(16px,4vw,env(safe-area-inset-left));padding-right:max(16px,4vw,env(safe-area-inset-right));padding-bottom:calc(env(safe-area-inset-bottom) + 72px)}
+body[data-screen=home] main{padding-bottom:max(10px,env(safe-area-inset-bottom))}
+.toast{top:calc(env(safe-area-inset-top) + 10px)}
+
+/* Readable text on the red background (outside cards). */
+.page>.intro,.page>p.muted,.page>.lead{color:rgba(255,255,255,.86);margin:0;font-weight:700;line-height:1.45}
+.pgh{color:#fff;margin:6px 0 0}
+.invk h3{color:#fff}
+.invk h3 .muted{color:rgba(255,255,255,.72)}
+
+/* Links between locker, inventory, wallet and daily: proper buttons with pictures. */
+.page :is(.actions.inl,.wacts .row2,.invk)>.sec{display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;min-height:46px;padding:8px 16px;border-radius:99px;
+  background:rgba(255,255,255,.16);color:#fff;font-weight:800;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 3px 0 rgba(0,0,0,.18)}
+.page :is(.actions.inl,.wacts .row2,.invk)>.sec:active{transform:translateY(2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+.page :is(.actions.inl,.wacts .row2,.invk)>.sec svg{width:20px;height:20px;flex:none}
+.actions.inl{margin:0}
+.invk>.sec{margin-top:10px}
+
+/* Pictures on the locker tabs and section headings. */
+.ki{width:20px;height:20px;flex:none}
+.shopt{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(76px,1fr);overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity}
+.shopt::-webkit-scrollbar{display:none}
+.shopt button{display:grid;justify-items:center;gap:2px;padding:6px 6px 5px;min-height:56px;font-size:13px;line-height:1.1;scroll-snap-align:start}
+.shopt button .ki{width:22px;height:22px;opacity:.75}
+.shopt button[aria-selected=true] .ki{opacity:1;color:var(--felt2)}
+.invk h3{align-items:center}
+.invk h3 .ki{width:24px;height:24px}
+.item.more .tprev .ki{width:30px;height:30px}
+.whist li{justify-content:flex-start}
+.whist .wi{flex:none;width:38px;height:38px;border-radius:12px;background:var(--soft);display:grid;place-items:center;font-size:20px;line-height:1}
+.whist .wt{flex:1 1 auto}
+.whist .wamt{margin-left:auto}
+
+/* Pressed states for buttons and tiles that had none. */
+button:not(:disabled):active,a.sec:active,a.btn:active{filter:brightness(.94)}
+.item:has(.pvb:active){transform:scale(.98)}
+@media(prefers-reduced-motion:reduce){.gb:active,.item:has(.pvb:active){transform:none}}
+
+/* ---------- profiles, like a game's player card ---------- */
+.prof{gap:14px;margin-top:0}
+.hero{padding:18px 16px 16px;display:grid;gap:12px}
+.hrow{display:flex;align-items:center;gap:14px;text-align:left}
+.hav{position:relative;flex:none}
+.hav .av{width:84px;height:84px;font-size:38px;margin:0;box-shadow:0 0 0 4px var(--gold)}
+.hav .avup .cam{right:-4px;bottom:-2px;width:32px;height:32px}
+.hav .avup .cam svg{width:18px;height:18px}
+.hav .crownb{right:auto;left:-8px;bottom:-4px;font-size:26px}
+.hid{min-width:0;flex:1;display:grid;gap:4px}
+.hnm{display:flex;align-items:center;gap:6px;min-width:0}
+.hnm h2{margin:0;font-size:clamp(26px,7vw,34px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ib{all:unset;box-sizing:border-box;cursor:pointer;flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:var(--muted)}
+.ib svg{width:20px;height:20px}
+.ib:active{background:var(--soft)}
+.ib:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.sbar .ib.gear{width:44px;height:44px;color:#fff;background:rgba(255,255,255,.14);border-radius:14px}
+.sbar .ib.gear svg{width:22px;height:22px}
+.hid .ptitle{justify-self:start;margin:0}
+.htags{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.lvchip,.ctag{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:99px;font-weight:900;font-size:13px;background:var(--soft);color:var(--ink);white-space:nowrap}
+.lvchip svg{width:14px;height:14px;color:#e0a92c}
+.lvchip b{font-weight:900}
+.htags .tier{font-size:12px;padding:3px 10px}
+.htags .medal{box-shadow:none;background:var(--soft);font-size:12px;padding:3px 9px}
+.hxp{display:grid;gap:4px}
+.hxp .xp{height:10px;background:var(--line)}
+.hxp small{color:var(--muted);font-weight:800;font-size:13px}
+.hsub{margin:0;color:var(--muted);font-weight:700;font-size:14px;text-align:center}
+.hero .relb{margin:0}
+.hero .h2h{margin:0 auto}
+.gstrip{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;text-decoration:none;color:var(--gold-ink);background:var(--gold);border-radius:16px;padding:10px 14px}
+.gstrip span{grid-column:1;font-size:13px;font-weight:700;line-height:1.3}
+.gstrip em{grid-row:1/3;grid-column:2;font-style:normal;font-family:"Lilita One";font-size:18px;background:rgba(0,0,0,.12);padding:6px 14px;border-radius:99px}
+.pstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ps{all:unset;box-sizing:border-box;cursor:pointer;display:grid;justify-items:center;align-content:center;gap:2px;min-height:76px;padding:10px 6px;border-radius:16px;background:var(--card);color:var(--ink);text-align:center;box-shadow:0 6px 14px rgba(0,0,0,.2)}
+.ps:disabled{cursor:default}
+.ps:not(:disabled):active{transform:scale(.97)}
+.ps:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.ps b{font-family:"Lilita One";font-weight:400;font-size:clamp(24px,6.5vw,30px);line-height:1}
+.ps span{font-size:12px;font-weight:800;color:var(--muted);line-height:1.2}
+.ps.hi{background:var(--gold);color:var(--gold-ink)}
+.ps.hi span{color:var(--gold-ink);opacity:.8}
+.pshort{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.pshort a{display:grid;justify-items:center;gap:2px;padding:10px 4px;border-radius:16px;background:rgba(0,0,0,.22);color:#fff;text-decoration:none;text-align:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
+.pshort a:active{transform:translateY(2px);background:rgba(0,0,0,.3)}
+.pshort svg,.pshort .coin{width:24px;height:24px}
+.pshort .psi{display:grid;place-items:center}
+.pshort b{font-size:14px;font-weight:900;line-height:1.1}
+.pshort small{font-size:11px;font-weight:700;opacity:.75;line-height:1.2}
+@media(max-width:340px){.pshort small{display:none}}
+@media(min-width:620px){.pstats{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}}
+/* Settings page */
+.setp{max-width:620px;margin:0 auto;width:100%;gap:14px}
+.setp .setc{margin-top:0}
+.acct{display:flex;align-items:center;gap:12px;margin-bottom:4px}
+.acct .av{width:52px;height:52px;font-size:24px;flex:none}
+.acct span{display:grid;min-width:0}
+.acct small{color:var(--muted);font-weight:700;overflow-wrap:anywhere}
+.setp .actions .sec{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.setp .actions .sec svg{width:18px;height:18px}
+.setp .actions a.btn{display:grid;place-items:center;text-decoration:none}
+.hxp .xp{max-width:none}
