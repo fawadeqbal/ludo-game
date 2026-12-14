@@ -34,7 +34,7 @@ function paintAvatars(root = document) {
     const c = COS.get(id), fr = c && c.frame && c.frame !== 'none' ? 'fr-' + c.frame : '';
     if (el.dataset.fr !== fr) { if (el.dataset.fr) el.classList.remove(el.dataset.fr); if (fr) el.classList.add(fr); el.dataset.fr = fr; }
   });
-  root.querySelectorAll('[data-tt]').forEach(el => { const t = titleOf(el.dataset.tt); if (!COS.has(el.dataset.tt)) avQ.add(el.dataset.tt); if (el.textContent !== t) el.textContent = t; el.hidden = !t; });
+  root.querySelectorAll('[data-tt]').forEach(el => { const c = COS.get(el.dataset.tt), t = [c && c.club ? `[${c.club}]` : '', titleOf(el.dataset.tt)].filter(Boolean).join(' '); if (!COS.has(el.dataset.tt)) avQ.add(el.dataset.tt); if (el.textContent !== t) el.textContent = t; el.hidden = !t; });
   if (avQ.size && !avT) avT = setTimeout(async () => {
     const ids = [...avQ].slice(0, 300); ids.forEach(i => avQ.delete(i)); avT = null;
     if (!sb || !user) return;
@@ -176,6 +176,9 @@ function route() {
   if (a === 'quick') return renderQuick(b === 'ranked');
   if (a === 'ranked') return renderRanked(b);
   if (a === 'cpu') return b === 'play' ? startCpu() : renderCpu();
+  if (a === 'clubs') return renderClubs();
+  if (a === 'club') return renderClub(b);
+  if (a === 'cj') return renderClubJoin(b.toUpperCase());
   if (a === 't') return renderTournament(b.toUpperCase());
   return renderHome();
 }
@@ -325,6 +328,7 @@ function renderHome() {
       <a href="#/history">${ICONS.games}<span>My games</span></a>
       <a href="#/rooms">${ICONS.rooms}<span>Rooms</span><b class="badge" data-badge="rinv" hidden></b></a>
       <a href="#/shop" class="lockt">${ICONS.locker}<span>Locker</span></a>
+      <a href="#/clubs" class="clubt">${ICONS.friends}<span>Clubs</span></a>
     </nav>
     <button type="button" class="howl" id="howb">${ICONS.help}<span>How to play</span></button>
   </div>`;
@@ -355,12 +359,12 @@ function renderHome() {
     // Matches in your tournaments being played right now, to watch.
     const lv = (ms || []).filter(x => x.status === 'playing' && x.room_id && x.p1_id !== me && x.p2_id !== me).slice(0, 2);
     const ids = [...new Set([m, ...lv].filter(Boolean).map(x => x.tournament_id))];
-    const {data: ts} = ids.length ? await sb.from('tournaments').select('id,code,name,rounds').in('id', ids) : {data: []};
+    const {data: ts} = ids.length ? await sb.from('tournaments').select('*').in('id', ids) : {data: []};
     const tOf = x => (ts || []).find(t => t.id === x.tournament_id);
     const cards = [];
-    if (m && tOf(m)) { const t = tOf(m); cards.push(`<a class="contc cupc" href="#/t/${esc(t.code)}"><span class="pulse"></span><span><small>Your ${stageName(t.rounds, m.round)} is ${m.status === 'ready' ? 'ready' : 'on'}</small><b>${esc(t.name)}</b></span><span class="go">Play</span></a>`); }
+    if (m && tOf(m)) { const t = tOf(m); cards.push(`<a class="contc cupc" href="#/t/${esc(t.code)}"><span class="pulse"></span><span><small>Your ${stageName(t.rounds, m.round, t.format)} is ${m.status === 'ready' ? 'ready' : 'on'}</small><b>${esc(t.name)}</b></span><span class="go">Play</span></a>`); }
     else { const r = data && data[0]; if (r) cards.push(`<a class="contc" href="#/room/${esc(r.code)}"><span class="pulse"></span><span><small>${r.status === 'playing' ? 'Game in progress' : 'Waiting in the lobby'}</small><b>${esc(r.name)}</b></span><span class="go">Continue</span></a>`); }
-    for (const x of lv) { const t = tOf(x); if (t) cards.push(`<a class="contc livec" href="#/watch/${esc(x.id)}"><span class="pulse live"></span><span><small>Live now · ${esc(t.name)} · ${stageName(t.rounds, x.round)}</small><b>${esc(x.p1_name)} vs ${esc(x.p2_name)}</b></span><span class="go">${ICONS.eye}Watch</span></a>`); }
+    for (const x of lv) { const t = tOf(x); if (t) cards.push(`<a class="contc livec" href="#/watch/${esc(x.id)}"><span class="pulse live"></span><span><small>Live now · ${esc(t.name)} · ${stageName(t.rounds, x.round, t.format)}</small><b>${esc(x.p1_name)} vs ${esc(x.p2_name)}</b></span><span class="go">${ICONS.eye}Watch</span></a>`); }
     if (!cards.length || !$('#cont')) return;
     el.hidden = false; el.innerHTML = cards.join('');
   });
@@ -384,8 +388,8 @@ function joinSheet() {
     <form id="jf"><input class="in codein" id="jc" maxlength="80" placeholder="ABC123" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room or tournament code, or invite link">
     <div id="jx"></div><button class="btn gold" type="submit">Join</button></form>`);
   const inp = $('#jc', s.el); inp.focus();
-  const codeOf = v => { const m = v.match(/#\/(?:join|t|room)\/([A-Za-z0-9]{6})/); return (m ? m[1] : v).toUpperCase().replace(/[^A-Z0-9]/g, ''); };
-  inp.oninput = () => { if (!/#\/(join|t|room)\//.test(inp.value)) inp.value = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); };
+  const codeOf = v => { const m = v.match(/#\/(?:join|t|room|cj)\/([A-Za-z0-9]{6})/); return (m ? m[1] : v).toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+  inp.oninput = () => { if (!/#\/(join|t|room|cj)\//.test(inp.value)) inp.value = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); };
   $('#jf', s.el).onsubmit = e => {
     e.preventDefault(); const c = codeOf(inp.value);
     if (c.length !== 6) { $('#jx', s.el).innerHTML = '<div class="err">Codes have 6 letters and numbers.</div>'; return; }
@@ -401,7 +405,7 @@ function howSheet() {
     <li><b>Roll</b><span>Players take turns. Everyone sees every roll live, on their own phone.</span></li>
     <li><b>Win</b><span>Highest total wins. Every game is saved to My games and the leaderboard.</span></li>
     <li><b>Friends</b><span>Search players by name, add them as friends, and invite them straight into your rooms and tournaments.</span></li>
-    <li><b>Tournaments</b><span>Make a knockout cup, invite players, draw the fixtures and play it stage by stage to the Final.</span></li></ol>
+    <li><b>Tournaments</b><span>Make a knockout cup, a round robin or a league, invite players, draw the fixtures and play it out.</span></li><li><b>Clubs</b><span>Start or join a club. Every game you play earns it points on the monthly club board, and owners can challenge other clubs.</span></li></ol>
     <h3 style="margin-top:18px">Double six dice</h3>${g.rulesHtml({dice: 2})}${GAMES.snakes ? `<h3 style="margin-top:18px">Snakes and ladders</h3>${GAMES.snakes.rulesHtml({exact: true, six: true})}` : ''}`);
 }
 
@@ -527,7 +531,7 @@ function tourItems(p, kind) {
   if (kind === 'finals+') return [...tourItems(p, 'titles'), ...tourItems(p, 'finals')].sort((a, b) => (a.at < b.at) - (a.at > b.at));
   if (kind === 'semis') return (t.semi_list || []).map(x => ({...x, ic: '🥉', sub: `Semi-final${x.champion ? ' · ' + x.champion + ' won' : ''}`}));
   return (t.list || []).map(x => ({...x, ic: x.status !== 'finished' ? '🎯' : x.champion === p.name && !x.out_round ? '🏆' : x.out_round === x.rounds ? '🥈' : x.rounds >= 2 && x.out_round === x.rounds - 1 ? '🥉' : '🎲',
-    sub: x.status !== 'finished' ? (x.out_round ? `Out in the ${stageName(x.rounds, x.out_round)}` : 'Still playing') : !x.out_round ? 'Champion' : `Out in the ${stageName(x.rounds, x.out_round)}`}));
+    sub: x.status !== 'finished' ? (x.out_round ? `Out in the ${stageName(x.rounds, x.out_round, x.format)}` : 'Still playing') : !x.out_round && (!x.champion || x.champion === p.name) ? 'Champion' : !x.out_round ? 'Played' : `Out in the ${stageName(x.rounds, x.out_round, x.format)}`}));
 }
 function tourListHtml(items) {
   return items.length ? `<ul class="trl">${items.map(x => `<li class="tap" data-t="${esc(x.id || '')}" tabindex="0" role="button"><span class="ti">${x.ic}</span><span class="tn"><b>${esc(x.name)}</b><small>${esc(x.sub)} · ${x.players} players${x.at ? ' · ' + esc(shortDate(x.at)) : ''}</small></span><span class="chev" aria-hidden="true">›</span></li>`).join('')}</ul>`
@@ -580,14 +584,15 @@ async function tournamentSheet(id) {
   const el = $('.tsum', s.el); if (!el) return;
   if (error || !t) { el.innerHTML = `<h2>Tournament</h2><p class="lead">${error ? esc(errMsg(error)) : "This tournament isn't available."}</p>`; return; }
   const g = GAMES[t.game] || {title: t.game, rulesSummary: () => ''};
-  const fin = t.matches.find(m => m.round === t.rounds);
+  const fin = isKO(t) && t.matches.find(m => m.round === t.rounds);
   const runner = fin && fin.winner_id ? (fin.winner_id === fin.p1_id ? {id: fin.p2_id, name: fin.p2_name} : {id: fin.p1_id, name: fin.p1_name}) : null;
   const pl = (id_, name, won) => id_ ? `<span class="mp${won ? ' w' : ''}" data-prof="${esc(id_)}">${av(colorIx(id_), name, id_)}<b>${esc(name || '?')}</b></span>` : `<span class="mp tbd"><b>${esc(name || 'Bye')}</b></span>`;
   const rounds = [...new Set(t.matches.map(m => m.round))].sort((a, b) => b - a);
   el.innerHTML = `<p class="kick">${esc(g.title)} · ${t.players.length} players${t.finished_at ? ' · ' + esc(shortDate(t.finished_at)) : ''}</p><h2>${esc(t.name)}</h2>
-    ${t.status === 'finished' ? `<div class="podt"><div class="c1" data-prof="${esc(t.champion_id || '')}">${crown}${av(colorIx(t.champion_id), t.champion_name, t.champion_id)}<b>${esc(t.champion_name || '?')}</b><small>Champion</small></div>${runner && runner.id ? `<div class="c2" data-prof="${esc(runner.id)}">${av(colorIx(runner.id), runner.name, runner.id)}<b>${esc(runner.name)}</b><small>Runner-up</small></div>` : ''}</div>`
-      : `<p class="lead">In progress${t.rounds ? ` · ${stageName(t.rounds, Math.max(1, ...t.matches.filter(m => m.status !== 'waiting').map(m => m.round)))}` : ''}</p>`}
-    ${rounds.map(r => `<h3 class="sth">${esc(stageName(t.rounds, r))}</h3><ul class="mlist">${t.matches.filter(m => m.round === r && m.status !== 'waiting').map(m => `<li class="${m.game_id ? 'tap' : ''}"${m.game_id ? ` data-g="${esc(m.game_id)}" role="button" tabindex="0"` : ''}>${pl(m.p1_id, m.p1_name, m.winner_id && m.winner_id === m.p1_id)}<span class="sc">${m.status === 'bye' ? 'bye' : m.walkover ? 'w/o' : m.p1_score != null ? `${m.p1_score} – ${m.p2_score}` : m.status === 'playing' ? 'live' : 'vs'}</span>${pl(m.p2_id, m.p2_name, m.winner_id && m.winner_id === m.p2_id)}${m.game_id ? '<span class="chev" aria-hidden="true">›</span>' : ''}</li>`).join('') || '<li class="muted small">Not played yet</li>'}</ul>`).join('')}
+    ${t.status === 'finished' && t.format === 'clubs' ? `<div class="podt"><div class="c1">${crown}<b>${esc(t.champion_name || '?')}</b><small>${t.winner_club ? 'Winners' : 'Result'}</small></div></div>`
+      : t.status === 'finished' ? `<div class="podt"><div class="c1" data-prof="${esc(t.champion_id || '')}">${crown}${av(colorIx(t.champion_id), t.champion_name, t.champion_id)}<b>${esc(t.champion_name || '?')}</b><small>Champion</small></div>${runner && runner.id ? `<div class="c2" data-prof="${esc(runner.id)}">${av(colorIx(runner.id), runner.name, runner.id)}<b>${esc(runner.name)}</b><small>Runner-up</small></div>` : ''}</div>`
+      : `<p class="lead">In progress${t.rounds ? ` · ${stageName(t.rounds, Math.max(1, ...t.matches.filter(m => m.status !== 'waiting').map(m => m.round)), t.format)}` : ''}</p>`}
+    ${rounds.map(r => `<h3 class="sth">${esc(stageName(t.rounds, r, t.format))}</h3><ul class="mlist">${t.matches.filter(m => m.round === r && m.status !== 'waiting').map(m => `<li class="${m.game_id ? 'tap' : ''}"${m.game_id ? ` data-g="${esc(m.game_id)}" role="button" tabindex="0"` : ''}>${pl(m.p1_id, m.p1_name, m.winner_id && m.winner_id === m.p1_id)}<span class="sc">${m.status === 'bye' ? 'bye' : m.walkover ? 'w/o' : m.p1_score != null ? `${m.p1_score} – ${m.p2_score}` : m.status === 'playing' ? 'live' : 'vs'}</span>${pl(m.p2_id, m.p2_name, m.winner_id && m.winner_id === m.p2_id)}${m.game_id ? '<span class="chev" aria-hidden="true">›</span>' : ''}</li>`).join('') || '<li class="muted small">Not played yet</li>'}</ul>`).join('')}
     <p class="small muted" style="margin:12px 0 0">Tap a player for their profile, or a match for its scorecard.</p>
     ${t.member && t.code ? `<a class="btn soft" href="#/t/${esc(t.code)}" style="display:grid;place-items:center;text-decoration:none;margin-top:12px">Open the tournament page</a>` : ''}`;
   el.onclick = e => { const m = e.target.closest('[data-g]'); if (m && !e.target.closest('[data-prof]')) go('#/game/' + m.dataset.g); };
@@ -740,7 +745,7 @@ async function renderScorecard(id) {
   const win = g.winner_names || [];
   app.innerHTML = `${back}<div class="page">
     <section class="card sch"><div><p class="muted" style="margin:0;font-weight:800">Scorecard · Game ${g.round} in this room</p><h2>${esc(g.room_name)}</h2>
-      <div class="meta"><span>${esc(game.title)}</span><span>${esc(game.rulesSummary(g.rules))}</span><span>${esc(fmtDate(g.finished_at))}</span>${mins ? `<span>${mins} min</span>` : ''}${g.room_code ? `<span>Room ${esc(g.room_code)}</span>` : ''}${g.match ? `<button type="button" class="tlink" data-t="${esc(g.match.tournament_id)}">${esc(g.match.tournament)} · ${esc(stageName(g.match.rounds, g.match.round))} ›</button>` : ''}</div>
+      <div class="meta"><span>${esc(game.title)}</span><span>${esc(game.rulesSummary(g.rules))}</span><span>${esc(fmtDate(g.finished_at))}</span>${mins ? `<span>${mins} min</span>` : ''}${g.room_code ? `<span>Room ${esc(g.room_code)}</span>` : ''}${g.match ? `<button type="button" class="tlink" data-t="${esc(g.match.tournament_id)}">${esc(g.match.tournament)} · ${esc(stageName(g.match.rounds, g.match.round, g.match.format))} ›</button>` : ''}</div>
       <p style="margin:14px 0 0;font-size:18px;font-weight:800">${win.length > 1 ? esc(win.join(' and ')) + ' tied' : esc(win[0] || '') + ' won'}${game.unit === 'square' ? ` the race to square 100${me ? ` · you came ${ordinal(me.rank)} on square ${me.score}` : ''}` : ` with ${g.top_score} points${me ? ` · you came ${ordinal(me.rank)} with ${me.score}` : ''}`}.</p></div>
       ${me && me.rank === 1 ? crown : ''}</section>
     ${game.scorecard(g)}
@@ -868,9 +873,12 @@ async function renderJoin(code) {
     const {data: tp} = await sb.rpc('tournament_preview', {p_code: code});
     if (parse().a !== 'join') return;
     if (tp) { history.replaceState(null, '', '#/t/' + tp.code); return route(); }
+    const {data: cp} = await sb.rpc('club_preview', {p_code: code});
+    if (parse().a !== 'join') return;
+    if (cp) { history.replaceState(null, '', '#/cj/' + cp.code); return route(); }
   }
   if (error) { app.innerHTML = `${backLink()}<div class="center"><div class="card narrow"><h2>Something went wrong</h2><div class="err">${esc(errMsg(error))}</div><button class="btn" onclick="location.reload()">Try again</button></div></div>`; return; }
-  if (!data) { app.innerHTML = `${backLink()}<div class="center"><div class="card narrow"><h2>Not found</h2><p class="lead">There's no room or tournament with the code <b>${esc(code)}</b>. It may have been closed, or the code has a typo.</p><a class="btn" style="display:grid;place-items:center;text-decoration:none;border-radius:14px" href="#/">Back home</a></div></div>`; return; }
+  if (!data) { app.innerHTML = `${backLink()}<div class="center"><div class="card narrow"><h2>Not found</h2><p class="lead">There's no room, tournament or club with the code <b>${esc(code)}</b>. It may have been closed, or the code has a typo.</p><a class="btn" style="display:grid;place-items:center;text-decoration:none;border-radius:14px" href="#/">Back home</a></div></div>`; return; }
   if (data.member) { history.replaceState(null, '', '#/room/' + data.code); return route(); }
   const g = GAMES[data.game] || {title: data.game, rulesSummary: () => '', art: ''};
   const open = data.status === 'lobby', full = data.players >= data.max_players;
@@ -926,7 +934,7 @@ async function fetchRoom() {
     const {data: m} = await sb.from('tournament_matches').select('*').eq('id', room.match_id).maybeSingle();
     match = m || null;
     if (m && (!R.tour || R.tour.id !== m.tournament_id)) {
-      const {data: t} = await sb.from('tournaments').select('id,code,name,rounds,host_id').eq('id', m.tournament_id).maybeSingle();
+      const {data: t} = await sb.from('tournaments').select('*').eq('id', m.tournament_id).maybeSingle();
       if (R) R.tour = t || null;
     }
   }
@@ -1259,7 +1267,13 @@ function drawResults(celebrate) {
 
 /* ---------- tournaments: knockout cups with fixtures and stages ---------- */
 const tLink = code => base() + '#/t/' + code;
-const stageName = (rounds, r) => ({0: 'Final', 1: 'Semi-final', 2: 'Quarter-final'})[rounds - r] || 'Round ' + r;
+const stageName = (rounds, r, fmt) => fmt && fmt !== 'knockout' ? 'Matchday ' + r : ({0: 'Final', 1: 'Semi-final', 2: 'Quarter-final'})[rounds - r] || 'Round ' + r;
+// Tournament formats (0016). Knockout is the cup; the others are decided by a points table.
+const FMT = {knockout: ['Knockout', 'A cup. Players are drawn in pairs, the higher total goes through, until one champion is left.'],
+  round_robin: ['Round robin', 'Everyone plays everyone once. A win is 3 points, a draw 1, and the top of the table is champion.'],
+  league: ['League', 'Everyone plays everyone twice, home and away. A win is 3 points, a draw 1, and the top of the table is champion.'],
+  clubs: ['Club match', 'Every player of one club plays every player of the other. Each win is 3 points for the club, a draw 1.']};
+const isKO = t => !t || !t.format || t.format === 'knockout';
 const bracketOf = n => { let size = 2, rounds = 1; while (size < n) { size *= 2; rounds++; } return {size, rounds, byes: size - n}; };
 const CUP = `<svg class="cup" viewBox="0 0 64 64" aria-hidden="true"><path d="M18 8h28v12a14 14 0 0 1-28 0z" fill="#ffc94d" stroke="#b8862a" stroke-width="2.5" stroke-linejoin="round"/><path d="M18 12H9v4a9 9 0 0 0 9 9M46 12h9v4a9 9 0 0 1-9 9" fill="none" stroke="#b8862a" stroke-width="3" stroke-linecap="round"/><path d="M28 33h8v9h-8z" fill="#e0a92c"/><rect x="20" y="42" width="24" height="7" rx="2" fill="#e0a92c" stroke="#b8862a" stroke-width="2"/><rect x="16" y="49" width="32" height="8" rx="3" fill="#7a4a2a"/><path d="M27 15l2.4 4.8 5.3.8-3.8 3.7.9 5.2-4.8-2.5-4.7 2.5.9-5.2-3.8-3.7 5.3-.8z" fill="#fff6d8" transform="translate(5 -3)"/></svg>`;
 ICONS.cup = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3M12 14v3M8 21h8l-1-4H9z"/></svg>';
@@ -1295,7 +1309,7 @@ async function renderTournaments() {
   const el = $('#tl'); if (!el || parse().a !== 'tournaments') return;
   if (error) { el.innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
   if (!data.length) {
-    el.innerHTML = `<section class="card tempty">${CUP}<h2>Run a knockout cup</h2><p class="lead">Invite friends, draw the fixtures and play it out round by round until one champion is left.</p>
+    el.innerHTML = `<section class="card tempty">${CUP}<h2>Run a cup or a league</h2><p class="lead">Invite friends, draw the fixtures and play a knockout cup, a round robin or a home and away league until one champion is left.</p>
       <ol class="steps"><li><b>Create</b><span>Name the cup, set the dice rules and how many players can enter.</span></li><li><b>Invite</b><span>Share the link. Friends sign in and join before you start.</span></li><li><b>Play the bracket</b><span>Each fixture gets its own room. Winners go through to the next stage.</span></li></ol>
       <a class="btn gold" href="#/tnew">Create a tournament</a></section>`;
     return;
@@ -1307,39 +1321,51 @@ async function renderTournaments() {
     const live = t.status === 'playing' ? Math.min(...mm.filter(m => m.status !== 'waiting').map(m => m.round).concat([t.rounds])) : null;
     const myTurn = mm.some(m => (m.status === 'ready' || m.status === 'playing') && (m.p1_id === user.id || m.p2_id === user.id));
     const sub = t.status === 'registration' ? `${n} of ${t.max_players} players · waiting for the draw`
-      : t.status === 'playing' ? `${n} players · ${stageName(t.rounds, live)}`
+      : t.status === 'playing' ? `${n} players · ${stageName(t.rounds, live, t.format)}${!isKO(t) && FMT[t.format] ? ' · ' + FMT[t.format][0] : ''}`
       : `Champion: ${esc(t.champion_name || '—')}`;
     return `<a class="titem ${t.status}" href="#/t/${esc(t.code)}"><span class="tbadge">${CUP}</span><span class="tt"><b>${esc(t.name)}</b><small>${sub}${t.host_id === user.id ? ' · you organise' : ''}</small></span>
       ${myTurn ? '<span class="pill go">Your match</span>' : `<span class="pill ${t.status === 'registration' ? 'lobby' : t.status}">${tStatus(t)}</span>`}</a>`;
   }).join('');
 }
 
-function maxChips(cur, min = 2) {
-  return [4, 6, 8, 12, 16, 24, 32].map(n => `<button type="button" data-max="${n}" aria-pressed="${cur === n}" ${n < min ? 'disabled' : ''}>${n}</button>`).join('');
+function maxChips(cur, min = 2, cap = 32) {
+  return [4, 6, 8, 12, 16, 24, 32].filter(n => n <= cap).map(n => `<button type="button" data-max="${n}" aria-pressed="${cur === n}" ${n < min ? 'disabled' : ''}>${n}</button>`).join('');
 }
-function planText(n) {
+const fmtCap = f => f && f !== 'knockout' ? 12 : 32;
+function planText(n, fmt) {
   if (n < 2) return 'Needs at least 2 players to start.';
-  const b = bracketOf(n), names = Array.from({length: b.rounds}, (_, i) => stageName(b.rounds, i + 1));
+  if (fmt === 'round_robin' || fmt === 'league') {
+    const legs = fmt === 'league' ? 2 : 1, ms = n * (n - 1) / 2 * legs, days = (n % 2 ? n : n - 1) * legs;
+    return `${n} players · ${ms} match${ms === 1 ? '' : 'es'} over ${days} matchday${days === 1 ? '' : 's'}${fmt === 'league' ? ', home and away' : ''}`;
+  }
+  const b = bracketOf(n), names = Array.from({length: b.rounds}, (_, i) => stageName(b.rounds, i + 1, b.format));
   return `${n} players · ${b.rounds} round${b.rounds === 1 ? '' : 's'}: ${names.join(', ')}${b.byes ? ` · ${b.byes} bye${b.byes === 1 ? '' : 's'} into round 2` : ''}`;
 }
 
 function renderTNew() {
   let gid = 'double_six', g = GAMES[gid];
-  let rules = {...g.defaults}, max = 8;
+  let rules = {...g.defaults}, max = 8, fmt = 'knockout';
   app.innerHTML = `${backLink('#/tournaments', 'Tournaments')}<div class="center" style="min-height:auto"><form class="card mid" id="tf">
-    <div class="thd">${CUP}<div><h2>New tournament</h2><p class="lead" style="margin:0">A knockout cup. Players are drawn in pairs, the higher total goes through, until one champion is left.</p></div></div>
+    <div class="thd">${CUP}<div><h2>New tournament</h2><p class="lead" style="margin:0" id="fmd">${FMT.knockout[1]}</p></div></div>
     <label class="f">Tournament name<input class="in" id="tn" maxlength="40" value="${esc(nameOf(user).slice(0, 30))}'s Cup"></label>
     <div class="field"><b>Game</b><div class="seg" id="tg" role="group" aria-label="Game">${Object.values(GAMES).map(x => `<button type="button" data-g="${x.id}" aria-pressed="${x.id === gid}">${esc(x.title)}</button>`).join('')}</div></div>
+    <div class="field"><b>Format</b><div class="seg fmts" id="tfm" role="group" aria-label="Format">${['knockout', 'round_robin', 'league'].map(f => `<button type="button" data-f="${f}" aria-pressed="${f === fmt}">${FMT[f][0]}</button>`).join('')}</div></div>
     <div id="re"></div>
-    <div class="field"><b>Players</b><div class="chips" id="mx">${maxChips(max)}</div><small class="muted" id="mxh">Up to ${max} players can join. ${planText(max)}</small></div>
+    <div class="field"><b>Players</b><div class="chips" id="mx">${maxChips(max)}</div><small class="muted" id="mxh">Up to ${max} players can join. ${planText(max, fmt)}</small></div>
+    <p class="small muted" style="margin:0 0 12px">Club against club? Start it from your <a href="#/clubs">club page</a>.</p>
     <div id="nx"></div><button class="btn gold" id="cb" type="submit">Create tournament</button></form></div>`;
   g.bindRulesEditor($('#re'), rules, r => { rules = r; });
   $('#tg').onclick = e => { const b = e.target.closest('[data-g]'); if (!b || b.dataset.g === gid) return; gid = b.dataset.g; g = GAMES[gid]; rules = {...g.defaults};
     $('#tg').querySelectorAll('[data-g]').forEach(x => x.setAttribute('aria-pressed', x === b)); g.bindRulesEditor($('#re'), rules, r => { rules = r; }); };
-  $('#mx').onclick = e => { const b = e.target.closest('[data-max]'); if (!b) return; max = +b.dataset.max; $('#mx').innerHTML = maxChips(max); $('#mxh').textContent = `Up to ${max} players can join. ${planText(max)}`; };
+  const drawMax = () => { $('#mx').innerHTML = maxChips(max, 2, fmtCap(fmt)); $('#mxh').textContent = `Up to ${max} players can join. ${planText(max, fmt)}`; };
+  $('#mx').onclick = e => { const b = e.target.closest('[data-max]'); if (!b) return; max = +b.dataset.max; drawMax(); };
+  $('#tfm').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; fmt = b.dataset.f; max = Math.min(max, fmtCap(fmt));
+    $('#tfm').querySelectorAll('[data-f]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#fmd').textContent = FMT[fmt][1]; drawMax(); };
   $('#tf').onsubmit = async e => {
     e.preventDefault(); const btn = $('#cb'); busy(btn, true, 'Creating…');
-    const {data, error} = await sb.rpc('tournament_create', {p_name: $('#tn').value, p_game: gid, p_rules: rules, p_max: max});
+    const args = {p_name: $('#tn').value, p_game: gid, p_rules: rules, p_max: max};
+    let {data, error} = fmt === 'knockout' ? await sb.rpc('tournament_create', args) : await sb.rpc('tournament_new', {...args, p_format: fmt});
+    if (error && error.code === 'PGRST202') error = {message: 'Round robin and league need the latest database update (0016_clubs_leagues.sql).'};
     if (error) { busy(btn, false); $('#nx').innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
     go('#/t/' + data);
   };
@@ -1388,10 +1414,12 @@ function drawTInvite(p) {
   app.innerHTML = `${backLink('#/tournaments', 'Tournaments')}<div class="center" style="min-height:auto"><div class="card mid tinv">
     <div class="tinv-art">${CUP}</div>
     <p class="muted" style="margin:10px 0 4px;font-weight:800">${esc(p.host || 'A friend')} invited you to a tournament</p><h2>${esc(p.name)}</h2>
-    <p class="lead" style="margin-top:8px">${esc(g.title)} · ${esc(g.rulesSummary(p.rules))}</p>
+    <p class="lead" style="margin-top:8px">${esc(g.title)}${p.format && p.format !== 'knockout' && FMT[p.format] ? ' · ' + FMT[p.format][0] : ''} · ${esc(g.rulesSummary(p.rules))}</p>
+    ${p.format === 'clubs' ? `<p class="small" style="font-weight:800">${esc(p.club_a)} vs ${esc(p.club_b)}</p>` : ''}
     <div class="kpis two"><div><b>${p.players}</b><span>joined</span></div><div><b>${Math.max(0, p.max_players - p.players)}</b><span>spots left</span></div></div>
     <div id="jx"></div>
-    ${open && !full ? `<button class="btn gold" id="jb" type="button">Join tournament</button>`
+    ${open && !full && p.can_join === false ? `<div class="waiting">Only members of the two clubs can join this match.</div>`
+      : open && !full ? `<button class="btn gold" id="jb" type="button">Join tournament</button>`
       : `<div class="waiting">${full && open ? 'This tournament is full.' : p.status === 'finished' ? `This tournament is over. Champion: ${esc(p.champion || '—')}` : 'This tournament has already started.'}</div>`}</div></div>`;
   const jb = $('#jb');
   if (jb) jb.onclick = async () => {
@@ -1432,7 +1460,7 @@ function feederText(d, m, side) {
   const src = d.matches.find(x => x.round === m.round - 1 && x.slot === m.slot * 2 + side);
   if (!src) return 'To be decided';
   if (src.p1_name && src.p2_name) return `${src.p1_name} or ${src.p2_name}`;
-  return 'Winner of ' + stageName(d.t.rounds, src.round);
+  return 'Winner of ' + stageName(d.t.rounds, src.round, d.t.format);
 }
 
 // A match someone else is playing that you can open and watch.
@@ -1445,7 +1473,7 @@ function liveHtml(d) {
   const pi = id => d.players.findIndex(p => p.user_id === id);
   return `<section class="card livenow"><div class="lhead"><span class="ldot"></span><h3>Live now</h3><span class="muted small">Tap to watch every roll</span></div><ul class="lives">${ms.map(m => `<li><a href="#/watch/${esc(m.id)}">
     <span class="lp">${av(pi(m.p1_id), m.p1_name, m.p1_id)}<b>${esc(m.p1_name)}</b></span><span class="lvs">vs</span><span class="lp r"><b>${esc(m.p2_name)}</b>${av(pi(m.p2_id), m.p2_name, m.p2_id)}</span>
-    <small>${stageName(t.rounds, m.round)}${m.replays ? ' · replay' : ''}</small><span class="fbtn gold">${ICONS.eye}Watch</span></a></li>`).join('')}</ul></section>`;
+    <small>${stageName(t.rounds, m.round, t.format)}${m.replays ? ' · replay' : ''}</small><span class="fbtn gold">${ICONS.eye}Watch</span></a></li>`).join('')}</ul></section>`;
 }
 
 function matchCard(d, m) {
@@ -1453,12 +1481,12 @@ function matchCard(d, m) {
   const mine = m.p1_id === me || m.p2_id === me;
   const decided = m.status === 'done' || m.status === 'bye';
   const row = (id, name, score, side) => {
-    const w = decided && m.winner_id && id === m.winner_id, l = decided && m.status === 'done' && id && id !== m.winner_id;
+    const w = decided && m.winner_id && id === m.winner_id, l = decided && m.status === 'done' && id && m.winner_id && id !== m.winner_id;
     const ix = d.players.findIndex(p => p.user_id === id);
     if (!id) return `<div class="bp tbd"><span class="av ghost">?</span><span class="nm">${m.status === 'bye' && side === 1 ? 'Bye' : esc(feederText(d, m, side))}</span></div>`;
     return `<div class="bp${w ? ' w' : ''}${l ? ' l' : ''}${id === me ? ' me' : ''}">${av(ix, name, id)}<span class="nm">${esc(name)}${id === me ? ' <i>you</i>' : ''}</span><b>${m.status === 'done' && score != null && !m.walkover ? score : w ? '✓' : ''}</b></div>`;
   };
-  const chip = {waiting: ['Waiting', ''], ready: [mine ? 'Your match' : 'Ready', mine ? 'go' : 'rd'], playing: [canWatch(m) ? 'Watch live' : m.replays ? 'Replay' : 'Live', 'live'], done: [m.walkover ? 'Walkover' : 'Done', 'dn'], bye: ['Bye', 'dn']}[m.status];
+  const chip = {waiting: ['Waiting', ''], ready: [mine ? 'Your match' : 'Ready', mine ? 'go' : 'rd'], playing: [canWatch(m) ? 'Watch live' : m.replays ? 'Replay' : 'Live', 'live'], done: [m.walkover ? 'Walkover' : !m.winner_id ? 'Draw' : 'Done', 'dn'], bye: ['Bye', 'dn']}[m.status];
   const act = (mine && (m.status === 'ready' || m.status === 'playing')) || (host && (m.status === 'ready' || m.status === 'playing')) || canWatch(m);
   return `<button class="bm ${m.status}${mine ? ' mine' : ''}${act ? ' act' : ''}" type="button" data-m="${m.id}">
     ${row(m.p1_id, m.p1_name, m.p1_score, 0)}${row(m.p2_id, m.p2_name, m.p2_score, 1)}<span class="bs ${chip[1]}">${chip[0]}</span></button>`;
@@ -1475,22 +1503,34 @@ function myMatchHtml(d) {
     const oi = d.players.findIndex(p => p.user_id === opp[0]), mi = d.players.findIndex(p => p.user_id === me);
     return `<div class="vs"><div class="vsp">${av(mi, meP.name, me)}<b>You</b></div><span class="vsx">VS</span><div class="vsp">${opp[0] ? av(oi, opp[1], opp[0]) : '<span class="av ghost">?</span>'}<b>${opp[0] ? esc(opp[1]) : esc(feederText(d, m, opp[2]))}</b></div></div>`;
   };
+  if (now && !isKO(t)) {
+    const left = mine.filter(m => m.status !== 'done').length;
+    return `<section class="card mymatch ready"><p class="kick">${now.status === 'playing' ? 'Match in progress' : 'Your match is ready'} · ${left} to play</p><h2>${stageName(t.rounds, now.round, t.format)}</h2>
+      ${vs(now)}<button class="btn gold pulseb" id="pm" data-m="${now.id}" type="button">${now.room_id ? 'Go to match' : 'Play match'}</button>
+      <p class="small muted" style="margin:8px 0 0">Rules: ${esc((GAMES[t.game] || GAMES.double_six).rulesSummary(t.rules))}. The higher total wins: 3 points for a win, 1 each for a draw. You can play your matches in any order.</p></section>`;
+  }
+  if (!isKO(t)) return mine.length ? `<section class="card mymatch later"><p class="kick">All played</p><h2>Your matches are done</h2><div class="waiting"><span>Waiting for the other matches to finish</span><span class="dots"><i></i><i></i><i></i></span></div></section>` : '';
   if (now) {
-    return `<section class="card mymatch ready"><p class="kick">${now.status === 'playing' ? (now.replays ? 'Replay after a tie' : 'Match in progress') : 'Your match is ready'}</p><h2>${stageName(t.rounds, now.round)}</h2>
+    return `<section class="card mymatch ready"><p class="kick">${now.status === 'playing' ? (now.replays ? 'Replay after a tie' : 'Match in progress') : 'Your match is ready'}</p><h2>${stageName(t.rounds, now.round, t.format)}</h2>
       ${vs(now)}<button class="btn gold pulseb" id="pm" data-m="${now.id}" type="button">${now.room_id ? 'Go to match' : 'Play match'}</button>
       <p class="small muted" style="margin:8px 0 0">Rules: ${esc((GAMES[t.game] || GAMES.double_six).rulesSummary(t.rules))}. Higher total goes through${t.game === 'double_six' ? '; a tie goes to a super over' : now.status === 'playing' && now.replays ? '; a tie is replayed' : ''}.</p></section>`;
   }
   if (meP && meP.out_round) {
     const lost = mine.find(m => m.round === meP.out_round);
-    return `<section class="card mymatch out"><p class="kick">Knocked out</p><h2>${stageName(t.rounds, meP.out_round)}</h2><p class="lead" style="margin:4px 0 0">${lost ? `${esc(lost.winner_name)} went through${lost.walkover ? ' on a walkover' : ` ${Math.max(lost.p1_score, lost.p2_score)} to ${Math.min(lost.p1_score, lost.p2_score)}`}.` : ''} You can still follow every match below.</p></section>`;
+    return `<section class="card mymatch out"><p class="kick">Knocked out</p><h2>${stageName(t.rounds, meP.out_round, t.format)}</h2><p class="lead" style="margin:4px 0 0">${lost ? `${esc(lost.winner_name)} went through${lost.walkover ? ' on a walkover' : ` ${Math.max(lost.p1_score, lost.p2_score)} to ${Math.min(lost.p1_score, lost.p2_score)}`}.` : ''} You can still follow every match below.</p></section>`;
   }
   const next = mine.find(m => m.status === 'waiting');
-  if (next) return `<section class="card mymatch later"><p class="kick">You're through</p><h2>Next: ${stageName(t.rounds, next.round)}</h2>${vs(next)}<div class="waiting"><span>Waiting for the other match to finish</span><span class="dots"><i></i><i></i><i></i></span></div></section>`;
+  if (next) return `<section class="card mymatch later"><p class="kick">You're through</p><h2>Next: ${stageName(t.rounds, next.round, t.format)}</h2>${vs(next)}<div class="waiting"><span>Waiting for the other match to finish</span><span class="dots"><i></i><i></i><i></i></span></div></section>`;
   return '';
 }
 
 function stagesHtml(d) {
   const t = d.t, reg = t.status === 'registration';
+  if (!isKO(t)) {
+    const live = liveRound(t, d.matches), fin = t.status === 'finished';
+    const items = [['Sign-up', reg ? 'now' : 'done'], [reg ? 'Fixtures' : `Matchday ${fin ? t.rounds : live} of ${t.rounds}`, reg ? '' : fin ? 'done' : 'now'], [t.format === 'clubs' ? 'Result' : 'Champion', fin ? 'now champ' : '']];
+    return `<ol class="stages" aria-label="Stages">${items.map(([n, c]) => `<li class="${c}"><i></i><span class="lf">${esc(n)}</span><span class="ls" aria-hidden="true">${esc(n.replace(/^Matchday /, 'Day '))}</span></li>`).join('')}</ol>`;
+  }
   const rounds = reg ? bracketOf(Math.max(2, d.players.length)).rounds : t.rounds, live = liveRound(t, d.matches);
   const short = n => ({'Quarter-final': 'Quarters', 'Semi-final': 'Semis', Champion: 'Winner'})[n] || n.replace(/^Round /, 'R');
   const items = [['Sign-up', reg ? 'now' : 'done']];
@@ -1502,21 +1542,24 @@ function stagesHtml(d) {
 function regHtml(d) {
   const t = d.t, host = t.host_id === user.id, n = d.players.length, g = GAMES[t.game] || GAMES.double_six;
   const link = tLink(t.code), msg = encodeURIComponent(`Join my tournament "${t.name}" on Game Night: ${link}`);
-  const hostP = d.players.find(p => p.user_id === t.host_id);
+  const hostP = d.players.find(p => p.user_id === t.host_id), clubs = t.format === 'clubs';
+  const sideN = c => d.players.filter(p => p.club_id === c).length;
+  const plan = clubs ? `${sideN(t.club_a)} vs ${sideN(t.club_b)} players · ${sideN(t.club_a) * sideN(t.club_b)} matches. Up to 6 a side.` : planText(n, t.format);
   return `<div class="tgrid">
-    <section class="card"><h3>Invite players</h3><p class="muted small" style="margin:0">Tournament code</p><div class="codebig">${esc(t.code)}</div>
+    <section class="card"><h3>Invite players</h3>${clubs ? `<p class="small" style="margin:0 0 8px;font-weight:800">${esc(t.club_a_name)} vs ${esc(t.club_b_name)}. Members of both clubs join with this code.</p>` : ''}<p class="muted small" style="margin:0">Tournament code</p><div class="codebig">${esc(t.code)}</div>
       <div class="invite"><input class="in" id="inv" readonly value="${esc(link)}" aria-label="Invite link"><button class="sec" id="cp" type="button">Copy link</button>
       ${navigator.share ? '<button class="sec" id="sh" type="button">Share</button>' : ''}<a class="wa" href="https://wa.me/?text=${msg}" target="_blank" rel="noopener">${waIcon}WhatsApp</a></div>
       <button class="invfb" id="ivb" type="button">${ICONS.friends}Invite friends</button>
       <h3 style="margin-top:22px">Players <span class="muted cnt">${n} of ${t.max_players}</span></h3>
       <div class="fill"><i style="width:${Math.min(100, n / t.max_players * 100)}%"></i></div>
-      <ul class="plist">${d.players.map((p, i) => `<li${profAttr(p.user_id, false)}>${av(i, p.name, p.user_id)}<span class="nm">${esc(p.name)}${p.user_id === user.id ? ' (you)' : ''}</span>${p.user_id === t.host_id ? '<span class="pill playing">Organiser</span>' : host ? `<button class="rm" type="button" data-kick="${p.user_id}" aria-label="Remove ${esc(p.name)}">Remove</button>` : ''}</li>`).join('')}
+      <ul class="plist">${d.players.map((p, i) => `<li${profAttr(p.user_id, false)}>${av(i, p.name, p.user_id)}<span class="nm">${esc(p.name)}${p.user_id === user.id ? ' (you)' : ''}${clubs ? ` <i class="ctag">${esc(clubTag(t, p.club_id))}</i>` : ''}</span>${p.user_id === t.host_id ? '<span class="pill playing">Organiser</span>' : host ? `<button class="rm" type="button" data-kick="${p.user_id}" aria-label="Remove ${esc(p.name)}">Remove</button>` : ''}</li>`).join('')}
       ${n < t.max_players ? `<li class="ghost">${n < 2 ? 'Waiting for players to join…' : 'More players can still join'}</li>` : ''}</ul></section>
     <section class="card"><h3>Rules</h3>
-      ${host ? `<div id="re"></div><div class="field"><b>Players</b><div class="chips" id="mx">${maxChips(t.max_players, Math.max(2, n))}</div></div>` : `<p style="font-weight:800;margin:0 0 10px">${esc(g.rulesSummary(t.rules))} · up to ${t.max_players} players</p>`}
-      <div class="plan">${ICONS.bracket}<span><b>The draw</b>${esc(planText(n))}</span></div>
+      ${host ? `<div id="re"></div>${clubs ? '' : `<div class="field"><b>Players</b><div class="chips" id="mx">${maxChips(t.max_players, Math.max(2, n), fmtCap(t.format))}</div></div>`}` : `<p style="font-weight:800;margin:0 0 10px">${esc(g.rulesSummary(t.rules))} · up to ${t.max_players} players</p>`}
+      <div class="plan">${ICONS.bracket}<span><b>${isKO(t) ? 'The draw' : FMT[t.format]?.[0] || 'Format'}</b>${esc(plan)}${isKO(t) ? '' : '. ' + esc(FMT[t.format]?.[1] || '')}</span></div>
       <div class="actions">
-        ${host ? `<button class="btn gold" id="ts" type="button" ${n < 2 ? 'disabled' : ''}>${n < 2 ? 'Start (needs 2 players)' : `Draw fixtures and start`}</button>`
+        ${host && clubs && (!sideN(t.club_a) || !sideN(t.club_b)) ? `<button class="btn gold" id="ts" type="button" disabled>Start (each club needs a player)</button>`
+          : host ? `<button class="btn gold" id="ts" type="button" ${n < 2 ? 'disabled' : ''}>${n < 2 ? 'Start (needs 2 players)' : `Draw fixtures and start`}</button>`
           : `<div class="waiting"><span>Waiting for ${esc(hostP?.name || 'the organiser')} to make the draw</span><span class="dots"><i></i><i></i><i></i></span></div>`}
         <button class="danger" id="tl2" type="button">${host ? 'Delete tournament' : 'Leave tournament'}</button>
       </div></section></div>`;
@@ -1545,6 +1588,37 @@ function playHtml(d) {
     ${t.host_id === me ? `<div class="actions" style="max-width:420px;margin:0 auto"><button class="danger" id="tl2" type="button">Delete tournament</button></div>` : ''}`;
 }
 
+// Round robin, league and club matches: a points table and fixtures by matchday (0016).
+const clubTag = (t, cid) => ((cid === t.club_a ? t.club_a_name : cid === t.club_b ? t.club_b_name : '') || '').replace(/^.*\[(\w+)\]$/, '$1');
+function tableRows(d) {
+  const rows = new Map(d.players.map(p => [p.user_id, {p, pl: 0, w: 0, dr: 0, l: 0, f: 0, a: 0, pts: 0}]));
+  d.matches.filter(m => m.status === 'done').forEach(m => [[m.p1_id, m.p1_score, m.p2_score], [m.p2_id, m.p2_score, m.p1_score]].forEach(([id, f, a]) => {
+    const r = rows.get(id); if (!r) return;
+    r.pl++; r.f += f || 0; r.a += a || 0;
+    if (!m.winner_id) { r.dr++; r.pts += 1; } else if (m.winner_id === id) { r.w++; r.pts += 3; } else r.l++;
+  }));
+  return [...rows.values()].sort((x, y) => y.pts - x.pts || (y.f - y.a) - (x.f - x.a) || y.f - x.f);
+}
+function clubScore(d) {
+  const t = d.t, club = id => d.players.find(p => p.user_id === id)?.club_id; let a = 0, b = 0;
+  d.matches.filter(m => m.status === 'done').forEach(m => { if (!m.winner_id) { a++; b++; } else if (club(m.winner_id) === t.club_a) a += 3; else b += 3; });
+  return [a, b];
+}
+function tablePlayHtml(d) {
+  const t = d.t, me = user.id, rows = tableRows(d), clubs = t.format === 'clubs', live = liveRound(t, d.matches);
+  const done = d.matches.filter(m => m.status === 'done').length, cs = clubs ? clubScore(d) : null;
+  const ban = t.status !== 'finished' ? '' : clubs
+    ? `<section class="champban">${crown}<p class="kick">${t.winner_club ? 'Winners' : 'Full time'}</p><h2>${t.winner_club ? esc(t.champion_name) : "It's a draw"}</h2><p>${esc(t.club_a_name)} ${cs[0]} to ${cs[1]} ${esc(t.club_b_name)}</p></section>`
+    : `<section class="champban">${crown}<p class="kick">Champion</p><h2>${esc(t.champion_name)}${t.champion_id === me ? ' (you!)' : ''}</h2><p>Top of the table in ${esc(t.name)} · ${d.players.length} players</p></section>`;
+  const score = clubs ? `<section class="card clubvs"><div class="cv"><b>${esc(t.club_a_name)}</b><span class="cvs">${cs[0]}</span></div><span class="vsx">VS</span><div class="cv"><b>${esc(t.club_b_name)}</b><span class="cvs">${cs[1]}</span></div></section>` : '';
+  const table = `<section class="card"><h3>${clubs ? 'Players' : 'Table'} <span class="muted cnt">${done} of ${d.matches.length} played</span></h3><div class="ltw"><table class="ltab"><thead><tr><th>#</th><th class="pn">Player</th><th>P</th><th>W</th><th>D</th><th>L</th><th>+/−</th><th>Pts</th></tr></thead><tbody>${rows.map((r, i) =>
+    `<tr class="${r.p.user_id === me ? 'me' : ''}${t.status === 'finished' && !clubs && i === 0 ? ' ch' : ''}"${profAttr(r.p.user_id)}><td>${i + 1}</td><td class="pn">${av(d.players.indexOf(r.p), r.p.name, r.p.user_id)}<span>${esc(r.p.name)}${clubs ? ` <i class="ctag">${esc(clubTag(t, r.p.club_id))}</i>` : ''}</span></td><td>${r.pl}</td><td>${r.w}</td><td>${r.dr}</td><td>${r.l}</td><td>${r.f - r.a > 0 ? '+' : ''}${r.f - r.a}</td><td><b>${r.pts}</b></td></tr>`).join('')}</tbody></table></div></section>`;
+  const days = [...new Set(d.matches.map(m => m.round))].sort((a, b) => a - b);
+  const fixtures = `<section class="card"><div class="bhead"><h3>Fixtures</h3><small class="muted">Matches can be played in any order</small></div>${days.map(r => `<h4 class="mdh${r === live ? ' now' : ''}">Matchday ${r}</h4><div class="mdl">${d.matches.filter(m => m.round === r).map(m => matchCard(d, m)).join('')}</div>`).join('')}</section>`;
+  return `${ban}${score}${myMatchHtml(d)}${liveHtml(d)}${table}${fixtures}
+    ${t.host_id === me ? `<div class="actions" style="max-width:420px;margin:0 auto"><button class="danger" id="tl2" type="button">Delete tournament</button></div>` : ''}`;
+}
+
 function drawT(d) {
   const prev = T.d, t = d.t;
   // Don't redraw under the organiser's typing.
@@ -1555,10 +1629,10 @@ function drawT(d) {
   const host = t.host_id === user.id, g = GAMES[t.game] || GAMES.double_six;
   const sx = window.scrollX, sy = window.scrollY, bx = $('.bracket')?.scrollLeft;
   app.innerHTML = `${backLink('#/tournaments', 'Tournaments')}<div class="tpage">
-    <section class="thero ${t.status}"><div class="thc">${CUP}</div><div class="thi"><small>${esc(g.title)} · ${esc(g.rulesSummary(t.rules))}</small><h1>${esc(t.name)}</h1>
+    <section class="thero ${t.status}"><div class="thc">${CUP}</div><div class="thi"><small>${esc(g.title)}${isKO(t) ? '' : ' · ' + esc(FMT[t.format]?.[0] || '')} · ${esc(g.rulesSummary(t.rules))}</small><h1>${esc(t.name)}</h1>
       <span class="pill ${t.status === 'registration' ? 'lobby' : t.status}">${tStatus(t)}</span><span class="thm">${d.players.length} player${d.players.length === 1 ? '' : 's'}${host ? ' · you organise' : ''}</span></div></section>
     ${stagesHtml(d)}
-    ${t.status === 'registration' ? regHtml(d) : playHtml(d)}</div>`;
+    ${t.status === 'registration' ? regHtml(d) : isKO(t) ? playHtml(d) : tablePlayHtml(d)}</div>`;
   if (bx != null && $('.bracket')) $('.bracket').scrollLeft = bx;
   if (prev && prev.t.id === t.id) window.scrollTo(sx, sy);
   else if ($('.bracket') && t.status === 'playing') {
@@ -1572,7 +1646,7 @@ function drawT(d) {
     if (prev.t.status !== 'finished' && t.status === 'finished') { confetti(); beep('win'); }
     const was = new Set(prev.matches.filter(m => m.status === 'ready').map(m => m.id));
     const now = d.matches.find(m => m.status === 'ready' && !was.has(m.id) && (m.p1_id === user.id || m.p2_id === user.id));
-    if (now && prev.t.status === 'playing') { beep('turn'); buzz([100, 50, 100]); toast(`Your ${stageName(t.rounds, now.round)} is ready`); }
+    if (now && prev.t.status === 'playing') { beep('turn'); buzz([100, 50, 100]); toast(`Your ${stageName(t.rounds, now.round, t.format)} is ready`); }
     const wasLive = new Set(prev.matches.filter(m => m.status === 'playing').map(m => m.id));
     const went = d.matches.find(m => m.status === 'playing' && !wasLive.has(m.id) && canWatch(m));
     if (went && !now) toast(`${went.p1_name} vs ${went.p2_name} is live. Tap Watch to follow it`);
@@ -1591,7 +1665,7 @@ function bindT(d) {
     let rules = t.rules, max = t.max_players;
     const save = () => { clearTimeout(T.ru); T.ru = setTimeout(async () => { const {error} = await sb.rpc('tournament_update', {p_t: t.id, p_name: t.name, p_rules: rules, p_max: max}); if (error) toast(errMsg(error)); tRefresh(); }, 400); };
     (GAMES[t.game] || GAMES.double_six).bindRulesEditor($('#re'), t.rules, r => { rules = r; save(); });
-    $('#mx').onclick = e => { const b = e.target.closest('[data-max]'); if (!b || b.disabled) return; max = +b.dataset.max; $('#mx').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); save(); };
+    if ($('#mx')) $('#mx').onclick = e => { const b = e.target.closest('[data-max]'); if (!b || b.disabled) return; max = +b.dataset.max; $('#mx').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); save(); };
   }
   app.querySelectorAll('[data-kick]').forEach(b => b.onclick = () => confirmTap(b, 'Tap to confirm', async () => { const {error} = await sb.rpc('tournament_kick', {p_t: t.id, p_user: b.dataset.kick}); if (error) toast(errMsg(error)); tRefresh(); }));
   if ($('#ts')) $('#ts').onclick = async e => {
@@ -1622,14 +1696,14 @@ function matchSheet(d, id) {
   const t = d.t, me = user.id, host = t.host_id === me, mine = m.p1_id === me || m.p2_id === me, open = m.status === 'ready' || m.status === 'playing';
   const side = (pid, name, score, s) => { const i = d.players.findIndex(p => p.user_id === pid); return `<div class="vsp${m.winner_id && pid === m.winner_id ? ' w' : ''}">${pid ? av(i, name, pid) : '<span class="av ghost">?</span>'}<b>${pid ? esc(name) : m.status === 'bye' && s ? 'Bye' : esc(feederText(d, m, s))}</b>${m.status === 'done' && !m.walkover && score != null ? `<span class="sc">${score}</span>` : ''}</div>`; };
   const note = {waiting: 'Waiting for the players from the previous stage.', ready: m.room_id && !mine ? 'The players are in the match room. Wait there and watch when they start.' : 'Ready to play. Either player can open the match.', playing: m.replays ? `Tied ${m.p1_score} to ${m.p2_score}, so it's being replayed.` : canWatch(m) ? 'Being played right now. Watch every roll as it lands.' : 'Being played right now.',
-    done: m.walkover ? `${esc(m.winner_name)} went through on a walkover.` : `${esc(m.winner_name)} went through.`, bye: `${esc(m.p1_name)} goes straight through to the next stage.`}[m.status];
-  const s = sheet(`<p class="kick">${esc(t.name)}</p><h2>${stageName(t.rounds, m.round)}</h2>
+    done: !m.winner_id ? `A draw, ${m.p1_score} each. A point each.` : isKO(t) ? (m.walkover ? `${esc(m.winner_name)} went through on a walkover.` : `${esc(m.winner_name)} went through.`) : m.walkover ? `Awarded to ${esc(m.winner_name)}.` : `${esc(m.winner_name)} won.`, bye: `${esc(m.p1_name)} goes straight through to the next stage.`}[m.status];
+  const s = sheet(`<p class="kick">${esc(t.name)}</p><h2>${stageName(t.rounds, m.round, t.format)}</h2>
     <div class="vs">${side(m.p1_id, m.p1_name, m.p1_score, 0)}<span class="vsx">VS</span>${side(m.p2_id, m.p2_name, m.p2_score, 1)}</div>
     <p class="lead" style="text-align:center">${note}</p>
     ${mine && open ? `<button class="btn gold" id="sm" type="button">${m.room_id ? 'Go to match' : 'Play match'}</button>` : ''}
     ${canWatch(m) ? `<a class="btn gold watchb" href="#/watch/${esc(m.id)}">${ICONS.eye}${m.status === 'playing' ? 'Watch live' : 'Wait in the match room'}</a>` : ''}
-    ${host && open ? `<div class="award"><b>Organiser: award this match</b><span class="small muted">Use this if a player can't play. The other player goes through without a game.</span>
-      <div class="row2">${[[m.p1_id, m.p1_name], [m.p2_id, m.p2_name]].map(([pid, nm]) => `<button class="sec" type="button" data-aw="${pid}">${esc(nm)} goes through</button>`).join('')}</div></div>` : ''}`);
+    ${host && open ? `<div class="award"><b>Organiser: award this match</b><span class="small muted">Use this if a player can't play. The other player ${isKO(t) ? 'goes through' : 'gets the win'} without a game.</span>
+      <div class="row2">${[[m.p1_id, m.p1_name], [m.p2_id, m.p2_name]].map(([pid, nm]) => `<button class="sec" type="button" data-aw="${pid}">${esc(nm)} ${isKO(t) ? 'goes through' : 'wins'}</button>`).join('')}</div></div>` : ''}`);
   const sm = $('#sm', s.el); if (sm) sm.onclick = () => { s.close(); openMatch(m.id, null); };
   s.el.querySelectorAll('[data-aw]').forEach(b => b.onclick = () => confirmTap(b, 'Tap again to confirm', async () => {
     const {error} = await sb.rpc('tournament_award', {p_match: m.id, p_winner: b.dataset.aw});
@@ -1643,7 +1717,7 @@ const matchBack = () => R && R.tour ? '#/t/' + R.tour.code : '#/tournaments';
 
 function drawMatchLobby() {
   const {room, players, match, tour} = R, g = R.game;
-  const st = tour ? stageName(tour.rounds, match.round) : 'Tournament match';
+  const st = tour ? stageName(tour.rounds, match.round, tour.format) : 'Tournament match';
   const p = s => players.find(x => x.seat === s);
   const opp = players.find(x => x.user_id !== user.id);
   const rd = readySet(room);
@@ -1654,7 +1728,7 @@ function drawMatchLobby() {
     <button class="wct lob" id="wct" type="button" hidden></button>
     <p class="kick">${esc(tour?.name || 'Tournament')} · ${st}</p><h2>${match.replays ? 'Replay' : 'Match day'}</h2>
     <div class="vs big">${side(0)}<span class="vsx">VS</span>${side(1)}</div>
-    <p class="lead">${esc(g.rulesSummary(room.rules))}. The higher total goes through to ${tour && match.round >= tour.rounds ? 'become champion' : 'the next stage'}.</p>
+    <p class="lead">${esc(g.rulesSummary(room.rules))}. ${!isKO(tour) ? 'The higher total wins: 3 points for a win, 1 each for a draw.' : `The higher total goes through to ${tour && match.round >= tour.rounds ? 'become champion' : 'the next stage'}.`}</p>
     ${R.watch ? `<div class="waiting"><span>${readyOne ? `${esc(readyOne.name)} is ready. Waiting for ${esc(notReady?.name || '?')}` : `Waiting for ${esc(p(0)?.name || '?')} and ${esc(p(1)?.name || '?')} to press Start`}</span><span class="dots"><i></i><i></i><i></i></span></div>
     <p class="small muted" style="margin:10px 0 0">You're watching. Every roll shows up here as it happens.</p>`
     : readyBtn('st', 'Start match', rd, opp)}
@@ -1676,14 +1750,17 @@ function drawMatchResults(celebrate) {
   const {room, players, match, tour} = R, g = R.game, me = user.id;
   const ranked = [...players].sort((a, b) => b.score - a.score), top = ranked[0]?.score ?? 0;
   const tie = match.status !== 'done' && ranked.length > 1 && ranked[1].score === top;
-  const final = tour && match.round >= tour.rounds, st = tour ? stageName(tour.rounds, match.round) : 'Match';
+  const ko = isKO(tour), draw = !ko && match.status === 'done' && !match.winner_id;
+  const final = ko && tour && match.round >= tour.rounds, st = tour ? stageName(tour.rounds, match.round, tour.format) : 'Match';
   const iWon = match.status === 'done' && match.winner_id === me, winP = players.find(x => x.user_id === match.winner_id);
   const w = R.watch, loseP = players.find(x => x.user_id !== match.winner_id);
-  const title = tie ? "It's a tie!" : match.status !== 'done' ? 'Deciding…' : iWon ? (final ? 'Champion!' : "You're through!")
+  const title = draw ? "It's a draw" : !ko && match.status === 'done' ? (iWon ? 'You won!' : `${esc(winP?.name || match.winner_name)} wins`)
+    : tie ? "It's a tie!" : match.status !== 'done' ? 'Deciding…' : iWon ? (final ? 'Champion!' : "You're through!")
     : w && final ? `${esc(winP?.name || match.winner_name)} is champion!` : `${esc(winP?.name || match.winner_name)} goes through`;
-  const sub = tie ? (w ? `Both scored ${top}. They replay the match to decide who goes through.` : `Both scored ${top}. Replay the match to decide who goes through.`) : match.walkover ? 'The organiser awarded this match.'
+  const sub = draw ? `Both scored ${top}. A point each.` : !ko && match.status === 'done' && !match.walkover ? `${esc(winP?.name || match.winner_name)} beat ${esc(loseP?.name || '')} ${Math.max(match.p1_score, match.p2_score)} to ${Math.min(match.p1_score, match.p2_score)}. 3 points.`
+    : tie ? (w ? `Both scored ${top}. They replay the match to decide who goes through.` : `Both scored ${top}. Replay the match to decide who goes through.`) : match.walkover ? 'The organiser awarded this match.'
     : match.status !== 'done' ? '' : w ? `Beat ${esc(loseP?.name || '')} ${Math.max(match.p1_score, match.p2_score)} to ${Math.min(match.p1_score, match.p2_score)}.`
-    : iWon ? (final ? `You won ${esc(tour?.name || 'the tournament')}.` : `On to the ${stageName(tour.rounds, match.round + 1)}.`) : final ? 'Runner-up. What a final!' : 'Knocked out. Good game!';
+    : iWon ? (final ? `You won ${esc(tour?.name || 'the tournament')}.` : `On to the ${stageName(tour.rounds, match.round + 1, tour.format)}.`) : final ? 'Runner-up. What a final!' : 'Knocked out. Good game!';
   const sub2 = sub + (match.status === 'done' && !match.walkover && superOver(players) ? ' Decided in a super over.' : '');
   app.innerHTML = `${backLink(matchBack(), 'Tournament')}<div class="center" style="min-height:auto"><div class="card mid" style="text-align:center">${crown}
     <p class="kick">${esc(tour?.name || 'Tournament')} · ${st}</p><h2>${title}</h2><p class="lead">${sub2}</p>
@@ -2250,6 +2327,126 @@ async function loadRankLine(uid) {
   el.innerHTML = `${r.tier ? tierChip(r.tier) : ''}${(r.medals || []).map(a => `<span class="medal">${MEDAL[a.place]} ${esc(seasonName(a.season))}</span>`).join('')}`;
 }
 
+
+/* ---------- clubs (0016) ---------- */
+const EMBLEMS = {shield: '🛡️', crown: '👑', star: '⭐', fire: '🔥', bolt: '⚡', rocket: '🚀', lion: '🦁', eagle: '🦅'};
+const clubLink = code => base() + '#/cj/' + code;
+const monthName = m => { const [y, n] = m.split('-').map(Number); return new Date(y, n - 1, 1).toLocaleDateString(undefined, {month: 'long', year: 'numeric'}); };
+const needs16 = e => e && (e.code === 'PGRST202' || e.code === '42883');
+const clubMissing = `<div class="card"><p class="lead" style="margin:0">Clubs need the latest database update (0016_clubs_leagues.sql).</p></div>`;
+
+async function renderClubs() {
+  app.innerHTML = `${backLink()}<div class="page"><h1 class="sech" style="margin:0 0 12px">Clubs</h1><div id="clc"><div class="loading" style="min-height:20vh"><div class="spinner"></div></div></div></div>`;
+  const {data: c, error} = await sb.rpc('club_card');
+  const el = $('#clc'); if (!el || parse().a !== 'clubs') return;
+  if (error) { el.innerHTML = needs16(error) ? clubMissing : `<div class="err">${esc(errMsg(error))}</div>`; return; }
+  el.innerHTML = c ? clubHtml(c) : `<section class="card clubnew"><h2>Join a club or start one</h2>
+      <p class="lead">Every game you and your clubmates play earns the club points: 3 for a win, 1 for playing. Clubs are ranked each month, and owners can challenge other clubs.</p>
+      <div class="row2"><button class="btn gold" id="ccb" type="button">Start a club</button><button class="sec" id="cjb" type="button">Join with code</button></div></section>`;
+  el.insertAdjacentHTML('beforeend', `<section class="card"><h3>Find a club</h3><input class="in" id="csq" placeholder="Club name or tag" maxlength="24" aria-label="Find a club"><ul class="lb clubl" id="csr"></ul></section>
+    <section class="card"><h3>Top clubs · ${esc(monthName(c?.month || new Date().toISOString().slice(0, 7)))}</h3><ol class="lb clubl" id="clb"><li class="hint">Loading…</li></ol></section>`);
+  if (c) bindClub(c); else { $('#ccb').onclick = clubCreateSheet; $('#cjb').onclick = joinSheet; }
+  let qt; $('#csq').oninput = e => { clearTimeout(qt); qt = setTimeout(async () => {
+    const q = e.target.value.trim(), r = $('#csr'); if (!r) return;
+    if (q.length < 2) { r.innerHTML = ''; return; }
+    const {data} = await sb.rpc('club_search', {p_q: q});
+    if ($('#csq')?.value.trim() !== q) return;
+    r.innerHTML = (data || []).map(x => clubRow(x)).join('') || '<li class="hint">No clubs found.</li>';
+  }, 250); };
+  const {data: b, error: be} = await sb.rpc('club_board');
+  const lb = $('#clb'); if (!lb) return;
+  lb.innerHTML = be ? `<li class="err">${esc(errMsg(be))}</li>` : b.length ? b.map(x => clubRow(x, x.place, c && x.club_id === c.id)).join('') : '<li class="hint">No club points yet this month. Play a game to put your club on the board.</li>';
+}
+const clubRow = (x, place, me) => `<li class="lbr${me ? ' me' : ''}"><a class="clr" href="#/club/${esc(x.club_id)}">${place ? `<span class="rk">${place <= 3 ? MEDAL[place] : place}</span>` : ''}<span class="cem">${EMBLEMS[x.emblem] || '🛡️'}</span><span class="nm"><b>${esc(x.name)} <i class="ctag">${esc(x.tag)}</i></b><small>${x.members} member${x.members === 1 ? '' : 's'}${x.games != null ? ` · ${x.wins} win${x.wins === 1 ? '' : 's'} in ${x.games} games` : ''}</small></span>${x.points != null ? `<span class="pts">${x.points}</span>` : '<span class="chev">›</span>'}</a></li>`;
+
+function clubHtml(c) {
+  const me = user.id, owner = c.owner_id === me, mine = c.member;
+  const link = mine ? clubLink(c.code) : '', msg = encodeURIComponent(`Join my club ${c.name} [${c.tag}] on Game Night: ${link}`);
+  return `<section class="card clubhero"><span class="cembig">${EMBLEMS[c.emblem] || '🛡️'}</span><div><h2>${esc(c.name)} <i class="ctag">${esc(c.tag)}</i></h2>
+      <p class="small">${c.members.length} member${c.members.length === 1 ? '' : 's'} · ${c.points} point${c.points === 1 ? '' : 's'} in ${esc(monthName(c.month))}${c.place ? ` · #${c.place} this month` : ''}${c.trophies ? ` · ${c.trophies} club win${c.trophies === 1 ? '' : 's'}` : ''}</p></div></section>
+    ${mine ? `<section class="card"><h3>Invite members</h3><p class="muted small" style="margin:0">Club code</p><div class="codebig">${esc(c.code)}</div>
+      <div class="invite"><input class="in" id="cinv" readonly value="${esc(link)}" aria-label="Club invite link"><button class="sec" id="ccp" type="button">Copy link</button><a class="wa" href="https://wa.me/?text=${msg}" target="_blank" rel="noopener">${waIcon}WhatsApp</a></div></section>` : ''}
+    ${c.viewer_owner && !mine ? `<button class="btn gold" id="chb" type="button">Challenge ${esc(c.name)}</button>` : ''}
+    <section class="card"><h3>Members <span class="muted cnt">points this month</span></h3><ul class="plist cmem">${c.members.map(m => `<li${profAttr(m.user_id, false)}>${av(colorIx(m.user_id), m.name, m.user_id)}<span class="nm">${esc(m.name)}${m.user_id === me ? ' (you)' : ''}${m.role === 'owner' ? ' <span class="pill playing">Owner</span>' : ''}<small>${m.wins} win${m.wins === 1 ? '' : 's'} in ${m.games} game${m.games === 1 ? '' : 's'}</small></span><b class="cpts">${m.points}</b>${owner && m.user_id !== me ? `<button class="rm" type="button" data-own="${esc(m.user_id)}">Make owner</button><button class="rm" type="button" data-ck="${esc(m.user_id)}">Remove</button>` : ''}</li>`).join('')}</ul></section>
+    ${mine ? `<section class="card"><h3>Club matches</h3>${c.events.length ? `<ul class="trl">${c.events.map(e => `<li><a class="tap" href="#/t/${esc(e.code)}"><span class="ti">${e.status === 'finished' ? (e.winner_club === c.id ? '🏆' : e.winner_club ? '🎲' : '🤝') : '⚔️'}</span><span class="tn"><b>${esc(e.club_a)} vs ${esc(e.club_b)}</b><small>${e.status === 'registration' ? 'Sign-up open · tap to join' : e.status === 'playing' ? 'Being played' : e.winner_club === c.id ? 'Won' : e.winner_club ? 'Lost' : 'Draw'} · ${esc((GAMES[e.game] || {title: e.game}).title)}</small></span><span class="chev">›</span></a></li>`).join('')}</ul>` : `<p class="muted">No club matches yet.${owner ? ' Find a club below and challenge it.' : ''}</p>`}</section>
+      <div class="actions" style="max-width:420px;margin:0 auto"><button class="danger" id="clv" type="button">Leave club</button></div>` : ''}`;
+}
+
+function bindClub(c) {
+  if ($('#ccp')) $('#ccp').onclick = () => copy(clubLink(c.code));
+  if ($('#chb')) $('#chb').onclick = () => challengeSheet(c);
+  app.querySelectorAll('[data-ck]').forEach(b => b.onclick = () => confirmTap(b, 'Tap to confirm', async () => { const {error} = await sb.rpc('club_kick', {p_user: b.dataset.ck}); if (error) return toast(errMsg(error)); route(); }));
+  app.querySelectorAll('[data-own]').forEach(b => b.onclick = () => confirmTap(b, 'Tap to confirm', async () => { const {error} = await sb.rpc('club_transfer', {p_user: b.dataset.own}); if (error) return toast(errMsg(error)); toast('Ownership handed over'); route(); }));
+  if ($('#clv')) $('#clv').onclick = e => confirmTap(e.currentTarget, c.members.length === 1 ? 'Tap again to close the club' : 'Tap again to leave', async () => {
+    const {error} = await sb.rpc('club_leave'); if (error) return toast(errMsg(error));
+    toast(c.members.length === 1 ? 'Club closed' : 'You left the club'); go('#/clubs'); route();
+  });
+}
+
+async function renderClub(id) {
+  app.innerHTML = `${backLink('#/clubs', 'Clubs')}<div class="page" id="clc"><div class="loading" style="min-height:20vh"><div class="spinner"></div></div></div>`;
+  const {data: c, error} = await sb.rpc('club_card', {p_club: id});
+  const el = $('#clc'); if (!el || parse().a !== 'club') return;
+  if (error) { el.innerHTML = needs16(error) ? clubMissing : `<div class="err">${esc(errMsg(error))}</div>`; return; }
+  if (!c) { el.innerHTML = `<div class="card"><h2>Club not found</h2><p class="lead">It may have closed.</p></div>`; return; }
+  if (c.my_club && c.my_club !== c.id) {
+    const {data: mineC} = await sb.rpc('club_card'); c.viewer_owner = !!mineC && mineC.owner_id === user.id;
+  }
+  if (!$('#clc')) return;
+  el.innerHTML = clubHtml(c); bindClub(c);
+}
+
+async function renderClubJoin(code) {
+  app.innerHTML = `${backLink('#/clubs', 'Clubs')}<div class="loading"><div class="spinner"></div><p>Finding club ${esc(code)}…</p></div>`;
+  const {data: p, error} = await sb.rpc('club_preview', {p_code: code});
+  if (parse().a !== 'cj') return;
+  if (error) { app.innerHTML = `${backLink('#/clubs', 'Clubs')}<div class="center"><div class="card narrow">${needs16(error) ? '<p class="lead">Clubs need the latest database update.</p>' : `<div class="err">${esc(errMsg(error))}</div>`}</div></div>`; return; }
+  if (!p) { app.innerHTML = `${backLink('#/clubs', 'Clubs')}<div class="center"><div class="card narrow"><h2>Club not found</h2><p class="lead">There's no club with the code <b>${esc(code)}</b>.</p></div></div>`; return; }
+  if (p.member) return go('#/clubs');
+  app.innerHTML = `${backLink('#/clubs', 'Clubs')}<div class="center" style="min-height:auto"><div class="card mid" style="text-align:center"><span class="cembig">${EMBLEMS[p.emblem] || '🛡️'}</span>
+    <p class="muted" style="margin:10px 0 4px;font-weight:800">You're invited to join</p><h2>${esc(p.name)} <i class="ctag">${esc(p.tag)}</i></h2>
+    <p class="lead">${p.members} member${p.members === 1 ? '' : 's'}. Your games earn the club points every month.</p><div id="jx"></div>
+    ${p.in_club ? `<div class="waiting">You're already in a club. Leave it first to join this one.</div><a class="btn soft" href="#/clubs">My club</a>` : `<button class="btn gold" id="jb" type="button">Join club</button>`}</div></div>`;
+  const jb = $('#jb'); if (jb) jb.onclick = async () => {
+    busy(jb, true, 'Joining…');
+    const {error: e2} = await sb.rpc('club_join', {p_code: code});
+    if (e2) { busy(jb, false); $('#jx').innerHTML = `<div class="err">${esc(errMsg(e2))}</div>`; return; }
+    beep('join'); toast(`Welcome to ${p.name}!`); go('#/clubs');
+  };
+}
+
+function clubCreateSheet() {
+  let em = 'shield';
+  const s = sheet(`<h2>Start a club</h2><form id="cf"><label class="f">Club name<input class="in" id="cn" maxlength="24" required placeholder="Lahore Lions"></label>
+    <label class="f">Tag (2 to 4 letters, shown next to members' names)<input class="in codein" id="ctg" maxlength="4" required placeholder="LHR" autocapitalize="characters"></label>
+    <div class="field"><b>Emblem</b><div class="chips emb" id="cem">${Object.entries(EMBLEMS).map(([k, v]) => `<button type="button" data-em="${k}" aria-pressed="${k === em}" aria-label="${k}">${v}</button>`).join('')}</div></div>
+    <div id="cx"></div><button class="btn gold" id="cfb" type="submit">Create club</button></form>`);
+  $('#ctg', s.el).oninput = e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); };
+  $('#cem', s.el).onclick = e => { const b = e.target.closest('[data-em]'); if (!b) return; em = b.dataset.em; $('#cem', s.el).querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); };
+  $('#cf', s.el).onsubmit = async e => {
+    e.preventDefault(); const btn = $('#cfb', s.el); busy(btn, true, 'Creating…');
+    const {error} = await sb.rpc('club_create', {p_name: $('#cn', s.el).value, p_tag: $('#ctg', s.el).value, p_emblem: em});
+    if (error) { busy(btn, false); $('#cx', s.el).innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
+    s.close(); confetti(); toast('Your club is ready. Invite your friends!'); route();
+  };
+}
+
+function challengeSheet(c) {
+  let gid = 'double_six', rules = {...GAMES[gid].defaults};
+  const s = sheet(`<p class="kick">Club match</p><h2>Challenge ${esc(c.name)}</h2>
+    <p class="lead">Members of both clubs join with the code, up to 6 a side. Every player meets every player of the other club, and each win is 3 points for the club.</p>
+    <div class="field"><b>Game</b><div class="seg" id="cg">${Object.values(GAMES).map(x => `<button type="button" data-g="${x.id}" aria-pressed="${x.id === gid}">${esc(x.title)}</button>`).join('')}</div></div>
+    <div id="cre"></div><div id="cx"></div><button class="btn gold" id="cgo" type="button">Create the match</button>`);
+  const bindR = () => GAMES[gid].bindRulesEditor($('#cre', s.el), rules, r => { rules = r; });
+  bindR();
+  $('#cg', s.el).onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; gid = b.dataset.g; rules = {...GAMES[gid].defaults}; $('#cg', s.el).querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); bindR(); };
+  $('#cgo', s.el).onclick = async e => {
+    const btn = e.currentTarget; busy(btn, true, 'Creating…');
+    const {data, error} = await sb.rpc('club_challenge', {p_club: c.id, p_name: null, p_game: gid, p_rules: rules});
+    if (error) { busy(btn, false); $('#cx', s.el).innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
+    s.close(); toast('Club match created. Share the code with both clubs'); go('#/t/' + data);
+  };
+}
 
 /* ---------- chat, emotes, stickers and voice in rooms (0015) ---------- */
 let CHAT_OK = true;

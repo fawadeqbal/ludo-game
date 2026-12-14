@@ -4,6 +4,7 @@ Play dice games with friends online. Sign in with email, create a room, set its 
 
 **Site:** https://fawadeqbal.github.io/ludo-game/
 **Offline version** (one device passed around the table): https://fawadeqbal.github.io/ludo-game/local.html
+**Own domain:** to move the site to `gamenight.fawadiqbal.dev`, follow [docs/custom-domain.md](docs/custom-domain.md).
 
 ## Screens
 
@@ -57,7 +58,7 @@ Play dice games with friends online. Sign in with email, create a room, set its 
 
 ## Main menu
 
-The home screen works like a game's main menu: the Game Night logo with two floating 3D dice (tap them to roll), your player card with level, XP bar and trophies, and a Continue button when you have a room open. The big buttons are **Play** (choose a game and create a room), **Join** (type a room or tournament code, or paste an invite link), **Quick match**, **Ranked**, **Join**, **Tournament**, **Vs computer** and **Offline**. Below them are Leaderboard, My games, Rooms, How to play and the Locker. You earn 20 XP for each game and 30 more for a win, and every 100 XP is a new level.
+The home screen works like a game's main menu: the Game Night logo with two floating 3D dice (tap them to roll), your player card with level, XP bar and trophies, and a Continue button when you have a room open. The big buttons are **Play** (choose a game and create a room), **Join** (type a room or tournament code, or paste an invite link), **Quick match**, **Ranked**, **Join**, **Tournament**, **Vs computer** and **Offline**. Below them are Leaderboard, Friends, My games, Rooms, the Locker, Clubs and How to play. You earn 20 XP for each game and 30 more for a win, and every 100 XP is a new level.
 
 ## Coins, daily rewards and the locker
 
@@ -127,9 +128,26 @@ The die is rolled and the pawns are moved on the server (`public.snakes_roll`), 
 
 Dice are rolled on the server, so nobody can fake a roll.
 
+## Clubs
+
+Teams of up to 30 players (`#/clubs`, the Clubs tile). Start a club with a name, a 2 to 4 letter tag and an emblem, or join one with its code or invite link (the Join box takes club codes too). You can be in one club at a time. The club tag shows next to members' names everywhere.
+
+- **Club points:** every game a member plays with at least one other person earns the club 3 points for a win and 1 for playing. Games where everyone is in the same club don't count, and each player counts at most 20 games a day.
+- **Club board:** clubs are ranked by points every month (Pakistan time), and the board starts again each month. Find any club by name or tag and open its page.
+- **Owners** can remove members, hand the club to another member, and **challenge another club**. If the owner leaves, the longest-standing member takes over; the last one out closes the club.
+- **Club matches:** the challenge makes a tournament for the two clubs. Members of both clubs join with its code (up to 6 a side), every player meets every player of the other club, and each win is 3 points for the club (a draw 1 each). The club with more points wins.
+
 ## Tournaments
 
-Knockout cups with fixtures and stages (`#/tournaments`, the Tournament button).
+Knockout cups, round robins and leagues, with fixtures and stages (`#/tournaments`, the Tournament button).
+
+- **Knockout:** the cup described below.
+- **Round robin:** everyone plays everyone once (up to 12 players).
+- **League:** everyone plays everyone twice, home and away (up to 12 players).
+
+In a round robin or league, all fixtures are drawn at the start and listed by matchday, and players can play them in any order. A win is 3 points and a draw 1 (a tie is a draw, not a replay). The table sorts by points, then score difference, then score, and the top of the table is champion once every match is played.
+
+How a knockout works:
 
 1. **Create** a tournament: name it, set the dice rules for every match, and choose how many players can enter (up to 32).
 2. **Invite** players with the code or link (copy, share or WhatsApp). They sign in and join. Before the start, the organiser can change the rules and remove players.
@@ -170,7 +188,7 @@ Every finished game is saved, even after you leave the room or the host closes i
 ## Connect Supabase (one time)
 
 1. Create a free project at [supabase.com](https://supabase.com/dashboard/projects).
-2. Open **SQL Editor**, paste all of [`supabase/setup.sql`](supabase/setup.sql), and press **Run**. It holds the fifteen files in `supabase/migrations`, in order, and also creates the `avatars` Storage bucket for profile photos. Already set up? Run only the files you haven't run yet, in order: [`0008_roll_timer.sql`](supabase/migrations/0008_roll_timer.sql) (roll timer, automatic roll, both players press Start), [`0009_snakes_and_ladders.sql`](supabase/migrations/0009_snakes_and_ladders.sql) (Snakes and ladders), [`0010_achievements.sql`](supabase/migrations/0010_achievements.sql) (player profiles, achievements and the leaderboard's results filter), [`0011_profile_details.sql`](supabase/migrations/0011_profile_details.sql) (tap a badge, trophy, record or game to open its details), [`0012_double_six_chase.sql`](supabase/migrations/0012_double_six_chase.sql) (Double six chase and super over), [`0013_rewards.sql`](supabase/migrations/0013_rewards.sql) (coins, daily reward, challenges, the locker, titles, head to head and quick rematch), [`0014_ranked_seasons.sql`](supabase/migrations/0014_ranked_seasons.sql) (quick match, ranked tiers and monthly seasons), [`0015_chat_voice.sql`](supabase/migrations/0015_chat_voice.sql) (room chat, emotes, stickers and the voice relay settings).
+2. Open **SQL Editor**, paste all of [`supabase/setup.sql`](supabase/setup.sql), and press **Run**. It holds the sixteen files in `supabase/migrations`, in order, and also creates the `avatars` Storage bucket for profile photos. Already set up? Run only the files you haven't run yet, in order: [`0008_roll_timer.sql`](supabase/migrations/0008_roll_timer.sql) (roll timer, automatic roll, both players press Start), [`0009_snakes_and_ladders.sql`](supabase/migrations/0009_snakes_and_ladders.sql) (Snakes and ladders), [`0010_achievements.sql`](supabase/migrations/0010_achievements.sql) (player profiles, achievements and the leaderboard's results filter), [`0011_profile_details.sql`](supabase/migrations/0011_profile_details.sql) (tap a badge, trophy, record or game to open its details), [`0012_double_six_chase.sql`](supabase/migrations/0012_double_six_chase.sql) (Double six chase and super over), [`0013_rewards.sql`](supabase/migrations/0013_rewards.sql) (coins, daily reward, challenges, the locker, titles, head to head and quick rematch), [`0014_ranked_seasons.sql`](supabase/migrations/0014_ranked_seasons.sql) (quick match, ranked tiers and monthly seasons), [`0015_chat_voice.sql`](supabase/migrations/0015_chat_voice.sql) (room chat, emotes, stickers and the voice relay settings), [`0016_clubs_leagues.sql`](supabase/migrations/0016_clubs_leagues.sql) (clubs, club matches, round robin and league).
 3. Open **Authentication > URL Configuration**. Set **Site URL** to `https://fawadeqbal.github.io/ludo-game/` and add the same address under **Redirect URLs**. This makes confirmation and password reset emails come back to the game.
 4. Optional, but easier for friends: in **Authentication > Sign In / Providers > Email**, turn off **Confirm email**. Supabase's built-in email only sends a few emails per hour, so confirmations can be slow or missing until you add your own SMTP.
 5. Open **Project Settings > API** (or the **Connect** button). Copy the **Project URL** and the **publishable** (or anon) key into [`js/config.js`](js/config.js), then push to `main`. GitHub Pages redeploys by itself.
