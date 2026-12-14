@@ -27,9 +27,9 @@ Play dice games with friends online. Sign in with email, create a room, set its 
 |---|---|---|---|
 | ![](docs/screenshots/t6-bracket-drawn.png) | ![](docs/screenshots/t6c-your-match-phone.png) | ![](docs/screenshots/t5b-registration-phone.png) | ![](docs/screenshots/t14-champion-tournament.png) |
 
-| Create a tournament | Match lobby | Tie, so replay | Organiser walkover |
+| Create a tournament | Match lobby | Tie, so super over | Organiser walkover |
 |---|---|---|---|
-| ![](docs/screenshots/t3-create-tournament.png) | ![](docs/screenshots/t11-semi-lobby-phone.png) | ![](docs/screenshots/t8-tie-replay.png) | ![](docs/screenshots/t10b-award-sheet.png) |
+| ![](docs/screenshots/t3-create-tournament.png) | ![](docs/screenshots/t11-semi-lobby-phone.png) | ![](docs/screenshots/t8-tie-super-over-phone.png) | ![](docs/screenshots/t10b-award-sheet.png) |
 
 | Roll timer | Last 5 seconds | Time ran out: auto roll | Both players press Start |
 |---|---|---|---|
@@ -43,7 +43,7 @@ Play dice games with friends online. Sign in with email, create a room, set its 
 |---|---|---|---|
 | ![](docs/screenshots/f5-friends-list-phone.png) | ![](docs/screenshots/f2-search-phone.png) | ![](docs/screenshots/f7-home-invite-phone.png) | ![](docs/screenshots/f0-profile-photo-phone.png) |
 
-| Player profile | Badges | Your achievements | Leaderboard by results each |
+| Player profile | Badges | Your achievements | Leaderboard by rolls each |
 |---|---|---|---|
 | ![](docs/screenshots/p2-player-profile-phone.png) | ![](docs/screenshots/p3-player-badges-phone.png) | ![](docs/screenshots/p4-my-achievements-phone.png) | ![](docs/screenshots/p1-leaderboard-results-filter-phone.png) |
 
@@ -81,12 +81,19 @@ The die is rolled and the pawns are moved on the server (`public.snakes_roll`), 
 
 ## Double six dice rules
 
-- The room's host picks **1 or 2 dice**, **how many results** each player rolls, and the **time for each roll** (Off, 10, 15, 20 or 30 seconds; 15 by default).
+| Setting the target | Chasing: need 12 from 2 rolls | Target passed | Super over | Won in a super over | Scorecard with a super over |
+|---|---|---|---|---|---|
+| ![](docs/screenshots/c1-setting-the-target-phone.png) | ![](docs/screenshots/c2-chasing-need-phone.png) | ![](docs/screenshots/c3-target-passed-phone.png) | ![](docs/screenshots/c5-super-over-chase-phone.png) | ![](docs/screenshots/c6-super-over-winner-phone.png) | ![](docs/screenshots/c7-scorecard-super-over-phone.png) |
+
+
+- The room's host picks **1 or 2 dice**, **how many rolls** each player gets, and the **time for each roll** (Off, 10, 15, 20 or 30 seconds; 15 by default).
 - Every roll has its own countdown, chain rolls after a double six too. When it runs out, the server rolls for that player, so a game never gets stuck on someone who walked away. The last 5 seconds turn red and tick on the roller's phone.
-- Players take turns in the order they joined. Your score is the sum of your results.
-- **2 dice:** a double six (6+6) rolls again and keeps adding to the same result. Any other roll ends it. Example: 6+6, 6+6, 6+3 = 33.
-- A **third double six in a row** cancels that result: it scores 0 and still uses up one result.
-- **1 die:** a 6 rolls again in the same way, and three 6s in a row cancel the result.
+- Players take turns in the order they joined. Your score is the sum of your rolls.
+- **2 dice:** a double six (6+6) rolls again and keeps adding to the same roll. Anything else ends it. Example: 6+6, 6+6, 6+3 = 33.
+- A **third double six in a row** cancels that roll: it scores 0 and still uses up one roll.
+- **1 die:** a 6 rolls again in the same way, and three 6s in a row cancel the roll.
+- **It's a chase, like cricket.** The first player rolls all their rolls and sets the target. Each next player chases the **highest total so far** and sees "Target 22 · Need 12 from 2 rolls". The moment their total passes it, their turn ends without the rest of their rolls. Run out of rolls and they haven't passed it. With 3 or more players, the next player chases whoever is highest at that point.
+- **A tie at the top goes to a super over:** each tied player gets one more roll (a double six still rolls again, and three in a row still score 0), added to their total. Tied again? Another super over, until one player is ahead. So every game, and every tournament match, has one winner.
 - Highest total wins. The host can play again with the same players, or go back to the lobby to change rules and let new friends join.
 
 Dice are rolled on the server, so nobody can fake a roll.
@@ -98,7 +105,7 @@ Knockout cups with fixtures and stages (`#/tournaments`, the Tournament button).
 1. **Create** a tournament: name it, set the dice rules for every match, and choose how many players can enter (up to 32).
 2. **Invite** players with the code or link (copy, share or WhatsApp). They sign in and join. Before the start, the organiser can change the rules and remove players.
 3. **Draw** the fixtures. Players are shuffled into a bracket with stages named Round 1, Quarter-final, Semi-final and Final. If the number of players isn't 4, 8, 16 or 32, some players get a bye straight into round 2.
-4. **Play** each match in its own room. Either player can open it, and the game starts once **both players press Start** (a tie replay works the same way). The rules are fixed, and the higher total goes through. A tie is replayed. The winner moves into the next stage automatically, and everyone sees the bracket update live.
+4. **Play** each match in its own room. Either player can open it, and the game starts once **both players press Start** (a replay works the same way). The rules are fixed, and the higher total goes through. In Double six a tie goes to a super over in the same game. The winner moves into the next stage automatically, and everyone sees the bracket update live.
 5. The organiser can **award a match** (a walkover) if a player can't play.
 6. After the Final, the **champion** gets a banner and confetti, and the players list shows how far everyone got.
 
@@ -110,7 +117,7 @@ The home screen shows "Your Semi-final is ready" when you have a match to play. 
 
 - **Tap any player** on the leaderboard, in a room lobby, a tournament's player list or standings, a results podium, a scorecard or your Friends page to open their profile (`#/u/<id>`). It shows their photo, level, games, wins, win rate and tournament titles, with an Add friend (or Invite to a game) button. It never shows their email or friend code.
 - **Trophy cabinet**: how many tournaments they won, how many finals they lost (runner-up) and how many semi-finals they reached, with each title and final listed by name and date.
-- **Badges**: Champion, Finalist, First win, Hat-trick (3 wins in a row), Ten wins, Dice royalty (50 wins), Regular (25 games), Veteran (100 games), High roller (30+ in one result), Living dangerously (a chain of 2 double sixes kept), Chain master (10 chains), So close (a result lost to three double sixes) and Ladder climber (a Snakes and ladders win). Locked badges show progress, like "3 of 10".
+- **Badges**: Champion, Finalist, First win, Hat-trick (3 wins in a row), Ten wins, Dice royalty (50 wins), Regular (25 games), Veteran (100 games), High roller (30+ in one roll), Living dangerously (a chain of 2 double sixes kept), Chain master (10 chains), So close (a result lost to three double sixes) and Ladder climber (a Snakes and ladders win). Locked badges show progress, like "3 of 10".
 - **Records**: best game, average, best single result, longest win streak, and the last few games.
 - **Everything opens.** Tap a badge to see which tournaments or games earned it (or what's left to unlock it). Tap a title, a final or "tournaments played" to open that tournament's summary: the champion and runner-up, every round with its scores, and each match opens its scorecard. Tap Games, Wins or Titles at the top, a record (best game, best result, win streak) or a recent game to open the games behind it. A scorecard from a tournament links back to that tournament. Anyone can open these for games with 2 or more players; a room code is shown only to the players.
 - Your own profile shows the same achievements under your card. Stats and badges count games with 2 or more players, like the leaderboard.
@@ -127,14 +134,14 @@ The home screen shows "Your Semi-final is ready" when you have a match to play. 
 Every finished game is saved, even after you leave the room or the host closes it.
 
 - **Your games** (`#/history`): games played, wins, best and average score, and every past game with your place. Filter to just your wins.
-- **Scorecard** (`#/game/<id>`): a result-by-result table for all players, and each player's every roll, chains, cancelled results and stats.
+- **Scorecard** (`#/game/<id>`): a roll-by-roll table for all players (with any super over, and a dash where a player passed the target and stopped early), and each player's every throw, chains, cancelled rolls and stats.
 - The results screen links to the full scorecard, and the lobby lists earlier games in that room.
-- **Leaderboard** (`#/leaderboard`, the trophy button): every player's games, wins, win rate, best game, average and total points, with a top-3 podium. Rank by any of those, pick all time, last 30 days or last 7 days, and show everyone or only people you've played with. In Double six you can also pick **Results each** (for example only games of 3 results): a game of 10 results scores far more than a game of 3, so this ranks players by points among games with the same setting. Only games with 2 or more players count.
+- **Leaderboard** (`#/leaderboard`, the trophy button): every player's games, wins, win rate, best game, average and total points, with a top-3 podium. Rank by any of those, pick all time, last 30 days or last 7 days, and show everyone or only people you've played with. In Double six you can also pick **Rolls each** (for example only games of 3 rolls): a game of 10 rolls scores far more than a game of 3, so this ranks players by points among games with the same setting. Only games with 2 or more players count.
 
 ## Connect Supabase (one time)
 
 1. Create a free project at [supabase.com](https://supabase.com/dashboard/projects).
-2. Open **SQL Editor**, paste all of [`supabase/setup.sql`](supabase/setup.sql), and press **Run**. It holds the eleven files in `supabase/migrations`, in order, and also creates the `avatars` Storage bucket for profile photos. Already set up? Run only the files you haven't run yet, in order: [`0008_roll_timer.sql`](supabase/migrations/0008_roll_timer.sql) (roll timer, automatic roll, both players press Start), [`0009_snakes_and_ladders.sql`](supabase/migrations/0009_snakes_and_ladders.sql) (Snakes and ladders), [`0010_achievements.sql`](supabase/migrations/0010_achievements.sql) (player profiles, achievements and the leaderboard's results filter), [`0011_profile_details.sql`](supabase/migrations/0011_profile_details.sql) (tap a badge, trophy, record or game to open its details).
+2. Open **SQL Editor**, paste all of [`supabase/setup.sql`](supabase/setup.sql), and press **Run**. It holds the twelve files in `supabase/migrations`, in order, and also creates the `avatars` Storage bucket for profile photos. Already set up? Run only the files you haven't run yet, in order: [`0008_roll_timer.sql`](supabase/migrations/0008_roll_timer.sql) (roll timer, automatic roll, both players press Start), [`0009_snakes_and_ladders.sql`](supabase/migrations/0009_snakes_and_ladders.sql) (Snakes and ladders), [`0010_achievements.sql`](supabase/migrations/0010_achievements.sql) (player profiles, achievements and the leaderboard's results filter), [`0011_profile_details.sql`](supabase/migrations/0011_profile_details.sql) (tap a badge, trophy, record or game to open its details), [`0012_double_six_chase.sql`](supabase/migrations/0012_double_six_chase.sql) (Double six chase and super over).
 3. Open **Authentication > URL Configuration**. Set **Site URL** to `https://fawadeqbal.github.io/ludo-game/` and add the same address under **Redirect URLs**. This makes confirmation and password reset emails come back to the game.
 4. Optional, but easier for friends: in **Authentication > Sign In / Providers > Email**, turn off **Confirm email**. Supabase's built-in email only sends a few emails per hour, so confirmations can be slow or missing until you add your own SMTP.
 5. Open **Project Settings > API** (or the **Connect** button). Copy the **Project URL** and the **publishable** (or anon) key into [`js/config.js`](js/config.js), then push to `main`. GitHub Pages redeploys by itself.
@@ -160,4 +167,4 @@ The rooms, invite links, lobby and results screens work for every game.
 
 ## Testing
 
-`tests/e2e_snakes.py` plays a full Snakes and ladders game on two phones (ladders, a snake bite, six again, an overshoot, the win, the scorecard and the leaderboard) and checks the board fits a 360 px phone. `tests/e2e_profile.py` filters the leaderboard by results each, opens a player's profile from it, checks their trophy cabinet and badges, sends a friend request, opens the tournaments and games behind badges, a tournament summary and a match scorecard, and opens your own achievements. `tests/e2e_timer.py` plays with a 10 second timer: the countdown, the red last 5 seconds, an automatic roll when time runs out, and the other player's phone rolling for someone who closed the app (the stand-in backend runs the clock only when a test sets `localStorage.mocktimer`). `tests/e2e_invites.py` checks that invites pop up once, stay listed with a count, and clear on join or decline. `tests/e2e_watch.py` has two players and two watchers on phones: the watchers wait in the match room, see every roll, cheer, and see the result, and can't roll. `tests/e2e_friends.py` covers search, requests, online dots, invites and a profile photo on two phones. `tests/responsive.py` opens every screen at 320, 360, 375, 390, 414 and 430 px wide and reports anything wider than the screen. `tests/e2e_tournament.py` runs a five-player tournament (byes, a tie and replay, a walkover, the final and the champion). `tests/e2e.py` plays a full two-player game in a browser against `tests/mock-supabase.js`, a stand-in backend that follows the same rules as the SQL functions.
+`tests/e2e_chase.py` plays a three-player Double six chase: the first player sets the target, the second passes it early and stops, the third chases the new highest total and ties, and a super over decides it (the scorecard shows the dash and the super over row). `tests/e2e_snakes.py` plays a full Snakes and ladders game on two phones (ladders, a snake bite, six again, an overshoot, the win, the scorecard and the leaderboard) and checks the board fits a 360 px phone. `tests/e2e_profile.py` filters the leaderboard by results each, opens a player's profile from it, checks their trophy cabinet and badges, sends a friend request, opens the tournaments and games behind badges, a tournament summary and a match scorecard, and opens your own achievements. `tests/e2e_timer.py` plays with a 10 second timer: the countdown, the red last 5 seconds, an automatic roll when time runs out, and the other player's phone rolling for someone who closed the app (the stand-in backend runs the clock only when a test sets `localStorage.mocktimer`). `tests/e2e_invites.py` checks that invites pop up once, stay listed with a count, and clear on join or decline. `tests/e2e_watch.py` has two players and two watchers on phones: the watchers wait in the match room, see every roll, cheer, and see the result, and can't roll. `tests/e2e_friends.py` covers search, requests, online dots, invites and a profile photo on two phones. `tests/responsive.py` opens every screen at 320, 360, 375, 390, 414 and 430 px wide and reports anything wider than the screen. `tests/e2e_tournament.py` runs a five-player tournament (byes, a tie decided by a super over, a walkover, the final and the champion). `tests/e2e.py` plays a full two-player game in a browser against `tests/mock-supabase.js`, a stand-in backend that follows the same rules as the SQL functions.

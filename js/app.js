@@ -395,10 +395,10 @@ const BADGES = [
   {id: 'w50', icon: '👑', name: 'Dice royalty', desc: 'Win 50 games', v: p => p.stats.wins, goal: 50},
   {id: 'g25', icon: '🎮', name: 'Regular', desc: 'Play 25 games', v: p => p.stats.games, goal: 25},
   {id: 'g100', icon: '💯', name: 'Veteran', desc: 'Play 100 games', v: p => p.stats.games, goal: 100},
-  {id: 'high', icon: '🎰', name: 'High roller', desc: 'Score 30 or more in one result', v: p => p.dice.best_result || 0, goal: 30},
-  {id: 'chain3', icon: '⚡', name: 'Living dangerously', desc: 'Roll 2 double sixes in a row and keep the result', v: p => p.dice.longest_chain || 0, goal: 3},
+  {id: 'high', icon: '🎰', name: 'High roller', desc: 'Score 30 or more in one roll', v: p => p.dice.best_result || 0, goal: 30},
+  {id: 'chain3', icon: '⚡', name: 'Living dangerously', desc: 'Roll 2 double sixes in a row and keep the roll', v: p => p.dice.longest_chain || 0, goal: 3},
   {id: 'chains', icon: '🌋', name: 'Chain master', desc: 'Score 10 double six chains', v: p => p.dice.chains || 0, goal: 10},
-  {id: 'bust', icon: '💥', name: 'So close', desc: 'Lose a result to three double sixes', v: p => p.dice.cancels || 0, goal: 1},
+  {id: 'bust', icon: '💥', name: 'So close', desc: 'Lose a roll to three double sixes', v: p => p.dice.cancels || 0, goal: 1},
   {id: 'snake', icon: '🪜', name: 'Ladder climber', desc: 'Win a game of Snakes and ladders', v: p => p.by_game?.snakes?.wins || 0, goal: 1, game: 'snakes'}
 ];
 const shortDate = ts => { try { return new Date(ts).toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'}); } catch (e) { return ''; } };
@@ -421,7 +421,7 @@ function achievementsHtml(p) {
     ...t.finals.map(x => trophy({...x, ic: '🥈'}, `Runner-up${x.champion ? ' to ' + esc(x.champion) : ''} · ${x.players} players · ${esc(shortDate(x.at))}`))].join('');
   const recent = (p.recent || []).map(r => `<button type="button" class="rf r${Math.min(r.rank, 3)}" data-g="${esc(r.id || '')}" title="${esc((GAMES[r.game]?.title || r.game) + ' · ' + shortDate(r.at))}" aria-label="${esc(`${r.rank === 1 ? 'Won' : ordinal(r.rank) + ' place'}, ${GAMES[r.game]?.title || r.game}, ${shortDate(r.at)}`)}">${r.rank === 1 ? 'W' : ordinal(r.rank)}</button>`).join('');
   const recs = [['Best game', ds.best ?? 0, ds.best_id ? `data-g="${esc(ds.best_id)}"` : ''], ['Average', ds.avg != null ? (+ds.avg).toFixed(1) : '0', 'data-gl="all"'],
-    ['Best result', p.dice.best_result || 0, p.dice.best_result_id ? `data-g="${esc(p.dice.best_result_id)}"` : ''], ['Longest win streak', p.streak, p.streak ? 'data-gl="streak"' : '']];
+    ['Best roll', p.dice.best_result || 0, p.dice.best_result_id ? `data-g="${esc(p.dice.best_result_id)}"` : ''], ['Longest win streak', p.streak, p.streak ? 'data-gl="streak"' : '']];
   return `<section class="card trophies2"><h3>Trophy cabinet</h3>
       <div class="cab">${cab.map(([ic, l, n, c, k]) => `<button type="button" class="cb ${c}${n ? '' : ' none'}" data-tl="${k}"><span class="ci">${ic}</span><b>${n}</b><span>${l}</span></button>`).join('')}</div>
       ${list ? `<ul class="trl">${list}</ul>` : `<p class="muted small" style="margin:10px 0 0">${mine ? 'No tournament titles yet. Win a tournament and it shows up here.' : 'No tournament titles yet.'}</p>`}
@@ -478,10 +478,10 @@ async function playerGames(p) {
   p._games = data || []; return p._games;
 }
 function gameRows(list) {
-  return list.length ? `<ul class="pgl">${list.map(g => `<li><a href="#/game/${esc(g.id)}"><span class="gp r${Math.min(g.rank, 3)}">${g.rank === 1 ? 'W' : ordinal(g.rank)}</span><span class="tn"><b>${esc(g.room_name)}</b><small>${esc(GAMES[g.game]?.title || g.game)} · ${esc(shortDate(g.finished_at))} · ${ordinal(g.rank)} of ${g.players}${g.best_result >= 30 ? ' · best result ' + g.best_result : ''}${g.cancels ? ' · ' + g.cancels + ' cancelled' : ''}</small></span><span class="gs2">${g.score}</span></a></li>`).join('')}</ul>`
+  return list.length ? `<ul class="pgl">${list.map(g => `<li><a href="#/game/${esc(g.id)}"><span class="gp r${Math.min(g.rank, 3)}">${g.rank === 1 ? 'W' : ordinal(g.rank)}</span><span class="tn"><b>${esc(g.room_name)}</b><small>${esc(GAMES[g.game]?.title || g.game)} · ${esc(shortDate(g.finished_at))} · ${ordinal(g.rank)} of ${g.players}${g.best_result >= 30 ? ' · best roll ' + g.best_result : ''}${g.cancels ? ' · ' + g.cancels + ' cancelled' : ''}</small></span><span class="gs2">${g.score}</span></a></li>`).join('')}</ul>`
     : '<p class="muted">No games yet.</p>';
 }
-const GL_TITLES = {all: 'Games', wins: 'Wins', streak: 'Longest win streak', high: 'Results of 30 or more', chain3: 'Chains of 3 rolls', chains: 'Games with double six chains', bust: 'Results lost to three double sixes', snake: 'Snakes and ladders wins'};
+const GL_TITLES = {all: 'Games', wins: 'Wins', streak: 'Longest win streak', high: 'Rolls of 30 or more', chain3: 'Chains of 3 rolls', chains: 'Games with double six chains', bust: 'Rolls lost to three double sixes', snake: 'Snakes and ladders wins'};
 async function gamesSheet(p, kind, s0) {
   const s = s0 || sheet(`<h2>${esc(GL_TITLES[kind] || 'Games')}</h2><p class="lead">${esc(p.me ? 'Your games' : p.name + "'s games")} with 2 or more players. Tap one for its scorecard.</p><div class="gl"><div class="spinner"></div></div>`);
   let list;
@@ -682,29 +682,29 @@ const lbShow = (r, k) => k === 'rate' ? Math.round(lbVal(r, k) * 100) + '%' : k 
 
 async function renderLeaderboard() {
   const gid = GAMES[LB.game] ? LB.game : 'double_six', g = GAMES[gid];
-  // "Results per player" only exists in Double six. Points only compare fairly between games with the same number of results.
+  // "Rolls each" only exists in Double six. Points only compare fairly between games with the same number of rolls.
   const res = gid === 'double_six' ? LB.results : null;
   app.innerHTML = `${backLink()}<div class="page">
-    <div style="display:flex;align-items:end;gap:12px;flex-wrap:wrap"><div style="flex:1 1 auto"><h1 class="sech" style="margin:0;font-size:clamp(34px,5vw,48px)">Leaderboard</h1><p style="color:#fff;margin:6px 0 0;opacity:.9">${esc(g.title)} · ${res ? `games of ${res} result${res === 1 ? '' : 's'} each` : 'games with 2 or more players'}</p></div><a class="tbtn" href="#/history" style="padding:8px 16px">Your games</a></div>
+    <div style="display:flex;align-items:end;gap:12px;flex-wrap:wrap"><div style="flex:1 1 auto"><h1 class="sech" style="margin:0;font-size:clamp(34px,5vw,48px)">Leaderboard</h1><p style="color:#fff;margin:6px 0 0;opacity:.9">${esc(g.title)} · ${res ? `games of ${res} roll${res === 1 ? '' : 's'} each` : 'games with 2 or more players'}</p></div><a class="tbtn" href="#/history" style="padding:8px 16px">Your games</a></div>
     <section class="card lbf">
       ${Object.keys(GAMES).length > 1 ? `<div class="seg" role="group" aria-label="Game">${Object.values(GAMES).map(x => `<button type="button" data-g="${x.id}" aria-pressed="${gid === x.id}">${esc(x.title)}</button>`).join('')}</div>` : ''}
       <div class="seg" role="group" aria-label="Period">${[['all', 'All time'], ['month', '30 days'], ['week', '7 days']].map(([k, l]) => `<button type="button" data-p="${k}" aria-pressed="${LB.period === k}">${l}</button>`).join('')}</div>
       <div class="seg" role="group" aria-label="Players">${[['all', 'Everyone'], ['mine', 'Played with me']].map(([k, l]) => `<button type="button" data-s="${k}" aria-pressed="${LB.scope === k}">${l}</button>`).join('')}</div>
-      ${gid === 'double_six' ? `<div class="chips lbr" id="lbr" role="group" aria-label="Results per player" hidden></div>` : ''}
+      ${gid === 'double_six' ? `<div class="chips lbr" id="lbr" role="group" aria-label="Rolls for each player" hidden></div>` : ''}
       <div class="chips" role="group" aria-label="Rank by"><span class="small muted" style="align-self:center;font-weight:800">Rank by</span>${LB_SORTS.map(([k, l]) => `<button type="button" data-o="${k}" aria-pressed="${LB.sort === k}">${l}</button>`).join('')}</div>
     </section>
     <div id="lbb"><div class="loading" style="min-height:30vh"><div class="spinner"></div></div></div></div>`;
   $('.lbf').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.g) LB.game = b.dataset.g; if (b.dataset.p) LB.period = b.dataset.p; if (b.dataset.s) LB.scope = b.dataset.s; if (b.dataset.o) LB.sort = b.dataset.o;
-    // Picking a number of results ranks by points within that setting.
+    // Picking a number of rolls ranks by points within that setting.
     if (b.dataset.r != null) { LB.results = b.dataset.r ? +b.dataset.r : null; if (LB.results) LB.sort = 'points'; }
     renderLeaderboard();
   };
   if (gid === 'double_six') sb.rpc('leaderboard_results', {p_game: gid}).then(({data: rs, error: re}) => {
     const el = $('#lbr'); if (!el || re || !rs) return;
     if (rs.length < 2 && !res) return;
-    el.innerHTML = `<span class="small muted lbl">Results each</span><button type="button" data-r="" aria-pressed="${!res}">All</button>${rs.map(x => `<button type="button" data-r="${x.results}" aria-pressed="${res === x.results}" title="${x.games} game${x.games === 1 ? '' : 's'}">${x.results}</button>`).join('')}`;
+    el.innerHTML = `<span class="small muted lbl">Rolls each</span><button type="button" data-r="" aria-pressed="${!res}">All</button>${rs.map(x => `<button type="button" data-r="${x.results}" aria-pressed="${res === x.results}" title="${x.games} game${x.games === 1 ? '' : 's'}">${x.results}</button>`).join('')}`;
     el.hidden = false;
   });
   const since = LB.period === 'all' ? null : new Date(Date.now() - (LB.period === 'week' ? 7 : 30) * 864e5).toISOString();
@@ -712,7 +712,7 @@ async function renderLeaderboard() {
   const {data, error} = await sb.rpc('leaderboard', args);
   const el = $('#lbb'); if (!el || parse().a !== 'leaderboard') return;
   if (error) { el.innerHTML = `<div class="card"><div class="err">${esc(errMsg(error))}</div></div>`; return; }
-  if (!data.length) { el.innerHTML = `<div class="card"><div class="empty">${res ? `No games of ${res} result${res === 1 ? '' : 's'} each in this period yet.` : 'No games in this period yet. Finish a game with friends and the leaderboard fills up.'}</div></div>`; return; }
+  if (!data.length) { el.innerHTML = `<div class="card"><div class="empty">${res ? `No games of ${res} roll${res === 1 ? '' : 's'} each in this period yet.` : 'No games in this period yet. Finish a game with friends and the leaderboard fills up.'}</div></div>`; return; }
   const k = LB.sort, label = LB_SORTS.find(x => x[0] === k)[1];
   const rows = [...data].sort((a, b) => lbVal(b, k) - lbVal(a, k) || b.wins - a.wins || b.avg_score - a.avg_score);
   let place = 0, prev = null;
@@ -991,6 +991,7 @@ function onEvent(ev) {
   if (ev.kind === 'skip') { const p = R.players?.find(x => x.seat === ev.seat); toast(`${p ? p.name + "'s" : 'A'} turn was skipped`); }
   if (ev.kind === 'join' && ev.user_id !== user.id) beep('join');
   if (ev.kind === 'tie') { toast('A tie! Both players press Replay to decide who goes through'); buzz([80, 40, 80]); }
+  if (ev.kind === 'superover') { const d = ev.data || {}; toast(`${d.so > 1 ? 'Tied again' : 'A tie'} on ${d.score}! Super over: ${(d.names || []).join(' and ')} roll once more`); beep('six'); buzz([80, 40, 80]); }
   if (ev.kind === 'ready' && ev.user_id !== user.id) { toast(`${ev.data?.name || 'Your opponent'} is ready`); if (!R.watch) { beep('join'); buzz(60); } }
   refresh();
 }
@@ -1131,15 +1132,18 @@ async function leave(host) {
   toast(host ? 'Room closed' : 'You left the room'); leaveRoomView(); go('#/');
 }
 
+// Double six: did a tie at the top go to a super over? (Super over rolls are saved with "so".)
+const superOver = players => players.some(p => (p.state?.results || p.results || []).some(r => r && r.so));
+
 function drawResults(celebrate) {
   const {room, players} = R, g = R.game, host = room.host_id === user.id;
   const ranked = [...players].sort((a, b) => b.score - a.score), top = ranked[0]?.score ?? 0, winners = ranked.filter(p => p.score === top);
   const hostP = players.find(p => p.user_id === room.host_id);
-  const iWon = winners.some(w => w.user_id === user.id);
+  const iWon = winners.some(w => w.user_id === user.id), soWin = superOver(players);
   app.innerHTML = `${backLink()}<div class="center" style="min-height:auto"><div class="card mid" style="text-align:center">${crown}
     <h2>${winners.length > 1 ? "It's a tie!" : iWon ? 'You win!' : esc(winners[0]?.name || '') + ' wins!'}</h2>
-    <p class="lead">${winners.length > 1 ? esc(winners.map(w => w.name).join(' and ')) + ' share the top score of ' + top + '.' : g.unit === 'square' ? 'First to square 100.' : 'Top score of ' + top + '.'} ${esc(room.name)} · ${esc(g.rulesSummary(room.rules))}</p>
-    <div class="podium">${ranked.map(p => { const rs = p.state?.results || []; return `<div class="pod${p.score === top ? ' w' : ''}"${profAttr(p.user_id)}><span class="rk">${ranked.findIndex(x => x.score === p.score) + 1}</span>${av(p.seat, p.name, p.user_id)}<span class="n">${esc(p.name)}${p.user_id === user.id ? ' (you)' : ''}<br><small>${g.podiumNote ? esc(g.podiumNote(p)) : `${rs.length} results · ${rs.filter(r => r.cancelled).length} cancelled`}</small>${g.resultChips(p)}</span><span class="t">${p.score}</span></div>`; }).join('')}</div>
+    <p class="lead">${winners.length > 1 ? esc(winners.map(w => w.name).join(' and ')) + ' share the top score of ' + top + '.' : g.unit === 'square' ? 'First to square 100.' : soWin ? `Won in a super over, ${top} in all.` : 'Top score of ' + top + '.'} ${esc(room.name)} · ${esc(g.rulesSummary(room.rules))}</p>
+    <div class="podium">${ranked.map(p => { const rs = p.state?.results || []; return `<div class="pod${p.score === top ? ' w' : ''}"${profAttr(p.user_id)}><span class="rk">${ranked.findIndex(x => x.score === p.score) + 1}</span>${av(p.seat, p.name, p.user_id)}<span class="n">${esc(p.name)}${p.user_id === user.id ? ' (you)' : ''}<br><small>${g.podiumNote ? esc(g.podiumNote(p)) : `${rs.length} rolls · ${rs.filter(r => r.cancelled).length} cancelled`}</small>${g.resultChips(p)}</span><span class="t">${p.score}</span></div>`; }).join('')}</div>
     ${host ? `<div class="row2"><button class="btn gold" id="pa" type="button">Play again</button><button class="btn" id="bl" type="button">Back to lobby</button></div><p class="small muted">Back to lobby lets new friends join and the rules change.</p>`
            : `<div class="waiting"><span>Waiting for ${esc(hostP?.name || 'the host')} to start another game</span><span class="dots"><i></i><i></i><i></i></span></div>`}
     <div class="actions"><a class="btn soft" id="fsc" hidden href="#/history">See full scorecard</a><button class="danger" id="lv" type="button">${host ? 'Close room' : 'Leave room'}</button></div>
@@ -1376,11 +1380,11 @@ function myMatchHtml(d) {
   if (now) {
     return `<section class="card mymatch ready"><p class="kick">${now.status === 'playing' ? (now.replays ? 'Replay after a tie' : 'Match in progress') : 'Your match is ready'}</p><h2>${stageName(t.rounds, now.round)}</h2>
       ${vs(now)}<button class="btn gold pulseb" id="pm" data-m="${now.id}" type="button">${now.room_id ? 'Go to match' : 'Play match'}</button>
-      <p class="small muted" style="margin:8px 0 0">Rules: ${esc((GAMES[t.game] || GAMES.double_six).rulesSummary(t.rules))}. Higher total goes through${now.status === 'playing' && now.replays ? '; a tie is replayed' : ''}.</p></section>`;
+      <p class="small muted" style="margin:8px 0 0">Rules: ${esc((GAMES[t.game] || GAMES.double_six).rulesSummary(t.rules))}. Higher total goes through${t.game === 'double_six' ? '; a tie goes to a super over' : now.status === 'playing' && now.replays ? '; a tie is replayed' : ''}.</p></section>`;
   }
   if (meP && meP.out_round) {
     const lost = mine.find(m => m.round === meP.out_round);
-    return `<section class="card mymatch out"><p class="kick">Knocked out</p><h2>${stageName(t.rounds, meP.out_round)}</h2><p class="lead" style="margin:4px 0 0">${lost ? `${esc(lost.winner_name)} went through${lost.walkover ? ' on a walkover' : ` ${Math.max(lost.p1_score, lost.p2_score)} to ${Math.min(lost.p1_score, lost.p2_score)}`}.` : ''} You can still follow every result below.</p></section>`;
+    return `<section class="card mymatch out"><p class="kick">Knocked out</p><h2>${stageName(t.rounds, meP.out_round)}</h2><p class="lead" style="margin:4px 0 0">${lost ? `${esc(lost.winner_name)} went through${lost.walkover ? ' on a walkover' : ` ${Math.max(lost.p1_score, lost.p2_score)} to ${Math.min(lost.p1_score, lost.p2_score)}`}.` : ''} You can still follow every match below.</p></section>`;
   }
   const next = mine.find(m => m.status === 'waiting');
   if (next) return `<section class="card mymatch later"><p class="kick">You're through</p><h2>Next: ${stageName(t.rounds, next.round)}</h2>${vs(next)}<div class="waiting"><span>Waiting for the other match to finish</span><span class="dots"><i></i><i></i><i></i></span></div></section>`;
@@ -1582,9 +1586,10 @@ function drawMatchResults(celebrate) {
   const sub = tie ? (w ? `Both scored ${top}. They replay the match to decide who goes through.` : `Both scored ${top}. Replay the match to decide who goes through.`) : match.walkover ? 'The organiser awarded this match.'
     : match.status !== 'done' ? '' : w ? `Beat ${esc(loseP?.name || '')} ${Math.max(match.p1_score, match.p2_score)} to ${Math.min(match.p1_score, match.p2_score)}.`
     : iWon ? (final ? `You won ${esc(tour?.name || 'the tournament')}.` : `On to the ${stageName(tour.rounds, match.round + 1)}.`) : final ? 'Runner-up. What a final!' : 'Knocked out. Good game!';
+  const sub2 = sub + (match.status === 'done' && !match.walkover && superOver(players) ? ' Decided in a super over.' : '');
   app.innerHTML = `${backLink(matchBack(), 'Tournament')}<div class="center" style="min-height:auto"><div class="card mid" style="text-align:center">${crown}
-    <p class="kick">${esc(tour?.name || 'Tournament')} · ${st}</p><h2>${title}</h2><p class="lead">${sub}</p>
-    <div class="podium">${ranked.map(p => { const rs = p.state?.results || []; return `<div class="pod${!tie && p.user_id === match.winner_id ? ' w' : ''}"${profAttr(p.user_id)}><span class="rk">${ranked.findIndex(x => x.score === p.score) + 1}</span>${av(p.seat, p.name, p.user_id)}<span class="n">${esc(p.name)}${p.user_id === me ? ' (you)' : ''}<br><small>${g.podiumNote ? esc(g.podiumNote(p)) : `${rs.length} results · ${rs.filter(r => r.cancelled).length} cancelled`}</small>${g.resultChips(p)}</span><span class="t">${p.score}</span></div>`; }).join('')}</div>
+    <p class="kick">${esc(tour?.name || 'Tournament')} · ${st}</p><h2>${title}</h2><p class="lead">${sub2}</p>
+    <div class="podium">${ranked.map(p => { const rs = p.state?.results || []; return `<div class="pod${!tie && p.user_id === match.winner_id ? ' w' : ''}"${profAttr(p.user_id)}><span class="rk">${ranked.findIndex(x => x.score === p.score) + 1}</span>${av(p.seat, p.name, p.user_id)}<span class="n">${esc(p.name)}${p.user_id === me ? ' (you)' : ''}<br><small>${g.podiumNote ? esc(g.podiumNote(p)) : `${rs.length} rolls · ${rs.filter(r => r.cancelled).length} cancelled`}</small>${g.resultChips(p)}</span><span class="t">${p.score}</span></div>`; }).join('')}</div>
     ${tie && !w ? readyBtn('rp', 'Replay match', readySet(room), players.find(x => x.user_id !== me)) : `<a class="btn gold" href="${matchBack()}">Back to tournament</a>`}
     <div class="actions"><a class="btn soft" id="fsc" hidden href="#/history">See full scorecard</a>${tie && !w ? `<a class="btn soft" href="${matchBack()}">Back to tournament</a>` : ''}</div></div></div>`;
   (async () => {

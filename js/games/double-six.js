@@ -22,20 +22,23 @@ let spin = [[0, 0], [0, 0]];
 const TIMERS = [0, 10, 15, 20, 30];
 const timerOf = r => r.timer ?? 15;
 const clock = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>';
-function rulesSummary(r) { return `${r.dice === 1 ? '1 die' : '2 dice'} · ${r.results} result${r.results === 1 ? '' : 's'} each${r.timer > 0 ? ` · ${r.timer}s timer` : ''}`; }
+function rulesSummary(r) { return `${r.dice === 1 ? '1 die' : '2 dice'} · ${r.results} roll${r.results === 1 ? '' : 's'} each${r.timer > 0 ? ` · ${r.timer}s timer` : ''}`; }
+const rollsN = n => `${n} roll${n === 1 ? '' : 's'}`;
 
 function rulesHtml(r = {dice: 2}) {
   return `<ul class="rules">
-  <li><em>${r.dice === 1 ? '6' : '6 + 6'}</em><span>A ${pair(r.dice)} rolls again and keeps adding to the same result.</span></li>
-  <li><em>${r.dice === 1 ? '6 ×3' : '6+6 ×3'}</em><span>Three ${pairs(r.dice)} in a row cancel that result. It scores 0 and still counts as used.</span></li>
-  <li><em>${r.dice === 1 ? '6, 6, 4' : '6+3'}</em><span>Any other roll ends the result. Example: ${r.dice === 1 ? '6, 6, 4 = 16' : '6+6, 6+6, 6+3 = 33'}.</span></li>
-  <li><em>Total</em><span>Your score is the sum of your results. Highest score wins.</span></li>
+  <li><em>${r.dice === 1 ? '6' : '6 + 6'}</em><span>A ${pair(r.dice)} rolls again and keeps adding to the same roll.</span></li>
+  <li><em>${r.dice === 1 ? '6 ×3' : '6+6 ×3'}</em><span>Three ${pairs(r.dice)} in a row cancel that roll. It scores 0 and still counts as used.</span></li>
+  <li><em>${r.dice === 1 ? '6, 6, 4' : '6+3'}</em><span>Anything else ends the roll. Example: ${r.dice === 1 ? '6, 6, 4 = 16' : '6+6, 6+6, 6+3 = 33'}.</span></li>
+  <li><em>1st</em><span>The first player rolls all their rolls and sets the target.</span></li>
+  <li><em>Chase</em><span>Each next player chases the highest total so far and stops the moment they pass it. Highest total wins.</span></li>
+  <li><em>Tie</em><span>A tie at the top goes to a super over: one more roll each, again and again until someone is ahead.</span></li>
   <li><em>${clock}</em><span>Each roll has a countdown. When it runs out, the dice roll by themselves.</span></li></ul>`;
 }
 
 function rulesEditor(r) {
   return `<div class="field"><b>Dice</b><div class="seg" role="group" aria-label="Dice">${[1, 2].map(n => `<button type="button" data-dice="${n}" aria-pressed="${r.dice === n}">${dieIcon(n)}${n === 1 ? '1 die' : '2 dice'}</button>`).join('')}</div></div>
-  <div class="field"><b>Results for each player</b><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div class="stepper"><button type="button" data-step="-1" aria-label="Fewer results">−</button><input id="rres" type="number" inputmode="numeric" min="1" max="50" value="${r.results}" aria-label="Results for each player"><button type="button" data-step="1" aria-label="More results">+</button></div>
+  <div class="field"><b>Rolls for each player</b><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div class="stepper"><button type="button" data-step="-1" aria-label="Fewer rolls">−</button><input id="rres" type="number" inputmode="numeric" min="1" max="50" value="${r.results}" aria-label="Rolls for each player"><button type="button" data-step="1" aria-label="More rolls">+</button></div>
   <div class="chips">${[1, 3, 5, 6, 10].map(n => `<button type="button" data-res="${n}" aria-pressed="${r.results === n}">${n}</button>`).join('')}</div></div></div>
   <div class="field"><b>Time for each roll</b><div class="chips tmrs" role="group" aria-label="Time for each roll">${TIMERS.map(n => `<button type="button" data-timer="${n}" aria-pressed="${timerOf(r) === n}">${n ? n + 's' : 'Off'}</button>`).join('')}</div>
   <p class="small muted" style="margin:6px 0 0">${timerOf(r) ? `Every roll, chain rolls too, has ${timerOf(r)} seconds. When time runs out the dice roll by themselves.` : 'No countdown. Players can take as long as they like.'}</p></div>`;
@@ -62,19 +65,37 @@ function bindRulesEditor(root, rules, onChange) {
 }
 
 function results(p) { return (p.state && p.state.results) || []; }
+const mainRolls = rs => rs.filter(r => !r.so);
+
+// The chase for player p (whose turn it is): the score to pass (null for the first player),
+// how much they need, and how many rolls they have left. In a super over it's one roll each.
+function chaseOf(room, players, p) {
+  const so = (room.state && room.state.so) || 0, tied = (room.state && room.state.tied) || [];
+  const prior = players.filter(q => q.seat < p.seat && (!so || tied.includes(q.seat)));
+  const chase = prior.length ? Math.max(...prior.map(q => q.score)) : null;
+  return {so, chase, need: chase == null ? null : chase - p.score + 1, left: so ? 1 : Math.max(room.rules.results - mainRolls(results(p)).length, 0)};
+}
+function chaseText(c, html = true) {
+  const b = x => html ? `<b>${x}</b>` : x;
+  const lead = c.so ? `Super over${c.so > 1 ? ' ' + c.so : ''} · ` : '';
+  if (c.chase == null) return c.so ? `${lead}one roll each` : `Setting the target · ${rollsN(c.left)} left`;
+  return c.so ? `${lead}Need ${b(c.need)} from 1 roll` : `Target ${c.chase} · Need ${b(c.need)} from ${rollsN(c.left)}`;
+}
 
 function resultChips(p) {
   const rs = results(p);
   if (!rs.length) return '';
-  return `<div class="rs">${rs.map(r => `<span class="${r.cancelled ? 'zero' : r.rolls.length > 1 ? 'big6' : ''}" title="${esc(r.rolls.map(x => x.join('+')).join(', '))}">${r.cancelled ? esc(r.rolls.map(x => x.join('+')).join(' ')) : r.value}</span>`).join('')}</div>`;
+  return `<div class="rs">${rs.map(r => `<span class="${r.cancelled ? 'zero' : r.rolls.length > 1 ? 'big6' : ''}${r.so ? ' so' : ''}" title="${esc((r.so ? 'Super over: ' : '') + r.rolls.map(x => x.join('+')).join(', '))}">${r.cancelled ? esc(r.rolls.map(x => x.join('+')).join(' ')) : r.value}</span>`).join('')}</div>`;
 }
 
 function scoreboard(ctx) {
   const {room, players} = ctx, fin = room.status === 'finished';
   const max = Math.max(1, ...players.map(p => p.score)), top = Math.max(...players.map(p => p.score));
   return players.map((p, i) => {
-    const on = !fin && p.seat === room.turn_seat, n = results(p).length;
-    const st = fin ? `${n} of ${room.rules.results} results` : on ? `rolling · ${n} of ${room.rules.results}` : p.seat < room.turn_seat ? `done · ${n} of ${room.rules.results}` : 'waiting';
+    const on = !fin && p.seat === room.turn_seat, rs = results(p), n = mainRolls(rs).length, N = room.rules.results, x = rs.length - n;
+    const so = !fin && room.state && room.state.so, tied = so ? room.state.tied || [] : [];
+    const st = fin ? `${n} of ${rollsN(N)}${x ? ' + super over' : ''}` : on ? chaseText(chaseOf(room, players, p), false).replace(/^Super over( \d+)? · /, 'super over · ').toLowerCase()
+      : so ? (tied.includes(p.seat) ? (p.seat < room.turn_seat ? 'super over · rolled' : 'super over · waiting') : 'out of the super over') : p.seat < room.turn_seat ? `done · ${n} of ${N}` : 'waiting';
     return `<div class="pl${on ? ' on' : ''}${fin && p.score === top ? ' win' : ''}"><div class="tp">${GN.av(p.seat, p.name, p.user_id)}<span class="nm">${esc(p.name)}${p.user_id === ctx.me ? ' (you)' : ''}</span><span class="tot">${p.score}</span></div>
     <div class="sub">${st}</div><div class="bar"><i style="width:${p.score / max * 100}%"></i></div>${resultChips(p)}</div>`;
   }).join('');
@@ -83,17 +104,25 @@ function scoreboard(ctx) {
 function messageFor(ev, mine) {
   const d = ev.data;
   const tag = d.auto ? `<span class="autot">${clock}${mine ? "Time's up · rolled for you" : "Time's up · auto roll"}</span>` : '';
-  return tag + messageText(ev, mine);
+  return tag + messageText(ev, mine) + chaseNote(ev.data, mine);
 }
 function messageText(ev, mine) {
   const d = ev.data, n = d.dice.length, who = mine ? 'You' : esc(d.name || 'They');
-  if (d.outcome === 'cancel') return `<span class="bust">Three ${pairs(n)} in a row! That result is cancelled and scores 0.</span><small>It still counts as one of the ${d.target} results.</small>`;
+  if (d.outcome === 'cancel') return `<span class="bust">Three ${pairs(n)} in a row! That roll is cancelled and scores 0.</span><small>${d.so ? 'It was the super over roll.' : `It still counts as one of the ${d.target} rolls.`}</small>`;
   if (d.outcome === 'again') return d.chain.length === 1
-    ? `<span class="warn">${mine ? `${n === 2 ? 'Double six' : 'Six'}! Roll again.` : `${who} rolled a ${pair(n)}! Rolling again.`}</span><small>Everything rolled now adds to this result.</small>`
-    : `<span class="warn">Another ${pair(n)}! ${mine ? 'Roll again, carefully.' : 'Rolling again.'}</span><small>One more in a row cancels this whole result.</small>`;
+    ? `<span class="warn">${mine ? `${n === 2 ? 'Double six' : 'Six'}! Roll again.` : `${who} rolled a ${pair(n)}! Rolling again.`}</span><small>Everything rolled now adds to this roll.</small>`
+    : `<span class="warn">Another ${pair(n)}! ${mine ? 'Roll again, carefully.' : 'Rolling again.'}</span><small>One more in a row cancels this whole roll.</small>`;
   return d.chain.length > 1
     ? `<span class="warn">Chain finished: ${d.value} points!</span><small>${d.chain.map(x => x.join('+')).join(' then ')}</small>`
     : `${mine ? 'You' : who} scored ${d.value}`;
+}
+// After a finished roll in a chase: passed it, still need some, or fell short.
+function chaseNote(d, mine) {
+  if (d.outcome === 'again' || d.chase == null) return '';
+  const who = mine ? 'You' : esc(d.name || 'They');
+  if (d.passed) return `<small class="pass">${who} passed ${d.chase}${d.left ? ` with ${rollsN(d.left)} to spare` : ''}!</small>`;
+  if (d.left) return `<small>Need ${d.chase - d.score + 1} from ${rollsN(d.left)}</small>`;
+  return `<small>${d.score === d.chase ? `Level on ${d.score}` : `Short by ${d.chase - d.score + 1}`}</small>`;
 }
 
 function chainHtml(chain, done) {
@@ -108,10 +137,10 @@ const SVG = {
 };
 
 function strip(ctx) {
-  const {room, players} = ctx, t = room.rules.results;
+  const {room, players} = ctx, t = room.rules.results, so = room.state && room.state.so, tied = (so && room.state.tied) || [];
   return players.map(p => {
-    const n = results(p).length, on = p.seat === room.turn_seat, done = n >= t && !on;
-    return `<div class="sp${on ? ' on' : ''}${done ? ' done' : ''}${p.user_id === ctx.me ? ' me' : ''}" style="--p:${Math.min(100, n / t * 100)}"><div class="ring">${GN.av(p.seat, p.name, p.user_id)}${done ? '<i class="ck">✓</i>' : ''}</div><b>${p.user_id === ctx.me ? 'You' : esc(p.name)}</b><span>${p.score}</span></div>`;
+    const n = mainRolls(results(p)).length, on = p.seat === room.turn_seat, done = !on && (p.seat < room.turn_seat || !!so), out = so && !tied.includes(p.seat);
+    return `<div class="sp${on ? ' on' : ''}${done ? ' done' : ''}${out ? ' out' : ''}${p.user_id === ctx.me ? ' me' : ''}" style="--p:${done ? 100 : Math.min(100, n / t * 100)}"><div class="ring">${GN.av(p.seat, p.name, p.user_id)}${done ? '<i class="ck">✓</i>' : ''}</div><b>${p.user_id === ctx.me ? 'You' : esc(p.name)}</b><span>${p.score}</span></div>`;
   }).join('');
 }
 
@@ -143,14 +172,15 @@ function mount(el, ctx) {
       <button class="wct" id="wct" type="button" hidden></button>
       <div class="trow"><div class="turn" id="who"></div><div class="tmr" id="tmr" role="timer" aria-live="off" hidden><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="tk" cx="18" cy="18" r="15.5"/><circle class="tf" id="tmf" cx="18" cy="18" r="15.5"/></svg><b id="tms"></b></div></div>
       <div class="stage"><button class="hit" id="hit" type="button" aria-label="Roll the dice">${Array.from({length: n}, (_, i) => cube(i, lastDice[i])).join('')}</button></div>
+      <div class="need" id="need" aria-live="polite"></div>
       <div class="chain" id="chain"></div>
       <div class="msg" id="msg"></div>
       <div class="fx" id="fx" aria-hidden="true"></div>
     </section>
-    <footer class="hud${ctx.watch ? ' watching' : ''}">${ctx.watch ? `<div class="cheers" role="group" aria-label="Cheer the players">${ctx.cheers.map(c => `<button type="button" data-cheer="${c}" aria-label="Send ${c}">${c}</button>`).join('')}</div>` : ''}<div class="hl"><div class="prog" id="prog" aria-label="Results"></div><span id="pl"></span></div><div class="hc" id="act"></div><div class="hr" id="hr"></div></footer>
+    <footer class="hud${ctx.watch ? ' watching' : ''}">${ctx.watch ? `<div class="cheers" role="group" aria-label="Cheer the players">${ctx.cheers.map(c => `<button type="button" data-cheer="${c}" aria-label="Send ${c}">${c}</button>`).join('')}</div>` : ''}<div class="hl"><div class="prog" id="prog" aria-label="Rolls"></div><span id="pl"></span></div><div class="hc" id="act"></div><div class="hr" id="hr"></div></footer>
     <aside class="side"><h3>Scoreboard</h3><div class="rl">${esc(rulesSummary(room.rules))}</div><div class="sb" id="sb"></div></aside>
   </div>`;
-  view = {el, msgFor: null, msg: '', ctx, turnSeat: room.turn_seat, sheet: null, anim: false, beepAt: null};
+  view = {el, msgFor: null, msg: '', ctx, turnSeat: room.turn_seat + ':' + ((room.state && room.state.so) || 0), sheet: null, anim: false, beepAt: null};
   clearInterval(ticker); ticker = setInterval(tick, 200);
   spin = [[0, 0], [0, 0]];
   const sndSync = () => { const on = $('#snd')?.getAttribute('aria-pressed') !== 'false'; const s = $('#gsnd .sw', el); if (s) s.style.display = on ? '' : 'none'; };
@@ -174,15 +204,17 @@ function update(ctx) {
   view.ctx = ctx;
   const {room, players} = ctx, cur = players.find(p => p.seat === room.turn_seat), el = view.el;
   if (!cur) return;
-  const mine = cur.user_id === ctx.me, rs = results(cur), target = room.rules.results;
-  const chain = room.state && room.state.chain;
-  if (view.turnSeat !== room.turn_seat) { view.turnSeat = room.turn_seat; banner(mine ? 'Your turn!' : esc(cur.name) + "'s turn", `${target} result${target === 1 ? '' : 's'} to roll`, mine); }
+  const mine = cur.user_id === ctx.me, rs = mainRolls(results(cur)), target = room.rules.results;
+  const chain = room.state && room.state.chain, c = chaseOf(room, players, cur);
+  const turnKey = room.turn_seat + ':' + c.so;
+  if (view.turnSeat !== turnKey) { view.turnSeat = turnKey; banner(c.so ? (c.so > 1 ? 'Super over ' + c.so + '!' : 'Super over!') : mine ? 'Your turn!' : esc(cur.name) + "'s turn", (c.so ? (mine ? 'You · ' : esc(cur.name) + ' · ') : '') + chaseText(c, false).replace(/^Super over( \d+)? · /, ''), mine); }
+  const nd = $('#need', el); nd.innerHTML = chaseText(c); nd.className = 'need' + (c.so ? ' so' : c.chase == null ? ' set' : '') + (c.need != null && c.need > c.left * (room.rules.dice === 2 ? 12 : 6) ? ' hard' : '');
   $('#strip', el).innerHTML = strip(ctx);
   $('#strip .sp.on', el)?.scrollIntoView({block: 'nearest', inline: 'center', behavior: 'smooth'});
   $('#who', el).className = 'turn' + (mine ? ' mine' : '');
   $('#who', el).innerHTML = mine ? 'Your turn' : `${GN.av(cur.seat, cur.name, cur.user_id)}<span>${esc(cur.name)} is rolling</span>`;
-  $('#prog', el).innerHTML = Array.from({length: target}, (_, k) => { const r = rs[k]; return `<i class="${r ? (r.cancelled ? 'x' : 'd') : (k === rs.length ? 'c' : '')}"></i>`; }).join('');
-  $('#pl', el).textContent = `Result ${Math.min(rs.length + 1, target)} of ${target}`;
+  $('#prog', el).innerHTML = c.so ? '<i class="c"></i>' : Array.from({length: target}, (_, k) => { const r = rs[k]; return `<i class="${r ? (r.cancelled ? 'x' : 'd') : (k === rs.length ? 'c' : '')}"></i>`; }).join('');
+  $('#pl', el).textContent = c.so ? 'Super over' : `Roll ${Math.min(rs.length + 1, target)} of ${target}`;
   const last = ctx.last && ctx.last.round === room.round ? ctx.last : null;
   if (chain && chain.length) $('#chain', el).innerHTML = chainHtml(chain);
   else if (last && last.data.outcome !== 'again') $('#chain', el).innerHTML = (last.seat !== cur.seat ? `<span class="op">${esc(last.data.name || '')}</span>` : '') + chainHtml(last.data.chain, last.data.value);
@@ -255,7 +287,8 @@ function animate(ev, ctx) {
       else if (d.outcome === 'again') {
         GN.beep('six'); GN.buzz(60); t.classList.add('flash'); d.dice.forEach((_, i) => $('#w' + i, el)?.classList.add('six'));
         fx(`${n === 2 ? 'Double six!' : 'Six!'}<small>${d.chain.length === 1 ? 'Roll again' : 'Chain ×' + d.chain.length + ' · careful!'}</small>`, 'big6', 1400);
-      } else { GN.beep(d.chain.length > 1 ? 'six' : 'ok'); fx('+' + d.value, d.chain.length > 1 ? 'plus gold' : 'plus', 1300); }
+      } else if (d.passed) { GN.beep('win'); GN.buzz([60, 40, 120]); fx(`Target passed!<small>+${d.value} · ${d.score} in all</small>`, 'big6 pass', 1600); }
+      else { GN.beep(d.chain.length > 1 ? 'six' : 'ok'); fx('+' + d.value, d.chain.length > 1 ? 'plus gold' : 'plus', 1300); }
       setTimeout(() => { t.classList.remove('shake', 'flash'); if (view) view.anim = false; res(); }, d.outcome === 'again' ? 700 : 1000);
     }, fast() ? 200 : 1080);
   });
@@ -266,22 +299,33 @@ function unmount() { view = null; clearInterval(ticker); ticker = null; document
 
 // Detailed scorecard for a saved game (a row of public.game_results).
 function scorecard(g) {
-  const ps = g.players, n = Math.max(g.rules.results || 0, ...ps.map(p => (p.results || []).length));
+  const ps = g.players, main = p => mainRolls(p.results || []), sox = (p, k) => (p.results || []).find(r => r.so === k);
+  const n = Math.max(g.rules.results || 0, ...ps.map(p => main(p).length)), nso = Math.max(0, ...ps.flatMap(p => (p.results || []).map(r => r.so || 0)));
   const cell = r => !r ? '<td class="na">–</td>' : `<td class="${r.cancelled ? 'zero' : r.rolls.length > 1 ? 'big6' : ''}" title="${esc(r.rolls.map(x => x.join('+')).join(' then '))}">${r.cancelled ? '0' : r.value}</td>`;
-  const matrix = `<div class="scroll"><table class="matrix"><thead><tr><th>Result</th>${ps.map(p => `<th>${GN.av(p.seat, p.name, p.user_id)}<span>${esc(p.name)}</span></th>`).join('')}</tr></thead>
-    <tbody>${Array.from({length: n}, (_, k) => `<tr><th>${k + 1}</th>${ps.map(p => cell((p.results || [])[k])).join('')}</tr>`).join('')}</tbody>
+  const rows = Array.from({length: n}, (_, k) => `<tr><th>${k + 1}</th>${ps.map(p => cell(main(p)[k])).join('')}</tr>`).join('')
+    + Array.from({length: nso}, (_, k) => `<tr class="sor"><th>Super over${nso > 1 ? ' ' + (k + 1) : ''}</th>${ps.map(p => cell(sox(p, k + 1))).join('')}</tr>`).join('');
+  const matrix = `<div class="scroll"><table class="matrix"><thead><tr><th>Roll</th>${ps.map(p => `<th>${GN.av(p.seat, p.name, p.user_id)}<span>${esc(p.name)}</span></th>`).join('')}</tr></thead>
+    <tbody>${rows}</tbody>
     <tfoot><tr><th>Total</th>${ps.map(p => `<td>${p.score}</td>`).join('')}</tr><tr><th>Place</th>${ps.map(p => `<td>${GN.ordinal(p.rank)}</td>`).join('')}</tr></tfoot></table></div>`;
   const stats = p => {
-    const rs = p.results || [], ok = rs.filter(r => !r.cancelled), rolls = rs.flatMap(r => r.rolls);
+    const rs = p.results || [], ok = rs.filter(r => !r.cancelled), throws = rs.flatMap(r => r.rolls);
     const best = ok.length ? Math.max(...ok.map(r => r.value)) : 0;
-    return [['Best result', best], ['Average', rs.length ? (p.score / rs.length).toFixed(1) : '0'], ['Chains', rs.filter(r => r.rolls.length > 1).length],
-      [g.rules.dice === 1 ? 'Sixes' : 'Double sixes', rolls.filter(isSix).length], ['Cancelled', rs.filter(r => r.cancelled).length], ['Rolls', rolls.length]];
+    return [['Best roll', best], ['Average', rs.length ? (p.score / rs.length).toFixed(1) : '0'], ['Chains', rs.filter(r => r.rolls.length > 1).length],
+      [g.rules.dice === 1 ? 'Sixes' : 'Double sixes', throws.filter(isSix).length], ['Cancelled', rs.filter(r => r.cancelled).length], ['Dice throws', throws.length]];
   };
+  const rn = (r, k) => r.so ? `<span class="rn so" title="Super over">SO</span>` : `<span class="rn">${k + 1}</span>`;
   const detail = ps.map(p => `<section class="pcard${p.rank === 1 ? ' win' : ''}"><div class="ph" data-prof="${esc(p.user_id)}">${GN.av(p.seat, p.name, p.user_id)}<div class="grow"><b>${esc(p.name)}</b><div class="small muted">${GN.ordinal(p.rank)} place</div></div><span class="tot">${p.score}</span></div>
     <div class="stats">${stats(p).map(([k, v]) => `<div><b>${v}</b><span>${k}</span></div>`).join('')}</div>
-    <ol class="rlist">${(p.results || []).map((r, k) => `<li class="${r.cancelled ? 'cx' : ''}"><span class="rn">${k + 1}</span><span class="rr">${r.rolls.map(x => `<i class="${isSix(x) ? 's6' : ''}">${x.join('+')}</i>`).join('<em>→</em>')}</span><b>${r.cancelled ? '0' : r.value}</b>${r.cancelled ? '<small>Cancelled: three ' + pairs(g.rules.dice) + '</small>' : r.rolls.length > 1 ? '<small>Chain of ' + r.rolls.length + ' rolls</small>' : ''}</li>`).join('') || '<li class="na">No results rolled</li>'}</ol></section>`).join('');
-  return `<section class="card"><h3>Result by result</h3>${matrix}<p class="small muted" style="margin:10px 0 0">Gold cells are double six chains. Struck cells were cancelled. Hover or long-press a cell to see its rolls.</p></section>
-    <h3 class="sech">Every roll</h3><div class="pcards">${detail}</div>`;
+    <ol class="rlist">${(p.results || []).map((r, k) => `<li class="${r.cancelled ? 'cx' : ''}">${rn(r, k)}<span class="rr">${r.rolls.map(x => `<i class="${isSix(x) ? 's6' : ''}">${x.join('+')}</i>`).join('<em>→</em>')}</span><b>${r.cancelled ? '0' : r.value}</b>${r.cancelled ? '<small>Cancelled: three ' + pairs(g.rules.dice) + '</small>' : r.rolls.length > 1 ? '<small>Chain of ' + r.rolls.length + ' throws</small>' : ''}</li>`).join('') || '<li class="na">No rolls</li>'}</ol></section>`).join('');
+  const chased = ps.some(p => main(p).length < n) ? ' A dash means the player passed the target and stopped early.' : '';
+  return `<section class="card"><h3>Roll by roll</h3>${matrix}<p class="small muted" style="margin:10px 0 0">Gold cells are double six chains. Struck cells were cancelled.${chased} Hover or long-press a cell to see the dice.</p></section>
+    <h3 class="sech">Every throw</h3><div class="pcards">${detail}</div>`;
+}
+
+// Under each name on the results podium.
+function podiumNote(p) {
+  const rs = results(p), n = mainRolls(rs).length, x = rs.length - n, c = rs.filter(r => r.cancelled).length;
+  return `${rollsN(n)}${x ? ` + ${x} super over` : ''} · ${c} cancelled`;
 }
 
 
@@ -291,9 +335,9 @@ const art = `<svg viewBox="0 0 150 110" aria-hidden="true"><ellipse cx="75" cy="
 
 GAMES.double_six = {
   id: 'double_six', title: 'Double six dice',
-  blurb: 'Roll 1 or 2 dice. A double six rolls again and adds up, but three in a row scores zero.',
+  blurb: 'Set a target, then chase it. A double six rolls again and adds up, but three in a row scores zero.',
   art, defaults: {dice: 2, results: 5, timer: 15},
-  rulesSummary, rulesHtml, rulesEditor, bindRulesEditor, resultChips, scorecard,
+  rulesSummary, rulesHtml, rulesEditor, bindRulesEditor, resultChips, scorecard, podiumNote,
   mount, update, animate, startTumble, stopTumble, unmount,
   canAct: ctx => ctx.myTurn, keyAction: ctx => ctx.onRoll()
 };

@@ -1,6 +1,6 @@
 # Tournament UI test with the stand-in backend: run `python3 -m http.server 8765` in the repo root, then `python3 tests/e2e_tournament.py`.
 # Five players: Ali organises on a laptop, the others play on phones. Covers sign-up, the draw with byes,
-# a tied match and its replay, an organiser walkover, the semi-final, the final and the champion.
+# a tied match decided by a super over, an organiser walkover, the semi-final, the final and the champion.
 import asyncio, os
 from playwright.async_api import async_playwright
 OUT=os.environ.get('OUT','docs/screenshots/')
@@ -59,7 +59,7 @@ async def main():
     await shot(A,'t6-bracket-drawn.png', full=True, wait=900)
     await S.wait_for_selector('.bracket', timeout=8000); await shot(S,'t6b-bracket-phone.png', full=True, wait=900)
     await E.wait_for_selector('#pm', timeout=8000); await shot(E,'t6c-your-match-phone.png', wait=900)
-    # Quarter-final: Ali v Esa, a tie and a replay
+    # Quarter-final: Ali v Esa, a tie and a super over
     await A.click('#pm'); await A.wait_for_selector('.mlobby'); await shot(A,'t7-match-lobby.png')
     await E.click('#pm'); await E.wait_for_selector('.mlobby')
     # Both players press Start: Esa first, then Ali sees that Esa is ready
@@ -72,12 +72,13 @@ async def main():
     await roll(A,'[3,2]'); await E.wait_for_selector('#roll', timeout=8000); await E.wait_for_timeout(2300)
     await shot(E,'t7b-match-game-phone.png', wait=0)
     await roll(E,'[4,1]',2400)
-    await A.wait_for_selector('#rp', timeout=8000); await shot(A,'t8-tie-replay.png', wait=800)
-    await E.wait_for_selector('#rp', timeout=8000); await E.click('#rp'); await E.wait_for_selector('#rpw', timeout=8000)
-    await A.wait_for_function("document.querySelector('.rdyn')", timeout=8000); check(await A.locator('.gs').count()==0, 'the replay waits for both players')
-    await A.click('#rp')
-    await A.wait_for_selector('#roll', timeout=8000); await A.wait_for_timeout(2300)
-    await roll(A,'[5,4]'); await E.wait_for_selector('#roll', timeout=8000); await E.wait_for_timeout(2300); await roll(E,'[2,1]',2400)
+    # 5-5: a tie goes to a super over, one roll each, in the same game
+    await A.wait_for_function("document.querySelector('#need') && document.querySelector('#need').textContent.includes('Super over')", timeout=8000)
+    check(await A.locator('#roll').count()==1, 'Ali rolls first in the super over')
+    await roll(A,'[5,4]'); await E.wait_for_selector('#roll', timeout=8000)
+    await E.wait_for_function("document.querySelector('#need').textContent.includes('Need 10 from 1 roll')", timeout=8000)
+    await shot(E,'t8-tie-super-over-phone.png', wait=1600)
+    await roll(E,'[2,1]',2400)
     await A.wait_for_selector('a.btn.gold[href^="#/t/"]', timeout=8000); await shot(A,'t9-through.png', wait=1200)
     await E.wait_for_selector('a.btn.gold[href^="#/t/"]', timeout=8000); await shot(E,'t9b-knocked-out-phone.png', full=True)
     # Sara's semi-final is ready: the home screen says so
