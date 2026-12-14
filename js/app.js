@@ -80,6 +80,9 @@ function route() {
   if (a === 'room') return renderRoom(b.toUpperCase());
   if (a === 'history') return renderHistory();
   if (a === 'leaderboard') return renderLeaderboard();
+  if (a === 'play') return renderPlay();
+  if (a === 'rooms') return renderRooms();
+  if (a === 'profile') return renderProfile();
   if (a === 'game') return renderScorecard(b);
   return renderHome();
 }
@@ -87,7 +90,7 @@ function route() {
 function updateMe() {
   const me = $('#me');
   $('#lb').hidden = !user;
-  if (user) { me.hidden = false; me.innerHTML = `${av(0, nameOf(user))}<span>${esc(nameOf(user))}</span>`; me.title = 'Your rooms and profile'; }
+  if (user) { me.hidden = false; me.innerHTML = `${av(0, nameOf(user))}<span>${esc(nameOf(user))}</span>`; me.title = 'Your profile'; me.href = '#/profile'; }
   else me.hidden = true;
 }
 
@@ -114,7 +117,7 @@ function renderAuth(mode = 'in', note = '', isErr = false) {
     : `<label class="f">Email<input class="in" id="ae" type="email" autocomplete="email" required value="${esc(remembered)}"></label>
        <label class="f">Password<input class="in" id="ap" type="password" autocomplete="current-password" required></label>`;
   const next = (() => { try { return localStorage.getItem('gn_next') || ''; } catch (e) { return ''; } })();
-  app.innerHTML = `<div class="center"><form class="card narrow" id="af" novalidate>
+  app.innerHTML = `<div class="center authw"><div class="titlescr"><h1 class="logo sm"><span>Game</span><span>Night</span></h1><div class="dice2 sm" aria-hidden="true">${cubeHtml('ac0', 'l')}${cubeHtml('ac1', 'r')}</div><p>Dice games with friends, live on every phone.</p></div><form class="card narrow" id="af" novalidate>
     <h2>${mode === 'forgot' ? 'Reset password' : mode === 'up' ? 'Join Game Night' : 'Welcome back'}</h2>
     <p class="lead">${mode === 'forgot' ? "We'll email you a link to choose a new password." : next.startsWith('#/join/') ? 'Sign in or create an account to join your friend\'s room.' : 'Sign in to create rooms and play dice with friends online.'}</p>
     ${tabs}${note ? `<div class="${isErr ? 'err' : 'ok'}">${esc(note)}</div>` : ''}<div id="ax"></div>${fields}
@@ -171,37 +174,141 @@ function renderReset() {
 /* ---------- home ---------- */
 const statusLabel = s => ({lobby: 'Waiting', playing: 'Playing', finished: 'Finished'}[s] || s);
 
+/* ---------- home: the game's main menu ---------- */
+const PIPS = {1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+const cubeHtml = (id, cls = '') => `<div class="dwrap ${cls}"><div class="cube idle" id="${id}">${[1,2,3,4,5,6].map(f => `<div class="face f${f}">${Array.from({length: 9}, (_, k) => PIPS[f].includes(k) ? '<b></b>' : '<span></span>').join('')}</div>`).join('')}</div></div>`;
+const ICONS = {
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10.4-6.5a1 1 0 0 0 0-1.8L9.5 4.6A1 1 0 0 0 8 5.5z"/></svg>',
+  join: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5M15 12H3"/></svg>',
+  table: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9" r="2.4"/><path d="M3 20c.6-3.4 3-5.4 6-5.4s5.4 2 6 5.4M15.5 14.4c2.6-.3 4.7 1.4 5.5 4.6"/></svg>',
+  trophy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>',
+  games: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5z"/><path d="M9 10h7M9 14h7M9 18h4"/></svg>',
+  rooms: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a2 2 0 0 1 2-2h8l6 3v15"/><path d="M2 21h20M14 12v.01"/></svg>',
+  help: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.5v.01"/></svg>',
+  star: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></svg>'
+};
+// Simple progression: 20 XP per game played, 30 more for a win.
+const levelOf = (games, wins) => { const xp = games * 20 + wins * 30; return {xp, level: 1 + Math.floor(xp / 100), into: xp % 100}; };
+
+async function myStats() {
+  const {data} = await sb.from('game_results').select('players,finished_at').order('finished_at', {ascending: false}).limit(500);
+  const mine = (data || []).map(g => g.players.find(p => p.user_id === user.id)).filter(Boolean);
+  return {games: mine.length, wins: mine.filter(p => p.rank === 1).length, best: mine.length ? Math.max(...mine.map(p => p.score)) : 0};
+}
+
 function renderHome() {
   const nm = nameOf(user);
-  app.innerHTML = `<section class="hello"><div><h1>Hi, ${esc(nm)}</h1><p>Start a room and send the link, or type a friend's room code.</p></div>
-    <form class="joinbox" id="jf"><input id="jc" maxlength="6" placeholder="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code"><button type="submit">Join</button></form></section>
-    <div class="grid2">
-      <section class="card"><h3>Pick a game</h3><div class="games">${Object.values(GAMES).map(g => `<div class="game"><div class="art">${g.art}</div><div class="body"><h3>${esc(g.title)}</h3><p>${esc(g.blurb)}</p><a class="btn gold" style="display:grid;place-items:center;text-decoration:none;border-radius:14px;font-size:18px;min-height:48px;margin-top:4px" href="#/new/${g.id}">Create room</a></div></div>`).join('')}
-        <div class="game soon"><b>More games coming soon</b><span class="small">New games will appear here, and they'll use the same rooms and invite links.</span></div></div></section>
-      <section class="card"><h3>Your rooms</h3><div class="rooms" id="rl"><div class="empty">Loading your rooms…</div></div>
-        <div class="prof" id="prof"></div>
-        <p class="small muted" style="margin:14px 0 0">Everyone at one table? <a href="local.html">Use the offline version</a>.</p></section>
+  app.innerHTML = `<div class="menu">
+    <a class="pbar" href="#/profile" aria-label="Your profile">${av(0, nm)}<span class="pinfo"><b>${esc(nm)}</b><span class="lvl" id="lvl">Level 1</span><span class="xp"><i id="xpb" style="width:0%"></i></span></span><span class="trophies" title="Wins">${ICONS.trophy}<b id="wins">0</b></span></a>
+    <div class="scene" id="scene" role="img" aria-label="Two dice">
+      <h1 class="logo"><span>Game</span><span>Night</span></h1>
+      <button class="dice2" id="dice2" type="button" aria-label="Roll the dice for fun">${cubeHtml('hc0', 'l')}${cubeHtml('hc1', 'r')}</button>
     </div>
-    <section class="card" style="margin-top:20px"><div style="display:flex;align-items:center;gap:12px;margin-bottom:10px"><h3 style="flex:1;margin:0">Recent games</h3><a class="sec" style="display:inline-flex;align-items:center;border-radius:14px;min-height:44px;padding:8px 16px;text-decoration:none;font-weight:800;background:var(--gold);color:var(--gold-ink)" href="#/leaderboard">Leaderboard</a><a class="sec" style="display:inline-flex;align-items:center;border-radius:14px;min-height:44px;padding:8px 16px;text-decoration:none;font-weight:800" href="#/history">All games and stats</a></div><div class="glist" id="rg"><div class="empty">Loading…</div></div></section>`;
-  const prof = () => {
-    $('#prof').innerHTML = `${av(0, nameOf(user))}<div class="grow"><b>${esc(nameOf(user))}</b><div class="small muted">${esc(user.email)}</div></div><button class="sec" id="edn" type="button">Edit name</button><button class="link" id="out" type="button">Sign out</button>`;
-    $('#edn').onclick = () => {
-      $('#prof').innerHTML = `<form id="nf" style="display:flex;gap:8px;flex:1;flex-wrap:wrap"><input class="in" id="nn" maxlength="24" value="${esc(nameOf(user))}" style="flex:1 1 180px" aria-label="Your name"><button class="sec" type="submit" style="background:var(--accent);color:var(--accent-ink)">Save</button><button class="link" type="button" id="nc">Cancel</button></form>`;
-      $('#nn').select(); $('#nc').onclick = prof;
-      $('#nf').onsubmit = async e => {
-        e.preventDefault(); const n = $('#nn').value.trim(); if (!n) return;
-        const {data, error} = await sb.auth.updateUser({data: {name: n}});
-        if (error) return toast(errMsg(error));
-        user = data.user; updateMe(); toast('Name saved. New rooms will use it.'); renderHome();
-      };
-    };
-    $('#out').onclick = async () => { await sb.auth.signOut(); user = null; updateMe(); go('#/login'); };
+    <div class="cont" id="cont" hidden></div>
+    <nav class="mbtns" aria-label="Main menu">
+      <a class="mbtn play" href="#/play">${ICONS.play}<span><b>Play</b><small>Create a room and invite friends</small></span></a>
+      <button class="mbtn join" id="joinb" type="button">${ICONS.join}<span><b>Join room</b><small>Enter a code or paste a link</small></span></button>
+      <a class="mbtn off" href="local.html">${ICONS.table}<span><b>Play offline</b><small>One phone passed around the table</small></span></a>
+    </nav>
+    <nav class="tiles" aria-label="More">
+      <a href="#/leaderboard">${ICONS.trophy}<span>Leaderboard</span></a>
+      <a href="#/history">${ICONS.games}<span>My games</span></a>
+      <a href="#/rooms">${ICONS.rooms}<span>Rooms</span></a>
+      <button type="button" id="howb">${ICONS.help}<span>How to play</span></button>
+    </nav>
+  </div>`;
+  $('#joinb').onclick = joinSheet;
+  $('#howb').onclick = howSheet;
+  let rot = [0, 0];
+  $('#dice2').onclick = () => {
+    beep('roll'); buzz(20);
+    [0, 1].forEach(i => { const c = $('#hc' + i); if (!c) return; c.classList.remove('idle'); const v = 1 + Math.floor(Math.random() * 6), o = {1:[0,0],2:[-90,0],3:[0,-90],4:[0,90],5:[90,0],6:[0,180]}[v]; rot[i] += 720; c.style.transform = `rotateX(${o[0] + rot[i]}deg) rotateY(${o[1] + rot[i]}deg)`; c.parentElement.classList.remove('hop'); void c.offsetWidth; c.parentElement.classList.add('hop'); });
   };
-  prof();
-  $('#jc').oninput = e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
-  $('#jf').onsubmit = e => { e.preventDefault(); const c = $('#jc').value.trim(); if (c.length !== 6) return toast('Room codes have 6 letters and numbers'); go('#/join/' + c); };
+  myStats().then(s => {
+    if (!$('#lvl')) return;
+    const L = levelOf(s.games, s.wins);
+    $('#lvl').textContent = `Level ${L.level} · ${s.games} game${s.games === 1 ? '' : 's'}`;
+    $('#xpb').style.width = L.into + '%'; $('#wins').textContent = s.wins;
+  });
+  sb.from('game_rooms').select('code,name,status,game,room_players(count)').in('status', ['lobby', 'playing']).order('updated_at', {ascending: false}).limit(1).then(({data}) => {
+    const r = data && data[0], el = $('#cont'); if (!r || !el) return;
+    el.hidden = false;
+    el.innerHTML = `<a class="contc" href="#/room/${esc(r.code)}"><span class="pulse"></span><span><small>${r.status === 'playing' ? 'Game in progress' : 'Waiting in the lobby'}</small><b>${esc(r.name)}</b></span><span class="go">Continue</span></a>`;
+  });
+}
+
+function sheet(html) {
+  const d = document.createElement('div');
+  d.className = 'overlay';
+  d.innerHTML = `<div class="sheetm" role="dialog" aria-modal="true"><button class="x" type="button" aria-label="Close">×</button>${html}</div>`;
+  document.body.appendChild(d);
+  const close = () => { d.remove(); document.removeEventListener('keydown', esc_); };
+  const esc_ = e => { if (e.key === 'Escape') close(); };
+  d.onclick = e => { if (e.target === d || e.target.closest('.x')) close(); };
+  document.addEventListener('keydown', esc_);
+  window.addEventListener('hashchange', close, {once: true});
+  return {el: d, close};
+}
+
+function joinSheet() {
+  const s = sheet(`<h2>Join a room</h2><p class="lead">Type the 6-letter room code, or paste the invite link a friend sent you.</p>
+    <form id="jf"><input class="in codein" id="jc" maxlength="80" placeholder="ABC123" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code or invite link">
+    <div id="jx"></div><button class="btn gold" type="submit">Join</button></form>`);
+  const inp = $('#jc', s.el); inp.focus();
+  const codeOf = v => { const m = v.match(/#\/join\/([A-Za-z0-9]{6})/); return (m ? m[1] : v).toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+  inp.oninput = () => { if (!/#\/join\//.test(inp.value)) inp.value = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); };
+  $('#jf', s.el).onsubmit = e => {
+    e.preventDefault(); const c = codeOf(inp.value);
+    if (c.length !== 6) { $('#jx', s.el).innerHTML = '<div class="err">Room codes have 6 letters and numbers.</div>'; return; }
+    s.close(); go('#/join/' + c);
+  };
+}
+
+function howSheet() {
+  const g = GAMES.double_six;
+  sheet(`<h2>How to play</h2>
+    <ol class="steps"><li><b>Play</b><span>Pick a game and set the rules: 1 or 2 dice, and how many results each player rolls.</span></li>
+    <li><b>Invite</b><span>Send the room link or code to friends. They sign in and join the lobby.</span></li>
+    <li><b>Roll</b><span>Players take turns. Everyone sees every roll live, on their own phone.</span></li>
+    <li><b>Win</b><span>Highest total wins. Every game is saved to My games and the leaderboard.</span></li></ol>
+    <h3 style="margin-top:18px">Double six dice</h3>${g.rulesHtml({dice: 2})}`);
+}
+
+function renderPlay() {
+  app.innerHTML = `${backLink()}<h1 class="sech" style="margin:0 0 16px;font-size:clamp(34px,5vw,48px)">Choose a game</h1>
+    <div class="games big">${Object.values(GAMES).map(g => `<a class="game" href="#/new/${g.id}"><div class="art">${g.art}</div><div class="body"><h3>${esc(g.title)}</h3><p>${esc(g.blurb)}</p><span class="btn gold" style="display:grid;place-items:center;border-radius:14px;font-size:18px;min-height:48px;margin-top:4px">Create room</span></div></a>`).join('')}
+      <div class="game soon"><b>More games coming soon</b><span class="small">New games will appear here, with the same rooms, invite links and leaderboard.</span></div></div>`;
+}
+
+function renderRooms() {
+  app.innerHTML = `${backLink()}<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px"><h1 class="sech" style="margin:0;font-size:clamp(34px,5vw,48px);flex:1">Rooms</h1><button class="tbtn" id="joinb" type="button" style="padding:8px 16px">Join with code</button><a class="tbtn" href="#/play" style="background:var(--gold);color:var(--gold-ink);padding:8px 16px">New room</a></div>
+    <section class="card"><div class="rooms" id="rl"><div class="empty">Loading your rooms…</div></div></section>`;
+  $('#joinb').onclick = joinSheet;
   loadRooms();
-  loadGames($('#rg'), q => q.limit(5), 'No finished games yet. Your results will show up here after your first game.');
+}
+
+async function renderProfile() {
+  const nm = nameOf(user);
+  app.innerHTML = `${backLink()}<div class="center" style="min-height:auto"><section class="card mid" style="text-align:center">
+    <div class="bigav">${av(0, nm)}</div><h2 id="pnm">${esc(nm)}</h2><p class="muted" style="margin:0 0 14px">${esc(user.email)}</p>
+    <div class="kpis" id="pk" style="text-align:left"></div>
+    <div class="lvlbar"><span id="plv">Level 1</span><span class="xp"><i id="pxb" style="width:0%"></i></span><small id="pnext" class="muted"></small></div>
+    <form id="nf" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:18px;text-align:left"><label class="f" style="flex:1 1 220px;margin:0">Your name<input class="in" id="nn" maxlength="24" value="${esc(nm)}"></label><button class="sec" type="submit" style="align-self:end;background:var(--accent);color:var(--accent-ink)">Save name</button></form>
+    <div class="actions"><button class="sec" id="sndp" type="button">${sound ? 'Sound is on' : 'Sound is off'}</button><button class="danger" id="out" type="button">Sign out</button></div>
+  </section></div>`;
+  $('#nf').onsubmit = async e => {
+    e.preventDefault(); const n = $('#nn').value.trim(); if (!n) return;
+    const {data, error} = await sb.auth.updateUser({data: {name: n}});
+    if (error) return toast(errMsg(error));
+    user = data.user; updateMe(); $('#pnm').textContent = nameOf(user); toast('Name saved. New rooms will use it.');
+  };
+  $('#sndp').onclick = e => { $('#snd').click(); e.currentTarget.textContent = sound ? 'Sound is on' : 'Sound is off'; };
+  $('#out').onclick = async () => { await sb.auth.signOut(); user = null; updateMe(); go('#/login'); };
+  const s = await myStats(); if (!$('#pk')) return;
+  const L = levelOf(s.games, s.wins);
+  $('#pk').innerHTML = [['Games', s.games], ['Wins', s.wins, 1], ['Win rate', (s.games ? Math.round(s.wins / s.games * 100) : 0) + '%'], ['Best game', s.best]].map(([k, v, hi]) => `<div class="${hi ? 'hi' : ''}"><b>${v}</b><span>${k}</span></div>`).join('');
+  $('#plv').textContent = 'Level ' + L.level; $('#pxb').style.width = L.into + '%';
+  $('#pnext').textContent = `${100 - L.into} XP to level ${L.level + 1}. A game gives 20 XP, a win 30 more.`;
 }
 
 /* ---------- history and scorecards ---------- */

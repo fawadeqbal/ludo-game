@@ -7,9 +7,13 @@ Play dice games with friends online. Sign in with email, create a room, set its 
 
 ## Screens
 
-| Sign in | Games hub | Create room | Lobby and invite |
+| Main menu | Main menu on a phone | Profile and level | Sign in |
 |---|---|---|---|
-| ![](docs/screenshots/1-sign-in.png) | ![](docs/screenshots/2-home.png) | ![](docs/screenshots/3-create-room.png) | ![](docs/screenshots/4-lobby-invite.png) |
+| ![](docs/screenshots/2b-home-menu.png) | ![](docs/screenshots/2d-home-menu-phone.png) | ![](docs/screenshots/2g-profile-phone.png) | ![](docs/screenshots/1-sign-in.png) |
+
+| Choose a game | Create room | Lobby and invite | Join with code or link |
+|---|---|---|---|
+| ![](docs/screenshots/2c-choose-game.png) | ![](docs/screenshots/3-create-room.png) | ![](docs/screenshots/4-lobby-invite.png) | ![](docs/screenshots/2e-join-sheet-phone.png) |
 
 | Invite on a phone | Your turn | Watching a friend | Results |
 |---|---|---|---|
@@ -18,6 +22,10 @@ Play dice games with friends online. Sign in with email, create a room, set its 
 | Leaderboard | Your games | Scorecard | Scorecard on a phone |
 |---|---|---|---|
 | ![](docs/screenshots/16-leaderboard.png) | ![](docs/screenshots/12-history.png) | ![](docs/screenshots/13-scorecard.png) | ![](docs/screenshots/15-scorecard-phone.png) |
+
+## Main menu
+
+The home screen works like a game's main menu: the Game Night logo with two floating 3D dice (tap them to roll), your player card with level, XP bar and trophies, and a Continue button when you have a room open. The big buttons are **Play** (choose a game and create a room), **Join room** (type a code or paste an invite link) and **Play offline**. Below them are Leaderboard, My games, Rooms and How to play. You earn 20 XP for each game and 30 more for a win, and every 100 XP is a new level.
 
 ## Double six dice rules
 

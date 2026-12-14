@@ -52,10 +52,10 @@ const RPC={
 };
 function host(db,u,id){const r=db.rooms.find(x=>x.id===id);if(!r)throw 'Room not found';if(r.host_id!==u.id)throw 'Only the host can do that';return r}
 class Q{constructor(t){this.t=t;this.f=[];this.o=null;this.l=null;this.one=false;this.cols=''}
- select(c){this.cols=c||'';return this}eq(c,v){this.f.push([c,v]);return this}order(c,o){this.o=[c,o&&o.ascending===false?-1:1];return this}limit(n){this.l=n;return this}maybeSingle(){this.one=true;return this}
+ select(c){this.cols=c||'';return this}eq(c,v){this.f.push([c,v]);return this}in(c,vs){this.f.push([c,vs,'in']);return this}order(c,o){this.o=[c,o&&o.ascending===false?-1:1];return this}limit(n){this.l=n;return this}maybeSingle(){this.one=true;return this}
  then(res,rej){return new Promise(r=>setTimeout(r,40)).then(()=>{const u=uid();if(!u)return{data:this.one?null:[],error:null};const db=load();
   const src={game_rooms:db.rooms,room_players:db.players,room_events:db.events,game_results:db.results||[]}[this.t];const roomOf=x=>this.t==='game_rooms'?x.id:x.room_id;
-  let rows=src.filter(x=>this.t==='game_results'?x.player_ids.includes(u.id):member(db,roomOf(x),u.id)).filter(x=>this.f.every(([c,v])=>x[c]===v));
+  let rows=src.filter(x=>this.t==='game_results'?x.player_ids.includes(u.id):member(db,roomOf(x),u.id)).filter(x=>this.f.every(([c,v,op])=>op==='in'?v.includes(x[c]):x[c]===v));
   if(this.o)rows.sort((a,b)=>(a[this.o[0]]>b[this.o[0]]?1:-1)*this.o[1]);if(this.l)rows=rows.slice(0,this.l);
   rows=rows.map(x=>{const y=JSON.parse(JSON.stringify(x));if(this.cols.includes('room_players(count)'))y.room_players=[{count:db.players.filter(p=>p.room_id===x.id).length}];return y});
   return{data:this.one?(rows[0]||null):rows,error:null}}).then(res,rej)}}
