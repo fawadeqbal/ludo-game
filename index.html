@@ -27,6 +27,7 @@ header{display:flex;align-items:center;gap:12px;padding:14px max(16px,4vw);color
 header h1{font-size:clamp(26px,4vw,36px);flex:1;text-shadow:0 3px 0 rgba(0,0,0,.25)}
 header button{background:rgba(255,255,255,.14);color:#fff;padding:8px 14px;display:flex;gap:8px;align-items:center}
 header svg{width:20px;height:20px}
+header button.arm{background:var(--gold);color:#2a1418}header button.arm span{display:inline!important}
 @media(max-width:600px){header button span{display:none}}
 main{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:20px;padding:0 max(16px,4vw) 28px;max-width:1240px;margin:0 auto}
 @media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}}
@@ -144,7 +145,7 @@ const tbl=$('#tbl'),sb=$('#sb');
 let S,sound=true,rolling=false,spin=[[0,0],[0,0]],ac;
 window.__force=[];
 
-function fresh(players){return{phase:'setup',cur:0,chain:[],last:null,msg:null,players:players||[{name:'Player 1',dice:2},{name:'Player 2',dice:2}].map(p=>({name:p.name,dice:p.dice,target:5,results:[]}))}}
+function fresh(players){return{phase:'setup',cur:0,chain:[],last:null,msg:null,players:(players||[{name:'Player 1',dice:2},{name:'Player 2',dice:2}]).map(p=>({name:String(p.name||'Player'),dice:p.dice===1?1:2,target:5,results:[]}))}}
 function total(p){return p.results.reduce((a,r)=>a+r.value,0)}
 function save(){try{localStorage.setItem('d6names',JSON.stringify(S.players.map(p=>({name:p.name,dice:p.dice}))))}catch(e){}}
 
@@ -228,7 +229,7 @@ function rollOnce(){
   spin[i]=[spin[i][0]+720+(i?360:0),spin[i][1]+720+(i?0:360)];
   c.style.transform=`rotateX(${o[0]+spin[i][0]}deg) rotateY(${o[1]+spin[i][1]}deg)`;
   w.classList.remove('hop','six');void w.offsetWidth;w.classList.add('hop')});
- setTimeout(()=>settle(vals),fast?200:1080);
+ const g=S;setTimeout(()=>{if(S!==g){rolling=false;return}settle(vals)},fast?200:1080);
 }
 function settle(vals){
  const p=S.players[S.cur],isSix=vals.every(v=>v===6);S.face=vals;
@@ -267,8 +268,8 @@ tbl.addEventListener('click',e=>{
   case'roll':case'hit':rollOnce();break;
   case'next':S.cur++;S.phase='intro';S.last=null;S.msg=null;S.face=null;render();toast(P[S.cur].name+', you\'re up!');break;
   case'fin':S.phase='final';render();beep('win');confetti();break;
-  case'again':S=fresh(P.map(q=>({name:q.name,dice:q.dice})));S.phase='intro';render();break;
-  case'edit':S=fresh(P.map(q=>({name:q.name,dice:q.dice})));render();break;
+  case'again':rolling=false;S=fresh(P.map(q=>({name:q.name,dice:q.dice})));S.phase='intro';render();break;
+  case'edit':rolling=false;S=fresh(P.map(q=>({name:q.name,dice:q.dice})));render();break;
  }
 });
 tbl.addEventListener('input',e=>{
@@ -278,10 +279,10 @@ tbl.addEventListener('input',e=>{
 tbl.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.i!=null){$('#start').click()}if(e.key==='Enter'&&e.target.id==='tg')$('#begin').click()});
 document.addEventListener('keydown',e=>{if(S.phase==='play'&&(e.key===' '||e.key==='Enter')&&!/INPUT/.test(e.target.tagName)){e.preventDefault();rollOnce()}});
 $('#snd').onclick=()=>{sound=!sound;$('#snd').setAttribute('aria-pressed',sound);$('#sw').style.display=sound?'':'none';toast(sound?'Sound on':'Sound off')};
-$('#newg').onclick=()=>{if(S.phase==='setup')return;const b=$('#newg');if(b.dataset.arm){delete b.dataset.arm;b.lastChild.textContent='New game';S=fresh(S.players.map(q=>({name:q.name,dice:q.dice})));render()}else{b.dataset.arm=1;b.lastChild.textContent='Tap again to reset';setTimeout(()=>{delete b.dataset.arm;b.lastChild.textContent='New game'},2500)}};
+$('#newg').onclick=()=>{if(S.phase==='setup')return;const b=$('#newg');const off=()=>{delete b.dataset.arm;b.classList.remove('arm');b.lastChild.textContent='New game'};clearTimeout(b.t);if(b.dataset.arm){off();rolling=false;S=fresh(S.players.map(q=>({name:q.name,dice:q.dice})));render();toast('New game started')}else{b.dataset.arm=1;b.classList.add('arm');b.lastChild.textContent='Tap again to reset';b.t=setTimeout(off,3000)}};
 
 function start(d){
- let names=null;try{names=JSON.parse(localStorage.getItem('d6names'))}catch(e){}
+ let names=null;try{names=JSON.parse(localStorage.getItem('d6names'));if(!Array.isArray(names)||!names.every(n=>n&&typeof n.name==='string'))names=null}catch(e){}
  S=d&&d.players?d:fresh(Array.isArray(names)&&names.length?names:null);
  if(S.phase==='play'&&S.chain==null)S.chain=[];
  render();
