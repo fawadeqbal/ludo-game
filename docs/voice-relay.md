@@ -12,7 +12,10 @@ the relay. Nothing secret is in the app's code.
 
 - A small Linux server with a public IP address (1 CPU and 1 GB of memory is enough for a few dozen
   people talking at once). Any cloud provider works.
-- A domain name pointing at it, for example `turn.yourdomain.com` (an A record to the server's IP).
+- The name `turn.gamenight.fawadiqbal.dev` pointing at it. At Namecheap: **Domain List > fawadiqbal.dev >
+  Manage > Advanced DNS > Add new record**, type **A Record**, host `turn.gamenight`, value the server's
+  public IP address, TTL Automatic. Use an A record, not a CNAME, and don't turn on any proxy for it:
+  the relay needs the server's real address.
 - Docker on the server.
 
 Voice is about 40 to 60 kbit/s per person, and only calls that can't connect directly use the relay,
@@ -24,10 +27,12 @@ so bandwidth stays small. The server's monthly price is the main cost.
    - 3478 UDP and TCP
    - 5349 TCP
    - 49160 to 49999 UDP
-2. **Certificate** (for `turns:` on port 5349):
-   `sudo apt install certbot && sudo certbot certonly --standalone -d turn.yourdomain.com`
+2. **Certificate** (for `turns:` on port 5349). Wait until the DNS record works (`ping turn.gamenight.fawadiqbal.dev`
+   shows the server's IP), make sure port 80 TCP is open for a moment, then:
+   `sudo apt install certbot && sudo certbot certonly --standalone -d turn.gamenight.fawadiqbal.dev`
+   Certbot renews it by itself. After a renewal, run `docker compose restart` so the relay loads the new one.
 3. **Settings:** copy the `relay` folder from this repository to the server. In `relay/turnserver.conf`:
-   - Change `turn.example.com` to your domain (4 places).
+   - The domain is already set to `turn.gamenight.fawadiqbal.dev`.
    - Set `static-auth-secret` to a long random value from `openssl rand -hex 32`.
    - On a cloud server behind NAT, set `external-ip=PUBLIC_IP/PRIVATE_IP`.
 4. **Start it:** in the `relay` folder, run `docker compose up -d`, then check the log with
@@ -37,15 +42,15 @@ so bandwidth stays small. The server's monthly price is the main cost.
 ```sql
 insert into private.voice_config (id, turn_urls, secret)
 values (1, array[
-  'turn:turn.yourdomain.com:3478?transport=udp',
-  'turn:turn.yourdomain.com:3478?transport=tcp',
-  'turns:turn.yourdomain.com:5349?transport=tcp'
+  'turn:turn.gamenight.fawadiqbal.dev:3478?transport=udp',
+  'turn:turn.gamenight.fawadiqbal.dev:3478?transport=tcp',
+  'turns:turn.gamenight.fawadiqbal.dev:5349?transport=tcp'
 ], 'THE_SAME_SECRET_AS_IN_TURNSERVER_CONF')
 on conflict (id) do update set turn_urls = excluded.turn_urls, secret = excluded.secret;
 ```
 
 6. **Test it:** open https://webrtc.github.io/samples/src/content/peerconnection/trickle-ice/ and
-   add `turn:turn.yourdomain.com:3478` with a user name and password. To get those, run
+   add `turn:turn.gamenight.fawadiqbal.dev:3478` with a user name and password. To get those, run
    `select public.voice_ice();` while signed in, or make them by hand: the user name is
    `<unix time 6 hours from now>:test` and the password is
    `echo -n "<user name>" | openssl dgst -binary -sha1 -hmac "<secret>" | base64`.
