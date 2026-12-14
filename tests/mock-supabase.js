@@ -53,9 +53,15 @@ function advance(db,room,ch){if(room.game==='snakes'){const ss=db.players.filter
  else if(room.game==='double_six'&&tp.length>=2){room.turn_seat=tp[0].seat;room.state={so:so+1,tied:tp.map(p=>p.seat)};ev(db,room,null,null,'superover',{so:so+1,score:top,seats:tp.map(p=>p.seat),names:tp.map(p=>p.name)},ch)}
  else{room.status='finished';room.turn_seat=null;room.state={};saveResult(db,room);ev(db,room,null,null,'finish',{},ch);if(room.match_id)matchFinished(db,room,ch)}
  room.turn_deadline=dl(room);room.updated_at=new Date().toISOString();ch.push({table:'game_rooms',event:'UPDATE',row:room})}
-function saveResult(db,room){const ps=db.players.filter(p=>p.room_id===room.id);if(!ps.length)return;const rk=p=>1+ps.filter(q=>q.score>p.score).length;
+function dropRoom(db,id){(db.results||[]).forEach(g=>{if(g.room_id===id)g.room_id=null});db.rooms=db.rooms.filter(x=>x.id!==id);db.players=db.players.filter(x=>x.room_id!==id);db.events=db.events.filter(x=>x.room_id!==id)}
+// Same as 0018: one on one, the game ends and the other player wins; with three or more, they're out and the rest play on.
+function forfeit(db,r,p,why,ch){const act=db.players.filter(x=>x.room_id===r.id&&!x.forfeit);ev(db,r,p.user_id,p.seat,'forfeit',{name:p.name,why},ch);
+ if(act.length>2&&!r.match_id){db.players=db.players.filter(x=>x!==p);if(r.host_id===p.user_id){const n=db.players.filter(x=>x.room_id===r.id).sort((a,b)=>a.seat-b.seat)[0];if(n)r.host_id=n.user_id}if(r.turn_seat===p.seat)advance(db,r,ch);r.updated_at=now();ch.push({table:'game_rooms',event:'UPDATE',row:r});return}
+ p.forfeit=true;tch(ch,'room_players',p);r.status='finished';r.turn_seat=null;r.state={};r.updated_at=now();saveResult(db,r);ev(db,r,null,null,'finish',{},ch);ch.push({table:'game_rooms',event:'UPDATE',row:r});
+ if(r.match_id){const m=db.tmatches.find(x=>x.id===r.match_id);if(m&&m.status!=='done'&&m.status!=='bye'){const sc=id=>(db.players.find(x=>x.room_id===r.id&&x.user_id===id)||{}).score||0;m.p1_score=sc(m.p1_id);m.p2_score=sc(m.p2_id);m.status='done';const w=m.p1_id===p.user_id?2:1;m.winner_id=m['p'+w+'_id'];m.winner_name=m['p'+w+'_name'];m.updated_at=now();tch(ch,'tournament_matches',m);advanceWinner(db,m,ch)}}}
+function saveResult(db,room){const ps=db.players.filter(p=>p.room_id===room.id);if(!ps.length)return;const rk=p=>p.forfeit?ps.length:1+ps.filter(q=>!q.forfeit&&q.score>p.score).length;
  const start=db.events.filter(e=>e.room_id===room.id&&e.round===room.round&&e.kind==='start').pop();
- const players=ps.map(p=>({user_id:p.user_id,name:p.name,seat:p.seat,score:p.score,rank:rk(p),results:p.state.results||[]})).sort((a,b)=>a.rank-b.rank||a.seat-b.seat);
+ const players=ps.map(p=>({user_id:p.user_id,name:p.name,seat:p.seat,score:p.score,rank:rk(p),...(p.forfeit?{forfeit:true}:{}),results:(p.state||{}).results||[]})).sort((a,b)=>a.rank-b.rank||a.seat-b.seat);
  db.results=db.results||[];db.results.push({id:crypto.randomUUID(),room_id:room.id,room_code:room.code,room_name:room.name,game:room.game,round:room.round,rules:room.rules,players,player_ids:ps.map(p=>p.user_id),winner_names:players.filter(p=>p.rank===1).sort((a,b)=>a.seat-b.seat).map(p=>p.name),top_score:Math.max(...ps.map(p=>p.score)),started_at:start?start.created_at:null,finished_at:new Date().toISOString()});reward(db,db.results[db.results.length-1]);rankGame(db,db.results[db.results.length-1])}
 
 // Same idea as 0013_rewards.sql: coins, streaks, challenges and the locker (simplified for UI tests).
@@ -128,12 +134,25 @@ const RPC={
   db.rooms.push(room);db.players.push({room_id:room.id,user_id:u.id,name:pname(u),seat:0,score:0,state:{},joined_at:new Date().toISOString()});ch.push({table:'game_rooms',event:'INSERT',row:room});return code},
  room_preview(db,u,{p_code}){const r=db.rooms.find(r=>r.code===p_code.trim().toUpperCase());if(!r)return null;const ps=db.players.filter(p=>p.room_id===r.id);
   return{code:r.code,game:r.game,name:r.name,rules:r.rules,status:r.status,max_players:r.max_players,players:ps.length,host:(ps.find(p=>p.user_id===r.host_id)||{}).name,member:ps.some(p=>p.user_id===u.id)}},
- room_join(db,u,{p_code},ch){const r=db.rooms.find(r=>r.code===p_code.trim().toUpperCase());if(!r)throw 'Room not found. Check the code.';if(member(db,r.id,u.id))return r.code;if(r.match_id)throw 'This room is for a tournament match';if(r.status!=='lobby')throw 'This game has already started. Ask the host to open the lobby again.';
+ room_join(db,u,{p_code},ch){const r=db.rooms.find(r=>r.code===p_code.trim().toUpperCase());if(!r)throw 'Room not found. Check the code.';if(member(db,r.id,u.id))return r.code;if((r.kicked||[]).includes(u.id))throw 'The host removed you from this room';if(r.match_id)throw 'This room is for a tournament match';if(r.status!=='lobby')throw 'This game has already started. Ask the host to open the lobby again.';
   const ps=db.players.filter(p=>p.room_id===r.id);if(ps.length>=r.max_players)throw 'This room is full';const seat=Math.max(-1,...ps.map(p=>p.seat))+1;const p={room_id:r.id,user_id:u.id,name:pname(u),seat,score:0,state:{},joined_at:new Date().toISOString()};db.players.push(p);
   ch.push({table:'room_players',event:'INSERT',row:p});ev(db,r,u.id,seat,'join',{},ch);r.updated_at=new Date().toISOString();ch.push({table:'game_rooms',event:'UPDATE',row:r});return r.code},
- room_leave(db,u,{p_room},ch){const r=db.rooms.find(r=>r.id===p_room);if(!r)return null;if(r.match_id)throw 'Tournament match rooms stay open. Go back to the tournament instead.';const p=db.players.find(x=>x.room_id===p_room&&x.user_id===u.id);if(!p)return null;
-  if(r.host_id===u.id){(db.results||[]).forEach(g=>{if(g.room_id===p_room)g.room_id=null});db.rooms=db.rooms.filter(x=>x.id!==p_room);db.players=db.players.filter(x=>x.room_id!==p_room);db.events=db.events.filter(x=>x.room_id!==p_room);return null}
-  if(r.status==='playing'&&r.turn_seat===p.seat)advance(db,r,ch);db.players=db.players.filter(x=>x!==p);ev(db,r,null,p.seat,'leave',{name:p.name},ch);ch.push({table:'game_rooms',event:'UPDATE',row:r});return null},
+ // Same as 0018: in play it's a forfeit; otherwise you go, a host passes the host on, and the last one out closes the room.
+ room_leave(db,u,{p_room},ch){const r=db.rooms.find(r=>r.id===p_room);if(!r)return null;const p=db.players.find(x=>x.room_id===p_room&&x.user_id===u.id);if(!p)return null;
+  if(r.status==='playing'&&!p.forfeit){forfeit(db,r,p,'left',ch);return null}
+  if(r.match_id)throw 'Tournament match rooms stay open. Go back to the tournament instead.';
+  db.players=db.players.filter(x=>x!==p);const rest=db.players.filter(x=>x.room_id===p_room).sort((a,b)=>a.seat-b.seat);
+  if(!rest.length){dropRoom(db,p_room);return null}
+  ev(db,r,null,p.seat,'leave',{name:p.name},ch);if(r.host_id===u.id){r.host_id=rest[0].user_id;ev(db,r,rest[0].user_id,rest[0].seat,'host',{name:rest[0].name},ch)}
+  r.updated_at=now();ch.push({table:'game_rooms',event:'UPDATE',row:r});return null},
+ room_forfeit(db,u,{p_room},ch){const r=db.rooms.find(r=>r.id===p_room);if(!r)throw 'Room not found';if(r.status!=='playing')throw "The game isn't running";const p=db.players.find(x=>x.room_id===p_room&&x.user_id===u.id&&!x.forfeit);if(!p)throw "You aren't playing in this game";forfeit(db,r,p,'left',ch);return null},
+ room_close(db,u,{p_room},ch){const r=host(db,u,p_room);if(r.match_id)throw "Tournament match rooms can't be closed";if(r.status==='playing'&&db.players.filter(x=>x.room_id===p_room&&!x.forfeit).length>1)throw 'The game is still on. Leave it instead, or close the room when it ends.';dropRoom(db,p_room);return null},
+ room_kick(db,u,{p_room,p_user},ch){const r=host(db,u,p_room);if(r.match_id||(r.kind&&r.kind!=='casual'))throw "Only friends' rooms have a host who can remove players";if(p_user===r.host_id)throw "You can't remove yourself. Leave the room instead.";
+  const p=db.players.find(x=>x.room_id===p_room&&x.user_id===p_user);if(!p)return null;if(r.status==='playing'&&!p.forfeit&&(p.missed||0)<3)throw "During a game you can remove a player only while they're away";
+  r.kicked=[...(r.kicked||[]).filter(x=>x!==p_user),p_user];ev(db,r,p_user,p.seat,'kick',{name:p.name},ch);
+  if(r.status==='playing'&&!p.forfeit){forfeit(db,r,p,'removed',ch);if(r.status==='playing')db.players=db.players.filter(x=>x!==p);return null}
+  db.players=db.players.filter(x=>x!==p);r.updated_at=now();ch.push({table:'game_rooms',event:'UPDATE',row:r});return null},
+ room_back(db,u,{p_room},ch){const p=db.players.find(x=>x.room_id===p_room&&x.user_id===u.id);if(p&&(p.missed||0)>=3){p.missed=0;tch(ch,'room_players',p)}return null},
  room_update_rules(db,u,{p_room,p_rules},ch){const r=host(db,u,p_room);if(r.match_id)throw 'Tournament rules are fixed';if(r.status==='playing')throw 'Rules can only change between games';r.rules=clean(p_rules,r.game);ch.push({table:'game_rooms',event:'UPDATE',row:r});return null},
  room_start(db,u,{p_room},ch){let r=db.rooms.find(x=>x.id===p_room);if(!r)throw 'Room not found';
   if(!r.match_id){r=host(db,u,p_room);if(r.status==='playing')throw 'The game is already running'}else{const me=db.players.find(p=>p.room_id===p_room&&p.user_id===u.id);if(!me)throw 'Only the two players can start this match';const m=db.tmatches.find(x=>x.id===r.match_id);if(m.status==='done'||m.status==='bye')throw 'This match is already decided';if(r.status==='playing')throw 'The game is already running';
