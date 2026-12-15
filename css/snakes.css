@@ -26,12 +26,12 @@ html[data-board]:not([data-board=classic]):not([data-board=wood]) .snk .ring .av
 html[data-board]:not([data-board=classic]):not([data-board=wood]) .bsvg .lbl{fill:var(--sknum)}
 html[data-board=arcade] .skboard:not(.myturn){box-shadow:0 0 0 2px #ff2bd6,0 0 22px rgba(255,43,214,.6),0 22px 40px rgba(0,0,0,.6)}
 .bsvg .lbl{font:400 19px "Lilita One",Nunito,sans-serif;fill:rgba(42,24,10,.7);text-anchor:middle;letter-spacing:.08em}
-.bsvg .tongue{transform-box:fill-box;transform-origin:0 50%;animation:tongue 3.4s ease-in-out infinite}
-.bsvg .snake:nth-of-type(2n) .tongue{animation-delay:-1.3s;animation-duration:4.1s}
-.bsvg .snake:nth-of-type(3n) .tongue{animation-delay:-2.2s}
-@keyframes tongue{0%,70%,100%{transform:scaleX(0)}76%,84%{transform:scaleX(1)}80%{transform:scaleX(.7)}}
-.pawns{position:absolute;inset:0;pointer-events:none}
-.pawn{position:absolute;width:8.2%;aspect-ratio:40/60;transform:translate(-50%,-90%);transition:left .35s ease,top .35s ease;will-change:left,top;--lift:0%;--tilt:0deg;--sh:1}
+.bsvg .tongue{transform-box:fill-box;transform-origin:0 50%;transform:scaleX(0)}
+.bsvg .tongue.flick{animation:tongue .7s ease-in-out}
+@keyframes tongue{0%,100%{transform:scaleX(0)}20%,60%{transform:scaleX(1)}40%{transform:scaleX(.7)}}
+.pawns{position:absolute;inset:0;pointer-events:none;container-type:size}
+.pawn{position:absolute;width:8.2%;aspect-ratio:40/60;transform:translate(-50%,-90%);transition:left .35s ease,top .35s ease;--lift:0%;--tilt:0deg;--sh:1}
+@supports (width:1cqw){.pawn{left:0;top:0;transform:translate(calc(var(--px,0) * 1cqw - 50%),calc(var(--py,0) * 1cqh - 90%));transition:transform .35s ease;will-change:transform}}
 .pbody{position:absolute;inset:0;transform:translateY(var(--lift)) rotate(var(--tilt));transform-origin:50% 90%;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))}
 .pbody svg{display:block;width:100%;height:100%}
 .psh{position:absolute;left:8%;right:8%;bottom:1%;height:16%;border-radius:50%;background:radial-gradient(closest-side,rgba(10,5,0,.62),rgba(10,5,0,0));transform:translate(14%,8%) scale(var(--sh));opacity:var(--sh)}
@@ -79,9 +79,12 @@ html[data-board=arcade] .skboard:not(.myturn){box-shadow:0 0 0 2px #ff2bd6,0 0 2
 .skhc .skdie{width:96px;height:96px;border-radius:22px;background:radial-gradient(circle at 50% 40%,rgba(255,235,190,.16),rgba(0,0,0,.25));box-shadow:inset 0 0 0 2px rgba(255,220,170,.15)}
 .skhc .skdie .dwrap{--s:66px}
 .skhc .skdie .dwrap::after{bottom:-14px;height:10px}
-.skhc .skdie.go{cursor:pointer;box-shadow:inset 0 0 0 2px rgba(255,201,77,.8),0 0 0 4px rgba(255,201,77,.25),0 0 26px 6px rgba(255,201,77,.35);animation:skglow 1.6s ease-in-out infinite}
-@keyframes skglow{50%{box-shadow:inset 0 0 0 2px rgba(255,201,77,.95),0 0 0 6px rgba(255,201,77,.3),0 0 34px 10px rgba(255,201,77,.45)}}
+.skhc .skdie{position:relative;transition:transform .12s ease-out}
+.skhc .skdie.go{cursor:pointer;box-shadow:inset 0 0 0 2px rgba(255,201,77,.8),0 0 0 4px rgba(255,201,77,.25),0 0 26px 6px rgba(255,201,77,.35)}
+.skhc .skdie.go::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:0 0 0 6px rgba(255,201,77,.3),0 0 34px 10px rgba(255,201,77,.45);opacity:0;animation:skhalo 1.6s ease-in-out infinite;will-change:opacity}
+@keyframes skhalo{50%{opacity:1}}
+.skhc .skdie.go:active{transform:scale(.94)}
 .sklbl{font-weight:900;font-size:13px;white-space:nowrap;max-width:44vw;overflow:hidden;text-overflow:ellipsis;opacity:.85}
 .sklbl.mine{color:var(--gold);opacity:1;font-family:"Lilita One";font-weight:400;font-size:16px;letter-spacing:.02em}
 @media(max-height:700px){.skhc .skdie{width:80px;height:80px}.skhc .skdie .dwrap{--s:54px}}
-@media(prefers-reduced-motion:reduce){.skhc .skdie.go{animation:none}}
+@media(prefers-reduced-motion:reduce){.skhc .skdie.go,.skhc .skdie.go::after{animation:none}}

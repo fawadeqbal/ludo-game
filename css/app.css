@@ -387,7 +387,7 @@ a.game:hover{transform:translateY(-3px)}
 .lvlbar{display:grid;gap:6px;justify-items:center;margin-top:16px;font-family:"Lilita One";font-size:22px}
 .lvlbar .xp{width:100%;max-width:320px;height:12px;background:var(--line)}
 .lvlbar small{font-family:Nunito;font-size:14px;font-weight:700}
-@media(prefers-reduced-motion:reduce){.cube.idle,.dwrap.l,.dwrap.r,.pulse,.overlay,.sheetm{animation:none}}
+@media(prefers-reduced-motion:reduce){.cube.idle,.dwrap.l,.dwrap.r,.pulse,.overlay,.sheetm,.sp.on .ring::after,.rollb::after{animation:none}}
 
 /* ---------- full-screen game ---------- */
 body.ingame .top{display:none}
@@ -410,8 +410,10 @@ body.ingame{overflow:hidden;overscroll-behavior:none}
 .sp.done{opacity:.9}
 .ring{position:relative;width:54px;height:54px;border-radius:50%;padding:4px;background:conic-gradient(var(--gold) calc(var(--p) * 1%),rgba(255,255,255,.18) 0)}
 .ring .av{width:100%;height:100%;font-size:22px;box-shadow:0 0 0 2px var(--felt2)}
-.sp.on .ring{box-shadow:0 0 0 3px #fff,0 0 22px 4px rgba(255,201,77,.7);animation:glow 1.6s ease-in-out infinite}
-@keyframes glow{50%{box-shadow:0 0 0 3px #fff,0 0 30px 8px rgba(255,201,77,.9)}}
+.sp.on .ring{box-shadow:0 0 0 3px #fff,0 0 22px 4px rgba(255,201,77,.7)}
+/* Glows breathe by fading a layer in and out (opacity runs on the GPU), not by animating a shadow, which repaints every frame. */
+.sp.on .ring::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;box-shadow:0 0 30px 8px rgba(255,201,77,.9);opacity:0;animation:halo 1.6s ease-in-out infinite;will-change:opacity}
+@keyframes halo{50%{opacity:1}}
 .ck{position:absolute;right:-2px;bottom:-2px;width:20px;height:20px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-style:normal;font-weight:900;font-size:12px;display:grid;place-items:center;box-shadow:0 0 0 2px #7d1426}
 .sp b{font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sp.me b{color:var(--gold)}
@@ -457,11 +459,12 @@ body.ingame{overflow:hidden;overscroll-behavior:none}
 .hc{display:grid;place-items:center}
 .rollb{all:unset;box-sizing:border-box;cursor:pointer;width:104px;height:104px;border-radius:50%;display:grid;place-items:center;
   background:radial-gradient(circle at 35% 30%,#ffe7a3,#ffc94d 45%,#e9a520);color:var(--gold-ink);font-family:"Lilita One";font-size:30px;letter-spacing:.03em;
-  box-shadow:0 7px 0 #a8761f,0 14px 26px rgba(0,0,0,.4),inset 0 3px 0 rgba(255,255,255,.6);animation:breathe 1.8s ease-in-out infinite}
+  box-shadow:0 7px 0 #a8761f,0 14px 26px rgba(0,0,0,.4),inset 0 3px 0 rgba(255,255,255,.6);position:relative;transition:transform .08s ease-out,box-shadow .08s ease-out}
+.rollb::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;box-shadow:0 0 0 12px rgba(255,201,77,.18);opacity:0;animation:halo 1.8s ease-in-out infinite;will-change:opacity}
+.rollb:disabled::after{animation:none;opacity:0}
 .rollb:focus-visible{outline:4px solid #fff;outline-offset:4px}
 .rollb:active:not(:disabled){transform:translateY(5px);box-shadow:0 2px 0 #a8761f,inset 0 3px 0 rgba(255,255,255,.6)}
 .rollb:disabled{animation:none;filter:saturate(.6) brightness(.9);cursor:default}
-@keyframes breathe{50%{box-shadow:0 7px 0 #a8761f,0 0 0 12px rgba(255,201,77,.18),0 14px 26px rgba(0,0,0,.4),inset 0 3px 0 rgba(255,255,255,.6)}}
 .hc .wait{margin:0;display:inline-flex;align-items:center;gap:8px;background:rgba(0,0,0,.3);border-radius:99px;padding:8px 14px 8px 8px;font-weight:800;font-size:14px;max-width:46vw}
 .hc .wait span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hc .wait .av{width:30px;height:30px;font-size:15px}
@@ -504,8 +507,8 @@ svg.cup{display:block}
 .tt{flex:1;display:grid;min-width:0}
 .tt b{font-family:"Lilita One";font-weight:400;font-size:22px;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tt small{color:var(--muted);font-weight:800}
-.pill.go{background:var(--accent);color:var(--accent-ink);animation:glow 1.6s infinite}
-@keyframes glow{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 25%,transparent)}}
+.pill.go{background:var(--accent);color:var(--accent-ink);animation:pglow 1.6s infinite}
+@keyframes pglow{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 25%,transparent)}}
 .tempty{text-align:center;max-width:560px}
 .tempty>.cup{width:110px;height:110px;margin:0 auto 8px}
 .tempty .steps{text-align:left;margin:16px 0 20px}
@@ -2111,3 +2114,6 @@ html.kb .overlay.chato{padding-bottom:8px}
 .radar.small{width:72px;height:72px;margin:4px auto 6px}
 @media(max-width:360px){.oroom{grid-template-columns:48px minmax(0,1fr) auto;padding:8px}.oart{width:48px;height:42px}.oart svg{width:46px}.oinfo b{font-size:15px}}
 @media(prefers-reduced-motion:reduce){.ldot,.oroom{animation:none}}
+
+/* Taps answer straight away: no wait for a possible double-tap zoom, and quick taps on the die don't zoom the page. */
+button,a,label,summary,[role=button],input[type=range]{touch-action:manipulation}

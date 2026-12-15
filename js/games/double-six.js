@@ -5,6 +5,9 @@ window.GAMES = window.GAMES || {};
 const PIPS = {1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
 const ORI = {1:[0,0],2:[-90,0],3:[0,-90],4:[0,90],5:[90,0],6:[0,180]};
 const $ = (s, r = document) => r.querySelector(s);
+// Writes a part of the screen only when it changed. Rewriting it on every update (every few seconds, and on every
+// move) restarted its animations, reloaded photos and could swallow a tap that landed at that moment.
+const H = e => ({set innerHTML(v) { if (e && e.__h !== v) { e.__h = v; e.innerHTML = v; } }});
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fast = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const sum = chain => chain.flat().reduce((a, b) => a + b, 0);
@@ -219,20 +222,20 @@ function update(ctx) {
   const chain = room.state && room.state.chain, c = chaseOf(room, players, cur);
   const turnKey = room.turn_seat + ':' + c.so;
   if (view.turnSeat !== turnKey) { view.turnSeat = turnKey; banner(c.so ? (c.so > 1 ? 'Super over ' + c.so + '!' : 'Super over!') : mine ? 'Your turn!' : esc(cur.name) + "'s turn", (c.so ? (mine ? 'You · ' : esc(cur.name) + ' · ') : '') + chaseText(c, false).replace(/^Super over( \d+)? · /, ''), mine); }
-  const nd = $('#need', el); nd.innerHTML = chaseText(c); nd.className = 'need' + (c.so ? ' so' : c.chase == null ? ' set' : '') + (c.need != null && c.need > c.left * (room.rules.dice === 2 ? 12 : 6) ? ' hard' : '');
-  $('#strip', el).innerHTML = strip(ctx);
+  const nd = $('#need', el); H(nd).innerHTML = chaseText(c); nd.className = 'need' + (c.so ? ' so' : c.chase == null ? ' set' : '') + (c.need != null && c.need > c.left * (room.rules.dice === 2 ? 12 : 6) ? ' hard' : '');
+  H($('#strip', el)).innerHTML = strip(ctx);
   $('#strip .sp.on', el)?.scrollIntoView({block: 'nearest', inline: 'center', behavior: 'smooth'});
   $('#who', el).className = 'turn' + (mine ? ' mine' : '');
-  $('#who', el).innerHTML = mine ? 'Your turn' : `${GN.av(cur.seat, cur.name, cur.user_id)}<span>${esc(cur.name)} is rolling</span>`;
-  $('#prog', el).innerHTML = c.so ? '<i class="c"></i>' : Array.from({length: target}, (_, k) => { const r = rs[k]; return `<i class="${r ? (r.cancelled ? 'x' : 'd') : (k === rs.length ? 'c' : '')}"></i>`; }).join('');
+  H($('#who', el)).innerHTML = mine ? 'Your turn' : `${GN.av(cur.seat, cur.name, cur.user_id)}<span>${esc(cur.name)} is rolling</span>`;
+  H($('#prog', el)).innerHTML = c.so ? '<i class="c"></i>' : Array.from({length: target}, (_, k) => { const r = rs[k]; return `<i class="${r ? (r.cancelled ? 'x' : 'd') : (k === rs.length ? 'c' : '')}"></i>`; }).join('');
   $('#pl', el).textContent = c.so ? 'Super over' : `Roll ${Math.min(rs.length + 1, target)} of ${target}`;
   const last = ctx.last && ctx.last.round === room.round ? ctx.last : null;
-  if (chain && chain.length) $('#chain', el).innerHTML = chainHtml(chain);
-  else if (last && last.data.outcome !== 'again') $('#chain', el).innerHTML = (last.seat !== cur.seat ? `<span class="op">${esc(last.data.name || '')}</span>` : '') + chainHtml(last.data.chain, last.data.value);
-  else $('#chain', el).innerHTML = '';
+  if (chain && chain.length) H($('#chain', el)).innerHTML = chainHtml(chain);
+  else if (last && last.data.outcome !== 'again') H($('#chain', el)).innerHTML = (last.seat !== cur.seat ? `<span class="op">${esc(last.data.name || '')}</span>` : '') + chainHtml(last.data.chain, last.data.value);
+  else H($('#chain', el)).innerHTML = '';
   let msg = view.msgFor === (last && last.id) && last && last.seat === cur.seat ? view.msg : '';
   if (!msg) msg = mine ? (chain && chain.length ? `<span class="warn">${room.rules.dice === 2 ? 'Double six' : 'Six'}! Roll again</span>` : 'Tap the dice or press Roll') : '';
-  $('#msg', el).innerHTML = msg;
+  H($('#msg', el)).innerHTML = msg;
   $('#hit', el).setAttribute('aria-disabled', !(mine && ctx.myTurn));
   $('#tbl', el).classList.toggle('myturn', mine);
   $('#act', el).innerHTML = mine
@@ -241,8 +244,8 @@ function update(ctx) {
   const rr = mine && ctx.reroll && !ctx.rolling ? ctx.reroll : null;
   $('#hr', el).innerHTML = (rr ? `<button class="gb wide rerb" id="rer" type="button" title="Throw away your last roll and roll again">${SVG.redo}<span>Re-roll</span><small>${rr.token ? `🎟️ ${rr.token}` : `${GEMI}${rr.cost}`}</small></button>` : '')
     + (ctx.isHost && !mine && !ctx.room.match_id ? `<button class="gb wide" id="skip" type="button">Skip</button>` : '') + `<button class="gb wide sco" id="gsc2" type="button">${SVG.trophy}<span>Scores</span></button>`;
-  $('#sb', el).innerHTML = scoreboard(ctx);
-  const ss = document.getElementById('ssb'); if (ss) ss.innerHTML = scoreboard(ctx);
+  H($('#sb', el)).innerHTML = scoreboard(ctx);
+  const ss = document.getElementById('ssb'); if (ss) H(ss).innerHTML = scoreboard(ctx);
   tick();
 }
 
@@ -296,8 +299,8 @@ function animate(ev, ctx) {
     if (d.auto && mine) GN.buzz([60, 40, 60]);
     setTimeout(() => {
       view.msgFor = ev.id; view.msg = messageFor(ev, mine);
-      $('#msg', el).innerHTML = view.msg;
-      $('#chain', el).innerHTML = chainHtml(d.chain, d.outcome === 'again' ? null : d.value);
+      H($('#msg', el)).innerHTML = view.msg;
+      H($('#chain', el)).innerHTML = chainHtml(d.chain, d.outcome === 'again' ? null : d.value);
       const t = $('#tbl', el);
       if (d.outcome === 'cancel') { GN.beep('bust'); GN.buzz([80, 60, 80]); t.classList.add('shake'); fx('Cancelled', 'stamp', 1500); }
       else if (d.outcome === 'again') {
