@@ -107,6 +107,14 @@ Fawad asked for this after step 7. One standard way, like real games, used on ev
 
 ---
 
+## 9. Season page and leaderboard views  ☑ (done: `renderSeason`, `rankedBoard` in `js/app.js`, `0027_leaderboard_friends.sql`)
+Fawad asked for this after seeing the Ranked page on his phone:
+- The season standings, rewards and past seasons get their own Season page (`#/season`) with its own icon on home. The Ranked page keeps the tier card and the play buttons, and links to it.
+- Month chips scroll sideways instead of being cut off; the countdown is a small pill; tab labels stay on one line.
+- The leaderboard gets a Ranked tab (this season's ranked points) and an Everyone / Friends / Played with me choice. `0027` makes the Friends list complete on the server.
+
+---
+
 ## Later: admin panel (not in this batch)
 Fawad wants everything above managed from an admin panel later. Not built now; this batch keeps the values in tables so it can be added without rewriting the games.
 The panel will:

@@ -49,6 +49,13 @@
     'Your name': 'آپ کا نام', 'Forgot password?': 'پاس ورڈ بھول گئے؟', 'Back to sign in': 'واپس سائن ان',
     'Password saved': 'پاس ورڈ محفوظ ہو گیا', 'Email confirmed. Welcome!': 'ای میل کی تصدیق ہو گئی۔ خوش آمدید!',
     // general
+    'Season': 'سیزن', 'Season standings': 'سیزن کی درجہ بندی', 'See who leads this month': 'دیکھیں اس مہینے کون آگے ہے', 'Not ranked yet this season': 'اس سیزن میں ابھی رینک نہیں',
+    'Only ranked games count. Win for +25 points, lose for −15, tie for +5.': 'صرف رینکڈ گیمز گنی جاتی ہیں۔ جیت پر +25، ہار پر −15، برابری پر +5۔',
+    'Double six': 'ڈبل سکس', 'Snakes': 'سانپ سیڑھی', 'Sort': 'ترتیب', 'Season page': 'سیزن کا صفحہ', 'Only you so far': 'ابھی صرف آپ',
+    'No friends on the board yet': 'بورڈ پر ابھی کوئی دوست نہیں', "Add friends, then finish a game with them, and you'll see how you compare.": 'دوست شامل کریں اور ان کے ساتھ گیم مکمل کریں، پھر دیکھیں آپ کہاں ہیں۔',
+    'None of your friends play ranked yet': 'آپ کا کوئی دوست ابھی رینکڈ نہیں کھیلتا', 'No ranked games yet this season': 'اس سیزن میں ابھی کوئی رینکڈ گیم نہیں',
+    "Ranked games earn points for this month's standings. Win for +25.": 'رینکڈ گیمز سے اس مہینے کی درجہ بندی کے پوائنٹس ملتے ہیں۔ جیت پر +25۔',
+    "You haven't played ranked this season. Play a ranked game to get on the board.": 'آپ نے اس سیزن میں رینکڈ نہیں کھیلا۔ بورڈ پر آنے کے لیے ایک رینکڈ گیم کھیلیں۔',
     "You're offline. Reconnecting…": 'آپ آف لائن ہیں۔ دوبارہ جڑ رہے ہیں…', '✓ Back online': '✓ دوبارہ آن لائن', 'Trying again…': 'دوبارہ کوشش ہو رہی ہے…',
     "You're offline. This needs the internet.": 'آپ آف لائن ہیں۔ اس کے لیے انٹرنیٹ چاہیے۔', "You're offline. Connect and try again.": 'آپ آف لائن ہیں۔ انٹرنیٹ سے جڑ کر دوبارہ کوشش کریں۔',
     'Tap sound': 'ٹیپ کی آواز', 'This is taking longer than usual.': 'اس میں معمول سے زیادہ وقت لگ رہا ہے۔', 'by Fawad Iqbal': 'از فواد اقبال',
@@ -126,6 +133,7 @@
   };
   // Words that come with a number or a name.
   const PAT = [
+    [/^You're #(\d+) of (\d+) in (.+)$/, '$3 میں آپ $2 میں سے #$1 ہیں'],
     [/^(\d+) days left$/, '$1 دن باقی'], [/^From (\d+) points$/, '$1 پوائنٹس سے'], [/^(.+) is over$/, '$1 ختم ہو گیا'],
     [/^(.+) is playing for (.+)$/, '$1، $2 کی جگہ کھیل رہا ہے'],
     [/^(\d+) of (\d+) want a rematch$/, '$2 میں سے $1 دوبارہ کھیلنا چاہتے ہیں'],
