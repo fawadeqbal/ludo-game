@@ -982,17 +982,42 @@ function renderHome() {
   });
 }
 
-// Phones: keep sheets, and the field you're typing in, above the keyboard. iPhone browsers don't shrink the page
-// for the keyboard, so sheets follow the visible part of the screen instead.
+// Phones: keep sheets, and the field you're typing in, above the keyboard. iPhone browsers (Safari and Chrome, both
+// WebKit) don't shrink the page for the keyboard: they slide the visible part of the screen instead, in an animation
+// that only reports where it ended. So while the keyboard moves we follow it every frame, and sheets sit on the
+// visible part with a transform (no relayout). Nothing here scrolls a field that is inside a sheet: that panned the
+// screen again on every keyboard change and made the chat box bounce while typing.
 (() => {
   const vv = window.visualViewport, root = document.documentElement;
-  const sync = () => { root.style.setProperty('--vvh', vv.height + 'px'); root.style.setProperty('--vvt', vv.offsetTop + 'px'); root.classList.toggle('kb', window.innerHeight - vv.height > 120); };
-  if (vv) { vv.addEventListener('resize', sync); vv.addEventListener('scroll', sync); sync(); }
   const typing = el => el && el.matches && el.matches('input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]),textarea,select');
+  let H = 0, T = -1, kb = false, until = 0, raf = 0, tall = innerHeight;
+  const sync = () => {
+    if (!vv) return;
+    const h = Math.round(vv.height), t = Math.max(0, Math.round(vv.offsetTop));
+    if (h !== H) { H = h; root.style.setProperty('--vvh', h + 'px'); }
+    if (t !== T) { T = t; root.style.setProperty('--vvt', t + 'px'); }
+    // Android shrinks the page itself (interactive-widget=resizes-content), so compare with the tallest height seen.
+    if (!typing(document.activeElement)) tall = Math.max(innerHeight, h);
+    const gap = Math.max(innerHeight, tall) - h, k = kb ? gap > 80 : gap > 150;
+    if (k !== kb) { kb = k; root.classList.toggle('kb', k); }
+  };
+  // Follow every frame for a moment after anything that can move the keyboard.
+  const follow = ms => { until = Math.max(until, performance.now() + ms); if (!raf) raf = requestAnimationFrame(tick); };
+  const tick = now => { sync(); raf = now < until ? requestAnimationFrame(tick) : 0; };
+  if (vv) {
+    vv.addEventListener('resize', () => { sync(); follow(400); });
+    vv.addEventListener('scroll', () => { sync(); follow(250); });
+    sync();
+  }
   let t = 0;
-  const show = () => { const f = document.activeElement; if (!typing(f)) return; f.scrollIntoView({block: 'center', behavior: 'smooth'}); };
-  document.addEventListener('focusin', e => { if (!typing(e.target)) return; clearTimeout(t); t = setTimeout(show, 350); });
-  if (vv) vv.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(show, 120); });
+  // A field on a normal page (not in a sheet) that the keyboard covers: bring it into view, once, without a glide.
+  const show = () => {
+    const f = document.activeElement; if (!typing(f) || f.closest('.overlay')) return;
+    const r = f.getBoundingClientRect(), top = vv ? vv.offsetTop : 0, bottom = top + (vv ? vv.height : innerHeight);
+    if (r.top < top + 8 || r.bottom > bottom - 8) f.scrollIntoView({block: 'center'});
+  };
+  document.addEventListener('focusin', e => { if (!typing(e.target)) return; follow(900); clearTimeout(t); t = setTimeout(show, 450); });
+  document.addEventListener('focusout', () => follow(900));
 })();
 
 function sheet(html) {
@@ -1001,6 +1026,8 @@ function sheet(html) {
   d.innerHTML = `<div class="sheetm" role="dialog" aria-modal="true"><button class="x" type="button" aria-label="Close">×</button>${html}</div>`;
   document.body.appendChild(d);
   document.documentElement.classList.add('lock');
+  // The slide-in plays once. Without this, a style change while typing (keyboard up or down) could replay it.
+  setTimeout(() => d.classList.add('in'), 320);
   // Its own history entry on the same address, so the phone's Back closes the sheet instead of leaving the screen.
   const id = ++SHEET_ID, st = history.state || {};
   if (st.sh && !SHEETS.some(x => x.id === st.sh)) history.replaceState({...st, sh: id}, '');
@@ -1010,7 +1037,7 @@ function sheet(html) {
     if (!open) return; open = false;
     d.remove(); document.removeEventListener('keydown', esc_); window.removeEventListener('hashchange', onHash);
     const i = SHEETS.findIndex(x => x.id === id); if (i >= 0) SHEETS.splice(i, 1);
-    if (!$('.overlay')) document.documentElement.classList.remove('lock');
+    if (!$('.overlay')) { document.documentElement.classList.remove('lock'); if (scrollY && $('.gs')) scrollTo(0, 0); }
     // Closed with ×, a tap outside or a button: take its entry back off, unless the code goes on to open a screen
     // (go() then swaps the entry for that screen) or another sheet (which takes the entry over).
     if (fromBack !== true) setTimeout(() => { if (history.state?.sh === id) history.back(); }, 0);
