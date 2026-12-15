@@ -1815,3 +1815,11 @@ body[data-screen=home] main{padding-bottom:max(10px,env(safe-area-inset-bottom))
 .addbot{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:8px 0 0}
 .addbot svg{width:20px;height:20px}
 .botnote{margin:8px 2px 0;color:var(--muted)}
+
+/* friends' live games */
+.lives a.livew{grid-template-columns:auto minmax(0,1fr) auto}
+.livew>span:nth-child(2){display:flex;flex-direction:column;min-width:0}
+.livew>span:nth-child(2) b,.livew>span:nth-child(2) small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.livew small{color:var(--muted);font-weight:700}
+.livew .go{display:inline-flex;align-items:center;gap:6px;font-weight:900;color:var(--accent)}
+.livew .go svg,#rwat svg,.actions .btn svg{width:18px;height:18px;vertical-align:-3px}

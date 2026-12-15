@@ -70,12 +70,15 @@ If the phone locks or the app closes, you land back in your match.
 - `js/app.js`: "Add a bot" in the lobby, Bot tag and × on bot rows, a note that bot games are just for fun, a toast when a bot takes a seat.
   Hidden until 0024 is run.
 
-## 6. Watch friends' games live  ☐
-Watching works for tournament matches today (0006). This opens it to friends.
-- Migration `0025_watch_friends.sql`: `private.can_watch(room)` true for tournament members (as now) and for accepted friends of any
-  player in a casual or quick game; `room_watch_list()` returns friends' games that are playing now. Ranked games: watchable after a 1-turn delay or not at all (start with not at all).
-- `js/app.js`: "Live now" row on the Friends page and a "Watch" button on a friend's profile while they play; watching uses the existing watch view and cheers.
-- A setting "Friends can watch my games" (default on), stored in `player_progress`.
+## 6. Watch friends' games live  ☑ (done)
+- Migration `0025_watch_friends.sql`: `private.can_friend_watch(room)` lets a player read a friendly or quick game (rooms, players,
+  rolls) while a friend of theirs plays it or just finished it. Lobbies, ranked games and tournament rules are unchanged.
+  Room chat and voice stay with the players. `room_watch_list()` lists friends' games on now; `watch_setting(p_on)` is the
+  "Friends can watch my games" switch (stored as `player_progress.watchable`, default on). Friends watching can also ask
+  for a timed-out roll, like players do.
+- `js/app.js`: "Live now" card on the Friends page, "Playing now" on a friend's row, "Watch live" in the friend sheet and on their
+  profile, the switch in Settings, and a results screen for watchers with just "Back to friends". Players see who's watching.
+  All hidden until 0025 is run.
 
 ## 7. Ranked seasons: tiers and rewards  ☐
 Seasons, tiers and the top-3 awards exist (0014, 0019). This adds rewards for every tier.
