@@ -397,7 +397,7 @@ function mount(el, ctx) {
   sndSync();
   el.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.id === 'roll' || (b.id === 'hit' && view.ctx.myTurn)) view.ctx.onRoll();
+    if (b.id === 'roll' || b.id === 'hit') view.ctx.onRoll();
     if (b.id === 'skip') view.ctx.onSkip();
     if (b.dataset.cheer) { view.ctx.onCheer(b.dataset.cheer); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
     if (b.id === 'gsnd') { $('#snd')?.click(); sndSync(); }
@@ -449,10 +449,12 @@ function update(ctx) {
   const meAt = me ? at : posOf(cur);
   $('#skme', el).innerHTML = `<span>${me ? 'Square' : esc(cur.name)}</span><b>${meAt || 'Start'}</b><span class="sktime" id="sktime" hidden></span>`;
   const hit = $('#hit', el);
-  hit.setAttribute('aria-disabled', !mine); hit.classList.toggle('go', mine && !ctx.rolling && !view.anim);
+  // The die only glows (and only answers a tap) when it's truly your turn and the last roll has landed.
+  const live = mine && ctx.myTurn && !view.anim;
+  hit.setAttribute('aria-disabled', !live); hit.classList.toggle('go', live); hit.classList.toggle('dead', mine && !live);
   hit.setAttribute('aria-label', mine ? 'Roll the die' : esc(cur.name) + "'s turn");
   $('#skboard', el).classList.toggle('myturn', mine);
-  $('#sklbl', el).innerHTML = mine ? 'Tap to roll' : `${esc(cur.name)}'s turn`;
+  $('#sklbl', el).innerHTML = mine ? (live ? 'Tap to roll' : 'Rolling…') : `${esc(cur.name)}'s turn`;
   $('#sklbl', el).classList.toggle('mine', mine);
   $('#hr', el).innerHTML = (ctx.isHost && !mine && !ctx.room.match_id ? `<button class="gb wide" id="skip" type="button">Skip</button>` : '') + `<button class="gb wide sco" id="gsc2" type="button">${SVG.trophy}<span>Scores</span></button>`;
   $('#sb', el).innerHTML = scoreboard(ctx);
@@ -461,10 +463,13 @@ function update(ctx) {
   clock();
 }
 
-function startTumble() {
+// remote: another phone's player is rolling. That only spins the die here; it never changes what this phone can do.
+function startTumble(remote) {
   if (!view) return;
   $('#skc', view.el)?.classList.add('tumble');
-  $('#hit', view.el)?.classList.remove('go');
+  if (remote) return;
+  const h = $('#hit', view.el); if (h) { h.classList.remove('go'); h.classList.add('dead'); h.setAttribute('aria-disabled', 'true'); }
+  const l = $('#sklbl', view.el); if (l) l.textContent = 'Rolling…';
 }
 function stopTumble() { if (view) $('#skc', view.el)?.classList.remove('tumble'); }
 

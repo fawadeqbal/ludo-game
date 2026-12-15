@@ -1891,12 +1891,16 @@ function leaveRoomView() {
 }
 
 async function fetchRoom() {
+  const lastRoll = id => sb.from('room_events').select('*').eq('room_id', id).eq('kind', 'roll').order('id', {ascending: false}).limit(1).maybeSingle();
+  // While the die is locked, read the newest roll before the room, so a room read from before our roll
+  // can never come back paired with our roll (that pair would unlock the die on an old turn).
+  const early = R.lockEv && R.room ? await lastRoll(R.room.id) : null;
   const {data: room, error} = await sb.from('game_rooms').select('*').eq('code', R.code).maybeSingle();
   if (error) throw error;
   if (!room) return null;
   const [pl, ev] = await Promise.all([
     sb.from('room_players').select('*').eq('room_id', room.id).order('seat'),
-    sb.from('room_events').select('*').eq('room_id', room.id).eq('kind', 'roll').order('id', {ascending: false}).limit(1).maybeSingle()
+    early && !early.error && R.room && R.room.id === room.id ? early : lastRoll(room.id)
   ]);
   if (pl.error) throw pl.error;
   let match = null;
@@ -1915,6 +1919,33 @@ async function fetchRoom() {
   }
   R.fetched = Date.now();
   return {room, players: pl.data || [], last: ev.data || null, match};
+}
+
+/* ---------- one tap, one roll ---------- */
+// After any roll, the die stays dead until the room has been read again with that roll in it. Only then
+// do we know for sure whose turn it is (a chain roll on a 6 keeps it yours, anything else may pass it on).
+// The server checks this too: rolls send the newest roll this phone has shown (0031_roll_lock.sql).
+function lockRoll(id) {
+  if (!R || id == null) return;
+  if (!R.lockEv || id > R.lockEv) R.lockEv = id;
+  R.lockAt = Date.now();
+}
+const seenMax = () => { let m = 0; if (R) for (const id of R.seen) if (id > m) m = id; return m || null; };
+// Can this phone roll right now? Every check uses what the server last told us, never an old screen.
+function rollReady() {
+  if (!R || R.mode !== 'playing' || R.watch || R.rolling || R.busy || R.autoBusy || R.lockEv || !R.room) return false;
+  const cur = (R.players || []).find(p => p.seat === R.room.turn_seat);
+  return !!cur && cur.user_id === user.id && R.room.status === 'playing';
+}
+// Before 0031 is run the server only knows the one-argument roll; fall back to it once and remember.
+let ROLL_SEEN = true;
+async function rollCall(fn, room) {
+  if (ROLL_SEEN) {
+    const r = await sb.rpc(fn, {p_room: room, p_seen: seenMax()});
+    if (!(r.error && (r.error.code === 'PGRST202' || r.error.code === 'PGRST203'))) return r;
+    ROLL_SEEN = false;
+  }
+  return sb.rpc(fn, {p_room: room});
 }
 
 async function renderRoom(code) {
@@ -1949,7 +1980,7 @@ function subscribe(id) {
     .on('postgres_changes', {event: '*', schema: 'public', table: 'game_rooms', filter: 'id=eq.' + id}, () => refresh())
     .on('postgres_changes', {event: '*', schema: 'public', table: 'room_players', filter: 'room_id=eq.' + id}, () => refresh())
     .on('postgres_changes', {event: 'INSERT', schema: 'public', table: 'room_events', filter: 'room_id=eq.' + id}, p => onEvent(p.new))
-    .on('broadcast', {event: 'rolling'}, () => { if (R && R.mode === 'playing' && !R.busy) { R.game.startTumble(); clearTimeout(R.tt); R.tt = setTimeout(() => { R && !R.busy && R.game.stopTumble(); }, 5000); } })
+    .on('broadcast', {event: 'rolling'}, m => onRolling(m.payload))
     .on('broadcast', {event: 'aim'}, m => { if (R && R.mode === 'playing' && !R.busy && R.game.peerAim) R.game.peerAim(m.payload); })
     .on('broadcast', {event: 'closed'}, () => { if (R) { toast('The host closed the room'); renderClosed(); } })
     .on('broadcast', {event: 'cheer'}, m => showCheer(m.payload))
@@ -1964,7 +1995,17 @@ function subscribe(id) {
   R.channel = ch;
   loadChat(id);
   // A safety net: if live updates drop, keep the room fresh anyway.
-  R.poll = setInterval(() => { if (!R || document.hidden) return; if (!R.live || Date.now() - (R.fetched || 0) > 20000) refresh(); }, 5000);
+  R.poll = setInterval(() => { if (!R || document.hidden) return; if (!R.live || Date.now() - (R.fetched || 0) > 20000 || (R.lockEv && !R.busy && Date.now() - R.lockAt > 4000)) refresh(); }, 5000);
+}
+
+// Another phone says its player tapped Roll. Only a spin to watch, and only from the player whose turn it
+// really is: it never locks this phone's own die, so taps from the wrong player can't get in anyone's way.
+function onRolling(p) {
+  if (!R || R.mode !== 'playing' || R.busy || !R.room || !p) return;
+  const cur = (R.players || []).find(x => x.seat === R.room.turn_seat);
+  if (!cur || cur.user_id === user.id || p.seat !== cur.seat || (p.u && p.u !== cur.user_id)) return;
+  R.game.startTumble(true); clearTimeout(R.tt);
+  R.tt = setTimeout(() => { R && !R.busy && R.game.stopTumble(true); }, 5000);
 }
 
 // Who is watching a tournament match: everyone on the room channel who isn't playing.
@@ -2159,7 +2200,7 @@ function refresh() {
     try {
       const d = await fetchRoom(); if (R !== mine || !R.alive) return; if (!d) return renderClosed(); if (R.busy) { R.pending = true; return; }
       // A roll we haven't shown yet: animate it first, then show the new state.
-      if (R.mode === 'playing' && d.last && !R.seen.has(d.last.id) && d.last.round === R.room.round) { R.seen.add(d.last.id); queue(() => R.game.animate(d.last, ctx())); return; }
+      if (R.mode === 'playing' && d.last && !R.seen.has(d.last.id) && d.last.round === R.room.round) { R.seen.add(d.last.id); lockRoll(d.last.id); queue(() => R.game.animate(d.last, ctx())); return; }
       apply(d);
     }
     catch (e) { /* keep showing the last state; the next poll retries */ }
@@ -2182,7 +2223,7 @@ function onEvent(ev) {
   if (ev.kind === 'roll') {
     if (R.seen.has(ev.id)) return;
     R.seen.add(ev.id);
-    if (R.mode === 'playing') { clearTimeout(R.tt); queue(() => R.game.animate(ev, ctx())); } else refresh();
+    if (R.mode === 'playing') { clearTimeout(R.tt); lockRoll(ev.id); queue(() => R.game.animate(ev, ctx())); } else refresh();
     return;
   }
   if (ev.kind === 'reroll') {
@@ -2210,7 +2251,7 @@ function ctx() {
   const room = R.room, players = R.players, me = user.id;
   const mineP = players.find(p => p.user_id === me), cur = players.find(p => p.seat === room.turn_seat);
   return {room, players, me, last: R.last, isHost: room.host_id === me, mine: mineP, cur, rolling: R.rolling,
-    myTurn: room.status === 'playing' && !!cur && cur.user_id === me && !R.rolling && !R.busy, back: R.match ? matchBack() : null,
+    myTurn: room.status === 'playing' && !!cur && cur.user_id === me && rollReady(), back: R.match ? matchBack() : null,
     watch: !!R.watch, cheers: CHEERS, onRoll: doRoll, onSkip: doSkip, onCheer: sendCheer, onEmote: canEmote() ? emotePicker : null,
     onShot: doShot, onAim: sendAim, reroll: rerollState(room, players), onReroll: doReroll,
     deadline: room.status === 'playing' && room.turn_deadline ? parseTs(room.turn_deadline) - CLOCK.off : null, onTimeout: autoRoll};
@@ -2234,7 +2275,7 @@ function autoRoll() {
     R.autoBusy = false; if (mine) R.rolling = false;
     if (error || !data) { if (mine) R.game.stopTumble(); if (error?.code === 'PGRST202') R.autoKey = R.room.turn_deadline, R.autoAt = Date.now() + 600000; refresh(); return; }
     if (R.seen.has(data.id)) return;
-    R.seen.add(data.id);
+    R.seen.add(data.id); lockRoll(data.id);
     const ev = {id: data.id, user_id: data.user_id || c.cur.user_id, seat: data.seat ?? c.cur.seat, round: R.room.round, kind: 'roll', data: {...data, name: data.name || c.cur.name}};
     queue(() => R.game.animate(ev, ctx()));
   });
@@ -2244,7 +2285,12 @@ function apply(d) {
   const prev = R.room;
   const prevPlayers = R.players || [];
   const sig = JSON.stringify([d.room, d.players, d.last && d.last.id, d.match]);
-  if (sig === R.sig && d.room.status === R.mode) return;
+  // The room now includes our last roll: the die can come back to life if it's really our turn.
+  let unlocked = false;
+  if (R.lockEv && (!d.last || d.last.id >= R.lockEv || d.room.status !== 'playing')) { R.lockEv = null; unlocked = true; }
+  // Same room as last time, but redraw anyway if the die went from locked to free (or back) since then,
+  // for example when a timer call or a turned-down roll finished without changing the room.
+  if (sig === R.sig && d.room.status === R.mode && !unlocked && rollReady() === R.shownReady) return;
   R.sig = sig;
   Object.assign(R, d);
   // Fresh looks for everyone at the table once per room, so a dice skin someone just put on shows here.
@@ -2272,6 +2318,7 @@ function apply(d) {
     const cur = d.players.find(p => p.seat === d.room.turn_seat);
     if (cur && cur.user_id === user.id) { beep('turn'); buzz([100, 50, 100]); }
   }
+  R.shownReady = rollReady();
   paintWatchers(); roomBar(); awayCheck(prevPlayers);
   if (st === 'lobby' && prev && prevPlayers.length && d.players.length > prevPlayers.length) {
     const nw = d.players.find(p => !prevPlayers.some(q => q.user_id === p.user_id));
@@ -2289,29 +2336,30 @@ async function rpc(fn, args, btn) {
 }
 
 async function doRoll() {
-  if (!R || R.rolling || R.busy) return;
-  const c = ctx(); if (!c.cur || c.cur.user_id !== user.id) return;
+  // A tap that isn't a real turn does nothing at all: no sound, no spin, nothing sent to the other phones.
+  if (!rollReady()) return;
+  const r = R, c = ctx();
   R.rolling = true; R.game.startTumble(); beep('roll'); buzz(30);
-  try { R.channel?.send({type: 'broadcast', event: 'rolling', payload: {seat: c.cur.seat}}); } catch (e) {}
-  const {data, error} = await sb.rpc(R.game.rollFn || 'dice_roll', {p_room: R.room.id});
-  if (!R) return;
+  try { R.channel?.send({type: 'broadcast', event: 'rolling', payload: {seat: c.cur.seat, u: user.id}}); } catch (e) {}
+  const {data, error} = await rollCall(R.game.rollFn || 'dice_roll', R.room.id);
+  if (R !== r) return;
   R.rolling = false;
-  if (error) { R.game.stopTumble(); toast(errMsg(error), 'err'); refresh(); return; }
-  R.seen.add(data.id);
+  if (error) { R.game.stopTumble(); if (!/not your turn|last roll to land/i.test(error.message || '')) toast(errMsg(error), 'err'); refresh(); return; }
+  R.seen.add(data.id); lockRoll(data.id);
   const ev = {id: data.id, user_id: user.id, seat: c.cur.seat, round: R.room.round, kind: 'roll', data: {...data, name: c.cur.name}};
   queue(() => R.game.animate(ev, ctx()));
 }
 
 // Carrom: the shot was already played on this phone; the server checks it, keeps the score and tells everyone.
 async function doShot(shot) {
-  if (!R || R.rolling || R.busy) return R && R.game.stopTumble();
-  const c = ctx(); if (!c.cur || c.cur.user_id !== user.id) return R.game.stopTumble();
+  if (!rollReady()) return R && R.game.stopTumble();
+  const r = R, c = ctx();
   R.rolling = true;
   const {data, error} = await sb.rpc('carrom_shot', {p_room: R.room.id, p_shot: shot});
-  if (!R) return;
+  if (R !== r) return;
   R.rolling = false;
   if (error) { R.game.stopTumble(); toast(errMsg(error), 'err'); refresh(); return; }
-  R.seen.add(data.id);
+  R.seen.add(data.id); lockRoll(data.id);
   const ev = {id: data.id, user_id: user.id, seat: c.cur.seat, round: R.room.round, kind: 'roll', data: {...data, name: c.cur.name}};
   queue(() => R.game.animate(ev, ctx()));
 }
@@ -4470,7 +4518,8 @@ function boxesHtml(where) {
 /* ---------- gem re-rolls in Double six ---------- */
 // What the re-roll button needs, or null when there's no re-roll to offer right now.
 function rerollState(room, players) {
-  if (!room || room.game !== 'double_six' || room.status !== 'playing' || !(room.rules.reroll > 0) || room.kind === 'ranked' || R.watch || R.busy || !ECO.ok) return null;
+  // Same lock as the die: no re-roll button until the last roll has landed and the room is read again.
+  if (!room || room.game !== 'double_six' || room.status !== 'playing' || !(room.rules.reroll > 0) || room.kind === 'ranked' || R.watch || !rollReady() || !ECO.ok) return null;
   const cur = players.find(p => p.seat === room.turn_seat); if (!cur || cur.user_id !== user.id) return null;
   if ((room.state && room.state.chain || []).length || (room.state && room.state.so)) return null;
   const main = ((cur.state && cur.state.results) || []).filter(r => !r.so).length;
@@ -4479,21 +4528,21 @@ function rerollState(room, players) {
   return {left: room.rules.reroll - used, cost: ECO.store?.reroll_gems || 5, token: PG?.items?.dice_reroll || 0};
 }
 function doReroll(b) {
-  if (!R || R.rolling || R.busy) return;
+  if (!rollReady()) return;
   const c = ctx(), rr = c.reroll; if (!rr) return;
   if (!rr.token && PG && PG.gems < rr.cost) return toast(`A re-roll costs ${rr.cost} gems. Earn gems in Activities or get them in the Shop.`, 'err');
   confirmTap(b, 'Tap again', async () => {
-    if (!R || R.rolling || R.busy) return;
-    b.remove();
+    if (!rollReady() || !ctx().reroll) return;
+    const r = R; b.remove();
     R.rolling = true; R.game.startTumble(); beep('roll'); buzz(30);
-    const {data, error} = await sb.rpc('dice_reroll', {p_room: R.room.id});
-    if (!R) return;
+    const {data, error} = await rollCall('dice_reroll', R.room.id);
+    if (R !== r) return;
     R.rolling = false;
     if (error) { R.game.stopTumble(); toast(missing(error) ? 'Re-rolls need the latest database update (0029).' : errMsg(error), 'err'); refresh(); return; }
     R.rrRound = R.room.round; R.rrUsed = (R.room.rules.reroll || 0) - (data.reroll_left ?? 0);
     if (PG) { if (data.token) PG.items = {...(PG.items || {}), dice_reroll: Math.max(0, (PG.items?.dice_reroll || 1) - 1)}; else PG.gems = Math.max(0, PG.gems - rr.cost); paintWallet(); }
     toast(`Your ${data.rerolled} is gone. Here's the new roll!`);
-    R.seen.add(data.id);
+    R.seen.add(data.id); lockRoll(data.id);
     const ev = {id: data.id, user_id: user.id, seat: c.cur.seat, round: R.room.round, kind: 'roll', data: {...data, name: c.cur.name}};
     queue(() => R.game.animate(ev, ctx()));
   });
