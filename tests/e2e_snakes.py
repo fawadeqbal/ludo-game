@@ -17,7 +17,7 @@ async def page(ctx, tag, w=390, h=844):
   p.on('console', lambda m: m.type=='error' and errs.append(f'{tag} console: {m.text}'))
   return p
 async def signup(p, name, email):
-  await p.wait_for_selector('#af'); await p.wait_for_timeout(900); await p.click('[data-m="up"]'); await p.fill('#an', name); await p.fill('#ae', email); await p.fill('#ap', 'secret123'); await p.click('#ab')
+  await p.wait_for_selector('#af'); await p.wait_for_timeout(900); await p.fill('#ae', email); await p.click('#ab'); await p.fill('#ac', '123456'); await p.fill('#nmn', name); await p.click('#nmb')
 async def shot(p, name, wait=300):
   await p.wait_for_timeout(wait); await p.screenshot(path=OUT+name); print('shot', name)
 async def roll(p, d, wait=None, snap=None, at=0, who=None):

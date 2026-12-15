@@ -13,7 +13,7 @@ async def page(ctx, w, h, tag):
   p.on('console', lambda m: m.type=='error' and errs.append(f'{tag} console: {m.text}'))
   return p
 async def signup(p, name, email):
-  await p.wait_for_selector('#af'); await p.click('[data-m="up"]'); await p.fill('#an', name); await p.fill('#ae', email); await p.fill('#ap', 'secret123'); await p.click('#ab')
+  await p.wait_for_selector('#af'); await p.fill('#ae', email); await p.click('#ab'); await p.fill('#ac', '123456'); await p.fill('#nmn', name); await p.click('#nmb')
 async def shot(p, name, full=False, wait=500):
   await p.bring_to_front(); await p.wait_for_timeout(wait); await p.screenshot(path=OUT+name, full_page=full); print('shot', name)
 async def main():
@@ -61,7 +61,7 @@ async def main():
     left=await S.evaluate("JSON.parse(localStorage.getItem('mockdb')).invites.length"); print('invites left:', left); assert left==0
     # Add-me link
     code=await A.evaluate("(async()=>{const c=window.supabase.createClient();return (await c.rpc('my_profile')).data.friend_code})()")
-    X=await page(ctx,390,844,'Saad2'); await X.goto(BASE+'#/login'); await X.wait_for_selector('#af'); await X.fill('#ae','saad@example.com'); await X.fill('#ap','secret123'); await X.click('#ab'); await X.wait_for_selector('.menu')
+    X=await page(ctx,390,844,'Saad2'); await X.goto(BASE+'#/login'); await X.wait_for_selector('#af'); await X.fill('#ae','saad@example.com'); await X.click('#ab'); await X.fill('#ac','123456'); await X.wait_for_selector('.menu')
     await X.goto(BASE+'#/add/'+code); await X.wait_for_selector('#aa'); await shot(X,'f8-add-link-phone.png')
     await X.click('#aa'); await X.wait_for_selector('#fpage'); await X.wait_for_selector('#fsent:not([hidden])')
     # More menu: remove friend
