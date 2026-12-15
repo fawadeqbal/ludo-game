@@ -6,6 +6,10 @@
   const UR = {
     // home, menus and pages
     // fair dice and crash reports (2026-12-15)
+    "Your friends' games": 'آپ کے دوستوں کی گیمز', 'Watch live': 'لائیو دیکھیں', 'Playing now': 'ابھی کھیل رہے ہیں',
+    'Friends can watch my games': 'دوست میری گیمز دیکھ سکتے ہیں', 'Friends can watch your games': 'دوست آپ کی گیمز دیکھ سکتے ہیں', "Friends can't watch your games now": 'اب دوست آپ کی گیمز نہیں دیکھ سکتے',
+    "Your friends can follow your friendly and quick games live. They can't see the room chat or hear voice. Ranked games are never shown.": 'آپ کے دوست آپ کی دوستانہ اور کوئیک گیمز لائیو دیکھ سکتے ہیں۔ وہ روم چیٹ نہیں دیکھ سکتے اور آواز نہیں سن سکتے۔ رینکڈ گیمز کبھی نہیں دکھائی جاتیں۔',
+    'Back to friends': 'دوستوں پر واپس', 'Game over': 'گیم ختم', "This game has ended, so it can't be watched any more.": 'یہ گیم ختم ہو گئی، اس لیے اب اسے دیکھا نہیں جا سکتا۔',
     'Add a bot': 'بوٹ شامل کریں', 'Bot': 'بوٹ', 'Remove the bots to play for coins': 'سکوں پر کھیلنے کے لیے بوٹس ہٹائیں',
     "Games with a bot are just for fun: they don't count for history, the leaderboard, ranked or coins. If someone leaves, a bot plays their seat.": 'بوٹ والی گیمز صرف تفریح کے لیے ہیں: یہ ہسٹری، لیڈر بورڈ، رینکڈ یا سکوں میں نہیں گنی جاتیں۔ اگر کوئی چلا جائے تو بوٹ اس کی جگہ کھیلتا ہے۔',
     "Bots can only join friendly rooms": 'بوٹس صرف دوستانہ رومز میں آ سکتے ہیں', "Bots can't be added as friends": 'بوٹس کو دوست نہیں بنایا جا سکتا',

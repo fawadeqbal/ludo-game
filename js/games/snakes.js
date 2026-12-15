@@ -373,7 +373,7 @@ function mount(el, ctx) {
   document.body.classList.add('ingame');
   el.innerHTML = `<div class="gs snk">
     <header class="gbar"><a class="gb" href="${ctx.back || '#/'}" aria-label="${ctx.back ? 'Back to the tournament' : 'Back to the menu'}">${SVG.back}</a>
-      <div class="gt"><b>${esc(room.name)}</b><span>Snakes and ladders${room.match_id ? (ctx.watch ? ' · Watching live' : ' · Tournament match') : room.id === 'cpu' ? ' · Practice vs computer' : ' · Room ' + esc(room.code)}</span></div>
+      <div class="gt"><b>${esc(room.name)}</b><span>Snakes and ladders${ctx.watch ? ' · Watching live' : room.match_id ? ' · Tournament match' : room.id === 'cpu' ? ' · Practice vs computer' : ' · Room ' + esc(room.code)}</span></div>
       <button class="gb sco" id="gsc" type="button" aria-label="Scores">${SVG.trophy}</button>${ctx.onEmote ? `<button class="gb gem" id="gem" type="button" aria-label="Send an emote" aria-haspopup="dialog">${SVG.smile}</button>` : ''}<button class="gb" id="gmn" type="button" aria-label="Menu" aria-haspopup="dialog">${SVG.menu}</button></header>
     <div class="strip" id="strip"></div>
     <section class="skarea" id="skarea">

@@ -17,7 +17,9 @@ window.__force=window.__force||[];
 const die=()=>window.__force.length?window.__force.shift():1+Math.floor(Math.random()*6);
 function member(db,room,u){return db.players.some(p=>p.room_id===room&&p.user_id===u)}
 function tmember(db,t,u){return db.tplayers.some(p=>p.tournament_id===t&&p.user_id===u)}
-function watcher(db,room,u){const r=db.rooms.find(x=>x.id===room);if(!r||!r.match_id)return false;const m=db.tmatches.find(x=>x.id===r.match_id);return !!m&&tmember(db,m.tournament_id,u)}
+// Same as 0025: friends of a player may watch a friendly or quick game while it's played or just finished.
+function fwatch(db,r,u){if(!r||r.match_id||!['playing','finished'].includes(r.status)||r.kind==='ranked'||member(db,r.id,u))return false;return db.players.some(p=>p.room_id===r.id&&!(db.nowatch||[]).includes(p.user_id)&&db.friendships.some(f=>f.status==='accepted'&&((f.requester_id===u&&f.addressee_id===p.user_id)||(f.addressee_id===u&&f.requester_id===p.user_id))))}
+function watcher(db,room,u){const r=db.rooms.find(x=>x.id===room);if(fwatch(db,r,u))return true;if(!r||!r.match_id)return false;const m=db.tmatches.find(x=>x.id===r.match_id);return !!m&&tmember(db,m.tournament_id,u)}
 const now=()=>new Date().toISOString();
 const newCode=db=>{let c;do{c=Array.from({length:6},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('')}while(db.rooms.some(r=>r.code===c)||db.tours.some(t=>t.code===c));return c};
 const stage=(rs,r)=>({0:'Final',1:'Semi-final',2:'Quarter-final'})[rs-r]||'Round '+r;
@@ -103,9 +105,11 @@ const RPC={
    const b=(db.botset||[]).find(x=>!ps.some(p=>p.user_id===x.user_id));const seat=[...Array(8).keys()].find(i=>!ps.some(p=>p.seat===i));const p={room_id:r.id,user_id:b.user_id,name:b.name,seat,score:0,state:{},joined_at:now()};db.players.push(p);
    ch.push({table:'room_players',event:'INSERT',row:p});ev(db,r,b.user_id,seat,'join',{bot:true,name:b.name},ch);r.updated_at=now();ch.push({table:'game_rooms',event:'UPDATE',row:r});return b.user_id},
   room_remove_bot(db,u,{p_room,p_bot},ch){const r=host(db,u,p_room);if(!(db.botset||[]).some(b=>b.user_id===p_bot))throw 'That player is not a bot';const i=db.players.findIndex(p=>p.room_id===r.id&&p.user_id===p_bot);if(i<0)return false;const [p]=db.players.splice(i,1);ch.push({table:'room_players',event:'DELETE',row:p});r.updated_at=now();ch.push({table:'game_rooms',event:'UPDATE',row:r});return true},
+  room_watch_list(db,u){return db.rooms.filter(r=>r.status==='playing'&&fwatch(db,r,u.id)).map(r=>{const ps=db.players.filter(p=>p.room_id===r.id).sort((a,b)=>a.seat-b.seat);return{room_id:r.id,code:r.code,name:r.name,game:r.game,kind:r.kind||'casual',round:r.round,started_at:r.updated_at,friend_ids:ps.filter(p=>!(db.nowatch||[]).includes(p.user_id)&&relation(db,u.id,p.user_id)==='friend').map(p=>p.user_id),players:ps.map(p=>({user_id:p.user_id,name:p.name,seat:p.seat}))}})},
+  watch_setting(db,u,{p_on}){db.nowatch=db.nowatch||[];if(p_on===false&&!db.nowatch.includes(u.id))db.nowatch.push(u.id);if(p_on===true)db.nowatch=db.nowatch.filter(x=>x!==u.id);return !db.nowatch.includes(u.id)},
   log_client_error(db,u,a){(window.__crash=window.__crash||[]).push(a);return true},
  seen(db,u){return !!u.is_anonymous},
- room_say(db,u,{p_room,p_kind,p_body},ch){const p=db.players.find(x=>x.room_id===p_room&&x.user_id===u.id);if(!p&&!watcher(db,p_room,u.id))throw 'Join the room to chat';const b=String(p_body||'').trim();if(!b)throw 'Type a message first';if(b.length>200)throw 'Keep it under 200 characters';
+ room_say(db,u,{p_room,p_kind,p_body},ch){const p=db.players.find(x=>x.room_id===p_room&&x.user_id===u.id);if(!p&&(!watcher(db,p_room,u.id)||fwatch(db,db.rooms.find(x=>x.id===p_room),u.id)))throw 'Join the room to chat';const b=String(p_body||'').trim();if(!b)throw 'Type a message first';if(b.length>200)throw 'Keep it under 200 characters';
   if(p_kind==='emote'&&!['😂','🔥','👏','😮','😡','🎉','😭','🙏'].includes(b))throw 'Unknown emote';if(p_kind==='sticker'&&!['gg','lucky','toogood','nexttime','haha','ouch','hurry','wow'].includes(b))throw 'Unknown sticker';
   db.msgs=db.msgs||[];const m={id:db.seq++,room_id:p_room,user_id:u.id,name:p?p.name:pname(u),kind:p_kind,body:b,created_at:now()};db.msgs.push(m);ch.push({table:'room_messages',event:'INSERT',row:m});return m.id},
  voice_ice(){return[{urls:['stun:stun.l.google.com:19302']}]},

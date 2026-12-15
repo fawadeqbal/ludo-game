@@ -907,9 +907,13 @@ function renderSettings() {
     ${settingsHtml()}
     <section class="card"><h3>Fair play</h3><p class="small muted" style="margin:0 0 10px">Every online roll is made on the server. See how often each face has come up.</p>
       <div class="actions"><a class="btn soft" href="#/fair">🎲 Fair dice check</a></div></section>
+    <section class="card" id="swat" hidden><h3>Watching</h3><label class="f">Friends can watch my games</label>
+      <div class="chips" id="swo" role="group" aria-label="Friends can watch my games">${[['on', 'On'], ['off', 'Off']].map(([k, l]) => `<button type="button" class="chip2" data-w="${k}" aria-pressed="false">${l}</button>`).join('')}</div>
+      <p class="small muted" style="margin:6px 0 0">Your friends can follow your friendly and quick games live. They can't see the room chat or hear voice. Ranked games are never shown.</p></section>
     <p class="credit">Game Night by Fawad Iqbal<small>${esc(window.GN_CRASH?.version || '')}</small></p></div>`;
   bindSettings($('.setc'));
   $('#sname').onclick = nameSheet;
+  bindWatchSetting();
   $('#out').onclick = () => isGuest() ? guestSignOut(signOut) : signOut();
 }
 
@@ -1128,6 +1132,8 @@ function paintRel(p) {
     : r === 'received' ? `<button class="fbtn ok" type="button" id="radd">Accept friend request</button>`
     : `<button class="fbtn add" type="button" id="radd">${ICONS.friends}<span>Add friend</span></button>`;
   const inv = $('#rinv'); if (inv) inv.onclick = () => inviteSheet({user_id: p.user_id, name: p.name});
+  if (r === 'friend') loadLive().then(() => { const g = liveOf(p.user_id), b = $('#relb'); if (!g || !b || $('#rwat') || parse().b !== p.user_id) return;
+    b.insertAdjacentHTML('afterbegin', `<a class="fbtn gold" id="rwat" href="#/room/${esc(g.code)}">${ICONS.eye}<span>Watch live</span></a>`); });
   const add = $('#radd'); if (add) add.onclick = async () => {
     busy(add, true, '…');
     const {data, error} = await sb.rpc('friend_request', {p_user: p.user_id});
@@ -1508,8 +1514,8 @@ async function renderRoom(code) {
 }
 
 function renderClosed() {
-  const code = R?.code; leaveRoomView();
-  app.innerHTML = `${backLink()}<div class="center"><div class="card narrow"><h2>Room closed</h2><p class="lead">Room ${esc(code || '')} isn't open any more. The host may have closed it, or you left it.</p><a class="btn gold" style="display:grid;place-items:center;text-decoration:none;border-radius:14px" href="#/">Back home</a></div></div>`;
+  const code = R?.code, watched = !!(R && R.watch && !R.match); leaveRoomView();
+  app.innerHTML = `${backLink()}<div class="center"><div class="card narrow"><h2>${watched ? 'Game over' : 'Room closed'}</h2><p class="lead">${watched ? "This game has ended, so it can't be watched any more." : `Room ${esc(code || '')} isn't open any more. The host may have closed it, or you left it.`}</p><a class="btn gold" style="display:grid;place-items:center;text-decoration:none;border-radius:14px" href="#/">Back home</a></div></div>`;
 }
 
 function subscribe(id) {
@@ -1526,7 +1532,7 @@ function subscribe(id) {
     .on('presence', {event: 'sync'}, () => paintWatchers())
     .subscribe(async s => {
       if (R && R.channel === ch) { R.live = s === 'SUBSCRIBED'; if (R.live) window.VOICE?.resync(); }
-      if (s === 'SUBSCRIBED' && R && R.channel === ch && R.match) { try { await ch.track({w: !!R.watch, n: nameOf(user)}); } catch (e) {} }
+      if (s === 'SUBSCRIBED' && R && R.channel === ch && (R.match || R.watch)) { try { await ch.track({w: !!R.watch, n: nameOf(user)}); } catch (e) {} }
     });
   R.channel = ch;
   loadChat(id);
@@ -1550,7 +1556,7 @@ function paintWatchers() {
   const ids = new Set(ws.map(w => w.id));
   if (R.wseen && !R.watch && R.mode !== 'finished') for (const w of ws) if (!R.wseen.has(w.id)) toast(`${w.name} is watching`);
   R.wseen = ids;
-  el.hidden = !R.match || (!R.watch && !n);
+  el.hidden = !R.watch && !n;
   const first = s => s.split(' ')[0];
   const names = !n ? '' : R.watch ? (others.length ? `You and ${others.length === 1 ? first(others[0].name) : others.length + ' others'} watching` : 'You are watching')
     : n === 1 ? `${first(ws[0].name)} is watching` : n === 2 ? `${first(ws[0].name)} and ${first(ws[1].name)} watching` : `${first(ws[0].name)} and ${n - 1} others watching`;
@@ -1571,6 +1577,50 @@ function sendCheer(e) {
   showCheer(p, true); buzz(12);
   try { R.channel?.send({type: 'broadcast', event: 'cheer', payload: p}); } catch (err) {}
 }
+/* ---------- watch friends' games (0025_watch_friends.sql) ---------- */
+// Friends' games on right now. Before 0025 is run the function is missing and nothing shows.
+const WATCH = {ok: true, live: [], at: 0, p: null};
+async function loadLive(force) {
+  if (!WATCH.ok || !sb || !user || isGuest()) return [];
+  if (!force && Date.now() - WATCH.at < 15000) return WATCH.live;
+  if (WATCH.p) return WATCH.p;
+  WATCH.p = sb.rpc('room_watch_list').then(({data, error}) => {
+    WATCH.p = null;
+    if (error) { if (error.code === 'PGRST202' || error.code === '42883') WATCH.ok = false; return WATCH.live; }
+    WATCH.live = data || []; WATCH.at = Date.now(); return WATCH.live;
+  });
+  return WATCH.p;
+}
+const liveOf = uid => WATCH.live.find(g => (g.friend_ids || []).includes(uid));
+function liveRow(g) {
+  const ps = (g.players || []).map(p => p.name), fr = new Set(g.friend_ids || []);
+  const who = (g.players || []).filter(p => fr.has(p.user_id)).map(p => p.name);
+  const others = ps.length - who.length;
+  return `<li><a class="livew" href="#/room/${esc(g.code)}">${av(colorIx(g.players?.[0]?.user_id || g.code), who[0] || ps[0] || '?', (g.players || []).find(p => fr.has(p.user_id))?.user_id)}
+    <span><b>${esc(who.join(', '))}${others ? ` <small>+${others}</small>` : ''}</b><small>${esc(GAMES[g.game]?.title || g.game)}${g.kind === 'quick' ? ' · Quick match' : ''} · ${esc(g.name)}</small></span>
+    <span class="go">${ICONS.eye}Watch</span></a></li>`;
+}
+async function paintFriendsLive() {
+  const el = $('#flive'); if (!el) return;
+  const live = await loadLive(true);
+  if (!$('#flive')) return;
+  el.hidden = !live.length;
+  $('#flive ul').innerHTML = live.map(liveRow).join('');
+  paintAvatars();
+}
+function bindWatchSetting() {
+  const card = $('#swat'); if (!card || isGuest()) return;
+  const paint = on => card.querySelectorAll('[data-w]').forEach(x => x.setAttribute('aria-pressed', (x.dataset.w === 'on') === on));
+  sb.rpc('watch_setting', {}).then(({data, error}) => { if (error || !$('#swat')) return; card.hidden = false; paint(data !== false); });
+  card.querySelector('#swo').onclick = async e => {
+    const b = e.target.closest('[data-w]'); if (!b || b.getAttribute('aria-pressed') === 'true') return;
+    const on = b.dataset.w === 'on'; paint(on);
+    const {data, error} = await sb.rpc('watch_setting', {p_on: on});
+    if (error) { paint(!on); return toast(errMsg(error)); }
+    paint(data !== false); toast(data !== false ? 'Friends can watch your games' : "Friends can't watch your games now");
+  };
+}
+
 /* ---------- bots in friendly rooms (0024_room_bots.sql) ---------- */
 // The host can add bots to a free friendly room. Before 0024 is run the tables are missing and nothing shows.
 const BOT = {ids: new Set(), cfg: null, loaded: false};
@@ -1768,8 +1818,9 @@ function apply(d) {
   // Fresh looks for everyone at the table once per room, so a dice skin someone just put on shows here.
   if (!R.cosFresh) { R.cosFresh = true; loadCos(d.players.map(p => p.user_id)); }
   const playing = R.players.some(p => p.user_id === user.id);
-  // Tournament members who aren't playing watch the match read-only.
-  if (!playing && !R.match) return renderClosed();
+  // Tournament members who aren't playing watch the match read-only. So do friends of a player in a
+  // friendly or quick game (0025): the server only shows them the room while it's being played.
+  if (!playing && !R.match && d.room.status === 'lobby') return renderClosed();
   const wasWatch = R.watch; R.watch = !playing;
   if (R.watch && !wasWatch && R.channel && R.live) { try { R.channel.track({w: true, n: nameOf(user)}); } catch (e) {} }
   const st = d.room.status;
@@ -2016,6 +2067,13 @@ function drawResults(celebrate) {
     const a = $('#fsc'); if (gr && a) { a.href = '#/game/' + gr.id; a.hidden = false; }
   })();
   earlierGames($('#eg'), room, room.round);
+  // A friend who watched: no rematch or leave buttons, just the result.
+  if (R.watch) {
+    app.querySelectorAll('.row2, .waiting, .ggrow, #lvh, .rmw, .rmc').forEach(x => x.remove());
+    const lv = $('#lv'); lv.className = 'btn soft'; lv.textContent = 'Back to friends'; lv.onclick = () => go('#/friends');
+    if (celebrate) beep('win');
+    return;
+  }
   if ($('#pa')) $('#pa').onclick = e => rematch(e.currentTarget);
   if ($('#rmq')) $('#rmq').onclick = e => rematch(e.currentTarget);
   if ($('.ggrow')) $('.ggrow').onclick = e => { const b = e.target.closest('[data-e]'); if (b) sendEmote(b.dataset.e); };
@@ -2767,6 +2825,7 @@ async function renderFriends(soft) {
     app.innerHTML = `${backLink()}<div class="thead"><h1 class="sech">Friends</h1></div>
       <div class="fgrid" id="fpage"><div class="fcol">
         <section class="card"><form class="sbox" id="fs" role="search">${ICONS.search}<input class="in" id="fq" type="search" placeholder="Name or friend code" autocomplete="off" enterkeyhint="search" aria-label="Search players"></form><ul class="plist2" id="fres"></ul></section>
+        <section class="card livenow" id="flive" hidden><div class="lhead"><span class="ldot"></span><h3>Live now</h3><span class="muted small">Your friends' games</span></div><ul class="lives"></ul></section>
         <section class="card" id="freq" hidden><h3>Friend requests</h3><ul class="plist2"></ul></section>
         <section class="card" id="ffr"><h3>Your friends <span class="muted cnt" id="fcnt"></span></h3><ul class="plist2"><li class="empty">Loading…</li></ul></section>
       </div><div class="fcol">
@@ -2780,13 +2839,14 @@ async function renderFriends(soft) {
       $('#fcp').onclick = () => copy(l); if ($('#fsh')) $('#fsh').onclick = () => navigator.share({title: 'Add me on Game Night', url: l}).catch(() => {});
       $('#fwa').href = 'https://wa.me/?text=' + encodeURIComponent(`Add me as a friend on Game Night: ${l}`); });
   }
+  paintFriendsLive();
   const [{data: list, error}, {data: sug}] = await Promise.all([sb.rpc('friends_list'), sb.rpc('friend_suggestions')]);
   if (parse().a !== 'friends' || !$('#fpage')) return;
   if (error) { $('#ffr ul').innerHTML = `<li class="err">${esc(errMsg(error))}</li>`; return; }
   const fr = list.filter(x => x.relation === 'friend').sort((a, b) => isOn(b.user_id) - isOn(a.user_id) || a.name.localeCompare(b.name));
   const rq = list.filter(x => x.relation === 'received'), sent = list.filter(x => x.relation === 'sent');
   $('#fcnt').textContent = fr.length || '';
-  $('#ffr ul').innerHTML = fr.length ? fr.map(p => personRow(p)).join('') : `<li class="empty">No friends yet. Search for players above, or share your friend code.</li>`;
+  $('#ffr ul').innerHTML = fr.length ? fr.map(p => personRow(p, liveOf(p.user_id) ? {sub: 'Playing now'} : undefined)).join('') : `<li class="empty">No friends yet. Search for players above, or share your friend code.</li>`;
   $('#freq').hidden = !rq.length; $('#freq ul').innerHTML = rq.map(p => personRow(p, {sub: 'Wants to be your friend'})).join('');
   $('#fsent').hidden = !sent.length; $('#fsent ul').innerHTML = sent.map(p => personRow(p, {sub: 'Waiting for an answer'})).join('');
   $('#fsug').hidden = !(sug && sug.length); $('#fsug ul').innerHTML = (sug || []).map(p => personRow(p)).join('');
@@ -2827,8 +2887,9 @@ function refreshSearchRow(uid, rel) {
   r.outerHTML = personRow({user_id: uid, name: r.dataset.n, relation: rel});
 }
 function friendMore(uid, name) {
-  const s = sheet(`<div class="fhead">${fav(uid, name)}<div><h2>${esc(name)}</h2><p class="muted" style="margin:0">${isOn(uid) ? 'Online now' : 'Your friend'}</p></div></div>
-    <div class="actions"><button class="btn gold" id="fi" type="button">Invite to a game</button><a class="btn soft" href="#/u/${esc(uid)}">View profile</a><button class="danger" id="fr" type="button">Remove friend</button></div>`);
+  const g = liveOf(uid);
+  const s = sheet(`<div class="fhead">${fav(uid, name)}<div><h2>${esc(name)}</h2><p class="muted" style="margin:0">${g ? 'Playing now' : isOn(uid) ? 'Online now' : 'Your friend'}</p></div></div>
+    <div class="actions">${g ? `<a class="btn gold" href="#/room/${esc(g.code)}">${ICONS.eye}Watch live</a>` : ''}<button class="btn ${g ? 'soft' : 'gold'}" id="fi" type="button">Invite to a game</button><a class="btn soft" href="#/u/${esc(uid)}">View profile</a><button class="danger" id="fr" type="button">Remove friend</button></div>`);
   $('#fi', s.el).onclick = () => { s.close(); inviteSheet({user_id: uid, name}); };
   $('#fr', s.el).onclick = e => confirmTap(e.currentTarget, `Tap again to remove ${name}`, async () => { const {error} = await sb.rpc('friend_remove', {p_user: uid}); if (error) return toast(errMsg(error)); s.close(); toast('Friend removed'); renderFriends(true); });
 }
@@ -3808,7 +3869,8 @@ function drawChat() {
 }
 // The floating room bar: chat, and voice controls with who's in voice.
 function roomBar() {
-  if (!R || !R.room || (!R.players?.some(p => p.user_id === user.id) && !R.watch)) { $('#rbar')?.remove(); return; }
+  // Friends watching a friendly game don't get the room chat or voice; tournament watchers do.
+  if (!R || !R.room || (!R.players?.some(p => p.user_id === user.id) && !(R.watch && R.match))) { $('#rbar')?.remove(); return; }
   // Not while searching for a quick or ranked opponent: there's nobody to talk to yet.
   if (R.room.status === 'lobby' && (R.room.kind === 'quick' || R.room.kind === 'ranked')) { window.VOICE?.leave(); $('#rbar')?.remove(); return; }
   let bar = $('#rbar');
