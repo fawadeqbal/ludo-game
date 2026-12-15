@@ -299,7 +299,7 @@ function route() {
   if (a !== 'replay' && RP) { RP.stop(); RP = null; }
   if (!sb) return renderNoBackend();
   if (a === 'reset') return user ? renderReset() : go('#/login');
-  if (!user) { if (a !== 'login') { if (a) saveNext(location.hash); return go('#/login'); } return renderAuth('in'); }
+  if (!user) { if (a !== 'login') { if (a === 'r' && b) PREF.set('ref', b.toUpperCase()); if (a) saveNext(location.hash); return go('#/login'); } return renderAuth('in'); }
   if (a === 'login') return go(takeNext() || '#/');
   if (a === 'save') return renderSave();
   if (upgradePending() && a !== 'reset') return finishUpgrade();
@@ -327,6 +327,8 @@ function route() {
   if (a === 'daily') return renderActivities('daily');
   if (a === 'activities') return renderActivities(b);
   if (a === 'stash') return renderStash();
+  if (a === 'invite') return renderInvite();
+  if (a === 'r') return renderRefLanding(b);
   if (a === 'store') return renderStore();
   if (a === 'wallet') return renderWallet();
   if (a === 'inventory') return renderInventory();
@@ -434,8 +436,8 @@ function renderAuth(mode = 'in', note = '', isErr = false) {
   const next = (() => { try { return localStorage.getItem('gn_next') || ''; } catch (e) { return ''; } })();
   const body = mode === 'code'
     ? `<h2>Check your email</h2>${note ? `<div class="${isErr ? 'err' : 'ok'}">${esc(note)}</div>` : ''}${codeBox(pend.email)}`
-    : `<h2>${next.startsWith('#/join/') ? 'Join the game' : 'Welcome'}</h2>
-    <p class="lead">${next.startsWith('#/join/') ? 'Enter your email or play as a guest to join your friend\'s room.' : 'Enter your email. We\'ll send you a code to sign in. New here? This makes your account.'}</p>
+    : `<h2>${next.startsWith('#/join/') ? 'Join the game' : next.startsWith('#/r/') ? 'A friend invited you' : 'Welcome'}</h2>
+    <p class="lead">${next.startsWith('#/join/') ? 'Enter your email or play as a guest to join your friend\'s room.' : next.startsWith('#/r/') ? 'Enter your email to make your account. Your welcome gift of 500 coins, 10 gems and a Lucky box is waiting.' : 'Enter your email. We\'ll send you a code to sign in. New here? This makes your account.'}</p>
     ${note ? `<div class="${isErr ? 'err' : 'ok'}">${esc(note)}</div>` : ''}<div id="ax"></div>
     <label class="f">Email<input class="in" id="ae" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" enterkeyhint="send" required value="${esc(remembered)}" placeholder="you@example.com"></label>
     <button class="btn gold" id="ab" type="submit">Send me a code</button>
@@ -831,6 +833,7 @@ function renderHome() {
       <div class="mrow"><a class="mbtn cpu" href="#/cpu">${ICONS.bot}<span><b>Vs computer</b><small>Practise any time</small></span></a>
       <a class="mbtn off" href="local.html">${ICONS.table}<span><b>Offline</b><small>One phone around the table</small></span></a></div>
     </nav>
+    <a class="refban" href="#/invite"><span class="rbi" aria-hidden="true">${boxSvg('box_gold')}</span><span><b>Invite friends, you both win</b><small>Coins, gems and lucky boxes for every friend</small></span><i>Invite</i></a>
     <nav class="tiles" aria-label="More">
       <a href="#/leaderboard">${ICONS.trophy}<span>Leaderboard</span></a>
       <a href="#/friends" class="frt${isGuest() ? ' lk' : ''}">${ICONS.friends}<span>Friends</span><b class="badge" data-badge="friends" hidden></b></a>
@@ -852,7 +855,7 @@ function renderHome() {
   paintBadges(); loadSocial();
   if (PG) homeExtras();
   loadProgress().then(homeExtras);
-  paintCounts(); loadCounts();
+  paintCounts(); loadCounts(); tryRef();
   loadRanked().then(() => { const h = $('#rkh'); if (h && RK && RK.games) h.textContent = `${TIERS[RK.tier][0]} · ${RK.points} pts`; });
   let rot = [0, 0];
   $('#dice2').onclick = () => {
@@ -3216,6 +3219,7 @@ async function renderFriends(soft) {
       </div><div class="fcol">
         <section class="card mycode"><h3>Your friend code</h3><p class="muted small" style="margin:0">Friends can type it in search, or open your link.</p><div class="codebig" id="fcode">······</div>
           <div class="invite"><button class="sec" id="fcp" type="button">Copy link</button>${navigator.share ? '<button class="sec" id="fsh" type="button">Share</button>' : ''}<a class="wa" id="fwa" href="#" target="_blank" rel="noopener">${waIcon}WhatsApp</a></div></section>
+        <a class="rfpromo" href="#/invite"><span aria-hidden="true">💌</span><span><b>Invite friends, get rewards</b><small>Up to 1,700 coins, 35 gems and 3 boxes for each friend</small></span>${ICONS.chev}</a>
         <section class="card" id="fsug" hidden><h3>People you've played with</h3><ul class="plist2"></ul></section>
         <section class="card" id="fsent" hidden><h3>Requests you sent</h3><ul class="plist2"></ul></section>
       </div></div>`;
@@ -3385,7 +3389,10 @@ const ITEMS = {
   boost: ['🚀', 'Coin boost', 'Your next 3 games with friends pay double coins.', 150, 8],
   reroll: ['🔄', 'Challenge swap', 'Swaps a daily challenge after your free swap. Used for you when you swap.', 100, 5],
   freeze: ['🧊', 'Streak freeze', 'Keeps your daily streak when you miss a day. Used for you, up to 3 days in a row.', null, 10],
-  dice_reroll: ['🎲', 'Dice re-roll', 'Throw away your last roll in Double six and roll again. Used before gems.', null, 5]
+  dice_reroll: ['🎲', 'Dice re-roll', 'Throw away your last roll in Double six and roll again. Used before gems.', null, 5],
+  box_lucky: ['🎁', 'Lucky box', 'Coins, gems, an item or, now and then, a new look.', null, null],
+  box_gold: ['🎁', 'Golden box', 'Bigger coin and gem prizes, 3 re-rolls or a new look.', null, null],
+  box_diamond: ['🎁', 'Diamond box', 'The biggest prizes, with the best chance of a rare look.', null, null]
 };
 const SHOP_TABS = [['dice', 'Dice'], ['theme', 'Boards'], ['frame', 'Frames'], ['title', 'Titles'], ['sound', 'Sounds'], ['stickers', 'Stickers'], ['items', 'Items']];
 // One small picture for each kind of thing in the locker, used on tabs, headings and buttons.
@@ -3403,7 +3410,7 @@ const KICON = {
 // A small picture for each line of the wallet's history.
 const WHY_ICON = {game: '🎲', game_boost: '🚀', challenge: '✅', all_challenges: '🏅', daily: '🎁', buy: '🛍️', item: '🧰', swap: '🔄', stake: '🪙', pot: '💰',
   refund: '↩️', fee: '🎟️', prize: '🏆', champion: '👑', season: '🏆', level: '⭐', topup: '➕', exchange: '💎', lucky: '🍀', other: '⚙️',
-  stash: '🧰', activity: '🎯', shop: '🛒', gift: '🎁', reroll: '🎲'};
+  stash: '🧰', activity: '🎯', shop: '🛒', gift: '🎁', reroll: '🎲', referral: '💌', invited: '🎉', box: '🎁'};
 const KIND_NAME = {dice: 'Dice', theme: 'Boards', frame: 'Frames', title: 'Titles', sound: 'Sounds', stickers: 'Sticker packs'};
 const owns = (k, id) => !!PG && (PG.unlocked || []).includes(k + ':' + id);
 const skinFor = uid => uid === user?.id ? (PG?.equipped?.dice || 'classic') : (COS.get(uid)?.dice || 'classic');
@@ -3558,7 +3565,7 @@ function drawShop() {
   $('#scoins').innerHTML = coinsHtml(PG.coins) + (eco() ? gemsHtml(PG.gems) : '');
   const k = SHOP_TAB;
   if (k === 'items') {
-    g.innerHTML = eco() ? Object.entries(ITEMS).map(([id, [ic, name, what, c, gm]]) => `<div class="item cons"><span class="tprev ip">${ic}<small>×${PG.items?.[id] || 0}</small></span><b>${esc(name)}</b><small>${esc(what)}</small>
+    g.innerHTML = eco() ? Object.entries(ITEMS).filter(([id]) => !id.startsWith('box_')).map(([id, [ic, name, what, c, gm]]) => `<div class="item cons"><span class="tprev ip">${ic}<small>×${PG.items?.[id] || 0}</small></span><b>${esc(name)}</b><small>${esc(what)}</small>
       <span class="bb">${c ? `<button class="btn gold buy" type="button" data-item="${id}" data-with="coins"${PG.coins < c ? ' disabled' : ''}>${COIN}${c}</button>` : ''}${gm ? `<button class="btn buy gemb" type="button" data-item="${id}" data-with="gems"${PG.gems < gm ? ' disabled' : ''}>${GEM}${gm}</button>` : ''}</span></div>`).join('')
       : `<div class="card"><p class="lead" style="margin:0">Items need the latest database update (0019_economy.sql).</p></div>`;
   } else {
@@ -3650,7 +3657,7 @@ function drawInventory() {
   const g = $('#invg'); if (!g || !PG) return;
   $('#icoins').innerHTML = coinsHtml(PG.coins) + (eco() ? gemsHtml(PG.gems) : '');
   // Only what you own. Items you have none of are one link to the shop, not rows of ×0.
-  const owned = eco() ? Object.entries(ITEMS).filter(([id]) => (PG.items?.[id] || 0) > 0) : [];
+  const owned = eco() ? Object.entries(ITEMS).filter(([id]) => !id.startsWith('box_') && (PG.items?.[id] || 0) > 0) : [];
   const items = owned.map(([id, [ic, name, what]]) => {
     const n = PG.items[id];
     return `<li class="invr"><span class="ii">${ic}<i class="qty">×${n}</i></span><span class="itx"><b>${esc(name)}</b><small>${esc(what)}</small></span>${id === 'boost' ? `<button class="btn gold" type="button" data-useitem="boost">Use</button>` : ''}</li>`;
@@ -3666,8 +3673,11 @@ function drawInventory() {
   }).join('');
   const itemsSec = eco() ? `<section class="invk">${head(KICON.items, 'Items', '', '#/shop/items')}${boost}${items ? `<ul class="invl">${items}</ul><p class="invnote">Challenge swaps and streak freezes are used for you when you need them.</p>`
     : `<a class="invempty" href="#/shop/items"><span>🧰</span><b>No items yet</b><small>Coin boosts, challenge swaps and streak freezes are in the shop.</small></a>`}</section>` : '';
-  g.innerHTML = itemsSec + looks;
+  const boxSec = eco() ? `<section class="invk" id="invbox">${head('🎁 ', 'Lucky boxes', '', '#/store')}${boxesHtml()}</section>` : '';
+  g.innerHTML = boxSec + itemsSec + looks;
   g.onclick = async e => {
+    const ob = e.target.closest('[data-open]'); if (ob) return openBox(ob.dataset.open);
+    const od = e.target.closest('[data-odds]'); if (od) return oddsSheet(od.dataset.odds);
     const pv = e.target.closest('[data-pv]'); if (pv) return previewSheet(pv.dataset.k, pv.dataset.pv);
     const u = e.target.closest('[data-use]'); if (u) return takeItem(u, u.dataset.k, u.dataset.use, false);
     const b = e.target.closest('[data-useitem]'); if (!b || b.disabled) return;
@@ -3682,15 +3692,19 @@ function drawInventory() {
 const WHY = {game: 'Game', game_boost: 'Game, boosted', challenge: 'Challenge done', all_challenges: 'All 3 challenges', daily: 'Daily reward', buy: 'Bought', item: 'Bought an item',
   swap: 'Swapped a challenge', stake: 'Table stake', pot: 'Won the pot', refund: 'Stake or fee back', fee: 'Tournament entry', prize: 'Tournament prize', champion: 'Tournament champion',
   season: 'Season reward', level: 'Level up', topup: 'Free top-up', exchange: 'Gems to coins', lucky: 'Lucky dice', other: 'Adjustment',
-  activity: 'Activity reward', shop: 'Shop', gift: 'Free gift', reroll: 'Dice re-roll', gift_box: 'Gift'};
+  activity: 'Activity reward', shop: 'Shop', gift: 'Free gift', reroll: 'Dice re-roll', gift_box: 'Gift', referral: 'Invite reward', invited: 'Welcome gift', box: 'Lucky box'};
 const OFFER_NAME = {coins_s: 'Pile of coins', coins_m: 'Bag of coins', coins_l: 'Chest of coins', gems_s: 'Handful of gems', gems_m: 'Pouch of gems', gems_l: 'Crate of gems',
-  reroll_1: 'Dice re-roll', reroll_5: '5 dice re-rolls', boost_1: 'Coin boost', swap_1: 'Challenge swap', freeze_1: 'Streak freeze', starter: 'Starter pack', pro: 'Pro pack'};
+  reroll_1: 'Dice re-roll', reroll_5: '5 dice re-rolls', boost_1: 'Coin boost', swap_1: 'Challenge swap', freeze_1: 'Streak freeze', starter: 'Starter pack', pro: 'Pro pack',
+  box_lc: 'Lucky box', box_l1: 'Lucky box', box_l5: '5 Lucky boxes', box_g1: 'Golden box', box_d1: 'Diamond box'};
 function whyText(w) {
   if (String(w || '').startsWith('stash:')) return whyText(String(w).slice(6));
   const [k, a, b] = String(w || 'other').split(':');
   if (k === 'activity') { const x = (ECO.acts?.items || []).find(i => i.id === a); return x ? `Activity: ${x.title}` : WHY.activity; }
   if (k === 'shop') return `Shop: ${OFFER_NAME[a] || a}`;
   if (k === 'reroll') return `${WHY.reroll}${a ? ' · ' + a : ''}`;
+  if (k === 'referral') return `Invite reward · your friend ${REF_STEP[a] || 'joined'}`;
+  if (k === 'invited') return a === 'join' ? 'Welcome gift from your invite' : `Invite gift · you ${REF_STEP[a] || ''}`;
+  if (k === 'box') return `Opened a ${(ITEMS[a]?.[1] || 'box').toLowerCase()}`;
   if (k === 'buy' && a) { const it = itemOf(a, b); return `Bought ${it ? it[1] : b}${KIND_NAME[a] ? ` (${KIND_NAME[a].toLowerCase().replace(/s$/, '')})` : ''}`; }
   if (k === 'item' && ITEMS[a]) return `Bought ${ITEMS[a][1].toLowerCase()}`;
   if (k === 'level') return `Reached level ${a}`;
@@ -3935,6 +3949,7 @@ const ECO_IC = {
   chest: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10.5h17V19a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19z"/><path d="M3.5 10.5V8a4.5 4.5 0 0 1 4.5-4.5h8A4.5 4.5 0 0 1 20.5 8v2.5"/><rect x="10" y="9" width="4" height="4.5" rx="1"/><path d="M8 3.8v6.7M16 3.8v6.7"/></svg>',
   cart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2.5l2.2 10.5a1.5 1.5 0 0 0 1.5 1.2h8.3a1.5 1.5 0 0 0 1.5-1.1L21 8H6.3"/><circle cx="9.5" cy="19.5" r="1.5"/><circle cx="17.5" cy="19.5" r="1.5"/></svg>',
   goals: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="2.5"/><path d="M8 8.5l1.4 1.4L12 7.3M8 14.5l1.4 1.4 2.6-2.6M14.5 9h2.5M14.5 15h2.5"/></svg>',
+  mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M12 9v12M3 13h18"/><path d="M12 9c-2-4-7-5-7-2 0 1.5 3 2 7 2zM12 9c2-4 7-5 7-2 0 1.5-3 2-7 2z"/></svg>',
   lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>'
 };
 function renderSetup(kind, arg) {
@@ -4121,7 +4136,7 @@ function drawActs() {
 }
 
 /* ---------- the stash: every reward waiting to be claimed ---------- */
-const SRC_IC = {season: '🏆', level: '⭐', challenge: '✅', all_challenges: '🏅', champion: '👑', prize: '🏆', gift_box: '🎁'};
+const SRC_IC = {season: '🏆', level: '⭐', challenge: '✅', all_challenges: '🏅', champion: '👑', prize: '🏆', gift_box: '🎁', referral: '💌', invited: '🎉'};
 async function renderStash() {
   app.innerHTML = `${backLink()}<div class="page stashp"><div class="shoph"><h1 class="sech" style="margin:0">Stash</h1><a class="wallink" href="#/wallet" id="stw" aria-label="Wallet"></a></div><div id="stb">${SK.rows(3)}</div></div>`;
   await Promise.all([PG ? null : loadProgress(), loadStash()]);
@@ -4161,7 +4176,7 @@ function drawStash() {
 }
 
 /* ---------- the shop: deals, coins, gems, bundles and items. Paid with coins and gems only. ---------- */
-const STORE_SECT = [['deals', 'Deals'], ['coins', 'Coins'], ['gems', 'Gems'], ['bundles', 'Bundles'], ['items', 'Items']];
+const STORE_SECT = [['deals', 'Deals'], ['boxes', 'Boxes'], ['coins', 'Coins'], ['gems', 'Gems'], ['bundles', 'Bundles'], ['items', 'Items']];
 async function renderStore() {
   app.innerHTML = `${backLink()}<div class="page storep"><div class="shoph"><h1 class="sech" style="margin:0">Shop</h1><a class="wallink" href="#/wallet" id="stow" aria-label="Wallet"></a></div>
     <nav class="stnav" aria-label="Shop sections">${STORE_SECT.map(([k, l]) => `<a href="#/store" data-go="${k}">${l}</a>`).join('')}<a href="#/shop">Looks</a></nav>
@@ -4192,9 +4207,11 @@ function drawStore() {
   const deal = d => { const it = itemOf(d.kind, d.id), nm = it ? it[1] : d.id, off = Math.round((1 - d.price / d.was) * 100);
     return `<div class="deal${d.owned ? ' own' : ''}"><span class="ptag">−${off}%</span><button class="pvb" type="button" data-pv="${esc(d.id)}" data-k="${esc(d.kind)}" aria-label="Try ${esc(nm)}">${previewOf(d.kind, d.id, nm)}</button><b>${esc(nm)}</b><small>${esc(KIND_NAME[d.kind]?.replace(/s$/, '') || d.kind)}</small><span class="was">${COIN}${d.was}</span>${d.owned ? '<span class="pill playing">Yours</span>' : `<button class="btn gold sbuy" type="button" data-d="${esc(d.kind)}:${esc(d.id)}"${coins < d.price ? ' disabled' : ''}>${COIN}${d.price}</button>`}</div>`; };
   const bundle = o => `<div class="bundle${o.left === 0 ? ' done' : ''}"><span class="ptag">${esc(o.tag || '')}</span><span class="bki" aria-hidden="true">${esc(o.icon)}</span><div class="bkt"><b>${esc(o.title)}</b><span class="arw">${rewardChips(o)}</span></div>${buyBtn(o)}</div>`;
+  const boxOffer = o => `<div class="bxo ${esc(o.item)}">${o.tag ? `<span class="ptag">${esc(o.tag)}</span>` : ''}<span class="bxart">${boxSvg(o.item)}${o.qty > 1 ? `<i class="qty">×${o.qty}</i>` : ''}</span><b>${esc(o.title)}</b>${left(o)}${buyBtn(o)}<button class="lnk" type="button" data-odds="${esc(o.item)}">What's inside</button></div>`;
   const item = o => `<div class="sitem"><span class="ii" aria-hidden="true">${esc(o.icon)}<i class="qty">×${PG?.items?.[o.item] || 0}</i></span><span class="itx"><b>${esc(o.title)}${o.tag ? ` <em class="ptag in">${esc(o.tag)}</em>` : ''}</b><small>${esc(ITEMS[o.item]?.[2] || '')}</small></span>${buyBtn(o)}</div>`;
   el.innerHTML = `<section class="gift${ready ? ' ready' : ''}"><span class="gki" aria-hidden="true">🎁</span><div><b>Free gift</b><small>${ready ? `${gift.coins} coins, free every few hours` : `Next gift in ${leftText(gift.ready_at)}`}</small></div><button class="btn gold" id="sgift" type="button"${ready ? '' : ' disabled'}>${ready ? 'Claim' : leftText(gift.ready_at)}</button></section>
     <section class="ssec" id="ss-deals"><div class="acth"><h3>Daily deals</h3><span class="pill">Ends in ${leftText(S.deals_end)}</span></div><div class="dealg">${S.deals.map(deal).join('')}</div></section>
+    ${by('boxes').length ? `<section class="ssec" id="ss-boxes"><div class="acth"><h3>Lucky boxes</h3><a class="invmore" href="#/inventory">Open yours ›</a></div><div class="boxshop">${by('boxes').map(boxOffer).join('')}</div><p class="small muted" style="margin:8px 0 0">Tap "What's inside" to see every prize and its chance.</p></section>` : ''}
     <section class="ssec" id="ss-coins"><div class="acth"><h3>Coins</h3><span class="pill">Paid with gems</span></div><div class="packg">${by('coins').map(pack).join('')}</div></section>
     <section class="ssec" id="ss-gems"><div class="acth"><h3>Gems</h3><span class="pill">Paid with coins</span></div><div class="packg">${by('gems').map(pack).join('')}</div><p class="small muted" style="margin:8px 0 0">Gems also come from activities, milestones, levels, Lucky dice and ranked seasons.</p></section>
     <section class="ssec" id="ss-bundles"><div class="acth"><h3>Bundles</h3></div><div class="bundg">${by('bundles').map(bundle).join('')}</div></section>
@@ -4203,6 +4220,7 @@ function drawStore() {
     <p class="intro small">Coins and gems are play money. Nothing in the shop costs real money, and nothing can be cashed out.</p>`;
   el.onclick = async e => {
     const pv = e.target.closest('[data-pv]'); if (pv) return previewSheet(pv.dataset.k, pv.dataset.pv);
+    const od = e.target.closest('[data-odds]'); if (od) return oddsSheet(od.dataset.odds);
     const g = e.target.closest('#sgift');
     if (g && !g.disabled) {
       busy(g, true, '…'); const {data, error} = await sb.rpc('store_gift');
@@ -4222,6 +4240,162 @@ function drawStore() {
       await loadStore(); if (parse().a === 'store') drawStore();
     });
   };
+}
+
+/* ---------- invite friends (referrals) ---------- */
+// Your friend code is your invite code. A new player uses it once, in their first 14 days, and both of you
+// get rewards in three steps. Everything is checked and paid on the server (0030_referrals_lucky_boxes.sql).
+const REF = {info: null, err: null};
+const refLink = code => base() + '#/r/' + code;
+const REF_STEP = {join: 'joined', play: 'played 3 games', level: 'reached level 5'};
+async function loadRef() {
+  const {data, error} = await sb.rpc('referral_info');
+  if (error) { REF.err = missing(error) ? 'missing' : error; return null; }
+  REF.info = data; REF.err = null; return data;
+}
+// A code from an invite link waits on this phone until it can be used (after signing in or saving a guest's progress).
+async function tryRef() {
+  const code = PREF.get('ref', ''); if (!code || !user || isGuest() || !ECO.ok) return;
+  const {error} = await sb.rpc('referral_redeem', {p_code: code});
+  if (error) { if (!missing(error) && !/network|fetch/i.test(error.message || '')) PREF.set('ref', ''); return; }
+  PREF.set('ref', ''); REF.info = null;
+  rewardPop('Welcome gift', {coins: 500, gems: 10, item: 'box_lucky', qty: 1});
+  toast('Your welcome gift is in the stash'); loadCounts();
+}
+const stepChips = (s, who) => rewardChips({coins: s[who + '_coins'], gems: s[who + '_gems'], item: s[who + '_box'], qty: s[who + '_box'] ? 1 : 0});
+function stepTotal(steps, who) {
+  const t = {coins: 0, gems: 0, items: {}};
+  steps.forEach(s => { t.coins += s[who + '_coins']; t.gems += s[who + '_gems']; const b = s[who + '_box']; if (b) t.items[b] = (t.items[b] || 0) + 1; });
+  return t;
+}
+async function renderInvite() {
+  app.innerHTML = `${backLink()}<div class="page refp"><div class="shoph"><h1 class="sech" style="margin:0">Invite friends</h1><a class="wallink" href="#/wallet" id="rfw" aria-label="Wallet"></a></div><div id="rfb">${SK.rows(3)}</div></div>`;
+  // The referral check runs first, so a friend who just finished their games already counts for the milestones.
+  await Promise.all([PG ? null : loadProgress(), loadRef().then(loadActs)]);
+  if (parse().a === 'invite') drawInvite();
+}
+function drawInvite() {
+  const el = $('#rfb'); if (!el) return;
+  $('#rfw') && ($('#rfw').innerHTML = PG ? coinsHtml(PG.coins) + (eco() ? gemsHtml(PG.gems) : '') : '');
+  if (REF.err === 'missing') { el.innerHTML = `<div class="card"><p class="lead" style="margin:0">Inviting friends needs the latest database update (0030_referrals_lucky_boxes.sql).</p></div>`; return; }
+  if (REF.err || !REF.info) { el.innerHTML = errState(REF.err, () => renderInvite()); return; }
+  const I = REF.info, steps = I.steps || [], link = I.code ? refLink(I.code) : '';
+  const msg = encodeURIComponent(`Play dice games with me on Game Night! Use my invite code ${I.code} and we both get coins, gems and lucky boxes: ${link}`);
+  const share = I.guest
+    ? `<button class="btn gold" id="rfsave" type="button">Save your progress to get your invite code</button>`
+    : `<div class="rfcode"><span><small>Your invite code</small><b id="rfc">${esc(I.code || '')}</b></span><button class="sec" id="rfcc" type="button">Copy code</button></div>
+      <div class="invite"><button class="sec" id="rfcp" type="button">Copy link</button>${navigator.share ? '<button class="sec" id="rfsh" type="button">Share</button>' : ''}<a class="wa" href="https://wa.me/?text=${msg}" target="_blank" rel="noopener">${waIcon}WhatsApp</a></div>`;
+  const dots = f => `<span class="rfdots">${[['Joined', true], [`${f.games}/3 games`, f.played], [`Level ${Math.min(f.level, 5)}/5`, f.leveled]].map(([l, d]) => `<i class="${d ? 'd' : ''}">${d ? '✓ ' : ''}${esc(l)}</i>`).join('')}</span>`;
+  const friends = (I.friends || []).map(f => `<li class="rff">${fav(f.user_id, f.name, false)}<span class="at"><b>${esc(f.name)}</b>${dots(f)}</span></li>`).join('');
+  const tiers = (ECO.acts?.items || []).filter(a => a.metric === 'referrals').sort((a, b) => a.tier - b.tier);
+  const cur = tiers.find(a => !a.claimed);
+  el.innerHTML = `<section class="rfhero"><div class="rfart" aria-hidden="true">${boxSvg('box_gold')}<span class="rfenv">💌</span>${boxSvg('box_lucky')}</div>
+      <h2>Invite friends. You both win.</h2>
+      <p>For every friend who joins with your code and plays, you get up to</p><div class="arw rfbig">${rewardChips(stepTotal(steps, 'inviter'))}</div>
+      <p>and your friend gets</p><div class="arw rfbig">${rewardChips(stepTotal(steps, 'invitee'))}</div>
+      ${share}</section>
+    ${I.invited_by ? `<section class="rfby">${fav(I.invited_by.user_id, I.invited_by.name, false)}<span><small>You were invited by</small><b>${esc(I.invited_by.name)}</b></span></section>` : ''}
+    <section class="actsec"><div class="acth"><h3>How it works</h3><span class="pill">Rewards go to your stash</span></div>
+      <ol class="rfsteps">${steps.map((s, i) => `<li><span class="rfn">${i + 1}</span><div class="rfst"><b>Your friend ${esc(s.title.charAt(0).toLowerCase() + s.title.slice(1))}</b>
+        <div class="rfwho"><span><small>You get</small><span class="arw">${stepChips(s, 'inviter')}</span></span><span><small>They get</small><span class="arw">${stepChips(s, 'invitee')}</span></span></div></div></li>`).join('')}</ol></section>
+    <section class="actsec"><div class="acth"><h3>Your friends</h3><span class="pill">${I.joined} joined · ${I.qualified} played</span></div>
+      ${friends ? `<ul class="acts rfl">${friends}</ul>` : `<div class="rfempty">Nobody yet. Send your link to a friend. When they join, you both get your first rewards straight away.</div>`}</section>
+    ${tiers.length ? `<section class="actsec"><div class="acth"><h3>Invite milestones</h3><span class="pill">${cur ? `Next: ${cur.goal} friend${cur.goal === 1 ? '' : 's'}` : 'All done'}</span></div>
+      <p class="small muted" style="margin:0 0 10px">A friend counts once they've played 3 games. Claim each tier to unlock the next.</p>
+      <ul class="acts" id="rftiers">${tiers.map(a => actRow({...a, claimed: a.claimed}, '')).join('')}</ul></section>` : ''}
+    ${I.can_redeem ? `<section class="card rfredeem"><h3>Got an invite code?</h3><p class="small muted" style="margin:0 0 10px">New players can use a friend's code until ${shortDate(I.redeem_until)}. You both get rewards.</p>
+      <form id="rff" class="rfform"><input class="in codein" id="rfi" maxlength="6" placeholder="ABC123" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Invite code"><button class="btn gold" type="submit">Use code</button></form><div id="rfx"></div></section>` : ''}
+    <p class="intro small">Up to ${I.max} friends can use one code. Coins, gems and boxes are play money.</p>`;
+  if ($('#rfsave')) $('#rfsave').onclick = () => upgradeSheet('Save your progress to get your invite code and rewards for every friend you bring in.');
+  if ($('#rfcc')) $('#rfcc').onclick = async () => { try { await navigator.clipboard.writeText(I.code); toast('Code copied'); } catch (e) { toast(I.code); } };
+  if ($('#rfcp')) $('#rfcp').onclick = () => copy(link);
+  if ($('#rfsh')) $('#rfsh').onclick = () => navigator.share({title: 'Play with me on Game Night', text: `Use my invite code ${I.code} and we both get rewards`, url: link}).catch(() => {});
+  const inp = $('#rfi'); if (inp) inp.oninput = () => { inp.value = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); };
+  if ($('#rff')) $('#rff').onsubmit = async e => {
+    e.preventDefault(); const b = e.target.querySelector('button'); if (inp.value.length !== 6) return $('#rfx').innerHTML = `<div class="err">Invite codes have 6 letters and numbers.</div>`;
+    busy(b, true, '…');
+    const {data, error} = await sb.rpc('referral_redeem', {p_code: inp.value});
+    if (error) { busy(b, false); $('#rfx').innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
+    REF.info = data; rewardPop(`Invited by ${data.invited_by?.name || 'a friend'}`, {coins: 500, gems: 10, item: 'box_lucky', qty: 1});
+    toast('Your welcome gift is in the stash'); loadCounts(); drawInvite();
+  };
+  const tl = $('#rftiers'); if (tl) tl.onclick = async e => {
+    const b = e.target.closest('[data-claim]'); if (!b || b.disabled) return;
+    busy(b, true, '…');
+    const {data, error} = await sb.rpc('activity_claim', {p_id: b.dataset.claim});
+    if (error) { if (b.isConnected) busy(b, false); return toast(errMsg(error), 'err'); }
+    rewardPop('Invite milestone', data);
+    await Promise.all([loadProgress(), loadActs(), loadCounts()]);
+    if (parse().a === 'invite') drawInvite();
+  };
+}
+// Someone opened an invite link.
+async function renderRefLanding(code) {
+  code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  app.innerHTML = `<div class="loading" role="status"><div class="dload" aria-hidden="true"><i></i><i></i></div><p>Opening your invite…</p></div>`;
+  const {data: p} = await sb.rpc('friend_code_preview', {p_code: code});
+  if (parse().a !== 'r') return;
+  const page = inner => { app.innerHTML = `${backLink('#/', 'Home')}<div class="center" style="min-height:auto"><div class="card narrow rfland"><div class="rfart" aria-hidden="true">${boxSvg('box_lucky')}<span class="rfenv">💌</span></div>${inner}</div></div>`; };
+  if (!p) return page(`<h2>Invite not found</h2><p class="lead">No player has the invite code <b>${esc(code)}</b>. Check it with your friend.</p><a class="btn gold" href="#/">Go home</a>`);
+  if (p.relation === 'me') return page(`<h2>This is your invite link</h2><p class="lead">Send it to friends. When they join, you both get rewards.</p><a class="btn gold" href="#/invite">See your invites</a>`);
+  const gift = `<div class="arw rfbig">${rewardChips({coins: 500, gems: 10, item: 'box_lucky', qty: 1})}</div>`;
+  if (isGuest()) {
+    PREF.set('ref', code);
+    page(`<h2>${esc(p.name)} invited you</h2><p class="lead">Save your progress to get your welcome gift. You're playing as a guest right now.</p>${gift}<button class="btn gold" id="rfsv" type="button">Save progress and claim</button>`);
+    $('#rfsv').onclick = () => upgradeSheet(`Save your progress to get ${p.name}'s welcome gift.`);
+    return;
+  }
+  const {data, error} = await sb.rpc('referral_redeem', {p_code: code});
+  PREF.set('ref', '');
+  if (parse().a !== 'r') return;
+  if (error) return page(`<h2>${esc(p.name)} invited you</h2><div class="err">${esc(errMsg(error))}</div><div class="actions"><a class="btn gold" href="#/invite">Invite your own friends</a></div>`);
+  REF.info = data; loadCounts(); confetti(); beep('win');
+  page(`<h2>Welcome! You and ${esc(p.name)} are friends now</h2><p class="lead">Your welcome gift is waiting in the stash.</p>${gift}<div class="actions"><a class="btn gold" href="#/stash">Claim it</a><a class="btn soft" href="#/invite">Invite your own friends</a></div>`);
+}
+
+/* ---------- lucky boxes ---------- */
+const BOX_IDS = ['box_lucky', 'box_gold', 'box_diamond'];
+const BOX_COL = {box_lucky: ['#34d399', '#059669', '#fde047'], box_gold: ['#fcd34d', '#d97706', '#ef4444'], box_diamond: ['#7dd3fc', '#7c3aed', '#f9a8d4']};
+setTimeout(() => BOX_IDS.forEach(id => { ITEMS[id][0] = boxSvg(id, 'bxi'); }));
+// A gift box drawn in the box's colours. The lid is its own group so it can lift off when the box opens.
+function boxSvg(id, cls = '') {
+  const [a, b, r] = BOX_COL[id] || BOX_COL.box_lucky, g = 'bg' + id;
+  return `<svg class="bxsvg ${cls}" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>
+    <rect x="10" y="28" width="44" height="30" rx="4" fill="url(#${g})"/><rect x="29" y="28" width="6" height="30" fill="${r}"/>${id === 'box_diamond' ? '<path d="M18 40l4-4 4 4-4 6z" fill="#fff" opacity=".7"/>' : ''}
+    <g class="bxlid"><rect x="7" y="20" width="50" height="11" rx="3" fill="url(#${g})" stroke="rgba(0,0,0,.12)"/><rect x="29" y="20" width="6" height="11" fill="${r}"/>
+    <path d="M32 20c-4-9-15-9-13-2 1 3 8 3 13 2zM32 20c4-9 15-9 13-2-1 3-8 3-13 2z" fill="${r}" stroke="rgba(0,0,0,.15)"/></g></svg>`;
+}
+let BOX_ODDS = null;
+async function oddsSheet(id) {
+  if (!BOX_ODDS) { const {data, error} = await sb.rpc('box_odds'); if (error) return toast(errMsg(error), 'err'); BOX_ODDS = data; }
+  const rows = (BOX_ODDS[id] || []).map(o => `<li><span>${o.prize === 'look' ? '✨ A look you don\'t own yet' : o.item ? `${ITEMS[o.item]?.[0] || ''} ${o.qty} × ${esc(ITEMS[o.item]?.[1] || o.item)}` : o.coins ? `${COIN} ${fmtN(o.coins)} coins` : `${GEM} ${fmtN(o.gems)} gems`}</span><b>${o.pct}%</b></li>`).join('');
+  sheet(`<div class="oddh">${boxSvg(id)}<h2>${esc(ITEMS[id][1])}</h2></div><p class="lead">${esc(ITEMS[id][2])} Every box gives one of these, picked on the server:</p><ul class="odds">${rows}</ul>`);
+}
+// Opens one box: the lid lifts, light comes out, and the prize card grows in. No shaking.
+async function openBox(id) {
+  const s = sheet(`<div class="bxstage"><div class="bxglow"></div>${boxSvg(id, 'big')}</div><div class="bxres" id="bxres"><p class="muted">Opening your ${esc(ITEMS[id][1].toLowerCase())}…</p></div>`);
+  s.el.classList.add('bxsheet'); beep('roll'); buzz(30);
+  const [{data, error}] = await Promise.all([sb.rpc('box_open', {p_box: id}), new Promise(r => setTimeout(r, 900))]);
+  if (!s.el.isConnected) { if (data) { PG = data.progress; redrawEco(); } return; }
+  if (error) { $('#bxres', s.el).innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
+  PG = data.progress; applyLooks();
+  const p = data.prize, left = PG.items?.[id] || 0;
+  s.el.querySelector('.bxstage').classList.add('open'); confetti(); beep('win'); buzz([40, 30, 80]);
+  let what;
+  if (p.prize === 'look') { const it = itemOf(p.kind, p.id), nm = it ? it[1] : p.id; what = `<div class="bxlook">${previewOf(p.kind, p.id, nm)}</div><b class="bxname">New ${esc((KIND_NAME[p.kind] || '').toLowerCase().replace(/s$/, ''))}: ${esc(nm)}</b>`; }
+  else if (p.item) what = `<span class="bxbig">${ITEMS[p.item]?.[0] || '🎁'}</span><b class="bxname">${p.qty} × ${esc(ITEMS[p.item]?.[1] || p.item)}</b>`;
+  else what = `<div class="arw rfbig">${rewardChips(p)}</div><b class="bxname">${p.gems ? `${fmtN(p.gems)} gems` : `${fmtN(p.coins)} coins`}</b>`;
+  $('#bxres', s.el).innerHTML = `<div class="bxcard">${what}${p.note ? `<small>${esc(p.note)}</small>` : ''}</div>
+    <div class="actions">${p.prize === 'look' ? `<button class="btn gold" id="bxuse" type="button">Use it now</button>` : ''}${left ? `<button class="${p.prize === 'look' ? 'sec' : 'btn gold'}" id="bxmore" type="button">Open another (${left} left)</button>` : ''}<button class="sec" id="bxdone" type="button">Done</button></div>`;
+  $('#bxdone', s.el).onclick = () => s.close();
+  if ($('#bxmore', s.el)) $('#bxmore', s.el).onclick = () => { s.close(); openBox(id); };
+  if ($('#bxuse', s.el)) $('#bxuse', s.el).onclick = () => { s.close(); takeItem(null, p.kind, p.id, false); };
+  redrawEco();
+}
+function boxesHtml(where) {
+  const have = BOX_IDS.filter(id => (PG?.items?.[id] || 0) > 0);
+  if (!have.length) return `<a class="invempty" href="#/store"><span>🎁</span><b>No boxes yet</b><small>Get them by inviting friends, finishing activities and milestones, or in the shop.</small></a>`;
+  return `<div class="boxg">${have.map(id => `<div class="boxc ${id}"><span class="bxart">${boxSvg(id)}<i class="qty">×${PG.items[id]}</i></span><b>${esc(ITEMS[id][1])}</b><button class="btn gold" type="button" data-open="${id}">Open</button><button class="lnk" type="button" data-odds="${id}">What's inside</button></div>`).join('')}</div>`;
 }
 
 /* ---------- gem re-rolls in Double six ---------- */
