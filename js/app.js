@@ -83,7 +83,7 @@ window.addEventListener('popstate', () => {
   if (s.sh && !SHEETS.some(x => x.id === s.sh) && s.n < was) history.back();
 });
 // Routes once per entry: a real hashchange that follows one we already handled does nothing.
-function onNav() { const k = (history.state?.n ?? '') + location.hash; if (k === ROUTED) return; ROUTED = k; route(); }
+function onNav() { const k = (history.state?.n ?? '') + location.hash; if (k === ROUTED) return; ROUTED = k; route(); setTimeout(liveTrack, 0); }
 // Change the address without a new entry, and tell everything listening that the screen changed.
 function replaceHash(h) {
   const s = history.state || {}, old = location.href;
@@ -383,6 +383,7 @@ function route() {
   if (a === 'leaderboard') return renderLeaderboard();
   if (a === 'play') return renderSetup('room');
   if (a === 'rooms') return renderRooms();
+  if (a === 'open') return renderOpen(b);
   if (a === 'profile') return renderProfile();
   if (a === 'settings') return renderSettings();
   if (a === 'fair') return renderFair();
@@ -894,12 +895,19 @@ function renderHome() {
       <button class="dice2" id="dice2" type="button" aria-label="Roll the dice for fun">${cubeHtml('hc0', 'l')}${cubeHtml('hc1', 'r')}</button>
     </div>
     ${isGuest() && !NUDGE.bannerHidden() ? `<div class="gsave"><button class="gsv" id="gsv" type="button">${ICONS.star}<span><b>Playing as a guest</b><small>Save your progress to keep it and unlock everything</small></span><i>Save</i></button><button class="gsx" id="gsx" type="button" aria-label="Hide for now">×</button></div>` : ''}
+    <a class="livebar" href="#/open" aria-label="Players online and open rooms">
+      <span class="lst"><b><i class="ldot"></i><span data-live="online">–</span></b><small>online</small></span>
+      <span class="lst"><b data-live="play">–</b><small>in games</small></span>
+      <span class="lst"><b data-live="search">–</b><small>searching</small></span>
+      <span class="lst lopen" data-lopen><b data-live="open">–</b><small>open rooms</small></span>
+      <span class="lgo">${ICONS.doors}<small>Rooms</small></span>
+    </a>
     <div class="cont" id="cont" hidden></div>
     <nav class="mbtns" aria-label="Main menu">
       <a class="mbtn play" href="#/play">${ICONS.play}<span><b>Play</b><small>Create a room and invite friends</small></span></a>
-      <div class="mrow"><a class="mbtn quick" href="#/quick">${ICONS.bolt}<span><b>Quick match</b><small>Play someone now</small></span></a>
+      <div class="mrow"><a class="mbtn quick" href="#/quick">${ICONS.bolt}<span><b>Quick match</b><small data-lsub="search" data-lzero="Play someone now" data-lsuf=" searching now">Play someone now</small></span></a>
       <a class="mbtn ranked${isGuest() ? ' lk' : ''}" href="#/ranked">${ICONS.medal}<span><b>Ranked</b><small id="rkh">Climb the tiers</small></span></a></div>
-      <div class="mrow"><button class="mbtn join" id="joinb" type="button">${ICONS.join}<span><b>Join</b><small>Code or link</small></span></button>
+      <div class="mrow"><button class="mbtn join" id="joinb" type="button">${ICONS.join}<span><b>Join</b><small data-lsub="open" data-lzero="Code or link" data-lsuf=" open rooms">Code or link</small></span></button>
       <a class="mbtn cup${isGuest() ? ' lk' : ''}" href="#/tournaments">${ICONS.cup}<span><b>Tournament</b><small>Fixtures and stages</small></span><b class="badge" data-badge="tinv" hidden></b></a></div>
       <div class="mrow"><a class="mbtn cpu" href="#/cpu">${ICONS.bot}<span><b>Vs computer</b><small>Practise any time</small></span></a>
       <a class="mbtn off" href="local.html">${ICONS.table}<span><b>Offline</b><small>One phone around the table</small></span></a></div>
@@ -927,6 +935,7 @@ function renderHome() {
   if (PG) homeExtras();
   loadProgress().then(homeExtras);
   paintCounts(); loadCounts(); tryRef();
+  paintLive(); liveLoad(true);
   loadRanked().then(() => { const h = $('#rkh'); if (h && RK && RK.games) h.textContent = `${TIERS[RK.tier][0]} · ${RK.points} pts`; });
   let rot = [0, 0];
   $('#dice2').onclick = () => {
@@ -1018,7 +1027,10 @@ function sheet(html) {
 function joinSheet() {
   const s = sheet(`<h2>Join a game</h2><p class="lead">Type the 6-letter code of a room or tournament, or paste the invite link a friend sent you.</p>
     <form id="jf"><input class="in codein" id="jc" maxlength="80" placeholder="ABC123" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room or tournament code, or invite link">
-    <div id="jx"></div><button class="btn gold" type="submit">Join</button></form>`);
+    <div id="jx"></div><button class="btn gold" type="submit">Join</button></form>
+    <button class="sec jopen" id="jop" type="button" data-lopen>${ICONS.globe}<span>Browse open rooms</span><b class="ocount" data-live="open" data-l0 hidden></b></button>`);
+  $('#jop', s.el).onclick = () => { s.close(); go('#/open'); };
+  paintLive(); liveLoad(true);
   const inp = $('#jc', s.el); inp.focus();
   const codeOf = v => { const m = v.match(/#\/(?:join|t|room|cj)\/([A-Za-z0-9]{6})/); return (m ? m[1] : v).toUpperCase().replace(/[^A-Z0-9]/g, ''); };
   inp.oninput = () => { if (!/#\/(join|t|room|cj)\//.test(inp.value)) inp.value = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); };
@@ -1045,11 +1057,12 @@ function howSheet() {
 const betaTag = g => g && g.beta ? ' <span class="beta">Beta</span>' : '';
 
 function renderRooms() {
-  app.innerHTML = `${backLink()}<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px"><h1 class="sech" style="margin:0;font-size:clamp(34px,5vw,48px);flex:1 1 auto">Rooms</h1><button class="tbtn" id="joinb" type="button" style="padding:8px 16px">Join with code</button><a class="tbtn" href="#/play" style="background:var(--gold);color:var(--gold-ink);padding:8px 16px">New room</a></div>
+  app.innerHTML = `${backLink()}<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px"><h1 class="sech" style="margin:0;font-size:clamp(34px,5vw,48px);flex:1 1 auto">Rooms</h1><a class="tbtn" href="#/open" style="padding:8px 16px">${ICONS.globe}Open rooms<b class="ocount" data-live="open" data-l0 hidden></b></a><button class="tbtn" id="joinb" type="button" style="padding:8px 16px">Join with code</button><a class="tbtn" href="#/play" style="background:var(--gold);color:var(--gold-ink);padding:8px 16px">New room</a></div>
     <section class="card pinv" id="pinv" data-kind="room" hidden style="margin-bottom:16px"></section>
     <section class="card"><div class="rooms" id="rl"><div class="empty">Loading your rooms…</div></div></section>`;
   $('#joinb').onclick = joinSheet;
   drawPendingInvites(); loadSocial();
+  paintLive(); liveLoad(true);
   loadRooms();
 }
 
@@ -2346,6 +2359,7 @@ function apply(d) {
   }
   R.shownReady = rollReady();
   paintWatchers(); roomBar(); awayCheck(prevPlayers);
+  liveTrack();
   if (st === 'lobby' && prev && prevPlayers.length && d.players.length > prevPlayers.length) {
     const nw = d.players.find(p => !prevPlayers.some(q => q.user_id === p.user_id));
     if (nw && nw.user_id !== user.id) toast(`${nw.name} joined`);
@@ -2425,6 +2439,7 @@ function drawLobby() {
     </section>
     <section class="card"><h3>Rules</h3>
       ${host ? `<div id="re"></div>` : `<p style="font-weight:800;margin:0 0 10px">${esc(g.rulesSummary(room.rules))}</p>`}
+      ${room.kind === 'casual' && !room.match_id && 'is_public' in room ? `<div class="field lpub"><b>Who can join</b>${host ? pubChips(room.is_public, 'lpub') : `<p class="pubtag">${room.is_public ? ICONS.globe + 'Public room' : ICONS.lock + 'Invite only'}</p>`}<small class="muted">${pubNote(room.is_public)}</small></div>` : ''}
       ${room.stake != null && room.kind === 'casual' && !room.match_id ? (host && !isGuest() && !roomBots() ? `<label class="f" style="margin-top:12px">Table stake</label>${stakeChips(room.stake || 0, 'lst')}` : '') + `<p class="small stnote">${room.stake ? `${COIN} Everyone puts in <b>${room.stake} coins</b> when the game starts. The winner takes the pot of ${room.stake * players.length}.` : 'Free table: no coins at stake.'}</p>` : ''}
       <div class="actions">
         ${host ? `<button class="btn gold" id="st" type="button">${players.length < 2 ? 'Start game (just you)' : `Start game with ${players.length} players`}</button>`
@@ -2438,6 +2453,7 @@ function drawLobby() {
   if ($('#sh')) $('#sh').onclick = () => navigator.share({title: room.name, text: `Join my ${g.title} room on Game Night`, url: link}).catch(() => {});
   if ($('#st')) $('#st').onclick = e => rpc('room_start', {p_room: room.id}, e.currentTarget);
   if ($('#abot')) $('#abot').onclick = e => addBot(e.currentTarget);
+  if ($('#lpub')) $('#lpub').onclick = async e => { const b = e.target.closest('[data-pub]'); if (!b || b.getAttribute('aria-pressed') === 'true') return; const on = b.dataset.pub === '1'; $('#lpub').querySelectorAll('[data-pub]').forEach(x => x.setAttribute('aria-pressed', x === b)); const r = await rpc('room_set_public', {p_room: room.id, p_public: on}); if (!r.error) { toast(on ? 'Your room is listed under Open rooms' : 'Only people with the link can join now'); } else if (R && R.mode === 'lobby') drawLobby(); };
   if ($('#lst')) $('#lst').onclick = async e => { const b = e.target.closest('[data-st]'); if (!b || b.getAttribute('aria-pressed') === 'true') return; $('#lst').querySelectorAll('[data-st]').forEach(x => x.setAttribute('aria-pressed', x === b)); const r = await rpc('room_set_stake', {p_room: room.id, p_stake: +b.dataset.st}); if (r.error && R && R.mode === 'lobby') drawLobby(); };
   $('#lv').onclick = e => confirmTap(e.currentTarget, host ? 'Tap again to close for everyone' : 'Tap again to leave', () => leave(host));
   if ($('#lvh')) $('#lvh').onclick = e => confirmTap(e.currentTarget, 'Tap again: the next player becomes host', () => leave(false));
@@ -3163,6 +3179,9 @@ let ME = null;            // {uid, channel, online:Set, requests, invites, code}
 const SEEN = new Set();   // invites already popped up on the home screen in this visit
 const addLink = code => base() + '#/add/' + code;
 ICONS.friends = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 20c.7-3.6 3.3-5.6 6.5-5.6s5.8 2 6.5 5.6"/><path d="M19 8v6M16 11h6"/></svg>';
+ICONS.globe = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/></svg>';
+ICONS.lock = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>';
+ICONS.doors = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V5l7-2v18M11 5h5v16M2 21h20"/><circle cx="8.5" cy="12.5" r=".9" fill="currentColor"/></svg>';
 ICONS.search = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>';
 const isOn = id => !!(ME && ME.online.has(id));
 const dot = id => `<i class="odot${isOn(id) ? ' on' : ''}" data-on="${esc(id)}" aria-hidden="true"></i>`;
@@ -3182,8 +3201,8 @@ function startSocial() {
     .subscribe();
   try {
     ME.presence = sb.channel('online', {config: {presence: {key: user.id}}})
-      .on('presence', {event: 'sync'}, () => { if (ME !== me) return; ME.online = new Set(Object.keys(ME.presence.presenceState())); paintOnline(); })
-      .subscribe(async s => { if (s === 'SUBSCRIBED' && ME === me) { try { await ME.presence.track({at: Date.now()}); } catch (e) {} } });
+      .on('presence', {event: 'sync'}, () => { if (ME !== me) return; const st = ME.presence.presenceState(); ME.online = new Set(Object.keys(st)); paintOnline(); liveSync(st); })
+      .subscribe(s => { if (s === 'SUBSCRIBED' && ME === me) { ME.live = true; LIVE.key = ''; liveTrack(); } });
   } catch (e) {}
   loadSocial();
 }
@@ -3230,6 +3249,160 @@ function markSeen(id) {
   if (SEEN.has(id)) return; SEEN.add(id);
   sb.rpc('invite_dismiss', {p_id: id}).then(() => {}, () => {});
 }
+
+/* ---------- live: players online and open public rooms (presence, and 0032_public_rooms.sql) ---------- */
+// Every signed-in phone is on the 'online' presence channel (it also lights the friends' green dots). Each phone's
+// presence says which game it's in and what it's doing, so every phone counts players online, in a game and
+// searching, for each game, as it happens. Open public rooms (and searches from older copies of the app) come
+// from the database, fetched again whenever presence changes: opening, joining, starting a room or making it
+// public or invite-only always changes someone's presence too.
+const LIVE = {key: '', pres: null, db: null, ok: true, t: 0, at: 0, ot: 0};
+const LIVE_PLAY = ['play', 'cpu'];
+// What this phone is doing right now.
+function liveMeta() {
+  if (R && R.room) {
+    const r = R.room, g = r.game;
+    if (!(R.players || []).some(p => p.user_id === user.id)) return {g, s: 'watch'};
+    if (r.status === 'playing') return {g, s: 'play'};
+    if (r.status === 'lobby') return r.kind === 'quick' || r.kind === 'ranked' ? {g, s: 'search'} : {g, s: 'lobby', pub: !!r.is_public};
+    return {g, s: 'room'};
+  }
+  const {a, b} = parse();
+  if (a === 'cpu' && b === 'play') return {g: CPUSET.game, s: 'cpu'};
+  return {s: 'menu'};
+}
+// Send it when it changes (checked on every screen change and every couple of seconds).
+function liveTrack() {
+  if (!ME || !ME.live || !ME.presence || !user) return;
+  const m = liveMeta(), k = (m.g || '') + '|' + m.s + '|' + (m.pub ? 1 : 0);
+  if (k === LIVE.key) return;
+  LIVE.key = k;
+  try { Promise.resolve(ME.presence.track({at: Date.now(), ...m})).catch(() => { LIVE.key = ''; }); } catch (e) { LIVE.key = ''; }
+}
+setInterval(liveTrack, 2000);
+// Count everyone on the channel. A player on two tabs counts once, by their most recent tab.
+function liveSync(st) {
+  const blank = () => ({online: 0, play: 0, search: 0}), all = blank(), games = {};
+  for (const k in st) {
+    const metas = st[k] || []; if (!metas.length) continue;
+    const m = metas.reduce((x, y) => ((y.at || 0) > (x.at || 0) ? y : x));
+    const add = c => { c.online++; if (LIVE_PLAY.includes(m.s)) c.play++; if (m.s === 'search') c.search++; };
+    add(all);
+    if (m.g) add(games[m.g] || (games[m.g] = blank()));
+  }
+  LIVE.pres = {all, games};
+  paintLive();
+  liveLoad();
+  if (parse().a === 'open') { clearTimeout(LIVE.ot); LIVE.ot = setTimeout(loadOpen, 900); }
+}
+// Open rooms and searches from the database, at most every 4 seconds.
+function liveLoad(force) {
+  if (!LIVE.ok || !sb || !user) return;
+  clearTimeout(LIVE.t);
+  const wait = force ? 0 : Math.max(600, 4000 - (Date.now() - LIVE.at));
+  LIVE.t = setTimeout(async () => {
+    LIVE.at = Date.now();
+    const {data, error} = await sb.rpc('live_counts');
+    if (error) { if (missing(error)) LIVE.ok = false; return; }
+    LIVE.db = {}; for (const r of data || []) LIVE.db[r.game] = {open: r.open_rooms || 0, search: r.searching || 0};
+    paintLive();
+  }, wait);
+}
+// Every 15 seconds while a screen shows live numbers, in case nobody's presence changed.
+setInterval(() => { if (document.hidden) return; if (document.querySelector('[data-live],[data-lline]')) liveLoad(); if (parse().a === 'open') loadOpen(); }, 15000);
+// The numbers for one game, or for all games. Searching takes the larger of presence and the database, so
+// players on an older copy of the app still count.
+function liveStat(g) {
+  const p = LIVE.pres, d = LIVE.db || {}, pc = p ? (g ? p.games[g] : p.all) : null;
+  const dbs = k => g ? (d[g]?.[k] || 0) : Object.values(d).reduce((n, x) => n + (x[k] || 0), 0);
+  return {ready: !!p, online: pc?.online || 0, play: pc?.play || 0, search: Math.max(pc?.search || 0, dbs('search')), open: dbs('open'), hasOpen: LIVE.ok && !!LIVE.db};
+}
+const plural = (n, one, many = one + 's') => `${fmtN(n)} ${n === 1 ? one : many}`;
+// The line under a game on the Play, Quick match and Vs computer screens.
+// One short line: what matters most on that screen, then how many are playing.
+function liveLine(g, kind) {
+  const s = liveStat(g); if (!s.ready) return '';
+  const t = kind === 'quick' && s.search ? `${fmtN(s.search)} searching` : kind === 'room' && s.hasOpen && s.open ? plural(s.open, 'open room') : `${fmtN(s.online)} playing`;
+  return `<i class="ldot${s.online || s.search || s.open ? '' : ' off'}"></i>${t}`;
+}
+function paintLive() {
+  document.querySelectorAll('[data-live]').forEach(el => {
+    const s = liveStat(el.dataset.lg || null); if (!s.ready) return;
+    const n = s[el.dataset.live] || 0;
+    el.textContent = fmtN(n) + (el.dataset.lsuf || '');
+    const box = el.closest('[data-l0]'); if (box) box.hidden = !n;
+  });
+  document.querySelectorAll('[data-lline]').forEach(el => { el.innerHTML = liveLine(el.dataset.lline, el.dataset.lk); });
+  // A button's subtitle shows its live number when there is one, and its usual words otherwise.
+  document.querySelectorAll('[data-lsub]').forEach(el => {
+    const s = liveStat(null), n = s.ready ? s[el.dataset.lsub] || 0 : 0;
+    el.classList.toggle('lsub', !!n);
+    el.innerHTML = n ? `<i class="ldot"></i>${fmtN(n)}${esc(el.dataset.lsuf)}` : esc(el.dataset.lzero);
+  });
+  document.querySelectorAll('[data-lopen]').forEach(el => { el.hidden = !LIVE.ok; });
+}
+
+/* ---------- open rooms: public rooms anyone can join (0032_public_rooms.sql) ---------- */
+const OPEN = {game: '', rows: null, busy: false};
+const OPEN_SHORT = {double_six: 'Double six', snakes: 'Snakes', carrom: 'Carrom'};
+function renderOpen(gid) {
+  OPEN.game = GAMES[gid] ? gid : '';
+  const tabs = [['', 'All'], ...Object.values(GAMES).map(x => [x.id, OPEN_SHORT[x.id] || x.title])];
+  app.innerHTML = `${backLink()}<div class="openp">
+    <h1 class="sech">Open rooms</h1>
+    <div class="oph"><p class="olive" aria-live="polite"><span><i class="ldot"></i><b data-live="online">–</b> online</span><span><b data-live="play">–</b> in games</span></p><a class="tbtn goldb" href="${OPEN.game ? '#/new/' + OPEN.game : '#/play'}">${ICONS.play}New room</a></div>
+    <div class="otabs" role="tablist" aria-label="Game">${tabs.map(([k, l]) => `<button type="button" role="tab" data-g="${k}" aria-selected="${OPEN.game === k}">${esc(l)}<b class="ocount" data-live="open"${k ? ` data-lg="${k}"` : ''} data-l0 hidden></b></button>`).join('')}</div>
+    <section class="orooms" id="orl"><div class="empty light">Finding open rooms…</div></section>
+  </div>`;
+  app.querySelector('.otabs').onclick = e => { const b = e.target.closest('[data-g]'); if (b && b.dataset.g !== OPEN.game) { history.replaceState(history.state, '', '#/open' + (b.dataset.g ? '/' + b.dataset.g : '')); LASTHASH = location.hash; renderOpen(b.dataset.g); } };
+  $('#orl').onclick = openClick;
+  OPEN.rows = null;
+  paintLive(); liveLoad(true); loadOpen();
+}
+async function loadOpen() {
+  const el = $('#orl'); if (!el || parse().a !== 'open') return;
+  const game = OPEN.game;
+  const {data, error} = await slow(sb.rpc('public_rooms', {p_game: game || null, p_limit: 50}));
+  if (!$('#orl') || OPEN.game !== game) return;
+  if (error) { el.innerHTML = missing(error) ? '<div class="empty light">Open rooms need the latest database update (0032_public_rooms.sql).</div>' : errState(error, loadOpen); return; }
+  OPEN.rows = data || [];
+  drawOpen();
+}
+function openRow(r) {
+  const g = GAMES[r.game] || {title: r.game, rulesSummary: () => '', art: ''};
+  return `<article class="oroom" data-code="${esc(r.code)}">
+    <a class="oart" href="#/join/${esc(r.code)}" aria-hidden="true" tabindex="-1">${g.art || ''}</a>
+    <a class="oinfo" href="#/join/${esc(r.code)}"><b>${esc(r.name)}</b><small>${esc(g.title)} · ${esc(r.host || 'Host')}</small><small class="orules">${esc(g.rulesSummary(r.rules || g.defaults || {}))}</small></a>
+    <div class="oside"><span class="oseats" aria-label="${r.players} of ${r.max_players} players">${ICONS.friends}${r.players}/${r.max_players}</span>
+      ${r.stake ? `<span class="ostake">${COIN}${fmtN(r.stake)}</span>` : '<span class="ostake free">Free</span>'}
+      ${r.mine ? `<a class="ojoin in" href="#/room/${esc(r.code)}">Open</a>` : `<button class="ojoin" type="button" data-join="${esc(r.code)}">Join</button>`}</div>
+  </article>`;
+}
+function drawOpen() {
+  const el = $('#orl'); if (!el || !OPEN.rows) return;
+  if (!OPEN.rows.length) {
+    const g = GAMES[OPEN.game];
+    el.innerHTML = `<div class="card oempty"><div class="radar small" aria-hidden="true"><i></i><i></i></div><h3>No open ${g ? esc(g.title) + ' ' : ''}rooms right now</h3>
+      <p class="muted">Make a public room and players will find it here, or get matched with someone straight away.</p>
+      <div class="row2"><a class="btn gold" href="#/new/${esc(OPEN.game || SETUP.game || 'double_six')}">Create a public room</a>${g && g.casual ? '' : `<a class="btn soft" href="#/quick">${ICONS.bolt} Quick match</a>`}</div></div>`;
+    return;
+  }
+  el.innerHTML = OPEN.rows.map(openRow).join('');
+}
+async function openClick(e) {
+  const b = e.target.closest('[data-join]'); if (!b || OPEN.busy) return;
+  const code = b.dataset.join, r = (OPEN.rows || []).find(x => x.code === code);
+  if (r && r.stake && PG && PG.coins < r.stake) return toast(`This table needs ${r.stake} coins. Get a free top-up in your wallet.`, 'err');
+  OPEN.busy = true; busy(b, true, 'Joining…');
+  const {data, error} = await sb.rpc('room_join', {p_code: code});
+  OPEN.busy = false;
+  if (error) { if (b.isConnected) busy(b, false); toast(errMsg(error), 'err'); return loadOpen(); }
+  go('#/room/' + data);
+}
+// Who can join a friends' room: anyone (listed under Open rooms) or only people with the link.
+const pubChips = (on, id, dis) => `<div class="chips pubc" id="${id}" role="group" aria-label="Who can join">
+  <button type="button" data-pub="1" aria-pressed="${!!on}"${dis ? ' disabled' : ''}>${ICONS.globe}Public</button><button type="button" data-pub="0" aria-pressed="${!on}"${dis ? ' disabled' : ''}>${ICONS.lock}Invite only</button></div>`;
+const pubNote = on => on ? 'Anyone can find this room under Open rooms and join it.' : 'Only people with the code or link can join.';
 
 /* ---------- rejoin a running game ---------- */
 // When the app opens, or comes back after the phone was locked or another app was used, look for a game you're still in.
@@ -4106,11 +4279,12 @@ function renderSetup(kind, arg) {
   if (cpu) { CPUSET.game = gid; if (!CPUSET.rules || CPUSET.rules._g !== gid) CPUSET.rules = {...g.defaults, _g: gid}; delete CPUSET.rules.reroll; }
   const title = room ? 'New room' : quick ? (SETUP.qmode === 'ranked' ? 'Ranked match' : 'Quick match') : 'Practice';
   const ids = room ? {form: 'nf', go: 'cb', games: ''} : quick ? {form: 'qform', go: 'qf', games: ' qgames'} : {form: 'cf', go: 'cs', games: ' cpug'};
-  const card = x => { const on = x.id === gid; const inner = `<span class="sgart">${x.art || ''}</span><b>${esc(x.title)}${betaTag(x)}</b><small data-w="${x.id}"></small>`;
+  const card = x => { const on = x.id === gid; const inner = `<span class="sgart">${x.art || ''}</span><b>${esc(x.title)}${betaTag(x)}</b><small class="sgl" data-lline="${x.id}" data-lk="${kind}">${liveLine(x.id, kind)}</small>`;
     return room ? `<a class="sg" href="#/new/${x.id}" data-g="${x.id}" aria-current="${on}">${inner}</a>` : `<button type="button" class="sg" data-g="${x.id}" aria-pressed="${on}">${inner}</button>`; };
   app.innerHTML = `${backLink()}<form class="setup" id="${ids.form}" novalidate>
     <div class="suh"><h1 class="sech">${title}</h1><a class="wallink" href="#/wallet" id="suw" aria-label="Wallet"></a></div>
-    <section class="sus"><div class="sush"><i>1</i><b>Game</b></div><div class="sugames${ids.games}" role="group" aria-label="Game">${list.map(card).join('')}</div>${room ? `<label class="f sunm">Room name<input class="in" id="rn" maxlength="40" value="${esc(SETUP.name || nameOf(user) + "'s room")}"></label>` : ''}</section>
+    <section class="sus"><div class="sush"><i>1</i><b>Game</b></div><div class="sugames${ids.games}" role="group" aria-label="Game">${list.map(card).join('')}</div>${room ? `<label class="f sunm">Room name<input class="in" id="rn" maxlength="40" value="${esc(SETUP.name || nameOf(user) + "'s room")}"></label>
+      <div class="field supub"><b>Who can join</b>${pubChips(SETUP.pub !== false, 'npub')}<small class="muted" id="npubn">${pubNote(SETUP.pub !== false)}</small></div>` : ''}</section>
     <section class="sus"><div class="sush"><i>2</i><b>Rules</b></div><div id="re" class="sure"></div></section>
     <section class="sus"><div class="sush"><i>3</i><b>${cpu ? 'Who you play' : 'Play for'}</b></div><div class="sumodes" id="sumodes"></div><div id="sustake"></div></section>
     <div class="sucta"><div id="nx"></div><button class="btn gold" id="${ids.go}" type="submit"></button><small class="muted" id="sunote"></small></div></form>`;
@@ -4118,6 +4292,7 @@ function renderSetup(kind, arg) {
   wal();
   // 1. game: rooms change the address, the others redraw in place.
   if (!room) $('.sugames').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; if (quick) QS.game = b.dataset.g; else CPUSET.game = b.dataset.g; renderSetup(kind, quick ? (SETUP.qmode === 'ranked') : null); };
+  if (room) $('#npub').onclick = e => { const b = e.target.closest('[data-pub]'); if (!b) return; SETUP.pub = b.dataset.pub === '1'; $('#npub').querySelectorAll('[data-pub]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#npubn').textContent = pubNote(SETUP.pub); };
   // 2. rules
   const re = $('#re');
   if (quick) { re.innerHTML = `<p class="sufix">${esc(g.rulesSummary(g.defaults).replace(/ · \d re-rolls?/, ''))}</p><p class="small muted" style="margin:6px 0 0">Everyone in quick match and ranked plays the standard rules, so the match is fair.</p>`; }
@@ -4175,15 +4350,20 @@ function renderSetup(kind, arg) {
     const {_g, ...rules} = SETUP.rules;
     const {data, error} = await sb.rpc('room_create', {p_game: gid, p_name: $('#rn').value, p_rules: rules});
     if (error) { busy(btn, false); $('#nx').innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
-    if (mode === 'coins') {
+    const pub = SETUP.pub !== false;
+    if (mode === 'coins' || pub) {
       const {data: r} = await sb.from('game_rooms').select('id').eq('code', data).maybeSingle();
-      const {error: e2} = r ? await sb.rpc('room_set_stake', {p_room: r.id, p_stake: SETUP.stake}) : {error: {message: 'Room not found'}};
-      if (e2) toast(`Room made as a friendly table: ${errMsg(e2)}`, 'err');
+      if (mode === 'coins') {
+        const {error: e2} = r ? await sb.rpc('room_set_stake', {p_room: r.id, p_stake: SETUP.stake}) : {error: {message: 'Room not found'}};
+        if (e2) toast(`Room made as a friendly table: ${errMsg(e2)}`, 'err');
+      }
+      // Before 0032 is run, every room stays invite-only.
+      if (pub && r) { const {error: e3} = await sb.rpc('room_set_public', {p_room: r.id, p_public: true}); if (e3 && !missing(e3)) toast(`Room made invite-only: ${errMsg(e3)}`, 'err'); }
     }
     go('#/room/' + data, 'replace');
   };
   if (!PG) loadProgress().then(() => { if ($('#' + ids.form)) { wal(); if (!cpu) renderSetup(kind, quick ? SETUP.qmode === 'ranked' : arg); } });
-  if (quick) sb.rpc('quick_waiting').then(({data}) => { for (const w of data || []) { const el = document.querySelector(`[data-w="${w.game}"]`); if (el && (w.kind === 'ranked') === (mode === 'ranked')) el.textContent = `${w.waiting} waiting now`; } }, () => {});
+  liveLoad(true);
 }
 
 /* ---------- rewards: shared bits for activities, the stash and the shop (0029_stash_activities_shop.sql) ---------- */
