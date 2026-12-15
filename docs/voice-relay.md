@@ -8,6 +8,29 @@ The app asks Supabase for the relay's address with `public.voice_ice()`. It gets
 password that stop working after 6 hours, made from a shared secret that stays in the database and on
 the relay. Nothing secret is in the app's code.
 
+## Easiest: Cloudflare's free relay (recommended)
+
+Cloudflare runs TURN relays all over the world, including on port 443 over TCP and TLS, which gets
+through mobile data and strict Wi-Fi. The first 1,000 GB a month are free, and voice uses about
+20 MB per person per hour through the relay, so a game night costs nothing.
+
+1. Sign in at https://dash.cloudflare.com (a free account is fine).
+2. Go to **Realtime > TURN Server** and click **Create**. Give it a name like `game-night`.
+3. Copy the two values it shows: the **Turn Token ID** and the **API Token**.
+4. In Supabase: **Edge Functions > Secrets**, add:
+   - `CF_TURN_KEY_ID` = the Turn Token ID
+   - `CF_TURN_KEY_API_TOKEN` = the API Token
+5. Deploy the function (already done once from this repository): `supabase functions deploy voice-ice --no-verify-jwt`
+
+The app asks the `voice-ice` function for a relay password that lasts 6 hours (the function checks the
+player is signed in). The API Token stays in Supabase and is never in the app. If the function isn't
+set up or doesn't answer, the app falls back to `public.voice_ice()` below.
+
+To check it works: join voice with one phone on Wi-Fi and one on mobile data. In Supabase,
+**Edge Functions > voice-ice > Logs** should show calls answered with 200.
+
+## Your own relay server (instead of Cloudflare)
+
 ## What you need
 
 - A small Linux server with a public IP address (1 CPU and 1 GB of memory is enough for a few dozen
