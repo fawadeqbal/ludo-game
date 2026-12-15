@@ -311,7 +311,7 @@ function route() {
   if (a === 'watch') return watchMatch(b);
   if (a === 'history') return renderHistory();
   if (a === 'leaderboard') return renderLeaderboard();
-  if (a === 'play') return renderPlay();
+  if (a === 'play') return renderSetup('room');
   if (a === 'rooms') return renderRooms();
   if (a === 'profile') return renderProfile();
   if (a === 'settings') return renderSettings();
@@ -324,7 +324,10 @@ function route() {
   if (a === 'add') return renderAdd(b.toUpperCase());
   if (a === 'tnew') return renderTNew();
   if (a === 'shop') return renderShop();
-  if (a === 'daily') return renderDaily();
+  if (a === 'daily') return renderActivities('daily');
+  if (a === 'activities') return renderActivities(b);
+  if (a === 'stash') return renderStash();
+  if (a === 'store') return renderStore();
   if (a === 'wallet') return renderWallet();
   if (a === 'inventory') return renderInventory();
   if (a === 'lucky') return renderLucky();
@@ -809,7 +812,8 @@ function renderHome() {
     <div class="hrow">
       <a class="pbar" href="#/profile" aria-label="Your profile">${av(0, nm, user.id)}<span class="pinfo"><b>${esc(nm)}</b><span class="lvl" id="lvl">Level 1</span><span class="xp"><i id="xpb" style="width:0%"></i></span></span><span class="trophies" title="Wins">${ICONS.trophy}<b id="wins">0</b></span></a>
       <a class="hicon" id="seab" href="#/season" aria-label="Season standings" title="Season standings">${ICONS.podium}</a>
-      <a class="hicon" id="dailyb" href="#/daily" aria-label="Daily reward and challenges" title="Daily reward and challenges">${ICONS.gift}<i class="dot" hidden></i></a>
+      <a class="hicon" id="stashb" href="#/stash" aria-label="Stash: rewards to claim" title="Stash">${ECO_IC.chest}<i class="dot" hidden></i></a>
+      <a class="hicon" id="dailyb" href="#/activities" aria-label="Activities: daily reward, missions and milestones" title="Activities">${ICONS.gift}<i class="dot" hidden></i></a>
       <button class="hicon" id="howb" type="button" aria-label="How to play" title="How to play">${ICONS.help}</button>
     </div>
     <div class="scene" id="scene" role="img" aria-label="Two dice">
@@ -832,6 +836,9 @@ function renderHome() {
       <a href="#/friends" class="frt${isGuest() ? ' lk' : ''}">${ICONS.friends}<span>Friends</span><b class="badge" data-badge="friends" hidden></b></a>
       <a href="#/history">${ICONS.games}<span>My games</span></a>
       <a href="#/rooms">${ICONS.rooms}<span>Rooms</span><b class="badge" data-badge="rinv" hidden></b></a>
+      <a href="#/store" class="shopt">${ECO_IC.cart}<span>Shop</span></a>
+      <a href="#/activities" class="actt">${ECO_IC.goals}<span>Activities</span><b class="badge" data-badge="acts" hidden></b></a>
+      <a href="#/stash" class="stasht">${ECO_IC.chest}<span>Stash</span><b class="badge" data-badge="stash" hidden></b></a>
       <a href="#/shop" class="lockt">${ICONS.locker}<span>Locker</span></a>
       <a href="#/clubs" class="clubt${isGuest() ? ' lk' : ''}">${ICONS.friends}<span>Clubs</span></a>
     </nav>
@@ -845,6 +852,7 @@ function renderHome() {
   paintBadges(); loadSocial();
   if (PG) homeExtras();
   loadProgress().then(homeExtras);
+  paintCounts(); loadCounts();
   loadRanked().then(() => { const h = $('#rkh'); if (h && RK && RK.games) h.textContent = `${TIERS[RK.tier][0]} · ${RK.points} pts`; });
   let rot = [0, 0];
   $('#dice2').onclick = () => {
@@ -946,11 +954,6 @@ function howSheet() {
 
 // New games carry a Beta tag until they've been played for a while.
 const betaTag = g => g && g.beta ? ' <span class="beta">Beta</span>' : '';
-function renderPlay() {
-  app.innerHTML = `${backLink()}<h1 class="sech" style="margin:0 0 16px;font-size:clamp(34px,5vw,48px)">Choose a game</h1>
-    <div class="games big">${Object.values(GAMES).map(g => `<a class="game" href="#/new/${g.id}"><div class="art">${g.art}</div><div class="body"><h3>${esc(g.title)}${betaTag(g)}</h3><p>${esc(g.blurb)}</p><span class="btn gold" style="display:grid;place-items:center;border-radius:14px;font-size:18px;min-height:48px;margin-top:4px">Create room</span></div></a>`).join('')}
-      <div class="game soon"><b>More games coming soon</b><span class="small">New games will appear here, with the same rooms, invite links and leaderboard.</span></div></div>`;
-}
 
 function renderRooms() {
   app.innerHTML = `${backLink()}<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px"><h1 class="sech" style="margin:0;font-size:clamp(34px,5vw,48px);flex:1 1 auto">Rooms</h1><button class="tbtn" id="joinb" type="button" style="padding:8px 16px">Join with code</button><a class="tbtn" href="#/play" style="background:var(--gold);color:var(--gold-ink);padding:8px 16px">New room</a></div>
@@ -1760,22 +1763,7 @@ function bindGameSwipes(el) {
 }
 
 /* ---------- create a room ---------- */
-function renderNew(gid) {
-  const g = GAMES[gid]; if (!g) return go('#/');
-  let rules = {...g.defaults};
-  app.innerHTML = `${backLink()}<div class="center" style="min-height:auto"><form class="card mid" id="nf">
-    <h2>New room</h2><p class="lead">${esc(g.title)}${betaTag(g)}. ${g.beta ? 'This game is new, so tell us if anything looks wrong. ' : ''}Set the rules for everyone; you can still change them in the lobby.</p>
-    <label class="f">Room name<input class="in" id="rn" maxlength="40" value="${esc(nameOf(user))}'s room"></label>
-    <div id="re"></div>
-    <div id="nx"></div><button class="btn gold" id="cb" type="submit">Create room</button></form></div>`;
-  g.bindRulesEditor($('#re'), rules, r => { rules = r; });
-  $('#nf').onsubmit = async e => {
-    e.preventDefault(); const btn = $('#cb'); busy(btn, true, 'Creating…');
-    const {data, error} = await sb.rpc('room_create', {p_game: gid, p_name: $('#rn').value, p_rules: rules});
-    if (error) { busy(btn, false); $('#nx').innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
-    go('#/room/' + data);
-  };
-}
+function renderNew(gid) { return renderSetup('room', gid); }
 
 /* ---------- join by link or code ---------- */
 async function renderJoin(code) {
@@ -1850,6 +1838,11 @@ async function fetchRoom() {
       const {data: t} = await sb.from('tournaments').select('*').eq('id', m.tournament_id).maybeSingle();
       if (R) R.tour = t || null;
     }
+  }
+  // Gem re-rolls you've used this game (0029): counted once a round, then kept up to date from events.
+  if (room.game === 'double_six' && room.rules && room.rules.reroll > 0 && room.status === 'playing' && R.rrRound !== room.round) {
+    const {count} = await sb.from('room_events').select('id', {count: 'exact', head: true}).eq('room_id', room.id).eq('round', room.round).eq('kind', 'reroll').eq('user_id', user.id);
+    if (R) { R.rrRound = room.round; R.rrUsed = count || 0; }
   }
   R.fetched = Date.now();
   return {room, players: pl.data || [], last: ev.data || null, match};
@@ -2123,6 +2116,10 @@ function onEvent(ev) {
     if (R.mode === 'playing') { clearTimeout(R.tt); queue(() => R.game.animate(ev, ctx())); } else refresh();
     return;
   }
+  if (ev.kind === 'reroll') {
+    if (ev.user_id === user.id) { R.rrRound = ev.round; R.rrUsed = Math.max(R.rrUsed || 0, (R.room?.rules?.reroll || 0) - (ev.data?.left ?? 0)); }
+    else toast(`${ev.data?.name || 'A player'} used a re-roll${ev.data?.old?.value != null ? ` on a ${ev.data.old.value}` : ''}`);
+  }
   if (ev.kind === 'rematch' && ev.user_id !== user.id) { toast(`${ev.data?.name || 'A player'} wants a rematch!`); beep('join'); buzz(60); }
   if (ev.kind === 'leave') toast(ev.data?.bot ? `${ev.data.name} left the room` : `${ev.data?.name || 'A player'} left the room`);
   if (ev.kind === 'join' && ev.data?.bot && ev.data.for) { toast(`${ev.data.name} is playing for ${ev.data.for}`); beep('join'); }
@@ -2146,7 +2143,7 @@ function ctx() {
   return {room, players, me, last: R.last, isHost: room.host_id === me, mine: mineP, cur, rolling: R.rolling,
     myTurn: room.status === 'playing' && !!cur && cur.user_id === me && !R.rolling && !R.busy, back: R.match ? matchBack() : null,
     watch: !!R.watch, cheers: CHEERS, onRoll: doRoll, onSkip: doSkip, onCheer: sendCheer, onEmote: canEmote() ? emotePicker : null,
-    onShot: doShot, onAim: sendAim,
+    onShot: doShot, onAim: sendAim, reroll: rerollState(room, players), onReroll: doReroll,
     deadline: room.status === 'playing' && room.turn_deadline ? parseTs(room.turn_deadline) - CLOCK.off : null, onTimeout: autoRoll};
 }
 
@@ -2550,7 +2547,8 @@ function planText(n, fmt) {
 
 function renderTNew() {
   let gid = 'double_six', g = GAMES[gid];
-  let rules = {...g.defaults}, max = 8, fmt = 'knockout';
+  // Tournaments start with gem re-rolls off; the organiser can turn them on.
+  let rules = {...g.defaults, reroll: 0}, max = 8, fmt = 'knockout';
   app.innerHTML = `${backLink('#/tournaments', 'Tournaments')}<div class="center" style="min-height:auto"><form class="card mid" id="tf">
     <div class="thd">${CUP}<div><h2>New tournament</h2><p class="lead" style="margin:0" id="fmd">${FMT.knockout[1]}</p></div></div>
     <label class="f">Tournament name<input class="in" id="tn" maxlength="40" value="${esc(nameOf(user).slice(0, 30))}'s Cup"></label>
@@ -2561,7 +2559,7 @@ function renderTNew() {
     <p class="small muted" style="margin:0 0 12px">Club against club? Start it from your <a href="#/clubs">club page</a>.</p>
     <div id="nx"></div><button class="btn gold" id="cb" type="submit">Create tournament</button></form></div>`;
   g.bindRulesEditor($('#re'), rules, r => { rules = r; });
-  $('#tg').onclick = e => { const b = e.target.closest('[data-g]'); if (!b || b.dataset.g === gid) return; gid = b.dataset.g; g = GAMES[gid]; rules = {...g.defaults};
+  $('#tg').onclick = e => { const b = e.target.closest('[data-g]'); if (!b || b.dataset.g === gid) return; gid = b.dataset.g; g = GAMES[gid]; rules = {...g.defaults, reroll: 0};
     $('#tg').querySelectorAll('[data-g]').forEach(x => x.setAttribute('aria-pressed', x === b)); g.bindRulesEditor($('#re'), rules, r => { rules = r; }); };
   const drawMax = () => { $('#mx').innerHTML = maxChips(max, 2, fmtCap(fmt)); $('#mxh').textContent = `Up to ${max} players can join. ${planText(max, fmt)}`; };
   $('#mx').onclick = e => { const b = e.target.closest('[data-max]'); if (!b) return; max = +b.dataset.max; drawMax(); };
@@ -3386,7 +3384,8 @@ const PACKS = {party: ['party', 'clutch', 'gl', 'oops'], royal: ['crown', 'bow',
 const ITEMS = {
   boost: ['🚀', 'Coin boost', 'Your next 3 games with friends pay double coins.', 150, 8],
   reroll: ['🔄', 'Challenge swap', 'Swaps a daily challenge after your free swap. Used for you when you swap.', 100, 5],
-  freeze: ['🧊', 'Streak freeze', 'Keeps your daily streak when you miss a day. Used for you, up to 3 days in a row.', null, 10]
+  freeze: ['🧊', 'Streak freeze', 'Keeps your daily streak when you miss a day. Used for you, up to 3 days in a row.', null, 10],
+  dice_reroll: ['🎲', 'Dice re-roll', 'Throw away your last roll in Double six and roll again. Used before gems.', null, 5]
 };
 const SHOP_TABS = [['dice', 'Dice'], ['theme', 'Boards'], ['frame', 'Frames'], ['title', 'Titles'], ['sound', 'Sounds'], ['stickers', 'Stickers'], ['items', 'Items']];
 // One small picture for each kind of thing in the locker, used on tabs, headings and buttons.
@@ -3403,7 +3402,8 @@ const KICON = {
 };
 // A small picture for each line of the wallet's history.
 const WHY_ICON = {game: '🎲', game_boost: '🚀', challenge: '✅', all_challenges: '🏅', daily: '🎁', buy: '🛍️', item: '🧰', swap: '🔄', stake: '🪙', pot: '💰',
-  refund: '↩️', fee: '🎟️', prize: '🏆', champion: '👑', season: '🏆', level: '⭐', topup: '➕', exchange: '💎', lucky: '🍀', other: '⚙️'};
+  refund: '↩️', fee: '🎟️', prize: '🏆', champion: '👑', season: '🏆', level: '⭐', topup: '➕', exchange: '💎', lucky: '🍀', other: '⚙️',
+  stash: '🧰', activity: '🎯', shop: '🛒', gift: '🎁', reroll: '🎲'};
 const KIND_NAME = {dice: 'Dice', theme: 'Boards', frame: 'Frames', title: 'Titles', sound: 'Sounds', stickers: 'Sticker packs'};
 const owns = (k, id) => !!PG && (PG.unlocked || []).includes(k + ':' + id);
 const skinFor = uid => uid === user?.id ? (PG?.equipped?.dice || 'classic') : (COS.get(uid)?.dice || 'classic');
@@ -3458,6 +3458,9 @@ async function afterGame() {
     const was = RK; await loadRanked();
     if (RK) { const d = was ? RK.points - was.points : 0; msgs.unshift(`Ranked: ${d > 0 ? '+' : ''}${d} points · ${RK.points} total`); if (was && RK.tier !== was.tier) msgs.push(`${TIERS[RK.tier][0]} tier ${RK.points > was.points ? 'reached' : ''}`.trim() + '!'); }
   }
+  const was = ECO.counts?.stash || 0, cn = await loadCounts();
+  if (cn && cn.stash > was) msgs.push(`${cn.stash - was} new reward${cn.stash - was === 1 ? '' : 's'} in your stash`);
+  if (cn && cn.activities > 0) msgs.push(`${cn.activities} activit${cn.activities === 1 ? 'y' : 'ies'} ready to claim`);
   msgs.forEach((m, i) => setTimeout(() => { toast(m); if (i) { beep('ok'); buzz(40); } }, i * 2400));
 }
 
@@ -3473,14 +3476,6 @@ function homeExtras() {
 }
 
 // Its own page: the daily reward with the streak, today's challenges and Lucky dice.
-async function renderDaily() {
-  app.innerHTML = `${backLink()}<div class="page dailyp"><div class="shoph"><h1 class="sech" style="margin:0">Daily</h1><a class="wallink" href="#/wallet" id="dcoins" aria-label="Wallet"></a></div>
-    <div class="progc" id="progc">${SK.rows(4)}</div></div>`;
-  if (!PG) await loadProgress();
-  if (parse().a !== 'daily') return;
-  if (!PG) { $('#progc').innerHTML = `<div class="card"><p class="lead" style="margin:0">Daily rewards need the latest database update (0013_rewards.sql).</p></div>`; return; }
-  drawDaily();
-}
 function drawDaily() {
   const el = $('#progc'); if (!el || !PG) return;
   $('#dcoins') && ($('#dcoins').innerHTML = coinsHtml(PG.coins) + (PG.gems != null ? gemsHtml(PG.gems) : ''));
@@ -3686,9 +3681,16 @@ function drawInventory() {
 /* the wallet: balances, ways to get more, and every coin and gem in and out */
 const WHY = {game: 'Game', game_boost: 'Game, boosted', challenge: 'Challenge done', all_challenges: 'All 3 challenges', daily: 'Daily reward', buy: 'Bought', item: 'Bought an item',
   swap: 'Swapped a challenge', stake: 'Table stake', pot: 'Won the pot', refund: 'Stake or fee back', fee: 'Tournament entry', prize: 'Tournament prize', champion: 'Tournament champion',
-  season: 'Season reward', level: 'Level up', topup: 'Free top-up', exchange: 'Gems to coins', lucky: 'Lucky dice', other: 'Adjustment'};
+  season: 'Season reward', level: 'Level up', topup: 'Free top-up', exchange: 'Gems to coins', lucky: 'Lucky dice', other: 'Adjustment',
+  activity: 'Activity reward', shop: 'Shop', gift: 'Free gift', reroll: 'Dice re-roll', gift_box: 'Gift'};
+const OFFER_NAME = {coins_s: 'Pile of coins', coins_m: 'Bag of coins', coins_l: 'Chest of coins', gems_s: 'Handful of gems', gems_m: 'Pouch of gems', gems_l: 'Crate of gems',
+  reroll_1: 'Dice re-roll', reroll_5: '5 dice re-rolls', boost_1: 'Coin boost', swap_1: 'Challenge swap', freeze_1: 'Streak freeze', starter: 'Starter pack', pro: 'Pro pack'};
 function whyText(w) {
+  if (String(w || '').startsWith('stash:')) return whyText(String(w).slice(6));
   const [k, a, b] = String(w || 'other').split(':');
+  if (k === 'activity') { const x = (ECO.acts?.items || []).find(i => i.id === a); return x ? `Activity: ${x.title}` : WHY.activity; }
+  if (k === 'shop') return `Shop: ${OFFER_NAME[a] || a}`;
+  if (k === 'reroll') return `${WHY.reroll}${a ? ' · ' + a : ''}`;
   if (k === 'buy' && a) { const it = itemOf(a, b); return `Bought ${it ? it[1] : b}${KIND_NAME[a] ? ` (${KIND_NAME[a].toLowerCase().replace(/s$/, '')})` : ''}`; }
   if (k === 'item' && ITEMS[a]) return `Bought ${ITEMS[a][1].toLowerCase()}`;
   if (k === 'level') return `Reached level ${a}`;
@@ -3735,7 +3737,9 @@ function drawWallet() {
       <li>${GEM} 25 for winning a tournament, and 50, 30 or 20 for the season's top 3 in ranked.</li>
       <li>${GEM} Triples and sixes in Lucky dice.</li>
       <li>Under 100 coins? Take a free top-up to 200, once a day.</li>` : ''}
-      <li>Coins and gems are play money. Nobody can buy them or cash them out.</li></ul></details>`;
+      <li>${GEM} Activities and milestones, and the stash. Coin and gem packs are in the shop.</li>
+      <li>Coins and gems are play money. Nobody can buy them or cash them out.</li></ul></details>
+    <div class="row2" style="margin-top:10px"><a class="sec" href="#/store">${ECO_IC.cart}<span>Shop</span></a><a class="sec" href="#/stash">${ECO_IC.chest}<span>Stash</span></a></div>`;
   const t = $('#wtop'); if (t) t.onclick = async () => {
     busy(t, true, '…'); const {data, error} = await sb.rpc('claim_topup');
     if (error) { busy(t, false); return toast(errMsg(error), 'err'); }
@@ -3817,21 +3821,7 @@ async function luckyCall(btn, fn, args) {
 
 /* ---------- play against the computer ---------- */
 const CPUSET = {game: 'double_six', bots: 1, rules: null};
-function renderCpu() {
-  const gid = GAMES[CPUSET.game] ? CPUSET.game : 'double_six', g = GAMES[gid];
-  if (!CPUSET.rules || CPUSET.rules._g !== gid) CPUSET.rules = {...g.defaults, _g: gid};
-  app.innerHTML = `${backLink()}<div class="center" style="min-height:auto"><form class="card mid" id="cf">
-    <h2>Play vs computer</h2><p class="lead">Practise when friends are offline. The computer rolls the same dice by the same rules. Practice games don't pay coins or count on the leaderboard.</p>
-    <div class="chips cpug" role="group" aria-label="Game">${Object.values(GAMES).map(x => `<button type="button" class="chip2" data-g="${x.id}" aria-pressed="${x.id === gid}">${esc(x.title)}${betaTag(x)}</button>`).join('')}</div>
-    <label class="f" style="margin-top:12px">Computer players</label><div class="chips cpub" role="group" aria-label="Computer players">${[1, 2, 3].map(n => `<button type="button" class="chip2" data-b="${n}" aria-pressed="${n === CPUSET.bots}">${n}</button>`).join('')}</div>
-    <div id="re" class="cpu-re" style="margin-top:12px"></div>
-    <button class="btn gold" id="cs" type="submit">Start</button></form></div>`;
-  const {_g, ...r} = CPUSET.rules;
-  g.bindRulesEditor($('#re'), r, nr => { CPUSET.rules = {...nr, _g: gid}; });
-  $('.cpug').onclick = e => { const b = e.target.closest('[data-g]'); if (b) { CPUSET.game = b.dataset.g; renderCpu(); } };
-  $('.cpub').onclick = e => { const b = e.target.closest('[data-b]'); if (b) { CPUSET.bots = +b.dataset.b; $('.cpub').querySelectorAll('[data-b]').forEach(x => x.setAttribute('aria-pressed', x === b)); } };
-  $('#cf').onsubmit = e => { e.preventDefault(); go('#/cpu/play'); };
-}
+function renderCpu() { return renderSetup('cpu'); }
 function startCpu() {
   if (!window.CPU || !CPUSET.rules) return go('#/cpu');
   const g = GAMES[CPUSET.game], {_g, ...rules} = CPUSET.rules;
@@ -3937,6 +3927,335 @@ const PUSH = (() => {
 })();
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && typeof e.data.go === 'string' && e.data.go.startsWith('#/')) go(e.data.go); });
 
+/* ---------- one way to start every game: pick the game, set the rules, then play Friendly or for coins ---------- */
+// The same screen for a new room (#/new/<game>, #/play), quick match and ranked (#/quick, #/quick/ranked) and practice (#/cpu).
+const SETUP = {game: 'double_six', rules: null, mode: 'friendly', stake: 50, name: ''};
+const ENTRY = [25, 50, 100, 250, 500];
+const ECO_IC = {
+  chest: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10.5h17V19a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19z"/><path d="M3.5 10.5V8a4.5 4.5 0 0 1 4.5-4.5h8A4.5 4.5 0 0 1 20.5 8v2.5"/><rect x="10" y="9" width="4" height="4.5" rx="1"/><path d="M8 3.8v6.7M16 3.8v6.7"/></svg>',
+  cart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2.5l2.2 10.5a1.5 1.5 0 0 0 1.5 1.2h8.3a1.5 1.5 0 0 0 1.5-1.1L21 8H6.3"/><circle cx="9.5" cy="19.5" r="1.5"/><circle cx="17.5" cy="19.5" r="1.5"/></svg>',
+  goals: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="2.5"/><path d="M8 8.5l1.4 1.4L12 7.3M8 14.5l1.4 1.4 2.6-2.6M14.5 9h2.5M14.5 15h2.5"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>'
+};
+function renderSetup(kind, arg) {
+  const cpu = kind === 'cpu', quick = kind === 'quick', room = kind === 'room';
+  const list = Object.values(GAMES).filter(x => !quick || !x.casual);
+  let gid = room ? (GAMES[arg] ? arg : SETUP.game) : quick ? QS.game : CPUSET.game;
+  if (!GAMES[gid] || !list.some(x => x.id === gid)) gid = list[0].id;
+  const g = GAMES[gid];
+  if (room) { if (!SETUP.rules || SETUP.rules._g !== gid) SETUP.rules = {...g.defaults, _g: gid}; SETUP.game = gid; }
+  if (quick) { QS.game = gid; if (arg === true) SETUP.qmode = 'ranked'; else if (arg === false && SETUP.qmode === 'ranked') SETUP.qmode = 'friendly'; }
+  if (cpu) { CPUSET.game = gid; if (!CPUSET.rules || CPUSET.rules._g !== gid) CPUSET.rules = {...g.defaults, _g: gid}; delete CPUSET.rules.reroll; }
+  const title = room ? 'New room' : quick ? (SETUP.qmode === 'ranked' ? 'Ranked match' : 'Quick match') : 'Practice';
+  const ids = room ? {form: 'nf', go: 'cb', games: ''} : quick ? {form: 'qform', go: 'qf', games: ' qgames'} : {form: 'cf', go: 'cs', games: ' cpug'};
+  const card = x => { const on = x.id === gid; const inner = `<span class="sgart">${x.art || ''}</span><b>${esc(x.title)}${betaTag(x)}</b><small data-w="${x.id}"></small>`;
+    return room ? `<a class="sg" href="#/new/${x.id}" data-g="${x.id}" aria-current="${on}">${inner}</a>` : `<button type="button" class="sg" data-g="${x.id}" aria-pressed="${on}">${inner}</button>`; };
+  app.innerHTML = `${backLink()}<form class="setup" id="${ids.form}" novalidate>
+    <div class="suh"><h1 class="sech">${title}</h1><a class="wallink" href="#/wallet" id="suw" aria-label="Wallet"></a></div>
+    <section class="sus"><div class="sush"><i>1</i><b>Game</b></div><div class="sugames${ids.games}" role="group" aria-label="Game">${list.map(card).join('')}</div>${room ? `<label class="f sunm">Room name<input class="in" id="rn" maxlength="40" value="${esc(SETUP.name || nameOf(user) + "'s room")}"></label>` : ''}</section>
+    <section class="sus"><div class="sush"><i>2</i><b>Rules</b></div><div id="re" class="sure"></div></section>
+    <section class="sus"><div class="sush"><i>3</i><b>${cpu ? 'Who you play' : 'Play for'}</b></div><div class="sumodes" id="sumodes"></div><div id="sustake"></div></section>
+    <div class="sucta"><div id="nx"></div><button class="btn gold" id="${ids.go}" type="submit"></button><small class="muted" id="sunote"></small></div></form>`;
+  const wal = () => { const w = $('#suw'); if (w) w.innerHTML = PG ? coinsHtml(PG.coins) + (eco() ? gemsHtml(PG.gems) : '') : ''; };
+  wal();
+  // 1. game: rooms change the address, the others redraw in place.
+  if (!room) $('.sugames').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; if (quick) QS.game = b.dataset.g; else CPUSET.game = b.dataset.g; renderSetup(kind, quick ? (SETUP.qmode === 'ranked') : null); };
+  // 2. rules
+  const re = $('#re');
+  if (quick) { re.innerHTML = `<p class="sufix">${esc(g.rulesSummary(g.defaults).replace(/ · \d re-rolls?/, ''))}</p><p class="small muted" style="margin:6px 0 0">Everyone in quick match and ranked plays the standard rules, so the match is fair.</p>`; }
+  else if (cpu) {
+    re.innerHTML = `<div class="field"><b>Computer players</b><div class="chips cpub" role="group" aria-label="Computer players">${[1, 2, 3].map(n => `<button type="button" data-b="${n}" aria-pressed="${n === CPUSET.bots}">${n}</button>`).join('')}</div></div><div id="cre"></div>`;
+    $('.cpub').onclick = e => { const b = e.target.closest('[data-b]'); if (b) { CPUSET.bots = +b.dataset.b; $('.cpub').querySelectorAll('[data-b]').forEach(x => x.setAttribute('aria-pressed', x === b)); } };
+    const {_g, ...r} = CPUSET.rules;
+    g.bindRulesEditor($('#cre'), r, nr => { CPUSET.rules = {...nr, _g: gid}; }, {noReroll: true});
+  } else {
+    const {_g, ...r} = SETUP.rules;
+    g.bindRulesEditor(re, r, nr => { SETUP.rules = {...nr, _g: gid}; });
+  }
+  // 3. Friendly, coins or ranked.
+  const noCoins = !eco() ? 'Needs the latest update' : isGuest() ? 'Save your progress first' : gid === 'carrom' ? 'After the Carrom beta' : '';
+  const modes = cpu ? [['practice', '🤖', 'Practice', 'No coins, no leaderboard. Just you and the computer.']]
+    : [['friendly', '🤝', 'Friendly', quick ? 'No coins at stake. A win still pays 25 coins.' : 'No coins at stake. Every game still pays coins and XP.'],
+       ['coins', '🪙', 'Coin table', noCoins || 'Everyone puts in an entry. The winner takes the pot.'],
+       ...(quick ? [['ranked', '🏅', 'Ranked', gid === 'carrom' ? 'After the Carrom beta' : 'Win +25 points, lose −15. Climb the tiers.']] : [])];
+  let mode = cpu ? 'practice' : quick ? (SETUP.qmode || 'friendly') : SETUP.mode;
+  if (mode === 'coins' && noCoins) mode = 'friendly';
+  if (mode === 'ranked' && gid === 'carrom') mode = 'friendly';
+  const drawModes = () => {
+    $('#sumodes').innerHTML = modes.map(([k, ic, t, d]) => { const off = (k === 'coins' && noCoins) || (k === 'ranked' && gid === 'carrom'), lk = (k === 'ranked' && isGuest()) || (k === 'coins' && isGuest() && eco());
+      return `<button type="button" class="sum${lk ? ' lk' : ''}" data-m="${k}" aria-pressed="${k === mode}"${off && !lk ? ' disabled' : ''}><span class="smi">${lk ? ECO_IC.lock : ic}</span><b>${t}</b><small>${esc(d)}</small></button>`; }).join('');
+    const st = $('#sustake');
+    if (mode === 'coins') {
+      const have = PG ? PG.coins : 0, n = quick ? 2 : 0;
+      if (!ENTRY.includes(SETUP.stake) || SETUP.stake > have) SETUP.stake = ENTRY.filter(v => v <= have).pop() || ENTRY[0];
+      st.innerHTML = `<div class="field"><b>Entry</b><div class="entries" role="group" aria-label="Coins each player puts in">${ENTRY.map(v => `<button type="button" class="ent" data-st="${v}" aria-pressed="${v === SETUP.stake}"${v > have ? ' disabled' : ''}><span>${COIN}<b>${v}</b></span><small>${n ? `Win ${v * n}` : `Win ${v * 2}+`}</small></button>`).join('')}</div>
+        <p class="small muted" style="margin:8px 0 0">${n ? `You and your opponent each put in ${SETUP.stake} coins. The winner takes ${SETUP.stake * 2}. You only meet players at the same entry.` : `Everyone puts in ${SETUP.stake} coins when the game starts. With 2 players the winner takes ${SETUP.stake * 2}, with 4 it's ${SETUP.stake * 4}. A tie splits the pot.`}${have < ENTRY[0] ? ' You need more coins: get a free top-up in your wallet, or claim rewards in Activities.' : ''}</p></div>`;
+    } else st.innerHTML = '';
+    const go = $('#' + ids.go);
+    go.innerHTML = cpu ? `${ICONS.play} Start practice` : quick ? (mode === 'ranked' ? `${ICONS.medal} Find a ranked match` : `${ICONS.bolt} Find a player${mode === 'coins' ? ` · ${COIN}${SETUP.stake}` : ''}`)
+      : `Create room${mode === 'coins' ? ` · ${COIN}${SETUP.stake} entry` : ' · Friendly'}`;
+    go.disabled = mode === 'coins' && (!PG || PG.coins < SETUP.stake);
+    $('#sunote').textContent = quick ? (mode === 'ranked' ? 'Ranked is always free to play.' : 'If nobody is free in 30 seconds, you can play the computer instead.') : room ? 'You can still change the rules and the entry in the lobby.' : '';
+  };
+  drawModes();
+  $('#sumodes').onclick = e => {
+    const b = e.target.closest('[data-m]'); if (!b) return;
+    if (b.classList.contains('lk')) return upgradeSheet(b.dataset.m === 'ranked' ? 'Save your progress to play ranked.' : 'Save your progress to play for coins.');
+    if (b.disabled) return;
+    mode = b.dataset.m; if (quick) SETUP.qmode = mode; else if (room) SETUP.mode = mode;
+    if (quick) history.replaceState(null, '', mode === 'ranked' ? '#/quick/ranked' : '#/quick');
+    if (quick) document.querySelectorAll('.sbt, .suh .sech').forEach(h => { if (h.textContent.trim()) h.textContent = mode === 'ranked' ? 'Ranked match' : 'Quick match'; });
+    drawModes();
+  };
+  $('#sustake').onclick = e => { const b = e.target.closest('[data-st]'); if (!b || b.disabled) return; SETUP.stake = +b.dataset.st; drawModes(); };
+  $('#' + ids.form).onsubmit = async e => {
+    e.preventDefault(); const btn = $('#' + ids.go); if (btn.disabled) return;
+    if (cpu) return go('#/cpu/play');
+    if (quick) { QS.stake = mode === 'coins' ? SETUP.stake : 0; return findMatch(gid, mode === 'ranked', btn); }
+    busy(btn, true, 'Creating…');
+    SETUP.name = $('#rn').value;
+    const {_g, ...rules} = SETUP.rules;
+    const {data, error} = await sb.rpc('room_create', {p_game: gid, p_name: $('#rn').value, p_rules: rules});
+    if (error) { busy(btn, false); $('#nx').innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
+    if (mode === 'coins') {
+      const {data: r} = await sb.from('game_rooms').select('id').eq('code', data).maybeSingle();
+      const {error: e2} = r ? await sb.rpc('room_set_stake', {p_room: r.id, p_stake: SETUP.stake}) : {error: {message: 'Room not found'}};
+      if (e2) toast(`Room made as a friendly table: ${errMsg(e2)}`, 'err');
+    }
+    go('#/room/' + data);
+  };
+  if (!PG) loadProgress().then(() => { if ($('#' + ids.form)) { wal(); if (!cpu) renderSetup(kind, quick ? SETUP.qmode === 'ranked' : arg); } });
+  if (quick) sb.rpc('quick_waiting').then(({data}) => { for (const w of data || []) { const el = document.querySelector(`[data-w="${w.game}"]`); if (el && (w.kind === 'ranked') === (mode === 'ranked')) el.textContent = `${w.waiting} waiting now`; } }, () => {});
+}
+
+/* ---------- rewards: shared bits for activities, the stash and the shop (0029_stash_activities_shop.sql) ---------- */
+const ECO = {ok: true, acts: null, actTab: 'daily', stash: null, store: null, counts: null};
+const missing = e => e && (e.code === 'PGRST202' || /Could not find the function/.test(e.message || ''));
+const fmtN = n => Number(n || 0).toLocaleString('en-US');
+const itemName = (id, q) => { const it = ITEMS[id]; return `${q > 1 ? q + ' × ' : ''}${it ? it[1] : id}`; };
+// The little reward chips: coins, gems and items.
+const rewardChips = r => [r.coins ? `<span class="rc">${COIN}<b>${fmtN(r.coins)}</b></span>` : '', r.gems ? `<span class="rc g">${GEM}<b>${fmtN(r.gems)}</b></span>` : '',
+  r.item && r.qty ? `<span class="rc i">${ITEMS[r.item]?.[0] || '🎁'}<b>×${r.qty}</b></span>` : '',
+  ...Object.entries(r.items || {}).map(([k, q]) => `<span class="rc i">${ITEMS[k]?.[0] || '🎁'}<b>×${q}</b></span>`)].join('');
+const leftText = ts => { const ms = Math.max(0, parseTs(ts) - Date.now() + CLOCK.off), h = Math.floor(ms / 36e5), m = Math.floor(ms % 36e5 / 6e4), d = Math.floor(h / 24);
+  return d >= 1 ? `${d}d ${h % 24}h` : h ? `${h}h ${m}m` : `${Math.max(1, m)}m`; };
+// A short reward card in the middle of the screen. It grows in and fades out: no shaking.
+function rewardPop(title, r) {
+  document.querySelectorAll('.rpop').forEach(x => x.remove());
+  const d = document.createElement('div'); d.className = 'rpop'; d.setAttribute('role', 'status');
+  d.innerHTML = `<div class="rpc"><span class="rpi">🎉</span><b>${esc(title)}</b><div class="rpr">${rewardChips(r) || 'Done'}</div></div>`;
+  document.body.appendChild(d); confetti(); beep('win'); buzz([40, 30, 80]);
+  d.onclick = () => d.remove(); setTimeout(() => d.classList.add('out'), 1700); setTimeout(() => d.remove(), 2100);
+}
+// Dots and counts on the home screen: rewards waiting in the stash and finished activities.
+async function loadCounts() {
+  if (!ECO.ok || !sb || !user) return null;
+  const {data, error} = await sb.rpc('inbox_counts');
+  if (error) { if (missing(error)) ECO.ok = false; return null; }
+  ECO.counts = data; paintCounts(); return data;
+}
+function paintCounts() {
+  const c = ECO.counts || {stash: 0, activities: 0};
+  document.querySelectorAll('[data-badge=stash]').forEach(b => { b.textContent = c.stash; b.hidden = !c.stash; });
+  document.querySelectorAll('[data-badge=acts]').forEach(b => { b.textContent = c.activities; b.hidden = !c.activities; });
+  const sb_ = $('#stashb'); if (sb_) { sb_.classList.toggle('can', c.stash > 0); sb_.querySelector('.dot').hidden = !c.stash; }
+  const db = $('#dailyb'); if (db && c.activities) { db.classList.add('can'); db.querySelector('.dot').hidden = false; }
+}
+const ecoNote = what => `<div class="card"><p class="lead" style="margin:0">${what} needs the latest database update (0029_stash_activities_shop.sql).</p></div>`;
+
+/* ---------- activities: daily and weekly missions and milestones ---------- */
+async function renderActivities(tab) {
+  if (['daily', 'weekly', 'milestones'].includes(tab)) ECO.actTab = tab;
+  const t = ECO.actTab, n = k => (ECO.acts?.items || []).filter(a => tabOf(a) === k && a.progress >= a.goal && !a.claimed).length;
+  app.innerHTML = `${backLink()}<div class="page actp"><div class="shoph"><h1 class="sech" style="margin:0">Activities</h1><a class="wallink" href="#/wallet" id="dcoins" aria-label="Wallet"></a></div>
+    <div class="tabs t3 acttabs" role="tablist">${[['daily', 'Daily'], ['weekly', 'Weekly'], ['milestones', 'Milestones']].map(([k, l]) => `<button type="button" role="tab" data-t="${k}" aria-selected="${k === t}">${l}<b class="tcount" data-tc="${k}"${n(k) ? '' : ' hidden'}>${n(k)}</b></button>`).join('')}</div>
+    <div id="actb">${SK.rows(4)}</div></div>`;
+  $('.acttabs').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; ECO.actTab = b.dataset.t; history.replaceState(null, '', '#/activities/' + b.dataset.t); $('.acttabs').querySelectorAll('[data-t]').forEach(x => x.setAttribute('aria-selected', x === b)); drawActs(); };
+  await Promise.all([PG ? null : loadProgress(), loadActs()]);
+  if (parse().a !== 'activities') return;
+  drawActs();
+}
+const tabOf = a => a.kind === 'milestone' ? 'milestones' : a.kind;
+async function loadActs() {
+  if (!ECO.ok) return null;
+  const {data, error} = await sb.rpc('activity_list');
+  if (error) { if (missing(error)) ECO.ok = false; ECO.actErr = missing(error) ? null : error; return null; }
+  ECO.acts = data; ECO.actErr = null; return data;
+}
+function actRow(a, extra = '') {
+  const ready = a.progress >= a.goal && !a.claimed, st = a.claimed ? 'claimed' : ready ? 'ready' : 'locked', pc = Math.round(Math.min(1, a.progress / a.goal) * 100);
+  const btn = a.claimed ? `<span class="aclaimed">✓ Claimed</span>` : ready ? `<button class="btn gold aclaim" type="button" data-claim="${esc(a.id)}">Claim</button>` : `<span class="alock">${ECO_IC.lock}<small>${fmtN(a.progress)}/${fmtN(a.goal)}</small></span>`;
+  return `<li class="act ${st}"><span class="ai" aria-hidden="true">${esc(a.icon)}</span><span class="at"><b>${esc(a.title)}</b>${extra}<span class="abar" role="progressbar" aria-valuemin="0" aria-valuemax="${a.goal}" aria-valuenow="${a.progress}"><i style="width:${pc}%"></i></span><span class="arw">${rewardChips(a)}</span></span><span class="ab">${btn}</span></li>`;
+}
+function drawActs() {
+  const el = $('#actb'); if (!el) return;
+  $('#dcoins') && ($('#dcoins').innerHTML = PG ? coinsHtml(PG.coins) + (eco() ? gemsHtml(PG.gems) : '') : '');
+  const t = ECO.actTab, A = ECO.acts, items = (A?.items || []).filter(a => tabOf(a) === t);
+  document.querySelectorAll('[data-tc]').forEach(b => { const k = (A?.items || []).filter(a => tabOf(a) === b.dataset.tc && a.progress >= a.goal && !a.claimed).length; b.textContent = k; b.hidden = !k; });
+  const head = (title, sub) => `<div class="acth"><h3>${title}</h3>${sub ? `<span class="pill">${sub}</span>` : ''}</div>`;
+  if (t === 'daily') {
+    el.innerHTML = `<div class="progc" id="progc"></div>${A ? `<section class="actsec">${head('Daily missions', `Resets in ${leftText(A.day_ends)}`)}<ul class="acts">${items.map(a => actRow(a)).join('')}</ul></section>` : ECO.actErr ? errState(ECO.actErr, () => renderActivities()) : ECO.ok ? '' : ecoNote('Missions')}`;
+    if (PG) drawDaily(); else $('#progc').innerHTML = `<div class="card"><p class="lead" style="margin:0">Daily rewards need the latest database update (0013_rewards.sql).</p></div>`;
+  } else if (!A) el.innerHTML = ECO.actErr ? errState(ECO.actErr, () => renderActivities()) : ecoNote('Activities');
+  else if (t === 'weekly') el.innerHTML = `<section class="actsec">${head('This week', `Resets in ${leftText(A.week_ends)}`)}<ul class="acts">${items.map(a => actRow(a)).join('')}</ul></section>`;
+  else {
+    // One row per milestone: the first tier not claimed yet, with dots for all its tiers.
+    const by = {}; items.forEach(a => (by[a.metric] = by[a.metric] || []).push(a));
+    const rows = Object.values(by).sort((x, y) => x[0].sort - y[0].sort).map(ts => {
+      ts.sort((x, y) => x.tier - y.tier); const cur = ts.find(a => !a.claimed) || ts[ts.length - 1], all = ts.every(a => a.claimed);
+      const dots = `<span class="tiers" aria-label="Tier ${cur.tier} of ${ts.length}">${ts.map(a => `<i class="${a.claimed ? 'd' : a === cur ? 'c' : ''}"></i>`).join('')}<small>${all ? 'All tiers done' : `Tier ${cur.tier} of ${ts.length}`}</small></span>`;
+      return actRow(all ? {...cur, claimed: true} : cur, dots);
+    });
+    el.innerHTML = `<section class="actsec">${head('Milestones', 'For good')}<p class="small muted" style="margin:0 0 10px">Each milestone has tiers. Claim one to unlock the next.</p><ul class="acts">${rows.join('')}</ul></section>`;
+  }
+  el.onclick = async e => {
+    const b = e.target.closest('[data-claim]'); if (!b || b.disabled) return;
+    busy(b, true, '…');
+    const {data, error} = await sb.rpc('activity_claim', {p_id: b.dataset.claim});
+    if (error) { if (b.isConnected) busy(b, false); return toast(errMsg(error), 'err'); }
+    const a = (ECO.acts?.items || []).find(x => x.id === b.dataset.claim);
+    rewardPop(a ? a.title : 'Reward claimed', data);
+    await Promise.all([loadProgress(), loadActs(), loadCounts()]);
+    if (parse().a === 'activities') drawActs();
+  };
+}
+
+/* ---------- the stash: every reward waiting to be claimed ---------- */
+const SRC_IC = {season: '🏆', level: '⭐', challenge: '✅', all_challenges: '🏅', champion: '👑', prize: '🏆', gift_box: '🎁'};
+async function renderStash() {
+  app.innerHTML = `${backLink()}<div class="page stashp"><div class="shoph"><h1 class="sech" style="margin:0">Stash</h1><a class="wallink" href="#/wallet" id="stw" aria-label="Wallet"></a></div><div id="stb">${SK.rows(3)}</div></div>`;
+  await Promise.all([PG ? null : loadProgress(), loadStash()]);
+  if (parse().a === 'stash') drawStash();
+}
+async function loadStash() {
+  if (!ECO.ok) return null;
+  const {data, error} = await sb.rpc('stash_list');
+  if (error) { if (missing(error)) ECO.ok = false; ECO.stErr = missing(error) ? null : error; return null; }
+  ECO.stash = data; ECO.stErr = null; return data;
+}
+function drawStash() {
+  const el = $('#stb'); if (!el) return;
+  $('#stw') && ($('#stw').innerHTML = PG ? coinsHtml(PG.coins) + (eco() ? gemsHtml(PG.gems) : '') : '');
+  const S = ECO.stash;
+  if (!S) { el.innerHTML = ECO.stErr ? errState(ECO.stErr, () => renderStash()) : ecoNote('The stash'); return; }
+  const rows = [...S.pending.map(s => ({...s, k: 's'})), ...S.ready.map(a => ({...a, k: 'a'}))];
+  const tot = rows.reduce((t, r) => ({coins: t.coins + (r.coins || 0), gems: t.gems + (r.gems || 0)}), {coins: 0, gems: 0});
+  const ago = ts => { const m = Math.round((Date.now() - parseTs(ts)) / 6e4); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : shortDate(ts); };
+  const row = r => r.k === 's'
+    ? `<li class="sti"><span class="ai" aria-hidden="true">${SRC_IC[String(r.source).split(':')[0]] || '🎁'}</span><span class="at"><b>${esc(whyText(r.source))}</b><small>${ago(r.at)}</small><span class="arw">${rewardChips(r)}</span></span><button class="btn gold aclaim" type="button" data-s="${r.id}">Claim</button></li>`
+    : `<li class="sti"><span class="ai" aria-hidden="true">${esc(r.icon)}</span><span class="at"><b>${esc(r.title)}</b><small>${r.kind === 'milestone' ? `Milestone · tier ${r.tier}` : r.kind === 'weekly' ? 'Weekly mission' : 'Daily mission'} · done</small><span class="arw">${rewardChips(r)}</span></span><button class="btn gold aclaim" type="button" data-a="${esc(r.id)}">Claim</button></li>`;
+  el.innerHTML = `<section class="stsum${rows.length ? ' full' : ''}"><span class="chestart" aria-hidden="true">${rows.length ? '🧰' : '📦'}</span>
+      <div><b>${rows.length ? `${rows.length} reward${rows.length === 1 ? '' : 's'} waiting` : 'Nothing waiting'}</b><small>${rows.length ? 'Claim them into your wallet and inventory.' : 'Rewards from seasons, tournaments, levels, challenges and activities land here.'}</small>${rows.length ? `<span class="arw">${rewardChips(tot)}</span>` : ''}</div>
+      ${rows.length > 1 ? `<button class="btn gold" id="stall" type="button">Claim all</button>` : ''}</section>
+    ${rows.length ? `<ul class="acts stl">${rows.map(row).join('')}</ul>` : `<div class="actions inl"><a class="sec" href="#/activities">${ECO_IC.goals}<span>See activities</span></a><a class="sec" href="#/store">${ECO_IC.cart}<span>Open the shop</span></a></div>`}
+    ${S.recent.length ? `<details class="strec"><summary>Claimed lately</summary><ul class="whist">${S.recent.map(r => `<li><span class="wi" aria-hidden="true">${SRC_IC[String(r.source).split(':')[0]] || '🎁'}</span><span class="wt"><b>${esc(whyText(r.source))}</b><small>${shortDate(r.claimed_at)}</small></span><span class="wamt">${rewardChips(r)}</span></li>`).join('')}</ul></details>` : ''}`;
+  el.onclick = async e => {
+    const b = e.target.closest('[data-s],[data-a],#stall'); if (!b || b.disabled) return;
+    busy(b, true, '…');
+    const {data, error} = b.id === 'stall' ? await sb.rpc('stash_claim_all') : b.dataset.s ? await sb.rpc('stash_claim', {p_id: +b.dataset.s}) : await sb.rpc('activity_claim', {p_id: b.dataset.a});
+    if (error) { if (b.isConnected) busy(b, false); return toast(errMsg(error), 'err'); }
+    rewardPop(b.id === 'stall' ? `${data.claimed} rewards claimed` : 'Claimed!', data);
+    await Promise.all([loadProgress(), loadStash(), loadCounts()]);
+    if (parse().a === 'stash') drawStash();
+  };
+}
+
+/* ---------- the shop: deals, coins, gems, bundles and items. Paid with coins and gems only. ---------- */
+const STORE_SECT = [['deals', 'Deals'], ['coins', 'Coins'], ['gems', 'Gems'], ['bundles', 'Bundles'], ['items', 'Items']];
+async function renderStore() {
+  app.innerHTML = `${backLink()}<div class="page storep"><div class="shoph"><h1 class="sech" style="margin:0">Shop</h1><a class="wallink" href="#/wallet" id="stow" aria-label="Wallet"></a></div>
+    <nav class="stnav" aria-label="Shop sections">${STORE_SECT.map(([k, l]) => `<a href="#/store" data-go="${k}">${l}</a>`).join('')}<a href="#/shop">Looks</a></nav>
+    <div id="storeb">${SK.tiles(6)}</div></div>`;
+  $('.stnav').onclick = e => { const a = e.target.closest('[data-go]'); if (!a) return; e.preventDefault(); document.getElementById('ss-' + a.dataset.go)?.scrollIntoView({behavior: 'smooth', block: 'start'}); };
+  await Promise.all([PG ? null : loadProgress(), loadStore()]);
+  if (parse().a === 'store') drawStore();
+}
+async function loadStore() {
+  if (!ECO.ok) return null;
+  const {data, error} = await sb.rpc('store');
+  if (error) { if (missing(error)) ECO.ok = false; ECO.soErr = missing(error) ? null : error; return null; }
+  ECO.store = data; ECO.soErr = null; return data;
+}
+function drawStore() {
+  const el = $('#storeb'); if (!el) return;
+  $('#stow') && ($('#stow').innerHTML = PG ? coinsHtml(PG.coins) + (eco() ? gemsHtml(PG.gems) : '') : '');
+  const S = ECO.store;
+  if (!S) { el.innerHTML = ECO.soErr ? errState(ECO.soErr, () => renderStore()) : ecoNote('The shop') + `<div class="actions inl"><a class="sec" href="#/shop">${KICON.dice}<span>Open the locker</span></a></div>`; return; }
+  const coins = PG?.coins || 0, gems = PG?.gems || 0;
+  const price = o => o.cost_gems ? `${GEM}${fmtN(o.cost_gems)}` : `${COIN}${fmtN(o.cost_coins)}`;
+  const can = o => o.left !== 0 && (o.cost_gems ? gems >= o.cost_gems : coins >= o.cost_coins);
+  const buyBtn = (o, cls = '') => `<button class="btn ${o.cost_gems ? 'gemb' : 'gold'} sbuy${cls}" type="button" data-o="${esc(o.id)}"${can(o) ? '' : ' disabled'}>${o.left === 0 ? (o.once ? 'Bought' : 'Tomorrow') : price(o)}</button>`;
+  const left = o => o.per_day ? `<small class="sleft">${o.left} of ${o.per_day} left today</small>` : '';
+  const by = k => S.offers.filter(o => o.sect === k);
+  const gift = S.gift, ready = parseTs(gift.ready_at) <= Date.now() - CLOCK.off;
+  const pack = o => `<div class="pack${o.tag ? ' tagd' : ''}">${o.tag ? `<span class="ptag">${esc(o.tag)}</span>` : ''}<span class="pki" aria-hidden="true">${esc(o.icon)}</span><b class="pamt">${o.coins ? `${COIN}${fmtN(o.coins)}` : o.gems ? `${GEM}${fmtN(o.gems)}` : `${ITEMS[o.item]?.[0] || ''} ×${o.qty}`}</b><small>${esc(o.title)}</small>${left(o)}${buyBtn(o)}</div>`;
+  const deal = d => { const it = itemOf(d.kind, d.id), nm = it ? it[1] : d.id, off = Math.round((1 - d.price / d.was) * 100);
+    return `<div class="deal${d.owned ? ' own' : ''}"><span class="ptag">−${off}%</span><button class="pvb" type="button" data-pv="${esc(d.id)}" data-k="${esc(d.kind)}" aria-label="Try ${esc(nm)}">${previewOf(d.kind, d.id, nm)}</button><b>${esc(nm)}</b><small>${esc(KIND_NAME[d.kind]?.replace(/s$/, '') || d.kind)}</small><span class="was">${COIN}${d.was}</span>${d.owned ? '<span class="pill playing">Yours</span>' : `<button class="btn gold sbuy" type="button" data-d="${esc(d.kind)}:${esc(d.id)}"${coins < d.price ? ' disabled' : ''}>${COIN}${d.price}</button>`}</div>`; };
+  const bundle = o => `<div class="bundle${o.left === 0 ? ' done' : ''}"><span class="ptag">${esc(o.tag || '')}</span><span class="bki" aria-hidden="true">${esc(o.icon)}</span><div class="bkt"><b>${esc(o.title)}</b><span class="arw">${rewardChips(o)}</span></div>${buyBtn(o)}</div>`;
+  const item = o => `<div class="sitem"><span class="ii" aria-hidden="true">${esc(o.icon)}<i class="qty">×${PG?.items?.[o.item] || 0}</i></span><span class="itx"><b>${esc(o.title)}${o.tag ? ` <em class="ptag in">${esc(o.tag)}</em>` : ''}</b><small>${esc(ITEMS[o.item]?.[2] || '')}</small></span>${buyBtn(o)}</div>`;
+  el.innerHTML = `<section class="gift${ready ? ' ready' : ''}"><span class="gki" aria-hidden="true">🎁</span><div><b>Free gift</b><small>${ready ? `${gift.coins} coins, free every few hours` : `Next gift in ${leftText(gift.ready_at)}`}</small></div><button class="btn gold" id="sgift" type="button"${ready ? '' : ' disabled'}>${ready ? 'Claim' : leftText(gift.ready_at)}</button></section>
+    <section class="ssec" id="ss-deals"><div class="acth"><h3>Daily deals</h3><span class="pill">Ends in ${leftText(S.deals_end)}</span></div><div class="dealg">${S.deals.map(deal).join('')}</div></section>
+    <section class="ssec" id="ss-coins"><div class="acth"><h3>Coins</h3><span class="pill">Paid with gems</span></div><div class="packg">${by('coins').map(pack).join('')}</div></section>
+    <section class="ssec" id="ss-gems"><div class="acth"><h3>Gems</h3><span class="pill">Paid with coins</span></div><div class="packg">${by('gems').map(pack).join('')}</div><p class="small muted" style="margin:8px 0 0">Gems also come from activities, milestones, levels, Lucky dice and ranked seasons.</p></section>
+    <section class="ssec" id="ss-bundles"><div class="acth"><h3>Bundles</h3></div><div class="bundg">${by('bundles').map(bundle).join('')}</div></section>
+    <section class="ssec" id="ss-items"><div class="acth"><h3>Items</h3><a class="invmore" href="#/inventory">Inventory ›</a></div><div class="sitems">${by('items').map(item).join('')}</div></section>
+    <a class="lockl" href="#/shop">${KICON.dice}<span><b>Looks</b><small>Dice, boards, frames, titles, sounds and stickers</small></span>${ICONS.chev}</a>
+    <p class="intro small">Coins and gems are play money. Nothing in the shop costs real money, and nothing can be cashed out.</p>`;
+  el.onclick = async e => {
+    const pv = e.target.closest('[data-pv]'); if (pv) return previewSheet(pv.dataset.k, pv.dataset.pv);
+    const g = e.target.closest('#sgift');
+    if (g && !g.disabled) {
+      busy(g, true, '…'); const {data, error} = await sb.rpc('store_gift');
+      if (error) { if (g.isConnected) busy(g, false); return toast(errMsg(error), 'err'); }
+      PG = data; applyLooks(); rewardPop('Free gift', {coins: S.gift.coins}); await loadStore(); return drawStore();
+    }
+    const b = e.target.closest('[data-o],[data-d]'); if (!b || b.disabled) return;
+    const o = b.dataset.o ? S.offers.find(x => x.id === b.dataset.o) : null;
+    const what = o ? o.title : itemOf(...b.dataset.d.split(':'))?.[1] || 'this';
+    confirmTap(b, 'Tap to buy', async () => {
+      busy(b, true, '…');
+      const {data, error} = await sb.rpc('store_buy', {p_offer: o ? o.id : 'deal:' + b.dataset.d});
+      if (error) { if (b.isConnected) busy(b, false); return toast(errMsg(error), 'err'); }
+      PG = data; applyLooks();
+      rewardPop(`${what}`, o ? o : {});
+      if (!o) toast('Bought. Put it on in the locker.');
+      await loadStore(); if (parse().a === 'store') drawStore();
+    });
+  };
+}
+
+/* ---------- gem re-rolls in Double six ---------- */
+// What the re-roll button needs, or null when there's no re-roll to offer right now.
+function rerollState(room, players) {
+  if (!room || room.game !== 'double_six' || room.status !== 'playing' || !(room.rules.reroll > 0) || room.kind === 'ranked' || R.watch || R.busy || !ECO.ok) return null;
+  const cur = players.find(p => p.seat === room.turn_seat); if (!cur || cur.user_id !== user.id) return null;
+  if ((room.state && room.state.chain || []).length || (room.state && room.state.so)) return null;
+  const main = ((cur.state && cur.state.results) || []).filter(r => !r.so).length;
+  if (main < 1 || main >= room.rules.results) return null;
+  const used = R.rrRound === room.round ? R.rrUsed || 0 : 0; if (used >= room.rules.reroll) return null;
+  return {left: room.rules.reroll - used, cost: ECO.store?.reroll_gems || 5, token: PG?.items?.dice_reroll || 0};
+}
+function doReroll(b) {
+  if (!R || R.rolling || R.busy) return;
+  const c = ctx(), rr = c.reroll; if (!rr) return;
+  if (!rr.token && PG && PG.gems < rr.cost) return toast(`A re-roll costs ${rr.cost} gems. Earn gems in Activities or get them in the Shop.`, 'err');
+  confirmTap(b, 'Tap again', async () => {
+    if (!R || R.rolling || R.busy) return;
+    b.remove();
+    R.rolling = true; R.game.startTumble(); beep('roll'); buzz(30);
+    const {data, error} = await sb.rpc('dice_reroll', {p_room: R.room.id});
+    if (!R) return;
+    R.rolling = false;
+    if (error) { R.game.stopTumble(); toast(missing(error) ? 'Re-rolls need the latest database update (0029).' : errMsg(error), 'err'); refresh(); return; }
+    R.rrRound = R.room.round; R.rrUsed = (R.room.rules.reroll || 0) - (data.reroll_left ?? 0);
+    if (PG) { if (data.token) PG.items = {...(PG.items || {}), dice_reroll: Math.max(0, (PG.items?.dice_reroll || 1) - 1)}; else PG.gems = Math.max(0, PG.gems - rr.cost); paintWallet(); }
+    toast(`Your ${data.rerolled} is gone. Here's the new roll!`);
+    R.seen.add(data.id);
+    const ev = {id: data.id, user_id: user.id, seat: c.cur.seat, round: R.room.round, kind: 'roll', data: {...data, name: c.cur.name}};
+    queue(() => R.game.animate(ev, ctx()));
+  });
+}
+
 /* ---------- head-to-head on a player's profile ---------- */
 async function loadH2H(uid) {
   const el = $('#h2h'); if (!el) return;
@@ -3971,23 +4290,7 @@ async function findMatch(game, ranked, btn) {
 const QS = {game: 'double_six', stake: 0};
 const STAKES = [0, 25, 50, 100, 250, 500];
 const stakeChips = (cur, id, max) => `<div class="chips stakes" id="${id}" role="group" aria-label="Coins each player puts in">${STAKES.map(v => `<button type="button" class="chip2" data-st="${v}" aria-pressed="${v === cur}"${max != null && v > max ? ' disabled' : ''}>${v ? `${COIN}${v}` : 'Free'}</button>`).join('')}</div>`;
-async function renderQuick(ranked) {
-  app.innerHTML = `${backLink()}<div class="center" style="min-height:auto"><div class="card mid quickc">
-    <h2>${ranked ? 'Ranked match' : 'Quick match'}</h2><p class="lead">${ranked ? 'Play a random player for ranked points. A win is +25, a loss −15.' : 'Play a random player right now, with the standard rules. Wins pay coins like any game with friends.'}</p>
-    <div class="tabs qkind" role="tablist"><button type="button" role="tab" data-r="0" aria-selected="${!ranked}">Casual</button><button type="button" role="tab" data-r="1" aria-selected="${ranked}">Ranked</button></div>
-    <div class="qgames">${Object.values(GAMES).filter(x => !x.casual).map(x => `<button type="button" class="qg" data-g="${x.id}" aria-pressed="${x.id === QS.game}"><span class="qart">${x.art || ''}</span><b>${esc(x.title)}</b><small data-w="${x.id}"></small></button>`).join('')}</div>
-    ${!ranked && !isGuest() && PG && PG.gems != null ? `<label class="f" style="margin-top:14px">Table stake</label>${stakeChips(QS.stake, 'qst', PG.coins)}<p class="small muted" id="qsn" style="margin:6px 0 0"></p>` : ''}
-    <button class="btn gold" id="qf" type="button">${ICONS.bolt} Find a player</button>
-    <p class="small muted" style="margin:10px 0 0">If nobody is free in 30 seconds, you can play the computer instead.</p></div></div>`;
-  $('.qkind').onclick = e => { const b = e.target.closest('[data-r]'); if (b) go(b.dataset.r === '1' ? '#/quick/ranked' : '#/quick'); };
-  $('.qgames').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; QS.game = b.dataset.g; $('.qgames').querySelectorAll('[data-g]').forEach(x => x.setAttribute('aria-pressed', x === b)); };
-  $('#qf').onclick = e => findMatch(QS.game, ranked, e.currentTarget);
-  const stn = () => { const n = $('#qsn'); if (n) n.textContent = QS.stake ? `You and your opponent each put in ${QS.stake} coins. The winner takes the pot of ${QS.stake * 2}. You only meet players at the same stake.` : 'Free table: no coins at stake. Wins still pay coins.'; };
-  const qst = $('#qst'); if (qst) { if (QS.stake > PG.coins) QS.stake = 0; qst.querySelectorAll('[data-st]').forEach(x => x.setAttribute('aria-pressed', +x.dataset.st === QS.stake)); stn();
-    qst.onclick = e => { const b = e.target.closest('[data-st]'); if (!b || b.disabled) return; QS.stake = +b.dataset.st; qst.querySelectorAll('[data-st]').forEach(x => x.setAttribute('aria-pressed', x === b)); stn(); }; }
-  const {data} = await sb.rpc('quick_waiting');
-  for (const w of data || []) { const el = document.querySelector(`[data-w="${w.game}"]`); if (el && (w.kind === 'ranked') === ranked) el.textContent = `${w.waiting} waiting now`; }
-}
+function renderQuick(ranked) { return renderSetup('quick', !!ranked); }
 // A quick or ranked room before the second player arrives: a search screen with a timer and a way out.
 function drawSearch() {
   const room = R.room, ranked = room.kind === 'ranked', g = R.game;

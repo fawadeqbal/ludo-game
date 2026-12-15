@@ -1,0 +1,182 @@
+/* Game start screen, activities, the stash and the shop (js/app.js: renderSetup, renderActivities, renderStash, renderStore). */
+
+/* ---------- one start screen for every game ---------- */
+.setup{display:grid;gap:14px;max-width:680px;margin:0 auto;padding-bottom:96px}
+.suh{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.suh .sech{margin:0}
+.sus{background:var(--card);color:var(--ink);border-radius:22px;padding:14px 14px 16px;box-shadow:0 10px 24px rgba(0,0,0,.25)}
+.sush{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+.sush i{font-style:normal;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--gold);color:var(--gold-ink);font-family:"Lilita One";font-size:16px;flex:none}
+.sush b{font-family:"Lilita One";font-weight:400;font-size:21px}
+.sush small{margin-left:auto;color:var(--muted);font-weight:800;font-size:13px;text-align:right}
+.sugames,.sugames.qgames{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 6px;margin:0 -2px;grid-template-columns:none}
+.sugames::-webkit-scrollbar{display:none}
+.sg{all:unset;box-sizing:border-box;cursor:pointer;flex:0 0 132px;scroll-snap-align:start;display:grid;justify-items:center;gap:4px;padding:10px 8px 10px;border-radius:18px;background:var(--soft);text-align:center;box-shadow:inset 0 0 0 2px transparent;transition:box-shadow .15s,background .15s}
+.sg b{font-size:14px;font-weight:900;line-height:1.2}
+.sg small{min-height:1.2em;color:var(--accent);font-weight:900;font-size:12px}
+.sg .sgart{height:62px;display:grid;place-items:center;overflow:hidden}
+.sg .sgart svg{height:62px;width:auto}
+.sg[aria-current=true],.sg[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--card))}
+.sg:focus-visible{outline:3px solid var(--accent)}
+.sure .field:last-child{margin-bottom:0}
+.sufix{margin:0;font-weight:900;background:var(--soft);border-radius:14px;padding:12px 14px}
+.sumodes{display:grid;gap:8px}
+.sum{display:grid;grid-template-columns:auto 1fr;column-gap:12px;row-gap:1px;align-items:center;justify-items:start;text-align:left;background:var(--soft);border-radius:18px;padding:10px 14px;box-shadow:inset 0 0 0 2px transparent;min-height:64px;width:100%}
+.sum .smi{grid-row:1 / 3;font-size:24px;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--card)}
+.sum .smi svg{width:22px;height:22px}
+.sum b{font-size:17px;line-height:1.2}
+.sum small{grid-column:2;color:var(--muted);font-weight:700;font-size:13px;line-height:1.3}
+.sum[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--gold);background:color-mix(in srgb,var(--gold) 16%,var(--card))}
+.sum.lk{opacity:.8}
+#sustake .field{margin:14px 0 0}
+.entries{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.ent{display:grid;justify-items:center;gap:2px;padding:10px 4px;border-radius:16px;background:var(--soft);min-height:64px;box-shadow:inset 0 0 0 2px transparent}
+.ent span{display:inline-flex;align-items:center;gap:3px;font-family:"Lilita One";font-size:18px}
+.ent span b{font-weight:400}
+.ent .coin{width:17px;height:17px}
+.ent small{font-size:11.5px;font-weight:900;color:var(--accent)}
+.ent[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--gold);background:color-mix(in srgb,var(--gold) 20%,var(--card))}
+@media(max-width:430px){.entries{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.sucta{position:sticky;bottom:0;z-index:5;background:var(--card);color:var(--ink);border-radius:22px 22px 0 0;padding:12px 14px max(12px,env(safe-area-inset-bottom));margin:0 -2px;box-shadow:0 -10px 26px rgba(0,0,0,.28);display:grid;gap:6px}
+.sucta label.f{margin:0}
+.sucta .btn{display:flex;align-items:center;justify-content:center;gap:8px}
+.sucta .btn svg{width:20px;height:20px}
+.sucta .btn .coin{width:20px;height:20px}
+.sucta small{text-align:center;font-weight:700}
+.sucta .err{margin:0}
+
+/* ---------- reward chips, the pop-up and claim rows ---------- */
+.arw{display:flex;flex-wrap:wrap;gap:5px}
+.rc{display:inline-flex;align-items:center;gap:3px;background:color-mix(in srgb,var(--gold) 22%,var(--card));border-radius:99px;padding:2px 9px 2px 5px;font-weight:900;font-size:13px;color:var(--ink)}
+.rc.g{background:color-mix(in srgb,#6fe3ff 26%,var(--card))}
+.rc.i{background:var(--soft)}
+.rc svg{width:15px;height:15px}
+.rpop{position:fixed;inset:0;z-index:90;display:grid;place-items:center;background:rgba(10,4,6,.45);animation:rpin .2s ease-out}
+.rpop.out{opacity:0;transition:opacity .35s}
+.rpc{background:var(--card);color:var(--ink);border-radius:26px;padding:22px 28px;display:grid;justify-items:center;gap:10px;box-shadow:0 0 0 4px var(--gold),0 24px 50px rgba(0,0,0,.45);animation:rpgrow .35s cubic-bezier(.2,1.4,.4,1)}
+.rpc .rpi{font-size:44px;line-height:1}
+.rpc b{font-family:"Lilita One";font-weight:400;font-size:24px;text-align:center}
+.rpc .rpr{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.rpc .rc{font-size:18px;padding:4px 12px 4px 7px}
+.rpc .rc svg{width:20px;height:20px}
+@keyframes rpin{from{opacity:0}}
+@keyframes rpgrow{from{transform:scale(.7);opacity:0}}
+@media(prefers-reduced-motion:reduce){.rpop,.rpc{animation:none}}
+
+.tabs.t3{grid-template-columns:repeat(3,1fr)}
+.tabs .tcount{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:99px;background:#ff4d5e;color:#fff;font-size:12px;margin-left:6px;padding:0 6px;vertical-align:1px}
+.actp .tabs{margin:0}
+.acth{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;color:#fff}
+.acth h3{font-size:22px;text-shadow:0 2px 0 rgba(0,0,0,.2)}
+.acth .pill{background:rgba(0,0,0,.25);color:#fff}
+.actsec{margin-top:6px}
+.actsec>p{color:#fff;opacity:.85}
+.acts{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.act,.sti{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;background:var(--card);color:var(--ink);border-radius:18px;padding:12px;box-shadow:0 6px 16px rgba(0,0,0,.22)}
+.act .ai,.sti .ai{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:26px;background:var(--soft)}
+.act .at,.sti .at{display:grid;gap:5px;min-width:0}
+.act .at b,.sti .at b{font-weight:900;line-height:1.25}
+.sti .at small{color:var(--muted);font-weight:800;font-size:12.5px}
+.abar{display:block;height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+.abar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--accent),#7be3d8)}
+.act.ready{box-shadow:0 0 0 3px var(--gold),0 6px 16px rgba(0,0,0,.22)}
+.act.ready .abar i{background:linear-gradient(90deg,#ffb52e,var(--gold))}
+.act.ready .ai{background:color-mix(in srgb,var(--gold) 30%,var(--card))}
+.act.claimed{opacity:.72}
+.act.claimed .abar i{background:var(--muted)}
+.aclaim{width:auto;min-height:44px;padding:8px 18px;font-size:18px}
+.act.ready .aclaim{animation:glowg 1.8s ease-in-out infinite}
+@keyframes glowg{50%{box-shadow:0 5px 0 #b8862a,0 0 0 6px color-mix(in srgb,var(--gold) 35%,transparent)}}
+@media(prefers-reduced-motion:reduce){.act.ready .aclaim{animation:none}}
+.alock{display:grid;justify-items:center;gap:2px;color:var(--muted);min-width:54px}
+.alock svg{width:20px;height:20px}
+.alock small{font-weight:900;font-size:12.5px}
+.aclaimed{font-weight:900;color:var(--accent);font-size:14px;white-space:nowrap}
+.tiers{display:flex;align-items:center;gap:4px}
+.tiers i{width:14px;height:6px;border-radius:99px;background:var(--line)}
+.tiers i.d{background:var(--accent)}
+.tiers i.c{background:var(--gold)}
+.tiers small{margin-left:6px;color:var(--muted);font-weight:800;font-size:12px}
+
+/* ---------- the stash ---------- */
+.stsum{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:center;background:var(--card);color:var(--ink);border-radius:22px;padding:16px;box-shadow:0 10px 24px rgba(0,0,0,.25)}
+.stsum.full{box-shadow:0 0 0 3px var(--gold),0 10px 24px rgba(0,0,0,.25)}
+.stsum .chestart{font-size:48px;width:68px;height:68px;border-radius:20px;display:grid;place-items:center;background:var(--soft);grid-row:1 / 3}
+.stsum>div{display:grid;gap:4px}
+.stsum b{font-family:"Lilita One";font-weight:400;font-size:22px}
+.stsum small{color:var(--muted);font-weight:700}
+.stsum .btn{grid-column:1 / -1;margin-top:6px}
+.stl{margin-top:4px}
+.strec{color:#fff}
+.strec summary{cursor:pointer;font-weight:900;margin:6px 0 10px}
+.strec .whist .wamt{display:flex;gap:4px}
+
+/* ---------- the shop ---------- */
+.stnav{display:flex;gap:8px;overflow-x:auto;padding:2px 0 4px;position:sticky;top:0;z-index:4}
+.stnav::-webkit-scrollbar{display:none}
+.stnav a{flex:none;text-decoration:none;font-weight:900;color:#fff;background:rgba(0,0,0,.28);padding:8px 14px;border-radius:99px;font-size:14px}
+.stnav a:last-child{background:var(--gold);color:var(--gold-ink)}
+#storeb{display:grid;gap:18px}
+.ssec{scroll-margin-top:60px}
+.gift{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;background:linear-gradient(120deg,#ffe8a8,#ffc94d);color:var(--gold-ink);border-radius:22px;padding:14px;box-shadow:0 10px 24px rgba(0,0,0,.25)}
+.gift .gki{font-size:38px}
+.gift>div{display:grid;gap:2px}
+.gift b{font-family:"Lilita One";font-weight:400;font-size:21px}
+.gift small{font-weight:800;opacity:.8}
+.gift .btn{width:auto;min-height:46px;padding:8px 20px;font-size:18px;background:#2a1418;color:#ffc94d;box-shadow:0 4px 0 #000}
+.gift:not(.ready){background:var(--card);color:var(--ink)}
+.gift:not(.ready) .btn{background:var(--line);color:var(--muted);box-shadow:none}
+.ptag{position:absolute;top:-8px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#ff4d5e;color:#fff;font-size:11.5px;font-weight:900;border-radius:99px;padding:2px 9px;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.ptag.in{position:static;transform:none;font-style:normal;margin-left:4px;vertical-align:1px}
+.dealg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.deal,.pack{position:relative;display:grid;justify-items:center;gap:4px;background:var(--card);color:var(--ink);border-radius:20px;padding:16px 10px 12px;text-align:center;box-shadow:0 8px 18px rgba(0,0,0,.22)}
+.deal b,.pack small{font-weight:900}
+.deal small{color:var(--muted);font-weight:800;font-size:12.5px}
+.deal .was{color:var(--muted);text-decoration:line-through;font-weight:800;font-size:13px;display:inline-flex;align-items:center;gap:2px}
+.deal .was .coin{width:13px;height:13px}
+.deal .btn,.pack .btn,.bundle .btn,.sitem .btn{width:100%;min-height:44px;font-size:18px;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:6px 10px}
+.deal .btn .coin,.pack .btn .coin,.bundle .btn .coin,.sitem .btn .coin,.deal .btn .gem,.pack .btn .gem,.bundle .btn .gem,.sitem .btn .gem{width:18px;height:18px}
+.deal.own{opacity:.75}
+.packg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.pack .pki{font-size:40px;line-height:1.1;margin-top:4px}
+.pack .pamt{display:inline-flex;align-items:center;gap:4px;font-family:"Lilita One";font-weight:400;font-size:21px}
+.pack .pamt svg{width:20px;height:20px}
+.pack small{font-size:12.5px;color:var(--muted)}
+.pack .sleft{color:var(--accent);font-size:11.5px}
+.pack.tagd{box-shadow:0 0 0 3px var(--gold),0 8px 18px rgba(0,0,0,.22)}
+@media(max-width:380px){.packg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.bundg{display:grid;gap:12px}
+.bundle{position:relative;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;background:linear-gradient(135deg,#3b1d5e,#7b2a6f);color:#fff;border-radius:22px;padding:18px 14px 14px;box-shadow:0 10px 24px rgba(0,0,0,.3)}
+.bundle .ptag{left:18px;transform:none}
+.bundle .bki{font-size:42px}
+.bundle .bkt{display:grid;gap:6px}
+.bundle .bkt b{font-family:"Lilita One";font-weight:400;font-size:22px}
+.bundle .rc{background:rgba(255,255,255,.16);color:#fff}
+.bundle .btn{width:auto;min-width:92px}
+.bundle.done{opacity:.6}
+.sitems{display:grid;gap:8px}
+.sitem{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;background:var(--card);color:var(--ink);border-radius:18px;padding:10px 12px;box-shadow:0 6px 14px rgba(0,0,0,.2)}
+.sitem .ii{position:relative;font-size:30px;width:46px;height:46px;border-radius:14px;background:var(--soft);display:grid;place-items:center}
+.sitem .ii .qty{position:absolute;right:-6px;bottom:-4px;font-style:normal;background:var(--gold);color:var(--gold-ink);border-radius:99px;padding:0 6px;font-size:12px;font-weight:900}
+.sitem .itx{display:grid;gap:2px;min-width:0}
+.sitem .itx small{color:var(--muted);font-weight:700;font-size:12.5px;line-height:1.3}
+.sitem .btn{width:auto;min-width:86px}
+.lockl{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;text-decoration:none;background:var(--card);color:var(--ink);border-radius:18px;padding:14px}
+.lockl>svg:first-child{width:30px;height:30px;color:var(--accent)}
+.lockl span{display:grid}
+.lockl small{color:var(--muted);font-weight:700}
+.lockl>svg:last-child{width:20px;height:20px}
+.storep .intro{color:#fff;opacity:.85;text-align:center}
+
+/* ---------- Double six: the re-roll button ---------- */
+.gb.rerb{background:linear-gradient(#bff0ff,#6fd4f0);color:#0b3c50;display:inline-flex;align-items:center;gap:5px}
+.gb.rerb svg{width:18px;height:18px}
+.gb.rerb small{display:inline-flex;align-items:center;gap:2px;font-weight:900}
+.gb.rerb .gem{width:15px;height:15px}
+.gb.rerb.arm{background:var(--gold);color:var(--gold-ink)}
+
+/* home: the new tiles */
+.tiles .shopt svg{color:var(--gold)}
+.tiles .actt svg{color:#7be3d8}
+.tiles .stasht svg{color:#ffb38a}
+@media(max-width:430px){.home .hrow #seab{display:none}}

@@ -22,7 +22,8 @@ let spin = [[0, 0], [0, 0]];
 const TIMERS = [0, 10, 15, 20, 30];
 const timerOf = r => r.timer ?? 15;
 const clock = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>';
-function rulesSummary(r) { return `${r.dice === 1 ? '1 die' : '2 dice'} · ${r.results} roll${r.results === 1 ? '' : 's'} each${r.timer > 0 ? ` · ${r.timer}s timer` : ''}`; }
+function rulesSummary(r) { return `${r.dice === 1 ? '1 die' : '2 dice'} · ${r.results} roll${r.results === 1 ? '' : 's'} each${r.timer > 0 ? ` · ${r.timer}s timer` : ''}${r.reroll > 0 ? ` · ${r.reroll} re-roll${r.reroll === 1 ? '' : 's'}` : ''}`; }
+const GEMI = '<svg class="gem" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10l4 6-9 12L3 9z" fill="#6fe3ff" stroke="#155f7d" stroke-width="1.7" stroke-linejoin="round"/><path d="M3 9h18M9 3l3 6 3-6M12 9v12" stroke="#155f7d" stroke-width="1.1" fill="none" opacity=".75"/></svg>';
 const rollsN = n => `${n} roll${n === 1 ? '' : 's'}`;
 
 function rulesHtml(r = {dice: 2}) {
@@ -36,18 +37,21 @@ function rulesHtml(r = {dice: 2}) {
   <li><em>${clock}</em><span>Each roll has a countdown. When it runs out, the dice roll by themselves.</span></li></ul>`;
 }
 
-function rulesEditor(r) {
+function rulesEditor(r, o = {}) {
   return `<div class="field"><b>Dice</b><div class="seg" role="group" aria-label="Dice">${[1, 2].map(n => `<button type="button" data-dice="${n}" aria-pressed="${r.dice === n}">${dieIcon(n)}${n === 1 ? '1 die' : '2 dice'}</button>`).join('')}</div></div>
   <div class="field"><b>Rolls for each player</b><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div class="stepper"><button type="button" data-step="-1" aria-label="Fewer rolls">−</button><input id="rres" type="number" inputmode="numeric" min="1" max="50" value="${r.results}" aria-label="Rolls for each player"><button type="button" data-step="1" aria-label="More rolls">+</button></div>
   <div class="chips">${[1, 3, 5, 6, 10].map(n => `<button type="button" data-res="${n}" aria-pressed="${r.results === n}">${n}</button>`).join('')}</div></div></div>
   <div class="field"><b>Time for each roll</b><div class="chips tmrs" role="group" aria-label="Time for each roll">${TIMERS.map(n => `<button type="button" data-timer="${n}" aria-pressed="${timerOf(r) === n}">${n ? n + 's' : 'Off'}</button>`).join('')}</div>
-  <p class="small muted" style="margin:6px 0 0">${timerOf(r) ? `Every roll, chain rolls too, has ${timerOf(r)} seconds. When time runs out the dice roll by themselves.` : 'No countdown. Players can take as long as they like.'}</p></div>`;
+  <p class="small muted" style="margin:6px 0 0">${timerOf(r) ? `Every roll, chain rolls too, has ${timerOf(r)} seconds. When time runs out the dice roll by themselves.` : 'No countdown. Players can take as long as they like.'}</p></div>${o.noReroll ? '' : `
+  <div class="field"><b>Gem re-rolls</b><div class="chips" role="group" aria-label="Gem re-rolls for each player">${[[0, 'Off'], [1, '1 each'], [3, '3 each']].map(([n, l]) => `<button type="button" data-rer="${n}" aria-pressed="${(r.reroll || 0) === n}">${l}</button>`).join('')}</div>
+  <p class="small muted" style="margin:6px 0 0">${r.reroll ? `Don't like a roll? Spend ${GEMI}5 gems, or a re-roll token, to throw it away and roll again while you still have rolls left. Never in ranked.` : 'Every roll stands.'}</p></div>`}`;
 }
 
 // Re-renders itself on every change and reports the new rules.
-function bindRulesEditor(root, rules, onChange) {
+function bindRulesEditor(root, rules, onChange, opts = {}) {
   let r = {...rules};
-  const draw = () => { root.innerHTML = rulesEditor(r); };
+  if (opts.noReroll) delete r.reroll;
+  const draw = () => { root.innerHTML = rulesEditor(r, opts); };
   const set = (nr, redraw = true) => { r = nr; if (redraw) draw(); onChange({...r}); };
   draw();
   root.onclick = e => {
@@ -55,6 +59,7 @@ function bindRulesEditor(root, rules, onChange) {
     if (b.dataset.dice) set({...r, dice: +b.dataset.dice});
     if (b.dataset.res) set({...r, results: +b.dataset.res});
     if (b.dataset.timer) set({...r, timer: +b.dataset.timer});
+    if (b.dataset.rer) set({...r, reroll: +b.dataset.rer});
     if (b.dataset.step) set({...r, results: Math.min(50, Math.max(1, r.results + +b.dataset.step))});
   };
   root.oninput = e => {
@@ -135,6 +140,7 @@ const SVG = {
   menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
   trophy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>',
+  redo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/></svg>',
   snd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="sw" d="M17 9a4 4 0 0 1 0 6M19.5 6.5a8 8 0 0 1 0 11"/></svg>'
 };
 
@@ -191,6 +197,7 @@ function mount(el, ctx) {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'roll' || (b.id === 'hit' && view.ctx.myTurn)) view.ctx.onRoll();
     if (b.id === 'skip') view.ctx.onSkip();
+    if (b.id === 'rer' && view.ctx.onReroll) view.ctx.onReroll(b);
     if (b.dataset.cheer) { view.ctx.onCheer(b.dataset.cheer); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
     if (b.id === 'gsnd') { $('#snd')?.click(); sndSync(); }
     if (b.id === 'gmn') GN.gameOpts(view.ctx);
@@ -231,7 +238,9 @@ function update(ctx) {
   $('#act', el).innerHTML = mine
     ? `<div class="rring" id="rring"><button class="rollb" id="roll" type="button"${ctx.rolling ? ' disabled' : ''}><span>Roll</span></button></div>`
     : `<div class="wait">${GN.av(cur.seat, cur.name, cur.user_id)}<span>${esc(cur.name)}'s turn</span><span class="dots"><i></i><i></i><i></i></span></div>`;
-  $('#hr', el).innerHTML = (ctx.isHost && !mine && !ctx.room.match_id ? `<button class="gb wide" id="skip" type="button">Skip</button>` : '') + `<button class="gb wide sco" id="gsc2" type="button">${SVG.trophy}<span>Scores</span></button>`;
+  const rr = mine && ctx.reroll && !ctx.rolling ? ctx.reroll : null;
+  $('#hr', el).innerHTML = (rr ? `<button class="gb wide rerb" id="rer" type="button" title="Throw away your last roll and roll again">${SVG.redo}<span>Re-roll</span><small>${rr.token ? `🎟️ ${rr.token}` : `${GEMI}${rr.cost}`}</small></button>` : '')
+    + (ctx.isHost && !mine && !ctx.room.match_id ? `<button class="gb wide" id="skip" type="button">Skip</button>` : '') + `<button class="gb wide sco" id="gsc2" type="button">${SVG.trophy}<span>Scores</span></button>`;
   $('#sb', el).innerHTML = scoreboard(ctx);
   const ss = document.getElementById('ssb'); if (ss) ss.innerHTML = scoreboard(ctx);
   tick();
@@ -340,7 +349,7 @@ const art = `<svg viewBox="0 0 150 110" aria-hidden="true"><ellipse cx="75" cy="
 GAMES.double_six = {
   id: 'double_six', title: 'Double six dice',
   blurb: 'Set a target, then chase it. A double six rolls again and adds up, but three in a row scores zero.',
-  art, defaults: {dice: 2, results: 5, timer: 15},
+  art, defaults: {dice: 2, results: 5, timer: 15, reroll: 1},
   rulesSummary, rulesHtml, rulesEditor, bindRulesEditor, resultChips, scorecard, podiumNote,
   mount, update, animate, startTumble, stopTumble, unmount,
   canAct: ctx => ctx.myTurn, keyAction: ctx => ctx.onRoll()

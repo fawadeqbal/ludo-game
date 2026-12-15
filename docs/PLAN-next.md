@@ -115,6 +115,17 @@ Fawad asked for this after seeing the Ranked page on his phone:
 
 ---
 
+## 10. Game economy: one start screen, stash, activities, shop and gem re-rolls  ☑ (done: `renderSetup`, `renderActivities`, `renderStash`, `renderStore` in `js/app.js`, `css/economy.css`, `0029_stash_activities_shop.sql`)
+Fawad asked for this after step 9: every game starts the same way (game, rules, then Friendly or a coin entry), gems pay for dice re-rolls,
+rewards wait in a stash until claimed, an Activities screen with missions and milestones that stay locked until done, and a proper shop.
+- Migration `0029`: `stash`, `activity_defs` (seeded) and `activity_claims`, `store_buys`, `economy_config`; `private.pay` sends season,
+  tournament, level-up and challenge rewards to the stash; `activity_list/claim`, `stash_list/claim/claim_all`, `inbox_counts`, `store`,
+  `store_buy`, `store_gift`, `dice_reroll`; `clean_rules` accepts `reroll` (0, 1, 3); `room_set_stake` refuses Carrom.
+- Tested on a local Postgres: all 29 files on a fresh database, 0029 run twice, and a played game with a stake, a re-roll, claims and shop buys.
+- Screens hide or explain themselves until 0029 is run.
+
+---
+
 ## Later: admin panel (not in this batch)
 Fawad wants everything above managed from an admin panel later. Not built now; this batch keeps the values in tables so it can be added without rewriting the games.
 The panel will:
@@ -131,4 +142,4 @@ Fawad runs all the database files together at the end. Until then the live app m
 for its function or table and hides or skips itself quietly when it's missing.
 
 Database files to run, in order, once all steps ship: `0022_client_errors.sql`, `0023_fair_play.sql`, `0024_room_bots.sql`,
-`0025_watch_friends.sql`, `0026_tier_rewards.sql`. (Steps 3 and 4 need no database change.)
+`0025_watch_friends.sql`, `0026_tier_rewards.sql`, `0027_leaderboard_friends.sql`, `0028_carrom.sql`, `0029_stash_activities_shop.sql`. (Steps 3 and 4 need no database change.)
