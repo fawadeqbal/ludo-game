@@ -177,6 +177,26 @@ document.addEventListener('click', e => {
 });
 // Settings kept on this phone: sound pack (classic, stadium or quiet) and haptics (vibration) on or off.
 const PREF = {get: (k, d) => { try { return localStorage.getItem('gn_' + k) ?? d; } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem('gn_' + k, v); } catch (e) {} }};
+// Light or dark. 'system' follows the phone. The choice is kept on this phone, and the <head> of the
+// page puts it on before anything draws, so there's no flash. Colours themselves come from css/theme.css.
+const THEME = (() => {
+  const d = document.documentElement, mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : {matches: false};
+  const SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>';
+  const MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>';
+  const mode = () => { const m = PREF.get('mode', 'system'); return m === 'light' || m === 'dark' ? m : 'system'; };
+  const dark = () => mode() === 'dark' || (mode() === 'system' && mq.matches);
+  function paint() {
+    const m = mode();
+    if (m === 'system') delete d.dataset.mode; else d.dataset.mode = m;
+    // The phone's status bar takes the colour of the page behind it, so it matches the board and the mode.
+    requestAnimationFrame(() => { const c = getComputedStyle(document.body).backgroundColor; if (c) document.querySelectorAll('meta[name=theme-color]').forEach(x => { x.content = c; }); });
+    const b = document.getElementById('thm');
+    if (b) { const k = dark(); b.innerHTML = k ? SUN : MOON; b.setAttribute('aria-pressed', String(k)); b.title = k ? 'Switch to light mode' : 'Switch to dark mode'; b.setAttribute('aria-label', b.title); }
+    document.querySelectorAll('#smd [data-m]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.m === m)));
+  }
+  if (mq.addEventListener) mq.addEventListener('change', paint);
+  return {mode, dark, paint, set(m) { PREF.set('mode', m); paint(); }, toggle() { this.set(dark() ? 'light' : 'dark'); }};
+})();
 function buzz(p) { if (PREF.get('haptics', 'on') === 'off') return; try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
 // A crowd: shaped noise that swells and fades, like a stand cheering. Used by the Stadium pack.
 function crowd(t, dur = 1.6, gain = .22) {
@@ -1129,6 +1149,9 @@ function renderSettings() {
     <section class="card"><h3>Account</h3>
       <div class="acct">${av(0, nameOf(user), user.id)}<span><b>${esc(nameOf(user))}</b><small>${isGuest() ? 'Guest account. Your progress is only on this phone.' : esc(user.email || '')}</small></span></div>
       <div class="actions">${isGuest() ? `<a class="btn gold" href="#/save">Save your progress</a>` : ''}<button class="sec" type="button" id="sname">${PEN}<span>Change your name</span></button><button class="danger" id="out" type="button">Sign out</button></div></section>
+    <section class="card" id="sapp"><h3>Appearance</h3>
+      <label class="f">Light or dark</label><div class="chips" id="smd" role="group" aria-label="Light or dark">${[['system', 'Same as phone'], ['light', 'Light'], ['dark', 'Dark']].map(([k, l]) => `<button type="button" class="chip2" data-m="${k}" aria-pressed="${k === THEME.mode()}">${l}</button>`).join('')}</div>
+      <p class="small muted" style="margin:6px 0 0">Your board colours the whole app: cards, buttons and the table. <a href="#/shop/theme">Change your board</a></p></section>
     ${settingsHtml()}
     <section class="card"><h3>Fair play</h3><p class="small muted" style="margin:0 0 10px">Every online roll is made on the server. See how often each face has come up.</p>
       <div class="actions"><a class="btn soft" href="#/fair">🎲 Fair dice check</a></div></section>
@@ -1137,6 +1160,7 @@ function renderSettings() {
       <p class="small muted" style="margin:6px 0 0">Your friends can follow your friendly and quick games live. They can't see the room chat or hear voice. Ranked games are never shown.</p></section>
     <p class="credit">Game Night by Fawad Iqbal<small>${esc(window.GN_CRASH?.version || '')}</small></p></div>`;
   bindSettings($('.setc'));
+  $('#smd').onclick = e => { const b = e.target.closest('[data-m]'); if (b) THEME.set(b.dataset.m); };
   $('#sname').onclick = nameSheet;
   bindWatchSetting();
   $('#out').onclick = () => isGuest() ? guestSignOut(signOut) : signOut();
@@ -3460,6 +3484,8 @@ async function renderAdd(code) {
 }
 
 /* ---------- global controls ---------- */
+$('#thm').onclick = () => { THEME.toggle(); beep('tap'); };
+THEME.paint();
 $('#snd').onclick = () => { sound = !sound; $('#snd').setAttribute('aria-pressed', sound); $('#sw').style.display = sound ? '' : 'none'; try { localStorage.setItem('gn_sound', sound ? '1' : '0'); } catch (e) {} toast(sound ? 'Sound on' : 'Sound off'); };
 try { if (localStorage.getItem('gn_sound') === '0') { sound = false; $('#snd').setAttribute('aria-pressed', 'false'); $('#sw').style.display = 'none'; } } catch (e) {}
 document.addEventListener('keydown', e => {
@@ -3544,6 +3570,7 @@ function applyLooks() {
   if (!PG) return;
   const e = PG.equipped || {}, d = document.documentElement;
   d.dataset.board = e.theme || 'classic';
+  PREF.set('board', d.dataset.board); THEME.paint();
   d.dataset.dice = e.dice || 'classic';
   const c = COS.get(user.id) || {};
   COS.set(user.id, {...c, frame: e.frame, title: e.title, dice: e.dice, champs: c.champs || 0});

@@ -172,6 +172,7 @@
     'Your wins': 'آپ کی جیت', 'Your win rate': 'آپ کی جیت کی شرح', 'Your best game': 'آپ کی بہترین گیم', 'All games': 'تمام گیمز', 'No wins yet. Next game!': 'ابھی کوئی جیت نہیں۔ اگلی گیم!',
     "Today's challenges": 'آج کے چیلنج', 'New ones every day': 'روز نئے', 'Name saved. New rooms will use it.': 'نام محفوظ ہو گیا۔',
     // settings
+    'Appearance': 'ظاہری شکل', 'Light or dark': 'روشن یا گہرا', 'Same as phone': 'فون کے مطابق', 'Light': 'روشن', 'Dark': 'گہرا', 'Change your board': 'اپنا بورڈ بدلیں',
     'Sound and feel': 'آواز اور احساس', 'Sound pack': 'آواز کا پیک', 'Vibration': 'وائبریشن', 'Notifications': 'نوٹیفکیشن', 'Language': 'زبان',
     'On': 'آن', 'Off': 'آف', 'Classic': 'کلاسک', 'Stadium crowd': 'اسٹیڈیم کا شور', 'Quiet': 'خاموش',
     'Open the locker: dice, boards, frames and titles': 'لاکر کھولیں: ڈائس، بورڈ، فریم اور ٹائٹل',
