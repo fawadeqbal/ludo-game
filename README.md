@@ -60,6 +60,14 @@ Play dice games with friends online. Sign in with email, create a room, set its 
 |---|---|---|---|
 | ![](docs/screenshots/16-leaderboard.png) | ![](docs/screenshots/12-history.png) | ![](docs/screenshots/13-scorecard.png) | ![](docs/screenshots/15-scorecard-phone.png) |
 
+## Moving around
+
+The app keeps a back stack like a phone game: the back arrow, the phone's Back button and a swipe all go to the screen you came from (Profile, then Locker, then Free coins daily, then Back, Back is Locker, then Profile). A screen opened straight from a link has an arrow to its parent screen instead. Back closes an open sheet before it leaves the screen, and finishing a form (a new room, a tournament, joining) replaces the form, so Back doesn't take you into it again. Leaving a game or signing out starts again from home. Tabs are in the address, so `#/activities/weekly`, `#/shop/frame` and `#/store/gems` open that tab, and the old `#/daily` links open Activities on Daily. `tests/e2e_navigation.py` checks all of this and opens every link in the app to make sure each screen finishes loading.
+
+| Locker: Free coins daily | Opens Activities on Daily | Back returns to the Locker | Back closes a sheet first |
+|---|---|---|---|
+| ![](docs/screenshots/n4-locker-free-coins-phone.png) | ![](docs/screenshots/n5-free-coins-daily-phone.png) | ![](docs/screenshots/n6-back-to-locker-phone.png) | ![](docs/screenshots/n2-join-sheet-phone.png) |
+
 ## Main menu
 
 The home screen works like a game's main menu: the Game Night logo with two floating 3D dice (tap them to roll), your player card with level, XP bar and trophies, and a Continue button when you have a room open. The big buttons are **Play** (choose a game and create a room), **Join** (type a room or tournament code, or paste an invite link), **Quick match**, **Ranked**, **Join**, **Tournament**, **Vs computer** and **Offline**. Below them are Leaderboard, Friends, My games, Rooms, the Locker, Clubs and How to play. You earn 20 XP for each game and 30 more for a win, and every 100 XP is a new level.
