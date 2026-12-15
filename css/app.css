@@ -1809,3 +1809,9 @@ body[data-screen=home] main{padding-bottom:max(10px,env(safe-area-inset-bottom))
 .ggrow button{all:unset;cursor:pointer;min-height:40px;padding:6px 14px;border-radius:99px;background:var(--soft);color:var(--ink);font-weight:800;font-size:15px;transition:transform .12s}
 .rmc{display:flex;align-items:center;justify-content:center;gap:8px;margin:0 0 8px;font-weight:800}
 .rmav{display:flex}.rmav .av{width:28px;height:28px;font-size:13px;margin-left:-8px;border:2px solid var(--card)}.rmav .av:first-child{margin-left:0}
+
+/* bots in friendly rooms */
+.botb{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.02em;background:var(--soft);color:var(--muted);vertical-align:2px}
+.addbot{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:8px 0 0}
+.addbot svg{width:20px;height:20px}
+.botnote{margin:8px 2px 0;color:var(--muted)}

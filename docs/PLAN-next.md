@@ -57,14 +57,18 @@ If the phone locks or the app closes, you land back in your match.
   "N of M want a rematch" with avatars.
 - No migration.
 
-## 5. Bots for empty seats and leavers  ☐
-- Migration `0024_room_bots.sql`: `room_players.is_bot boolean default false`; RPC `room_add_bot(p_room)` (host, casual rooms, lobby only,
-  no stake) adds "Bot Ali/Sara/..." with a fixed bot user id per seat; bots roll through `room_auto_roll` straight away on their turn
-  (no 15 s wait). When a player forfeits or leaves a casual game with 3+ players, their seat can be taken by a bot (host chooses).
-  Bots never count for ranked, coins, gems, leaderboard or badges.
-- Quick match: if nobody is found within 30 s, offer "Play a bot instead" (casual only).
-- Bot names and settings (how fast they roll, which games allow them) live in a table `bot_settings`, for the admin panel later.
-- `js/app.js`: "Add a bot" in the lobby, bot badge on avatars.
+## 5. Bots for empty seats and leavers  ☑ (done)
+- Migration `0024_room_bots.sql`: six bot players (Bot Ali, Bot Zara, Bot Raza, Bot Hina, Bot Faiz, Bot Mehr) in `bot_settings`,
+  and `bot_config` (on/off, how fast bots roll, which games allow them, most bots per room: 3), both ready for the admin panel.
+- `room_add_bot(p_room)` / `room_remove_bot(p_room, p_bot)`: host only, free friendly rooms, lobby only. A room with bots can't
+  have a coin stake. Bots can't be friended or found in search.
+- On a bot's turn the server's deadline is about 1.4 s, and any phone in the room asks the server to roll for it, even with the turn timer off.
+- When a player leaves a free friendly game that already has a bot, a bot takes their seat and score (automatic, no host step),
+  as long as another person is still playing. A game or lobby left with only bots closes.
+- Games with bots are not saved: no history, leaderboard, ranked, coins, gems, clubs or badges.
+- Quick match fallback: the search screen already offers "Play the computer" after 30 s, so no online bot was added there.
+- `js/app.js`: "Add a bot" in the lobby, Bot tag and × on bot rows, a note that bot games are just for fun, a toast when a bot takes a seat.
+  Hidden until 0024 is run.
 
 ## 6. Watch friends' games live  ☐
 Watching works for tournament matches today (0006). This opens it to friends.
