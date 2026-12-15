@@ -2117,3 +2117,57 @@ html.kb .overlay.chato{padding-bottom:8px}
 
 /* Taps answer straight away: no wait for a possible double-tap zoom, and quick taps on the die don't zoom the page. */
 button,a,label,summary,[role=button],input[type=range]{touch-action:manipulation}
+
+/* ---------- match history: one card a game, the result on a coloured tag, the opponents and the score ---------- */
+.mhpage .kpis{margin:14px 0 12px;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.mhpage .kpis div{padding:10px 6px;border-radius:14px;text-align:center}
+.mhpage .kpis b{font-size:clamp(22px,6vw,32px)}
+.mhpage .kpis span{font-size:11.5px;line-height:1.15;display:block;margin-top:3px}
+.mhform{display:flex;align-items:center;gap:10px;margin:0 0 14px;color:rgba(255,255,255,.85);font-weight:900;font-size:13px}
+.mhform[hidden]{display:none}
+.mhdots{display:flex;gap:5px;flex-wrap:wrap}
+.mhdots i{display:grid;place-items:center;width:24px;height:24px;border-radius:7px;font:900 12px/1 Nunito,sans-serif;font-style:normal;color:#fff;box-shadow:inset 0 -2px 0 rgba(0,0,0,.18)}
+.mhdots i.w,.mh.w .mhres{background:#2fb866}
+.mhdots i.l,.mh.l .mhres{background:#e0504a}
+.mhdots i.d,.mh.d .mhres{background:var(--gold);color:var(--gold-ink)}
+.mhtabs{margin-bottom:10px}
+.mhtabs[hidden]{display:none}
+.mhres3{display:inline-flex;gap:0;margin:0 0 4px;padding:3px;border-radius:99px;background:rgba(0,0,0,.22);flex-wrap:nowrap}
+.mhres3 button{min-height:32px;padding:4px 16px;border-radius:99px;font-weight:900;font-size:14px;background:transparent;color:#fff;box-shadow:none}
+.mhres3 button[aria-pressed=true]{background:#fff;color:var(--ink)}
+.mhday{color:#fff;font-size:15px;letter-spacing:.02em;margin:14px 2px 2px;opacity:.9;text-shadow:0 1px 0 rgba(0,0,0,.2)}
+.mhlist{gap:8px}
+.gitem.mh{grid-template-columns:62px minmax(0,1fr) auto;gap:0 12px;padding:0 14px 0 0;min-height:74px;background:var(--card);color:var(--ink);overflow:hidden;
+  box-shadow:0 8px 20px rgba(0,0,0,.2);border-radius:16px;align-items:stretch}
+.gitem.mh:hover{background:var(--card);filter:brightness(1.03)}
+.mh .mhres{grid-row:auto;display:grid;align-content:center;justify-items:center;gap:2px;color:#fff;padding:6px 4px;text-align:center}
+.mh .mhres b{font-family:"Lilita One";font-weight:400;font-size:19px;line-height:1;white-space:normal;text-transform:uppercase;letter-spacing:.02em}
+.mh .mhres small{grid-column:auto;color:inherit;opacity:.92;font-size:11px;font-weight:900;white-space:nowrap}
+.mh.d .mhres small{color:var(--gold-ink)}
+.mh .mhmid{display:grid;align-content:center;gap:6px;min-width:0;padding:10px 0}
+.mh .mhg{display:flex;align-items:center;gap:6px;min-width:0;color:var(--muted);font-weight:800;font-size:12.5px;white-space:nowrap}
+.mh .mhg>span:nth-child(2){overflow:hidden;text-overflow:ellipsis;color:var(--ink);font-weight:900}
+.mh .mhg i{font-style:normal;opacity:.6}
+.mh .mhart{display:grid;place-items:center;width:30px;height:22px;flex:none;border-radius:6px;background:var(--soft);overflow:hidden}
+.mh .mhart svg{width:30px;height:auto}
+.mh .mhvs{display:flex;align-items:center;gap:8px;min-width:0}
+.mh .mhavs{display:flex;flex:none}
+.mh .mhavs .av{width:28px;height:28px;font-size:14px;box-shadow:0 0 0 2px var(--card)}
+.mh .mhavs .av+.av{margin-left:-9px}
+.mh .mhn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:900;font-size:16px}
+.mh .mhn small{grid-column:auto;font-size:12px;color:var(--muted);font-weight:800;margin-right:2px}
+.mh .mhsc{grid-row:auto;grid-column:auto;display:grid;align-content:center;justify-items:end;gap:2px;font-family:inherit;font-size:inherit}
+.mh .mhsc>span{display:flex;align-items:baseline;gap:4px;font-family:"Lilita One";font-size:21px;line-height:1;color:var(--muted);white-space:nowrap}
+.mh .mhsc>span i{font-style:normal;font-family:Nunito,sans-serif;font-weight:900;font-size:12px}
+.mh .mhsc b.me{color:var(--ink)}
+.mh.w .mhsc b.me{color:#1f9a52}
+.mh .mhsc small{grid-column:auto;display:block;font-family:Nunito,sans-serif;font-size:11.5px;font-weight:800;color:var(--muted)}
+.earlier .gitem.mh{background:var(--soft);box-shadow:none}
+.earlier .mh .mhavs .av{box-shadow:0 0 0 2px var(--soft)}
+@media(max-width:360px){.gitem.mh{grid-template-columns:54px minmax(0,1fr) auto;gap:0 9px;padding-right:10px}.mh .mhres b{font-size:16px}.mh .mhsc>span{font-size:18px}.mh .mhn{font-size:15px}}
+/* After a game: how long the room waits for a rematch */
+.rclose{display:flex;align-items:center;justify-content:center;gap:6px;margin:10px 0 0;font-weight:800}
+.rclose:empty{display:none}
+.rclose svg{width:16px;height:16px;flex:none}
+.rclose a{color:inherit;text-decoration:underline}
+.rclose.soon{color:#e0504a}
