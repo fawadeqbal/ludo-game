@@ -660,6 +660,8 @@ async function myStats() {
 
 function renderHome() {
   const nm = nameOf(user);
+  // Once a season ends, the first visit home shows what the player got (needs 0026).
+  setTimeout(() => { if (parse().a === '' || parse().a === 'home') seasonNews(); }, 2500);
   app.innerHTML = `<div class="menu home">
     <div class="hrow">
       <a class="pbar" href="#/profile" aria-label="Your profile">${av(0, nm, user.id)}<span class="pinfo"><b>${esc(nm)}</b><span class="lvl" id="lvl">Level 1</span><span class="xp"><i id="xpb" style="width:0%"></i></span></span><span class="trophies" title="Wins">${ICONS.trophy}<b id="wins">0</b></span></a>
@@ -3307,7 +3309,7 @@ function whyText(w) {
   if (k === 'level') return `Reached level ${a}`;
   if (k === 'challenge') return `Challenge: ${CH[a]?.[1] || a}`;
   if (['stake', 'pot', 'refund', 'fee', 'prize', 'game', 'game_boost', 'champion'].includes(k) && a) return `${WHY[k]} · ${a}`;
-  if (k === 'season') return `${WHY.season} · ${a}`;
+  if (k === 'season') return `${WHY.season} · ${/^\d{4}-\d{2}$/.test(a || '') ? seasonName(a) : a}${b && TIERS[b] ? ' · ' + TIERS[b][0] : ''}`;
   return WHY[k] || 'Adjustment';
 }
 let WAL = [];
@@ -3627,35 +3629,106 @@ function drawSearch() {
     const t = setInterval(tick, 1000); tick();
   }
 }
-async function renderRanked(season) {
-  app.innerHTML = `${backLink()}<div class="page"><h1 class="sech" style="margin:0 0 12px">Ranked</h1><div id="rkc"><div class="loading" style="min-height:20vh"><div class="spinner"></div></div></div></div>`;
-  await loadRanked();
+/* ---------- ranked: season standings, rewards and past seasons (0026_tier_rewards.sql) ---------- */
+// Before 0026 is run, the page shows the old top-50 board and no rewards or past seasons.
+const SEA = {ok: true, tab: 'board', friends: false, rewards: null, cfg: null, newsAt: 0};
+// A season ends at midnight Pakistan time on the 1st of the next month.
+const seasonEnd = s => { const [y, m] = s.split('-').map(Number); return Date.UTC(y, m, 1) - 5 * 3600e3; };
+function seasonLeft(s) {
+  const ms = Math.max(0, seasonEnd(s) - Date.now() + CLOCK.off), d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), mi = Math.floor(ms % 36e5 / 6e4);
+  return d >= 2 ? `${d} days left` : d === 1 ? `1 day ${h} h left` : h ? `${h} h ${mi} min left` : `${mi} min left`;
+}
+async function loadSeasonRules() {
+  if (SEA.rewards || !SEA.ok) return;
+  const [{data: r, error}, {data: c}] = await Promise.all([sb.from('season_rewards').select('*').order('sort'), sb.from('season_config').select('min_games,carry_pct,carry_max').maybeSingle()]);
+  if (error) { SEA.ok = false; return; }
+  SEA.rewards = r || []; SEA.cfg = c || {min_games: 5, carry_pct: 25, carry_max: 300};
+}
+const rewardText = r => [r.coins ? `${r.coins} ${COIN}` : '', r.gems ? `${r.gems} ${GEM}` : ''].filter(Boolean).join(' + ') || 'A badge';
+async function renderRanked(arg) {
+  if (['board', 'rewards', 'past'].includes(arg)) { SEA.tab = arg; arg = null; }
+  if (!$('#rkc')) app.innerHTML = `${backLink()}<div class="page"><h1 class="sech" style="margin:0 0 12px">Ranked</h1><div id="rkc"><div class="loading" style="min-height:20vh"><div class="spinner"></div></div></div></div>`;
+  await Promise.all([loadRanked(), loadSeasonRules()]);
   if (parse().a !== 'ranked') return;
   if (!RK) { $('#rkc').innerHTML = `<div class="card"><p class="lead" style="margin:0">Ranked needs the latest database update (0014_ranked_seasons.sql).</p></div>`; return; }
   const t = TIERS[RK.tier], into = t[2] ? Math.round((RK.points - t[1]) / (t[2] - t[1]) * 100) : 100;
   const nextT = Object.keys(TIERS).find(k => TIERS[k][1] === t[2]);
   const seasons = [RK.season]; { const [y, m] = RK.season.split('-').map(Number); for (let i = 1; i <= 3; i++) { const d = new Date(y, m - 1 - i, 1); seasons.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`); } }
-  const sel = seasons.includes(season) ? season : RK.season;
+  const sel = seasons.includes(arg) ? arg : RK.season;
+  if (!SEA.ok) SEA.tab = 'board';
+  const myRew = SEA.rewards?.find(r => r.tier === RK.tier), need = SEA.cfg?.min_games || 0;
+  const tabs = SEA.ok ? `<div class="tabs rktab" role="tablist" style="grid-template-columns:repeat(3,1fr)">${[['board', 'Standings'], ['rewards', 'Rewards'], ['past', 'Past seasons']].map(([k, l]) => `<button type="button" role="tab" data-t="${k}" aria-selected="${SEA.tab === k}">${l}</button>`).join('')}</div>` : '';
   $('#rkc').innerHTML = `<section class="card rkcard t-${RK.tier}">
       <div class="rkem">${tierEmblem(RK.tier)}</div>
-      <div class="rkinfo"><span class="small">${esc(seasonName(RK.season))} season · ${RK.days_left} day${RK.days_left === 1 ? '' : 's'} left</span>
+      <div class="rkinfo"><span class="small">${esc(seasonName(RK.season))} season · <b id="rkleft">${seasonLeft(RK.season)}</b></span>
         <b>${t[0]}</b><span class="rkpts">${RK.points} points${RK.place ? ` · #${RK.place} of ${RK.players}` : ''}</span>
         <span class="xp"><i style="width:${into}%"></i></span>
-        <small>${nextT ? `${t[2] - RK.points} points to ${TIERS[nextT][0]}` : 'Top tier. Stay in the top 3 for a season badge.'}</small></div>
+        <small>${nextT ? `${t[2] - RK.points} points to ${TIERS[nextT][0]}` : 'Top tier. Stay in the top 3 for a season badge.'}</small>
+        ${myRew ? `<small class="rkrew">${RK.games >= need ? `Season reward so far: ${rewardText(myRew)}` : `Play ${need - RK.games} more ranked game${need - RK.games === 1 ? '' : 's'} to earn this season's reward`}</small>` : ''}</div>
     </section>
     <div class="row2 rkplay">${Object.values(GAMES).map(x => `<button class="btn gold" type="button" data-rg="${x.id}">${ICONS.bolt} ${esc(x.title)}</button>`).join('')}</div>
-    <p class="small muted">A win is +25 points, a loss −15, a tie +5. Bronze, then Silver at 300, Gold at 700 and Diamond at 1200. Every month starts a new season from 0, and the top 3 keep a badge on their profile.${RK.awards.length ? '' : ''}</p>
+    <p class="small muted rkhow">A win is +25 points, a loss −15, a tie +5. Silver at 300, Gold at 700 and Diamond at 1200.</p>
     ${RK.awards.length ? `<div class="medals">${RK.awards.map(a => `<span class="medal">${MEDAL[a.place]} ${esc(seasonName(a.season))}</span>`).join('')}</div>` : ''}
-    <div class="tabs seat" role="tablist" style="grid-template-columns:repeat(${seasons.length},1fr)">${seasons.map(s => `<button type="button" role="tab" data-s="${s}" aria-selected="${s === sel}">${esc(seasonName(s).split(' ')[0])}</button>`).join('')}</div>
-    <ol class="lb rkb" id="rkb"><li class="hint">Loading…</li></ol>`;
+    ${tabs}<div id="rkp"></div>`;
   $('.rkplay').onclick = e => { const b = e.target.closest('[data-rg]'); if (b) findMatch(b.dataset.rg, true, b); };
-  $('.seat').onclick = e => { const b = e.target.closest('[data-s]'); if (b) go('#/ranked/' + b.dataset.s); };
-  const {data, error} = await sb.rpc('season_board', {p_season: sel});
-  const el = $('#rkb'); if (!el) return;
+  if ($('.rktab')) $('.rktab').onclick = e => { const b = e.target.closest('[data-t]'); if (!b || b.dataset.t === SEA.tab) return; SEA.tab = b.dataset.t; $('.rktab').querySelectorAll('[data-t]').forEach(x => x.setAttribute('aria-selected', x === b)); rankedPane(sel, seasons); };
+  clearInterval(SEA.timer); SEA.timer = setInterval(() => { const el = $('#rkleft'); if (!el) return clearInterval(SEA.timer); el.textContent = seasonLeft(RK.season); }, 30000);
+  rankedPane(sel, seasons);
+  seasonNews();
+}
+function rankedPane(sel, seasons) {
+  const el = $('#rkp'); if (!el) return;
+  if (SEA.tab === 'rewards') return rewardsPane(el);
+  if (SEA.tab === 'past') return pastPane(el);
+  el.innerHTML = `<div class="tabs seat" role="tablist" style="grid-template-columns:repeat(${seasons.length},1fr)">${seasons.map(s => `<button type="button" role="tab" data-s="${s}" aria-selected="${s === sel}">${esc(seasonName(s).split(' ')[0])}</button>`).join('')}</div>
+    ${SEA.ok ? `<div class="chips rkf" role="group" aria-label="Who to show">${[[false, 'Everyone'], [true, 'Friends']].map(([k, l]) => `<button type="button" class="chip2" data-f="${k}" aria-pressed="${k === SEA.friends}">${l}</button>`).join('')}</div>` : ''}
+    <ol class="lb rkb" id="rkb"><li class="hint">Loading…</li></ol>`;
+  $('.seat', el).onclick = e => { const b = e.target.closest('[data-s]'); if (b) go('#/ranked/' + b.dataset.s); };
+  if ($('.rkf', el)) $('.rkf', el).onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; SEA.friends = b.dataset.f === 'true'; rankedPane(sel, seasons); };
+  loadStandings(sel);
+}
+async function loadStandings(sel) {
+  const friends = SEA.friends;
+  let {data, error} = SEA.ok ? await sb.rpc('season_standings', {p_season: sel, p_friends: friends}) : {error: {code: 'PGRST202'}};
+  if (error && (error.code === 'PGRST202' || error.code === '42883')) ({data, error} = await sb.rpc('season_board', {p_season: sel}));
+  const el = $('#rkb'); if (!el || SEA.friends !== friends || SEA.tab !== 'board') return;
   if (error) { el.innerHTML = `<li class="err">${esc(errMsg(error))}</li>`; return; }
-  el.innerHTML = data.length ? data.map(r => `<li class="lbr${r.is_me ? ' me' : ''}"${profAttr(r.user_id)}><span class="rk">${r.place <= 3 && sel !== RK.season ? MEDAL[r.place] : r.place}</span>${av(colorIx(r.user_id), r.name, r.user_id)}<span class="nm"><b>${esc(r.name)}</b>${ttl(r.user_id)}<small>${r.wins} win${r.wins === 1 ? '' : 's'} in ${r.games}</small></span>${tierChip(r.tier)}<span class="pts">${r.points}</span></li>`).join('')
-    : `<li class="hint">${sel === RK.season ? 'No ranked games yet this season. Be the first!' : 'No ranked games that month.'}</li>`;
+  const done = sel !== RK.season;
+  el.innerHTML = data.length ? data.map((r, i) => `${i && r.place - data[i - 1].place > 1 ? '<li class="gap" aria-hidden="true">⋯</li>' : ''}<li class="lbr${r.is_me ? ' me' : ''}"${profAttr(r.user_id)}><span class="rk">${r.place <= 3 && done ? MEDAL[r.place] : r.place}</span>${av(colorIx(r.user_id), r.name, r.user_id)}<span class="nm"><b>${esc(r.name)}</b>${ttl(r.user_id)}<small>${r.wins} win${r.wins === 1 ? '' : 's'} in ${r.games}</small></span>${tierChip(r.tier)}<span class="pts">${r.points}</span></li>`).join('')
+    : `<li class="hint">${friends ? 'None of your friends played ranked then.' : sel === RK.season ? 'No ranked games yet this season. Be the first!' : 'No ranked games that month.'}</li>`;
   paintAvatars();
+}
+function rewardsPane(el) {
+  const c = SEA.cfg || {}, rs = SEA.rewards || [];
+  el.innerHTML = `<section class="card rwl"><h3>Season rewards</h3>
+    <p class="small muted" style="margin:0 0 10px">When the season ends, everyone who played at least ${c.min_games} ranked games gets the reward for the best tier they reached. The top 3 also get gems and a badge.</p>
+    <ul class="rwlad">${rs.slice().reverse().map(r => { const T = TIERS[r.tier] || [r.tier, 0], mine = r.tier === RK.tier; return `<li class="${mine ? 'me' : ''}"><span class="rwem">${tierEmblem(r.tier)}</span><span><b>${esc(T[0])}</b><small>${T[1] ? `From ${T[1]} points` : 'Everyone starts here'}${mine ? ' · you are here' : ''}</small></span><span class="rwamt">${rewardText(r)}</span></li>`; }).join('')}</ul>
+    <p class="small muted" style="margin:10px 0 0">You've played ${RK.games} ranked game${RK.games === 1 ? '' : 's'} this season. A new season starts with ${c.carry_pct}% of your points (up to ${c.carry_max}), so you don't start from zero.</p></section>`;
+}
+async function pastPane(el) {
+  el.innerHTML = '<div class="loading" style="min-height:12vh"><div class="spinner"></div></div>';
+  const {data, error} = await sb.rpc('season_history');
+  if (!$('#rkp') || SEA.tab !== 'past') return;
+  if (error) { el.innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
+  el.innerHTML = data.length ? `<ul class="pastl">${data.map(s => { const m = s.mine, me = s.me; return `<li class="card"><div class="pasth"><b>${esc(seasonName(s.season))}</b><small>${s.players} player${s.players === 1 ? '' : 's'}</small></div>
+      <p class="pastme">${m ? `You finished <b>#${m.place}</b> · ${tierChip(m.tier)} · ${m.points} points${m.coins || m.gems ? ` · got ${rewardText(m)}` : ''}` : me ? `You played ${me.games} game${me.games === 1 ? '' : 's'} · ${tierChip(me.tier)} · ${me.points} points` : 'You didn\'t play ranked that season.'}</p>
+      ${s.top.length ? `<ol class="pastt">${s.top.map(p => `<li${profAttr(p.user_id)}>${MEDAL[p.place]} ${av(colorIx(p.user_id), p.name, p.user_id)}<b>${esc(p.name)}</b><small>${p.points}</small></li>`).join('')}</ol>` : ''}</li>`; }).join('')}</ul>`
+    : `<div class="card"><p class="lead" style="margin:0">No finished seasons yet. Final results show here after the season ends.</p></div>`;
+  paintAvatars();
+}
+// The season just ended: show what you got, once.
+async function seasonNews() {
+  if (!SEA.ok || !sb || !user || isGuest() || Date.now() - SEA.newsAt < 60000) return;
+  SEA.newsAt = Date.now();
+  const {data, error} = await sb.rpc('season_news');
+  if (error) { if (error.code === 'PGRST202' || error.code === '42883') SEA.ok = false; return; }
+  if (!data || !data.length || $('.overlay') || document.body.classList.contains('ingame')) return;
+  const n = data[0], T = TIERS[n.tier] || [n.tier];
+  sheet(`<div class="seanews"><div class="rkem">${tierEmblem(n.tier)}</div><h2>${esc(seasonName(n.season))} is over</h2>
+    <p class="lead">You finished <b>#${n.place}</b> in <b>${esc(T[0])}</b> with ${n.points} points.</p>
+    ${n.coins || n.gems ? `<p class="seagot">${rewardText(n)}</p><p class="small muted">Added to your wallet.</p>` : `<p class="small muted">Play at least ${SEA.cfg?.min_games || 5} ranked games in a season to earn its reward.</p>`}
+    <div class="actions"><a class="btn gold" href="#/ranked/past">See final standings</a></div></div>`);
+  if (n.coins || n.gems) { confetti(); beep('win'); loadProgress(); }
 }
 function tierEmblem(t) {
   const c = {bronze: ['#e0a070', '#9a5a2a'], silver: ['#eef2f6', '#8a96a3'], gold: ['#ffe07a', '#c08a1a'], diamond: ['#a8f0ff', '#2a8ab8']}[t];

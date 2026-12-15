@@ -80,17 +80,19 @@ If the phone locks or the app closes, you land back in your match.
   profile, the switch in Settings, and a results screen for watchers with just "Back to friends". Players see who's watching.
   All hidden until 0025 is run.
 
-## 7. Ranked seasons: tiers and rewards  ☐
-Seasons, tiers and the top-3 awards exist (0014, 0019). This adds rewards for every tier.
-- Migration `0026_tier_rewards.sql`: at season end, every player who played 5+ ranked games gets coins and gems by their best tier
-  (Bronze 100 coins, Silver 200 + 5 gems, Gold 400 + 10, Platinum 700 + 20, Diamond 1000 + 30), plus a season badge; recorded in `wallet_log`
-  as `season`, once per player per season. A soft reset of points at the start of a season.
-- Rewards per tier live in a table `season_rewards` (tier, coins, gems, badge), not in code, so the admin panel can change them later.
-- Season standings view: `season_standings(p_season)` returns every player's place, tier, points, wins and games this season;
-  `season_history()` returns past seasons with their final top 10 and your own final place and tier.
-- `js/app.js`: the Ranked page becomes the standings page: your place, tier and points on top, time left in the season,
-  the reward ladder, the full standings list (with friends filter), and a "Past seasons" tab with final results.
-  A "Season rewards" sheet shows on first open after a season ends.
+## 7. Ranked seasons: standings, tiers and rewards  ☑ (done)
+- Migration `0026_tier_rewards.sql`: when a season ends, everyone who played at least 5 ranked games gets the reward for the best
+  tier they reached that season: Bronze 100 coins, Silver 200 + 5 gems, Gold 400 + 10, Diamond 1000 + 30 (on top of the top-3 gems
+  from 0019). The game has four tiers (Bronze, Silver, Gold, Diamond), so no Platinum was added. Paid once, shown in the wallet as
+  "Season reward · month · tier". The new season starts with 25% of last season's points (at most 300).
+- Tables for the admin panel later: `season_rewards` (tier, coins, gems, badge), `season_config` (games needed, carry-over share and cap,
+  first season to pay). `season_results` keeps each player's final place, tier and reward; `season_closed` stops repeats.
+  Seasons that ended before 0026 was run are not paid; the first payout is for the season running when it is run.
+- Seasons close at midnight Pakistan time on the 1st (pg_cron job `game-night-seasons`), or the first time anyone opens Ranked.
+- `season_standings(p_season, p_friends)`, `season_history()`, `season_news()`.
+- `js/app.js`: the Ranked page now has Standings (every player's place, tier, points, wins; Everyone or Friends; this month and the
+  last 3), Rewards (the ladder, your tier, games still needed) and Past seasons (your final place, tier and reward, and the top 3),
+  plus time left in the season and a "season is over" sheet with your reward. Before 0026 is run, the page shows the old board.
 
 ## 8. One loading and feedback system  ☐
 Fawad asked for this after step 7. One standard way, like real games, used on every screen:
