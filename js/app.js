@@ -95,7 +95,43 @@ function chrome() {
 new MutationObserver(chrome).observe(app, {childList: true});
 window.addEventListener('hashchange', () => setTimeout(chrome, 0));
 
-function toast(t) { if (isGuest() && /^(Save your progress|Guests play at free tables)/.test(String(t))) return saveSheet(String(t)); const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('on'), 2200); }
+/* ---------- feedback: one toast, busy buttons, loading placeholders, states, offline, taps ---------- */
+// toast(text, kind): kind is 'ok', 'err' or 'info'. Without a kind, a few words tell success apart.
+const TOAST_ICON = {ok: '✓', err: '!', info: 'i'};
+const OK_WORDS = /\b(saved|copied|sent|added|removed|claimed|bought|joined|done|ready|updated|unlocked|equipped|welcome|confirmed|friends now)\b/i;
+function toast(t, kind) {
+  t = String(t ?? '');
+  if (isGuest() && /^(Save your progress|Guests play at free tables)/.test(t)) return saveSheet(t);
+  const k = kind || (OK_WORDS.test(t) ? 'ok' : 'info'), el = $('#toast');
+  el.className = 'toast t-' + k; el.setAttribute('role', k === 'err' ? 'alert' : 'status');
+  el.innerHTML = `<span class="ti" aria-hidden="true">${TOAST_ICON[k]}</span><span class="tt"></span>`; el.lastChild.textContent = t;
+  void el.offsetWidth; el.classList.add('on');
+  if (k === 'err') buzz(30);
+  clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('on'), k === 'err' ? 3600 : 2400);
+}
+// Grey placeholder rows and tiles that shimmer while a list or page loads.
+const SK = {
+  row: () => '<div class="sk-row"><i class="sk-av"></i><span><i class="sk-l"></i><i class="sk-l s"></i></span></div>',
+  rows: (n = 4) => `<div class="skel" aria-busy="true" role="status" aria-label="Loading">${Array.from({length: n}, SK.row).join('')}</div>`,
+  li: (n = 4) => Array.from({length: n}, () => `<li class="skli" aria-hidden="true">${SK.row()}</li>`).join('') + '<li class="sr">Loading…</li>',
+  tiles: (n = 6) => `<div class="skel sk-tiles" aria-busy="true" role="status" aria-label="Loading">${Array.from({length: n}, () => '<i class="sk-tile"></i>').join('')}</div>`,
+  page: () => `<div class="skel sk-page" aria-busy="true" role="status" aria-label="Loading"><i class="sk-hero"></i>${Array.from({length: 3}, SK.row).join('')}</div>`
+};
+// The full-screen loader for opening a room, a match, a player: two dice and a line of text.
+const opening = text => `<div class="loading" role="status"><div class="dload" aria-hidden="true"><i></i><i></i></div><p>${esc(text)}</p></div>`;
+// Error and empty states. An error offers Try again, which draws the page again (or runs retry).
+const RETRY = new Map(); let RETRY_N = 0;
+function stateBox(kind, text, retry, tag = 'div') {
+  const id = retry ? 'r' + (++RETRY_N) : ''; if (retry) { RETRY.set(id, retry); if (RETRY.size > 30) RETRY.delete(RETRY.keys().next().value); }
+  const icon = {error: '⚠️', empty: '🎲', offline: '📡'}[kind] || 'ℹ️';
+  return `<${tag} class="state st-${kind}" role="${kind === 'error' ? 'alert' : 'status'}"><span class="sti" aria-hidden="true">${icon}</span><p>${esc(text)}</p>${kind === 'error' || kind === 'offline' ? `<button class="btn soft" type="button" data-retry="${id}">Try again</button>` : ''}</${tag}>`;
+}
+const errState = (e, retry, tag) => stateBox(navigator.onLine === false ? 'offline' : 'error', navigator.onLine === false ? "You're offline. Connect and try again." : errMsg(e), retry, tag);
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-retry]'); if (!b) return;
+  e.preventDefault(); const fn = RETRY.get(b.dataset.retry);
+  busy(b, true, 'Trying again…'); setTimeout(() => { if (fn) fn(); else route(); }, 150);
+});
 // Settings kept on this phone: sound pack (classic, stadium or quiet) and haptics (vibration) on or off.
 const PREF = {get: (k, d) => { try { return localStorage.getItem('gn_' + k) ?? d; } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem('gn_' + k, v); } catch (e) {} }};
 function buzz(p) { if (PREF.get('haptics', 'on') === 'off') return; try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
@@ -128,6 +164,7 @@ function beep(kind, force) {
   try {
     ac = ac || new AudioContext(); if (ac.state === 'suspended') ac.resume();
     const t = ac.currentTime, pack = force && force !== 'classic' ? force : soundPack();
+    if (kind === 'tap') { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = 880; g.gain.setValueAtTime(.035, t); g.gain.exponentialRampToValueAtTime(.001, t + .04); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .05); return; }
     if (pack === 'arcade' || pack === 'chimes') return packBeep(pack, kind, t);
     if (pack === 'stadium') {
       if (kind === 'six' || kind === 'win') crowd(t + .05, kind === 'win' ? 2.4 : 1.5, kind === 'win' ? .26 : .2);
@@ -178,7 +215,51 @@ function errMsg(e) {
   return m;
 }
 // Keeps the button's own HTML (an icon and a price) to put back afterwards.
-function busy(btn, on, label) { if (!btn) return; if (on) { btn._busy = btn.innerHTML; btn.textContent = label || 'Please wait…'; btn.disabled = true; } else { if (btn._busy != null) btn.innerHTML = btn._busy; btn._busy = null; btn.disabled = false; } }
+// A button while its action runs: a small spinner and a label, and no second tap.
+function busy(btn, on, label) {
+  if (!btn) return;
+  if (on) {
+    if (btn._busy == null) btn._busy = btn.innerHTML;
+    btn.innerHTML = `<span class="bspin" aria-hidden="true"></span><span></span>`; btn.lastChild.textContent = label || 'Please wait…';
+    btn.disabled = true; btn.setAttribute('aria-busy', 'true'); btn.classList.add('isbusy');
+  } else {
+    if (btn._busy != null) btn.innerHTML = btn._busy; btn._busy = null;
+    btn.disabled = false; btn.removeAttribute('aria-busy'); btn.classList.remove('isbusy');
+  }
+}
+// One tap is one action: a second tap on the same main button within 400 ms is ignored.
+const TAPPED = new WeakMap();
+const MAIN_BTN = 'button.btn, button.sec, button.danger, button.fbtn, a.btn';
+document.addEventListener('click', e => {
+  const b = e.target.closest(MAIN_BTN); if (!b) return;
+  if (b.getAttribute('aria-busy') === 'true') { e.preventDefault(); e.stopImmediatePropagation(); return; }
+  const last = TAPPED.get(b) || 0; TAPPED.set(b, e.timeStamp);
+  if (e.timeStamp - last < 400 && e.timeStamp > last) { e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
+// Tap feedback: a light vibration on main buttons when Vibration is on, and a soft click when Tap sound is on.
+document.addEventListener('pointerdown', e => {
+  const b = e.target.closest('button, a.btn, a.sec, .mbtn, [role="tab"]'); if (!b || b.disabled) return;
+  if (b.closest(MAIN_BTN) || b.matches('.mbtn')) buzz(8);
+  if (PREF.get('tapsound', 'off') === 'on') beep('tap');
+}, {passive: true});
+// Offline: a banner at the top, and actions that need the server wait. Practice and offline games still work.
+const OFFLINE_OK = () => ['cpu', 'replay'].includes(parse().a) || document.body.dataset.screen === 'cpu';
+function netBanner() {
+  let el = $('#net'); const off = navigator.onLine === false;
+  if (!el) { el = document.createElement('div'); el.id = 'net'; el.className = 'net'; el.setAttribute('role', 'status'); document.body.append(el); }
+  clearTimeout(netBanner.t);
+  if (off) { el.className = 'net on off'; el.innerHTML = '<span class="bspin" aria-hidden="true"></span><span>You\'re offline. Reconnecting…</span>'; }
+  else if (el.classList.contains('off')) { el.className = 'net on back'; el.textContent = '✓ Back online'; netBanner.t = setTimeout(() => el.classList.remove('on'), 2000); }
+  document.body.classList.toggle('offline', off);
+}
+window.addEventListener('offline', netBanner);
+window.addEventListener('online', () => { netBanner(); if (typeof R !== 'undefined' && R && R.alive && R.room) setTimeout(refresh, 300); });
+if (navigator.onLine === false) setTimeout(netBanner, 0);
+document.addEventListener('click', e => {
+  if (navigator.onLine !== false || OFFLINE_OK()) return;
+  const b = e.target.closest('button.btn, button.sec, button.danger, button.fbtn, #roll'); if (!b || b.matches('[data-retry], [data-k], [data-offline]') || b.closest('.overlay [data-x]')) return;
+  e.preventDefault(); e.stopImmediatePropagation(); toast("You're offline. This needs the internet.", 'err');
+}, true);
 // Two taps to confirm, so nothing important happens by accident.
 function confirmTap(btn, label, fn) {
   if (btn.dataset.arm) { delete btn.dataset.arm; btn.classList.remove('arm'); clearTimeout(btn.t); btn.innerHTML = btn._orig; fn(); return; }
@@ -478,7 +559,7 @@ function existsPanel(out, email, via) {
   out.querySelector('[data-signin]').onclick = e => confirmTap(e.currentTarget, 'Tap again. This guest will be lost', async () => {
     try { if (email) localStorage.setItem('gn_email', email); } catch (_) {}
     await PUSH.forget(); await sb.auth.signOut(); user = null; updateMe();
-    if (via === 'google') { const {error} = await sb.auth.signInWithOAuth({provider: 'google', options: {redirectTo: base()}}); if (error) toast(errMsg(error)); }
+    if (via === 'google') { const {error} = await sb.auth.signInWithOAuth({provider: 'google', options: {redirectTo: base()}}); if (error) toast(errMsg(error), 'err'); }
     else go('#/login');
   });
 }
@@ -854,7 +935,7 @@ function statsHtml(p, extra) {
 async function renderProfile() {
   const nm = nameOf(user);
   app.innerHTML = `${backLink()}<a class="ib gear" href="#/settings" data-bar aria-label="Settings">${GEAR}</a><div class="page achp prof" id="ach">${heroHtml({name: nm, user_id: user.id}, true)}
-    <div class="loading" style="min-height:20vh"><div class="spinner"></div></div></div><input type="file" id="avf" accept="image/*" hidden>`;
+    ${SK.page()}</div><input type="file" id="avf" accept="image/*" hidden>`;
   bindMyHero();
   const [{data, error}] = await Promise.all([sb.rpc('player_profile', {p_user: user.id}), loadProgress()]);
   if (parse().a !== 'profile') return;
@@ -894,7 +975,7 @@ function nameSheet() {
     e.preventDefault(); const n = inp.value.trim(); if (!n) return;
     const btn = e.target.querySelector('button'); busy(btn, true, '…');
     const {data, error} = await sb.auth.updateUser({data: {name: n}});
-    if (error) { busy(btn, false); return toast(errMsg(error)); }
+    if (error) { busy(btn, false); return toast(errMsg(error), 'err'); }
     user = data.user; updateMe(); s.close(); if ($('#pnm')) $('#pnm').textContent = nameOf(user); toast('Name saved. New rooms will use it.');
   };
 }
@@ -1061,7 +1142,7 @@ const GL_TITLES = {all: 'Games', wins: 'Wins', streak: 'Longest win streak', hig
 async function gamesSheet(p, kind, s0) {
   const s = s0 || sheet(`<h2>${esc(GL_TITLES[kind] || 'Games')}</h2><p class="lead">${esc(p.me ? 'Your games' : p.name + "'s games")} with 2 or more players. Tap one for its scorecard.</p><div class="gl"><div class="spinner"></div></div>`);
   let list;
-  try { list = await playerGames(p); } catch (e) { const el = $('.gl', s.el); if (el) el.innerHTML = `<div class="err">${esc(errMsg(e))}</div>`; return; }
+  try { list = await playerGames(p); } catch (e) { const el = $('.gl', s.el); if (el) el.innerHTML = errState(e); return; }
   const el = $('.gl', s.el); if (!el) return;
   const ids = new Set(p.streak_ids || []);
   el.innerHTML = gameRows(kind === 'streak' ? list.filter(g => ids.has(g.id)) : list.filter(GAME_FILTERS[kind] || GAME_FILTERS.all));
@@ -1073,14 +1154,14 @@ function badgeSheet(p, id) {
   const s = sheet(`<div class="bhead${got ? ' got' : ''}"><span class="bi">${b.icon}</span><div><h2>${esc(b.name)}${b.n && v > 1 ? ` ×${v}` : ''}</h2><p class="muted" style="margin:0">${esc(b.desc)}</p></div></div>
     <p class="bstate">${got ? `<b class="ok">✓ Unlocked</b>` : `<span class="bdp"><i style="width:${Math.min(100, Math.round(v / b.goal * 100))}%"></i></span><b>${Math.min(v, b.goal)} of ${b.goal}</b>`}</p>
     <h3 class="small muted" style="margin:14px 0 6px">${type === 't' ? 'Which tournaments' : 'Which games'}</h3>
-    ${type === 't' ? tourListHtml(tourItems(p, kind)) : '<div class="gl"><div class="spinner"></div></div>'}`);
+    ${type === 't' ? tourListHtml(tourItems(p, kind)) : `<div class="gl">${SK.rows(3)}</div>`}`);
   if (type === 't') bindTourList(s); else gamesSheet(p, kind, s);
 }
 
 // A tournament's summary: champion, every stage and match, and every player. Anyone signed in can open it.
 async function tournamentSheet(id) {
   if (!id) return;
-  const s = sheet(`<div class="tsum"><div class="spinner"></div></div>`);
+  const s = sheet(`<div class="tsum">${SK.rows(3)}</div>`);
   const {data: t, error} = await sb.rpc('tournament_card', {p_t: id});
   const el = $('.tsum', s.el); if (!el) return;
   if (error || !t) { el.innerHTML = `<h2>Tournament</h2><p class="lead">${error ? esc(errMsg(error)) : "This tournament isn't available."}</p>`; return; }
@@ -1101,7 +1182,7 @@ async function tournamentSheet(id) {
 
 async function loadAchievements(uid, el) {
   if (!el) return;
-  el.innerHTML = '<div class="loading" style="min-height:20vh"><div class="spinner"></div></div>';
+  el.innerHTML = SK.rows(3);
   const {data, error} = await sb.rpc('player_profile', {p_user: uid});
   if (!el.isConnected) return;
   if (error || !data) { el.innerHTML = ''; return; }
@@ -1112,7 +1193,7 @@ async function loadAchievements(uid, el) {
 async function renderPlayer(uid) {
   if (!/^[0-9a-f-]{36}$/i.test(uid || '')) return go('#/');
   if (uid === user.id) return renderProfile();
-  app.innerHTML = `${backLink('#/', 'Back', true)}<div class="loading"><div class="spinner"></div><p>Opening profile…</p></div>`;
+  app.innerHTML = `${backLink('#/', 'Back', true)}<div class="loading" role="status"><div class="dload" aria-hidden="true"><i></i><i></i></div><p>Opening profile…</p></div>`;
   const {data: p, error} = await sb.rpc('player_profile', {p_user: uid});
   if (parse().a !== 'u' || parse().b !== uid) return;
   if (error || !p) {
@@ -1139,7 +1220,7 @@ function paintRel(p) {
   const add = $('#radd'); if (add) add.onclick = async () => {
     busy(add, true, '…');
     const {data, error} = await sb.rpc('friend_request', {p_user: p.user_id});
-    if (error) { busy(add, false); return toast(errMsg(error)); }
+    if (error) { busy(add, false); return toast(errMsg(error), 'err'); }
     beep('join'); toast(data === 'friend' ? `You and ${p.name} are friends now` : `Friend request sent to ${p.name}`);
     p.relation = data; paintRel(p);
   };
@@ -1180,7 +1261,7 @@ async function setPhoto(file) {
     if (e2) { if (path) sb.storage.from('avatars').remove([path]); throw e2; }
     if (old) sb.storage.from('avatars').remove([old]);
     AVS.set(user.id, path); paintAvatars(); toast(file ? 'Photo saved. Friends see it everywhere.' : 'Photo removed');
-  } catch (e) { toast(errMsg(e)); }
+  } catch (e) { toast(errMsg(e), 'err'); }
   busy(btn, false); syncPhotoButtons();
 }
 
@@ -1198,7 +1279,7 @@ async function loadGames(el, shape, emptyText) {
   q = shape ? shape(q) : q;
   const {data, error} = await q;
   if (!el.isConnected) return [];
-  if (error) { el.innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return []; }
+  if (error) { el.innerHTML = errState(error); return []; }
   el.innerHTML = data.length ? data.map(gameItem).join('') : `<div class="empty">${esc(emptyText)}</div>`;
   return data;
 }
@@ -1222,7 +1303,7 @@ async function renderHistory() {
 }
 
 async function renderScorecard(id) {
-  app.innerHTML = `<div class="loading"><div class="spinner"></div><p>Loading scorecard…</p></div>`;
+  app.innerHTML = `<div class="loading" role="status"><div class="dload" aria-hidden="true"><i></i><i></i></div><p>Loading scorecard…</p></div>`;
   // game_card opens any game with 2 or more players (from a profile or a tournament) and says which tournament
   // match it was. Before 0011 is run, fall back to reading your own games directly.
   let g = null, error = null;
@@ -1250,7 +1331,7 @@ async function renderScorecard(id) {
 // A finished game played back roll by roll, and a short video clip of it to share.
 async function renderReplay(id) {
   if (RP) { RP.stop(); RP = null; }
-  app.innerHTML = `<div class="loading"><div class="spinner"></div><p>Loading the replay…</p></div>`;
+  app.innerHTML = `<div class="loading" role="status"><div class="dload" aria-hidden="true"><i></i><i></i></div><p>Loading the replay…</p></div>`;
   const r = await sb.rpc('game_card', {p_id: id});
   let g = r.data;
   if (r.error) { const q = await sb.from('game_results').select('*').eq('id', id).maybeSingle(); g = q.data; }
@@ -1306,7 +1387,7 @@ async function renderLeaderboard() {
     ${Object.keys(GAMES).length > 1 ? `<div class="tabs gtabs" role="tablist">${Object.values(GAMES).map(x => `<button type="button" role="tab" data-g="${x.id}" aria-selected="${gid === x.id}">${esc(x.title)}</button>`).join('')}</div>` : ''}
     <div class="pills3" role="group" aria-label="Period">${[['all', 'All time'], ['month', '30 days'], ['week', '7 days']].map(([k, l]) => `<button type="button" data-p="${k}" aria-pressed="${LB.period === k}">${l}</button>`).join('')}</div>
     <p class="lbcap">Ranked by <b>${esc(label)}</b> · ${LB.scope === 'mine' ? 'players you played with' : 'everyone'}${res ? ` · ${res} roll${res === 1 ? '' : 's'} each` : ''}</p>
-    <div id="lbb"><div class="loading" style="min-height:30vh"><div class="spinner"></div></div></div></div>`;
+    <div id="lbb">${SK.rows(6)}</div></div>`;
   $('.lbp').onclick = e => {
     const b = e.target.closest('button[data-g],button[data-p]'); if (!b) return;
     if (b.dataset.g) LB.game = b.dataset.g; if (b.dataset.p) LB.period = b.dataset.p;
@@ -1317,7 +1398,7 @@ async function renderLeaderboard() {
   const args = {p_game: gid, p_since: since, p_scope: LB.scope}; if (res) args.p_results = res;
   const {data, error} = await sb.rpc('leaderboard', args);
   const el = $('#lbb'); if (!el || parse().a !== 'leaderboard') return;
-  if (error) { el.innerHTML = `<div class="card"><div class="err">${esc(errMsg(error))}</div><button class="btn soft" type="button" onclick="location.reload()">Try again</button></div>`; return; }
+  if (error) { el.innerHTML = `<div class="card">${errState(error)}</div>`; return; }
   if (!data.length) { el.innerHTML = `<div class="card empty2"><span class="ei">🏆</span><b>No one here yet</b><p>${res ? `No games of ${res} roll${res === 1 ? '' : 's'} each in this period.` : 'Finish a game with friends and the leaderboard fills up.'}</p><a class="btn gold" href="#/play">Play a game</a></div>`; return; }
   const k = LB.sort;
   const rows = [...data].sort((a, b) => lbVal(b, k) - lbVal(a, k) || b.wins - a.wins || b.avg_score - a.avg_score);
@@ -1379,7 +1460,7 @@ async function myRooms(statuses, limit) {
 
 // Open a tournament match to watch it live.
 async function watchMatch(id) {
-  app.innerHTML = `<div class="loading"><div class="spinner"></div><p>Finding the match…</p></div>`;
+  app.innerHTML = `<div class="loading" role="status"><div class="dload" aria-hidden="true"><i></i><i></i></div><p>Finding the match…</p></div>`;
   const {data: m} = await sb.from('tournament_matches').select('id,room_id,tournament_id').eq('id', id).maybeSingle();
   const {data: r} = m && m.room_id ? await sb.from('game_rooms').select('code').eq('id', m.room_id).maybeSingle() : {data: null};
   if (parse().a !== 'watch') return;
@@ -1392,7 +1473,7 @@ async function watchMatch(id) {
 async function loadRooms() {
   const {data, error} = await myRooms(null, 20);
   const el = $('#rl'); if (!el) return;
-  if (error) { el.innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
+  if (error) { el.innerHTML = errState(error); return; }
   if (!data.length) { el.innerHTML = '<div class="empty">No rooms yet. Create one and invite your friends.</div>'; return; }
   el.innerHTML = data.map(r => { const n = r.room_players?.[0]?.count ?? 0; return `<a class="room" href="#/room/${esc(r.code)}"><b>${esc(r.name)}</b><span class="pill ${esc(r.status)}">${statusLabel(r.status)}</span><small>${esc(GAMES[r.game]?.title || r.game)} · ${n} player${n === 1 ? '' : 's'} · ${r.match_id ? 'Tournament match' : esc(r.code)}${r.host_id === user.id && !r.match_id ? ' · you host' : ''}</small></a>`; }).join('');
 }
@@ -1417,7 +1498,7 @@ function renderNew(gid) {
 
 /* ---------- join by link or code ---------- */
 async function renderJoin(code) {
-  app.innerHTML = `<div class="loading"><div class="spinner"></div><p>Finding ${esc(code)}…</p></div>`;
+  app.innerHTML = `<div class="loading" role="status"><div class="dload" aria-hidden="true"><i></i><i></i></div><p>Finding ${esc(code)}…</p></div>`;
   const {data, error} = await sb.rpc('room_preview', {p_code: code});
   if (parse().a !== 'join') return;
   if (!error && !data) {
@@ -1428,7 +1509,7 @@ async function renderJoin(code) {
     if (parse().a !== 'join') return;
     if (cp) { history.replaceState(null, '', '#/cj/' + cp.code); return route(); }
   }
-  if (error) { app.innerHTML = `${backLink()}<div class="center"><div class="card narrow"><h2>Something went wrong</h2><div class="err">${esc(errMsg(error))}</div><button class="btn" onclick="location.reload()">Try again</button></div></div>`; return; }
+  if (error) { app.innerHTML = `${backLink()}<div class="center"><div class="card narrow"><h2>Something went wrong</h2>${errState(error)}</div></div>`; return; }
   if (!data) { app.innerHTML = `${backLink()}<div class="center"><div class="card narrow"><h2>Not found</h2><p class="lead">There's no room, tournament or club with the code <b>${esc(code)}</b>. It may have been closed, or the code has a typo.</p><a class="btn" style="display:grid;place-items:center;text-decoration:none;border-radius:14px" href="#/">Back home</a></div></div>`; return; }
   if (data.member) { history.replaceState(null, '', '#/room/' + data.code); return route(); }
   const g = GAMES[data.game] || {title: data.game, rulesSummary: () => '', art: ''};
@@ -1498,9 +1579,9 @@ async function renderRoom(code) {
   R = {code, alive: true, mode: null, seen: new Set(), q: Promise.resolve(), busy: false, pending: false, live: false, rolling: false};
   loadEmotes(); loadBots();
   const mine = R;
-  app.innerHTML = `<div class="loading"><div class="spinner"></div><p>Opening room ${esc(code)}…</p></div>`;
+  app.innerHTML = `<div class="loading" role="status"><div class="dload" aria-hidden="true"><i></i><i></i></div><p>Opening room ${esc(code)}…</p></div>`;
   let d;
-  try { d = await fetchRoom(); } catch (e) { app.innerHTML = `${backLink()}<div class="center"><div class="card narrow"><h2>Couldn't open the room</h2><div class="err">${esc(errMsg(e))}</div><button class="btn" onclick="location.reload()">Try again</button></div></div>`; return; }
+  try { d = await fetchRoom(); } catch (e) { app.innerHTML = `${backLink()}<div class="center"><div class="card narrow"><h2>Couldn't open the room</h2>${errState(e)}</div></div>`; return; }
   if (R !== mine) return;
   if (!d) {
     const {data: p} = await sb.rpc('room_preview', {p_code: code});
@@ -1618,7 +1699,7 @@ function bindWatchSetting() {
     const b = e.target.closest('[data-w]'); if (!b || b.getAttribute('aria-pressed') === 'true') return;
     const on = b.dataset.w === 'on'; paint(on);
     const {data, error} = await sb.rpc('watch_setting', {p_on: on});
-    if (error) { paint(!on); return toast(errMsg(error)); }
+    if (error) { paint(!on); return toast(errMsg(error), 'err'); }
     paint(data !== false); toast(data !== false ? 'Friends can watch your games' : "Friends can't watch your games now");
   };
 }
@@ -1853,7 +1934,7 @@ async function rpc(fn, args, btn) {
   if (btn) busy(btn, true);
   const {data, error} = await sb.rpc(fn, args);
   if (btn && btn.isConnected) busy(btn, false);
-  if (error) { toast(errMsg(error)); return {error}; }
+  if (error) { toast(errMsg(error), 'err'); return {error}; }
   refresh();
   return {data};
 }
@@ -1866,7 +1947,7 @@ async function doRoll() {
   const {data, error} = await sb.rpc(R.game.rollFn || 'dice_roll', {p_room: R.room.id});
   if (!R) return;
   R.rolling = false;
-  if (error) { R.game.stopTumble(); toast(errMsg(error)); refresh(); return; }
+  if (error) { R.game.stopTumble(); toast(errMsg(error), 'err'); refresh(); return; }
   R.seen.add(data.id);
   const ev = {id: data.id, user_id: user.id, seat: c.cur.seat, round: R.room.round, kind: 'roll', data: {...data, name: c.cur.name}};
   queue(() => R.game.animate(ev, ctx()));
@@ -1931,7 +2012,7 @@ async function rematch(btn) {
   const {data, error} = await sb.rpc('room_rematch', {p_room: R.room.id});
   if (error && error.code === 'PGRST202' && R.room.host_id === user.id) { busy(btn, false); return rpc('room_start', {p_room: R.room.id}, btn); }
   if (btn.isConnected) busy(btn, false);
-  if (error) return toast(errMsg(error));
+  if (error) return toast(errMsg(error), 'err');
   if (data === 'asked') { toast('Rematch asked. It starts when the host taps Rematch.'); btn.textContent = 'Rematch asked'; btn.disabled = true; }
   refresh();
 }
@@ -1941,7 +2022,7 @@ async function leave(close) {
   const id = R.room.id;
   let {error} = await sb.rpc(close ? 'room_close' : 'room_leave', {p_room: id});
   if (error && error.code === 'PGRST202') ({error} = await sb.rpc('room_leave', {p_room: id}));
-  if (error) return toast(errMsg(error));
+  if (error) return toast(errMsg(error), 'err');
   if (close) { try { R.channel?.send({type: 'broadcast', event: 'closed', payload: {}}); } catch (e) {} }
   toast(close ? 'Room closed' : 'You left the room'); leaveRoomView(); go('#/');
 }
@@ -1987,7 +2068,7 @@ function gameMenu(to) {
     let {error} = await sb.rpc('room_forfeit', {p_room: room.id});
     if (error && error.code === 'PGRST202') ({error} = await sb.rpc('room_leave', {p_room: room.id}));
     s.close();
-    if (error) return toast(errMsg(error));
+    if (error) return toast(errMsg(error), 'err');
     toast(duel ? 'You forfeited' : 'You left the game');
     if (R) R.away = true;
     leaveRoomView(); go('#/');
@@ -2128,7 +2209,7 @@ async function renderTournaments() {
     sb.from('tournament_matches').select('id,tournament_id,round,status,p1_id,p2_id').in('status', ['ready', 'playing', 'waiting'])
   ]);
   const el = $('#tl'); if (!el || parse().a !== 'tournaments') return;
-  if (error) { el.innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
+  if (error) { el.innerHTML = errState(error); return; }
   if (!data.length) {
     el.innerHTML = `<section class="card tempty">${CUP}<h2>Run a cup or a league</h2><p class="lead">Invite friends, draw the fixtures and play a knockout cup, a round robin or a home and away league until one champion is left.</p>
       <ol class="steps"><li><b>Create</b><span>Name the cup, set the dice rules and how many players can enter.</span></li><li><b>Invite</b><span>Share the link. Friends sign in and join before you start.</span></li><li><b>Play the bracket</b><span>Each fixture gets its own room. Winners go through to the next stage.</span></li></ol>
@@ -2211,9 +2292,9 @@ async function renderTournament(code) {
   leaveTView();
   T = {code, alive: true};
   const mine = T;
-  app.innerHTML = `<div class="loading"><div class="spinner"></div><p>Opening tournament ${esc(code)}…</p></div>`;
+  app.innerHTML = `<div class="loading" role="status"><div class="dload" aria-hidden="true"><i></i><i></i></div><p>Opening tournament ${esc(code)}…</p></div>`;
   let d;
-  try { d = await fetchT(); } catch (e) { if (T === mine) app.innerHTML = `${backLink('#/tournaments', 'Tournaments')}<div class="center"><div class="card narrow"><h2>Couldn't open the tournament</h2><div class="err">${esc(errMsg(e))}</div><button class="btn" onclick="location.reload()">Try again</button></div></div>`; return; }
+  try { d = await fetchT(); } catch (e) { if (T === mine) app.innerHTML = `${backLink('#/tournaments', 'Tournaments')}<div class="center"><div class="card narrow"><h2>Couldn't open the tournament</h2>${errState(e)}</div></div>`; return; }
   if (T !== mine) return;
   if (!d) {
     const {data: p} = await sb.rpc('tournament_preview', {p_code: code});
@@ -2504,11 +2585,11 @@ function bindT(d) {
   if ($('#sh')) $('#sh').onclick = () => navigator.share({title: t.name, text: `Join my tournament on Game Night`, url: tLink(t.code)}).catch(() => {});
   if (host && $('#re')) {
     let rules = t.rules, max = t.max_players;
-    const save = () => { clearTimeout(T.ru); T.ru = setTimeout(async () => { const {error} = await sb.rpc('tournament_update', {p_t: t.id, p_name: t.name, p_rules: rules, p_max: max}); if (error) toast(errMsg(error)); tRefresh(); }, 400); };
+    const save = () => { clearTimeout(T.ru); T.ru = setTimeout(async () => { const {error} = await sb.rpc('tournament_update', {p_t: t.id, p_name: t.name, p_rules: rules, p_max: max}); if (error) toast(errMsg(error), 'err'); tRefresh(); }, 400); };
     (GAMES[t.game] || GAMES.double_six).bindRulesEditor($('#re'), t.rules, r => { rules = r; save(); });
     if ($('#mx')) $('#mx').onclick = e => { const b = e.target.closest('[data-max]'); if (!b || b.disabled) return; max = +b.dataset.max; $('#mx').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); save(); };
   }
-  app.querySelectorAll('[data-kick]').forEach(b => b.onclick = () => confirmTap(b, 'Tap to confirm', async () => { const {error} = await sb.rpc('tournament_kick', {p_t: t.id, p_user: b.dataset.kick}); if (error) toast(errMsg(error)); tRefresh(); }));
+  app.querySelectorAll('[data-kick]').forEach(b => b.onclick = () => confirmTap(b, 'Tap to confirm', async () => { const {error} = await sb.rpc('tournament_kick', {p_t: t.id, p_user: b.dataset.kick}); if (error) toast(errMsg(error), 'err'); tRefresh(); }));
   const sched = async at => {
     const {error} = await sb.rpc('tournament_schedule', {p_t: t.id, p_at: at});
     if (error) return toast(error.code === 'PGRST202' ? 'Start times need the latest database update (0017_push.sql).' : errMsg(error));
@@ -2519,19 +2600,19 @@ function bindT(d) {
   if ($('#tfee')) $('#tfee').onclick = async e => {
     const b = e.target.closest('[data-st]'); if (!b || b.getAttribute('aria-pressed') === 'true') return;
     const {error} = await sb.rpc('tournament_set_fee', {p_t: t.id, p_fee: +b.dataset.st});
-    if (error) return toast(errMsg(error));
+    if (error) return toast(errMsg(error), 'err');
     $('#tfee').querySelectorAll('[data-st]').forEach(x => x.setAttribute('aria-pressed', x === b));
     toast(+b.dataset.st ? `Entry fee set to ${b.dataset.st} coins. Yours is paid.` : 'Free to enter'); loadProgress(); tRefresh();
   };
   if ($('#ts')) $('#ts').onclick = async e => {
     const btn = e.currentTarget; busy(btn, true, 'Drawing fixtures…');
     const {error} = await sb.rpc('tournament_start', {p_t: t.id});
-    if (error) { busy(btn, false); toast(errMsg(error)); return; }
+    if (error) { busy(btn, false); toast(errMsg(error), 'err'); return; }
     tRefresh();
   };
   if ($('#tl2')) $('#tl2').onclick = e => confirmTap(e.currentTarget, host ? 'Tap again to delete for everyone' : 'Tap again to leave', async () => {
     const {error} = await sb.rpc('tournament_leave', {p_t: t.id});
-    if (error) return toast(errMsg(error));
+    if (error) return toast(errMsg(error), 'err');
     leaveTView(); toast(host ? 'Tournament deleted' : 'You left the tournament'); go('#/tournaments');
   });
   if ($('#pm')) $('#pm').onclick = e => openMatch(e.currentTarget.dataset.m, e.currentTarget);
@@ -2542,7 +2623,7 @@ async function openMatch(id, btn) {
   busy(btn, true, 'Opening…');
   const {data, error} = await sb.rpc('tournament_match_room', {p_match: id});
   if (btn && btn.isConnected) busy(btn, false);
-  if (error) return toast(errMsg(error));
+  if (error) return toast(errMsg(error), 'err');
   go('#/room/' + data);
 }
 
@@ -2562,7 +2643,7 @@ function matchSheet(d, id) {
   const sm = $('#sm', s.el); if (sm) sm.onclick = () => { s.close(); openMatch(m.id, null); };
   s.el.querySelectorAll('[data-aw]').forEach(b => b.onclick = () => confirmTap(b, 'Tap again to confirm', async () => {
     const {error} = await sb.rpc('tournament_award', {p_match: m.id, p_winner: b.dataset.aw});
-    if (error) return toast(errMsg(error));
+    if (error) return toast(errMsg(error), 'err');
     s.close(); toast('Match awarded'); tRefresh();
   }));
 }
@@ -2829,7 +2910,7 @@ async function renderFriends(soft) {
         <section class="card"><form class="sbox" id="fs" role="search">${ICONS.search}<input class="in" id="fq" type="search" placeholder="Name or friend code" autocomplete="off" enterkeyhint="search" aria-label="Search players"></form><ul class="plist2" id="fres"></ul></section>
         <section class="card livenow" id="flive" hidden><div class="lhead"><span class="ldot"></span><h3>Live now</h3><span class="muted small">Your friends' games</span></div><ul class="lives"></ul></section>
         <section class="card" id="freq" hidden><h3>Friend requests</h3><ul class="plist2"></ul></section>
-        <section class="card" id="ffr"><h3>Your friends <span class="muted cnt" id="fcnt"></span></h3><ul class="plist2"><li class="empty">Loading…</li></ul></section>
+        <section class="card" id="ffr"><h3>Your friends <span class="muted cnt" id="fcnt"></span></h3><ul class="plist2">${SK.li(4)}</ul></section>
       </div><div class="fcol">
         <section class="card mycode"><h3>Your friend code</h3><p class="muted small" style="margin:0">Friends can type it in search, or open your link.</p><div class="codebig" id="fcode">······</div>
           <div class="invite"><button class="sec" id="fcp" type="button">Copy link</button>${navigator.share ? '<button class="sec" id="fsh" type="button">Share</button>' : ''}<a class="wa" id="fwa" href="#" target="_blank" rel="noopener">${waIcon}WhatsApp</a></div></section>
@@ -2844,7 +2925,7 @@ async function renderFriends(soft) {
   paintFriendsLive();
   const [{data: list, error}, {data: sug}] = await Promise.all([sb.rpc('friends_list'), sb.rpc('friend_suggestions')]);
   if (parse().a !== 'friends' || !$('#fpage')) return;
-  if (error) { $('#ffr ul').innerHTML = `<li class="err">${esc(errMsg(error))}</li>`; return; }
+  if (error) { $('#ffr ul').innerHTML = errState(error, null, 'li'); return; }
   const fr = list.filter(x => x.relation === 'friend').sort((a, b) => isOn(b.user_id) - isOn(a.user_id) || a.name.localeCompare(b.name));
   const rq = list.filter(x => x.relation === 'received'), sent = list.filter(x => x.relation === 'sent');
   $('#fcnt').textContent = fr.length || '';
@@ -2864,7 +2945,7 @@ function bindFriends() {
     el.innerHTML = '<li class="hint">Searching…</li>';
     const {data, error} = await sb.rpc('player_search', {p_q: q});
     if (!$('#fres') || $('#fq').value.trim() !== q) return;
-    if (error) { el.innerHTML = `<li class="err">${esc(errMsg(error))}</li>`; return; }
+    if (error) { el.innerHTML = errState(error, null, 'li'); return; }
     el.innerHTML = data.length ? data.map(p => personRow(p)).join('') : `<li class="hint">No players called "${esc(q)}". Check the spelling, or ask them for their friend code.</li>`;
   };
   $('#fq').oninput = () => { clearTimeout(t); t = setTimeout(search, 280); };
@@ -2874,11 +2955,11 @@ function bindFriends() {
     const row = b.closest('.prow'), uid = row.dataset.u, name = row.dataset.n, act = b.dataset.act;
     if (act === 'invite') return inviteSheet({user_id: uid, name});
     if (act === 'more') return friendMore(uid, name);
-    if (act === 'cancel') return confirmTap(b, 'Cancel request?', async () => { const {error} = await sb.rpc('friend_remove', {p_user: uid}); if (error) return toast(errMsg(error)); toast('Request cancelled'); renderFriends(true); refreshSearchRow(uid, 'none'); });
+    if (act === 'cancel') return confirmTap(b, 'Cancel request?', async () => { const {error} = await sb.rpc('friend_remove', {p_user: uid}); if (error) return toast(errMsg(error), 'err'); toast('Request cancelled'); renderFriends(true); refreshSearchRow(uid, 'none'); });
     busy(b, true, '…');
-    if (act === 'decline') { const {error} = await sb.rpc('friend_respond', {p_id: row.dataset.f, p_accept: false}); if (error) { busy(b, false); return toast(errMsg(error)); } toast('Request declined'); return renderFriends(true); }
+    if (act === 'decline') { const {error} = await sb.rpc('friend_respond', {p_id: row.dataset.f, p_accept: false}); if (error) { busy(b, false); return toast(errMsg(error), 'err'); } toast('Request declined'); return renderFriends(true); }
     const {data, error} = await sb.rpc('friend_request', {p_user: uid});
-    if (error) { busy(b, false); return toast(errMsg(error)); }
+    if (error) { busy(b, false); return toast(errMsg(error), 'err'); }
     beep('join');
     toast(data === 'friend' ? `You and ${name} are friends now` : `Friend request sent to ${name}`);
     refreshSearchRow(uid, data); renderFriends(true);
@@ -2893,7 +2974,7 @@ function friendMore(uid, name) {
   const s = sheet(`<div class="fhead">${fav(uid, name)}<div><h2>${esc(name)}</h2><p class="muted" style="margin:0">${g ? 'Playing now' : isOn(uid) ? 'Online now' : 'Your friend'}</p></div></div>
     <div class="actions">${g ? `<a class="btn gold" href="#/room/${esc(g.code)}">${ICONS.eye}Watch live</a>` : ''}<button class="btn ${g ? 'soft' : 'gold'}" id="fi" type="button">Invite to a game</button><a class="btn soft" href="#/u/${esc(uid)}">View profile</a><button class="danger" id="fr" type="button">Remove friend</button></div>`);
   $('#fi', s.el).onclick = () => { s.close(); inviteSheet({user_id: uid, name}); };
-  $('#fr', s.el).onclick = e => confirmTap(e.currentTarget, `Tap again to remove ${name}`, async () => { const {error} = await sb.rpc('friend_remove', {p_user: uid}); if (error) return toast(errMsg(error)); s.close(); toast('Friend removed'); renderFriends(true); });
+  $('#fr', s.el).onclick = e => confirmTap(e.currentTarget, `Tap again to remove ${name}`, async () => { const {error} = await sb.rpc('friend_remove', {p_user: uid}); if (error) return toast(errMsg(error), 'err'); s.close(); toast('Friend removed'); renderFriends(true); });
 }
 
 // Invite one friend: pick one of your open rooms or tournaments, or start a new room.
@@ -2913,7 +2994,7 @@ async function inviteSheet(fr) {
     const b = e.target.closest('[data-code]'); if (!b || b.disabled) return;
     busy(b, true, '…');
     const {error} = await sb.rpc('invite_friend', {p_to: fr.user_id, p_code: b.dataset.code});
-    if (error) { busy(b, false); return toast(errMsg(error)); }
+    if (error) { busy(b, false); return toast(errMsg(error), 'err'); }
     b.textContent = 'Invited ✓'; b.disabled = true; b.className = 'fbtn ghost'; beep('join');
   };
 }
@@ -2924,7 +3005,7 @@ async function inviteFriendsSheet(code, title, memberIds) {
     <div class="actions"><a class="btn soft" href="#/friends">Find more friends</a></div>`);
   const {data, error} = await sb.rpc('friends_list');
   const el = $('#ivf', s.el); if (!el) return;
-  if (error) { el.innerHTML = `<li class="err">${esc(errMsg(error))}</li>`; return; }
+  if (error) { el.innerHTML = errState(error, null, 'li'); return; }
   const fr = data.filter(x => x.relation === 'friend').sort((a, b) => isOn(b.user_id) - isOn(a.user_id) || a.name.localeCompare(b.name));
   el.innerHTML = fr.length ? fr.map(p => { const inIt = memberIds.includes(p.user_id); return `<li class="prow">${fav(p.user_id, p.name)}<span class="pn"><b>${esc(p.name)}</b><small>${isOn(p.user_id) ? 'Online now' : p.games_together ? `${p.games_together} games together` : 'Friend'}</small></span><span class="pa">${inIt ? '<button class="fbtn ghost" type="button" disabled>Joined</button>' : `<button class="fbtn gold" type="button" data-to="${esc(p.user_id)}">Invite</button>`}</span></li>`; }).join('')
     : '<li class="hint">No friends yet. Add players from the Friends screen, or send the invite link instead.</li>';
@@ -2932,14 +3013,14 @@ async function inviteFriendsSheet(code, title, memberIds) {
     const b = e.target.closest('[data-to]'); if (!b || b.disabled) return;
     busy(b, true, '…');
     const {error: e2} = await sb.rpc('invite_friend', {p_to: b.dataset.to, p_code: code});
-    if (e2) { busy(b, false); return toast(errMsg(e2)); }
+    if (e2) { busy(b, false); return toast(errMsg(e2), 'err'); }
     b.textContent = 'Invited ✓'; b.disabled = true; b.className = 'fbtn ghost'; beep('join');
   };
 }
 
 // A shared "add me" link.
 async function renderAdd(code) {
-  app.innerHTML = `<div class="loading"><div class="spinner"></div><p>Finding player…</p></div>`;
+  app.innerHTML = `<div class="loading" role="status"><div class="dload" aria-hidden="true"><i></i><i></i></div><p>Finding player…</p></div>`;
   const {data: p, error} = await sb.rpc('friend_code_preview', {p_code: code});
   if (parse().a !== 'add') return;
   if (error || !p) { app.innerHTML = `${backLink('#/friends', 'Friends')}<div class="center"><div class="card narrow"><h2>Player not found</h2><p class="lead">No player has the friend code <b>${esc(code)}</b>.</p><a class="btn gold" href="#/friends">Search for friends</a></div></div>`; return; }
@@ -3090,7 +3171,7 @@ function homeExtras() {
 // Its own page: the daily reward with the streak, today's challenges and Lucky dice.
 async function renderDaily() {
   app.innerHTML = `${backLink()}<div class="page dailyp"><div class="shoph"><h1 class="sech" style="margin:0">Daily</h1><a class="wallink" href="#/wallet" id="dcoins" aria-label="Wallet"></a></div>
-    <div class="progc" id="progc"><div class="loading" style="min-height:20vh"><div class="spinner"></div></div></div></div>`;
+    <div class="progc" id="progc">${SK.rows(4)}</div></div>`;
   if (!PG) await loadProgress();
   if (parse().a !== 'daily') return;
   if (!PG) { $('#progc').innerHTML = `<div class="card"><p class="lead" style="margin:0">Daily rewards need the latest database update (0013_rewards.sql).</p></div>`; return; }
@@ -3111,7 +3192,7 @@ function drawDaily() {
   const b = $('#claim'); if (b) b.onclick = async () => {
     busy(b, true, '…');
     const {data, error} = await sb.rpc('claim_daily');
-    if (error) { busy(b, false); return toast(errMsg(error)); }
+    if (error) { busy(b, false); return toast(errMsg(error), 'err'); }
     confetti(); beep('win'); buzz([60, 40, 120]);
     toast(`Day ${data.day}: +${data.coins} coins${data.gems ? ` and +${data.gems} gems` : ''}${data.xp >= 100 ? ' and +100 XP' : ''}!${data.freezes_used ? ' Streak saved by a freeze.' : ''}`);
     await loadProgress(); drawDaily();
@@ -3121,7 +3202,7 @@ function drawDaily() {
     const go1 = async () => {
       busy(s, true, '…');
       const {data, error} = await sb.rpc('challenge_reroll', {p_cid: s.dataset.swap});
-      if (error) { if (s.isConnected) busy(s, false); return toast(errMsg(error)); }
+      if (error) { if (s.isConnected) busy(s, false); return toast(errMsg(error), 'err'); }
       PG = data; applyLooks(); beep('ok'); drawDaily(); toast('New challenge');
     };
     if (PG.swap_cost === 'gems') return confirmTap(s, 'Tap to spend 5 gems', go1);
@@ -3150,7 +3231,7 @@ async function renderShop() {
   const t = parse().b; if (t && SHOP_TABS.some(x => x[0] === t)) SHOP_TAB = t;
   app.innerHTML = `${backLink()}<div class="page"><div class="shoph"><h1 class="sech" style="margin:0">Locker</h1><a class="wallink" href="#/wallet" id="scoins" aria-label="Wallet"></a></div>
     <div class="tabs shopt" role="tablist">${SHOP_TABS.map(([k, l]) => `<button type="button" role="tab" data-k="${k}" aria-selected="${k === SHOP_TAB}">${KICON[k] || ''}<span>${l}</span></button>`).join('')}</div>
-    <div class="shopg" id="shopg"><div class="loading" style="min-height:20vh"><div class="spinner"></div></div></div>
+    <div class="shopg" id="shopg">${SK.tiles(6)}</div>
     <div class="actions inl"><a class="sec" href="#/inventory">${ICONS.locker}<span>Your inventory</span></a><a class="sec" href="#/daily">${ICONS.gift}<span>Free coins daily</span></a></div>
     <p class="intro small">Tap a look to try it on. Coins and gems come from playing, daily rewards, challenges and Lucky dice. They're play money: nothing here costs real money.</p></div>`;
   $('.shopt').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; SHOP_TAB = b.dataset.k; $('.shopt').querySelectorAll('[data-k]').forEach(x => x.setAttribute('aria-selected', x === b)); drawShop(); };
@@ -3201,19 +3282,19 @@ async function takeItem(b, k, id, buy) {
   if (b) busy(b, true, '…');
   if (buy) {
     const {data, error} = await sb.rpc(buy === 'gems' ? 'shop_buy_gems' : 'shop_buy', {p_kind: k, p_id: id});
-    if (error) { if (b && b.isConnected) busy(b, false); return toast(errMsg(error)); }
+    if (error) { if (b && b.isConnected) busy(b, false); return toast(errMsg(error), 'err'); }
     PG = data; beep('win'); confetti();
   }
   if (k === 'stickers') { applyLooks(); redrawEco(); return toast('Sticker pack unlocked. Find it in the room chat.'); }
   const {data, error} = await sb.rpc('shop_equip', {p_kind: k, p_id: id});
-  if (error) { if (b && b.isConnected) busy(b, false); return toast(errMsg(error)); }
+  if (error) { if (b && b.isConnected) busy(b, false); return toast(errMsg(error), 'err'); }
   PG = {...PG, ...data}; applyLooks(); redrawEco(); toast(buy ? 'Bought and in use' : 'In use');
   if (k === 'sound') setTimeout(() => beep('six'), 200);
 }
 async function buyItem(b, id, w) {
   busy(b, true, '…');
   const {data, error} = await sb.rpc('item_buy', {p_item: id, p_with: w, p_qty: 1});
-  if (error) { if (b.isConnected) busy(b, false); return toast(errMsg(error)); }
+  if (error) { if (b.isConnected) busy(b, false); return toast(errMsg(error), 'err'); }
   PG = data; applyLooks(); beep('ok'); redrawEco(); toast(`${ITEMS[id][1]} added to your inventory`);
 }
 function redrawEco() { if ($('#shopg')) drawShop(); if ($('#invg')) drawInventory(); if ($('#walg')) drawWallet(); if (document.querySelector('.pvsheet')) document.querySelector('.pvsheet').dispatchEvent(new Event('redraw')); }
@@ -3260,7 +3341,7 @@ function spinCube(c, v, rot, i) {
 /* inventory: everything you own, to use or put on */
 async function renderInventory() {
   app.innerHTML = `${backLink()}<div class="page"><div class="shoph"><h1 class="sech" style="margin:0">Inventory</h1><a class="wallink" href="#/wallet" id="icoins" aria-label="Wallet"></a></div>
-    <div id="invg" class="invg"><div class="loading" style="min-height:20vh"><div class="spinner"></div></div></div></div>`;
+    <div id="invg" class="invg">${SK.tiles(6)}</div></div>`;
   if (!PG) await loadProgress();
   if (parse().a !== 'inventory') return;
   if (!PG) { $('#invg').innerHTML = `<div class="card"><p class="lead" style="margin:0">The inventory needs the latest database update (0013_rewards.sql).</p></div>`; return; }
@@ -3293,7 +3374,7 @@ function drawInventory() {
     const b = e.target.closest('[data-useitem]'); if (!b || b.disabled) return;
     busy(b, true, '…');
     const {data, error} = await sb.rpc('item_use', {p_item: b.dataset.useitem});
-    if (error) { if (b.isConnected) busy(b, false); return toast(errMsg(error)); }
+    if (error) { if (b.isConnected) busy(b, false); return toast(errMsg(error), 'err'); }
     PG = data; applyLooks(); beep('six'); buzz(60); toast(`Boost on: your next ${PG.boost_games} games pay double`); drawInventory();
   };
 }
@@ -3314,8 +3395,8 @@ function whyText(w) {
 }
 let WAL = [];
 async function renderWallet() {
-  app.innerHTML = `${backLink()}<div class="page walp"><h1 class="sech">Wallet</h1><div id="walg"><div class="loading" style="min-height:20vh"><div class="spinner"></div></div></div>
-    <h3 class="pgh">History</h3><ol class="whist" id="whist"><li class="hint">Loading…</li></ol><button class="sec" id="wmore" type="button" hidden>Show older</button></div>`;
+  app.innerHTML = `${backLink()}<div class="page walp"><h1 class="sech">Wallet</h1><div id="walg">${SK.rows(3)}</div>
+    <h3 class="pgh">History</h3><ol class="whist" id="whist">${SK.li(4)}</ol><button class="sec" id="wmore" type="button" hidden>Show older</button></div>`;
   await loadProgress();
   if (parse().a !== 'wallet') return;
   if (!PG) { $('#walg').innerHTML = `<div class="card"><p class="lead" style="margin:0">The wallet needs the latest database update (0013_rewards.sql).</p></div>`; return; }
@@ -3353,12 +3434,12 @@ function drawWallet() {
       <li>Coins and gems are play money. Nobody can buy them or cash them out.</li></ul></details>`;
   const t = $('#wtop'); if (t) t.onclick = async () => {
     busy(t, true, '…'); const {data, error} = await sb.rpc('claim_topup');
-    if (error) { busy(t, false); return toast(errMsg(error)); }
+    if (error) { busy(t, false); return toast(errMsg(error), 'err'); }
     PG = data; applyLooks(); beep('win'); toast('Topped up to 200 coins'); drawWallet(); WAL = []; loadWallet();
   };
   const x = $('#wex'); if (x) x.onclick = () => confirmTap(x, 'Tap again to swap 10 gems', async () => {
     busy(x, true, '…'); const {data, error} = await sb.rpc('gems_to_coins', {p_packs: 1});
-    if (error) { busy(x, false); return toast(errMsg(error)); }
+    if (error) { busy(x, false); return toast(errMsg(error), 'err'); }
     PG = data; applyLooks(); beep('ok'); toast('+300 coins'); drawWallet(); WAL = []; loadWallet();
   });
 }
@@ -3416,7 +3497,7 @@ async function luckyCall(btn, fn, args) {
   busy(btn, true, '…');
   if (fn !== 'lucky_cash') beep('roll');
   const {data, error} = await sb.rpc(fn, args);
-  if (error) { if (btn.isConnected) busy(btn, false); return toast(errMsg(error)); }
+  if (error) { if (btn.isConnected) busy(btn, false); return toast(errMsg(error), 'err'); }
   // Dice you kept stay kept for the next roll; a new play starts with none kept.
   LK = {...data, keep: fn === 'lucky_start' ? [false, false, false] : LK.keep};
   if (fn === 'lucky_cash') {
@@ -3472,6 +3553,7 @@ function settingsHtml() {
     <label class="f">Sound pack</label><div class="chips" id="spk" role="group" aria-label="Sound pack">${[['classic', 'Classic'], ['stadium', 'Stadium crowd'], ['quiet', 'Quiet']].map(([k, l]) => `<button type="button" class="chip2" data-p="${k}" aria-pressed="${k === pack}">${l}</button>`).join('')}</div>
     <p class="small muted" style="margin:6px 0 12px">Stadium crowd cheers a double six or a ladder and groans at a cancel or a snake.${PG?.equipped?.sound && PG.equipped.sound !== 'classic' ? ` Right now the ${esc(itemOf('sound', PG.equipped.sound)?.[1] || '')} sounds from your locker are on. Pick "Settings pack" in the locker to use these again.` : ''}</p>
     <label class="f">Vibration</label><div class="chips" id="shp" role="group" aria-label="Vibration">${[['on', 'On'], ['off', 'Off']].map(([k, l]) => `<button type="button" class="chip2" data-h="${k}" aria-pressed="${k === hap}">${l}</button>`).join('')}</div>
+    <label class="f" style="margin-top:12px">Tap sound</label><div class="chips" id="stp" role="group" aria-label="Tap sound">${[['on', 'On'], ['off', 'Off']].map(([k, l]) => `<button type="button" class="chip2" data-t="${k}" aria-pressed="${k === PREF.get('tapsound', 'off')}">${l}</button>`).join('')}</div>
     <label class="f" style="margin-top:12px">Notifications</label><div class="chips" id="snt" role="group" aria-label="Notifications">${[['on', 'On'], ['off', 'Off']].map(([k, l]) => `<button type="button" class="chip2" data-n="${k}" aria-pressed="${k === (PUSH.on() ? 'on' : 'off')}">${l}</button>`).join('')}</div>
     <p class="small muted" id="snm" style="margin:6px 0 12px">${PUSH.note()}</p>
     <label class="f">Language</label><div class="chips" id="slg" role="group" aria-label="Language">${[['en', 'English'], ['ur', 'اردو']].map(([k, l]) => `<button type="button" class="chip2" data-l="${k}" aria-pressed="${k === PREF.get('lang', 'en')}" lang="${k}">${l}</button>`).join('')}</div>
@@ -3482,6 +3564,7 @@ function bindSettings(root) {
   root.querySelector('#sso').onclick = e => { const b = e.target.closest('[data-o]'); if (!b) return; if ((b.dataset.o === 'on') !== sound) $('#snd').click(); root.querySelectorAll('#sso [data-o]').forEach(x => x.setAttribute('aria-pressed', x === b)); };
   root.querySelector('#spk').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; PREF.set('pack', b.dataset.p); root.querySelectorAll('#spk [data-p]').forEach(x => x.setAttribute('aria-pressed', x === b)); beep('six'); setTimeout(() => beep('bust'), 1600); };
   root.querySelector('#shp').onclick = e => { const b = e.target.closest('[data-h]'); if (!b) return; PREF.set('haptics', b.dataset.h); root.querySelectorAll('#shp [data-h]').forEach(x => x.setAttribute('aria-pressed', x === b)); buzz([60, 40, 60]); };
+  root.querySelector('#stp').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; PREF.set('tapsound', b.dataset.t); root.querySelectorAll('#stp [data-t]').forEach(x => x.setAttribute('aria-pressed', x === b)); };
   root.querySelector('#snt').onclick = async e => {
     const b = e.target.closest('[data-n]'); if (!b || b.disabled) return;
     b.disabled = true;
@@ -3616,7 +3699,7 @@ function drawSearch() {
       const b = e.currentTarget; busy(b, true, 'Cancelling…');
       const id = room.id; leaveRoomView();
       const {error} = await sb.rpc('room_leave', {p_room: id});
-      if (error) toast(errMsg(error));
+      if (error) toast(errMsg(error), 'err');
       go('#/');
     };
     $('#qcpu').onclick = () => { CPUSET.game = room.game; CPUSET.bots = 1; CPUSET.rules = {...GAMES[room.game].defaults, _g: room.game}; go('#/cpu/play'); };
@@ -3647,7 +3730,7 @@ async function loadSeasonRules() {
 const rewardText = r => [r.coins ? `${r.coins} ${COIN}` : '', r.gems ? `${r.gems} ${GEM}` : ''].filter(Boolean).join(' + ') || 'A badge';
 async function renderRanked(arg) {
   if (['board', 'rewards', 'past'].includes(arg)) { SEA.tab = arg; arg = null; }
-  if (!$('#rkc')) app.innerHTML = `${backLink()}<div class="page"><h1 class="sech" style="margin:0 0 12px">Ranked</h1><div id="rkc"><div class="loading" style="min-height:20vh"><div class="spinner"></div></div></div></div>`;
+  if (!$('#rkc')) app.innerHTML = `${backLink()}<div class="page"><h1 class="sech" style="margin:0 0 12px">Ranked</h1><div id="rkc">${SK.page()}</div></div>`;
   await Promise.all([loadRanked(), loadSeasonRules()]);
   if (parse().a !== 'ranked') return;
   if (!RK) { $('#rkc').innerHTML = `<div class="card"><p class="lead" style="margin:0">Ranked needs the latest database update (0014_ranked_seasons.sql).</p></div>`; return; }
@@ -3682,7 +3765,7 @@ function rankedPane(sel, seasons) {
   if (SEA.tab === 'past') return pastPane(el);
   el.innerHTML = `<div class="tabs seat" role="tablist" style="grid-template-columns:repeat(${seasons.length},1fr)">${seasons.map(s => `<button type="button" role="tab" data-s="${s}" aria-selected="${s === sel}">${esc(seasonName(s).split(' ')[0])}</button>`).join('')}</div>
     ${SEA.ok ? `<div class="chips rkf" role="group" aria-label="Who to show">${[[false, 'Everyone'], [true, 'Friends']].map(([k, l]) => `<button type="button" class="chip2" data-f="${k}" aria-pressed="${k === SEA.friends}">${l}</button>`).join('')}</div>` : ''}
-    <ol class="lb rkb" id="rkb"><li class="hint">Loading…</li></ol>`;
+    <ol class="lb rkb" id="rkb">${SK.li(5)}</ol>`;
   $('.seat', el).onclick = e => { const b = e.target.closest('[data-s]'); if (b) go('#/ranked/' + b.dataset.s); };
   if ($('.rkf', el)) $('.rkf', el).onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; SEA.friends = b.dataset.f === 'true'; rankedPane(sel, seasons); };
   loadStandings(sel);
@@ -3692,7 +3775,7 @@ async function loadStandings(sel) {
   let {data, error} = SEA.ok ? await sb.rpc('season_standings', {p_season: sel, p_friends: friends}) : {error: {code: 'PGRST202'}};
   if (error && (error.code === 'PGRST202' || error.code === '42883')) ({data, error} = await sb.rpc('season_board', {p_season: sel}));
   const el = $('#rkb'); if (!el || SEA.friends !== friends || SEA.tab !== 'board') return;
-  if (error) { el.innerHTML = `<li class="err">${esc(errMsg(error))}</li>`; return; }
+  if (error) { el.innerHTML = errState(error, null, 'li'); return; }
   const done = sel !== RK.season;
   el.innerHTML = data.length ? data.map((r, i) => `${i && r.place - data[i - 1].place > 1 ? '<li class="gap" aria-hidden="true">⋯</li>' : ''}<li class="lbr${r.is_me ? ' me' : ''}"${profAttr(r.user_id)}><span class="rk">${r.place <= 3 && done ? MEDAL[r.place] : r.place}</span>${av(colorIx(r.user_id), r.name, r.user_id)}<span class="nm"><b>${esc(r.name)}</b>${ttl(r.user_id)}<small>${r.wins} win${r.wins === 1 ? '' : 's'} in ${r.games}</small></span>${tierChip(r.tier)}<span class="pts">${r.points}</span></li>`).join('')
     : `<li class="hint">${friends ? 'None of your friends played ranked then.' : sel === RK.season ? 'No ranked games yet this season. Be the first!' : 'No ranked games that month.'}</li>`;
@@ -3706,10 +3789,10 @@ function rewardsPane(el) {
     <p class="small muted" style="margin:10px 0 0">You've played ${RK.games} ranked game${RK.games === 1 ? '' : 's'} this season. A new season starts with ${c.carry_pct}% of your points (up to ${c.carry_max}), so you don't start from zero.</p></section>`;
 }
 async function pastPane(el) {
-  el.innerHTML = '<div class="loading" style="min-height:12vh"><div class="spinner"></div></div>';
+  el.innerHTML = SK.rows(3);
   const {data, error} = await sb.rpc('season_history');
   if (!$('#rkp') || SEA.tab !== 'past') return;
-  if (error) { el.innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
+  if (error) { el.innerHTML = errState(error); return; }
   el.innerHTML = data.length ? `<ul class="pastl">${data.map(s => { const m = s.mine, me = s.me; return `<li class="card"><div class="pasth"><b>${esc(seasonName(s.season))}</b><small>${s.players} player${s.players === 1 ? '' : 's'}</small></div>
       <p class="pastme">${m ? `You finished <b>#${m.place}</b> · ${tierChip(m.tier)} · ${m.points} points${m.coins || m.gems ? ` · got ${rewardText(m)}` : ''}` : me ? `You played ${me.games} game${me.games === 1 ? '' : 's'} · ${tierChip(me.tier)} · ${me.points} points` : 'You didn\'t play ranked that season.'}</p>
       ${s.top.length ? `<ol class="pastt">${s.top.map(p => `<li${profAttr(p.user_id)}>${MEDAL[p.place]} ${av(colorIx(p.user_id), p.name, p.user_id)}<b>${esc(p.name)}</b><small>${p.points}</small></li>`).join('')}</ol>` : ''}</li>`; }).join('')}</ul>`
@@ -3745,15 +3828,15 @@ const needs16 = e => e && (e.code === 'PGRST202' || e.code === '42883');
 const clubMissing = `<div class="card"><p class="lead" style="margin:0">Clubs need the latest database update (0016_clubs_leagues.sql).</p></div>`;
 
 async function renderClubs() {
-  app.innerHTML = `${backLink()}<div class="page"><h1 class="sech" style="margin:0 0 12px">Clubs</h1><div id="clc"><div class="loading" style="min-height:20vh"><div class="spinner"></div></div></div></div>`;
+  app.innerHTML = `${backLink()}<div class="page"><h1 class="sech" style="margin:0 0 12px">Clubs</h1><div id="clc">${SK.page()}</div></div>`;
   const {data: c, error} = await sb.rpc('club_card');
   const el = $('#clc'); if (!el || parse().a !== 'clubs') return;
-  if (error) { el.innerHTML = needs16(error) ? clubMissing : `<div class="err">${esc(errMsg(error))}</div>`; return; }
+  if (error) { el.innerHTML = needs16(error) ? clubMissing : errState(error); return; }
   el.innerHTML = c ? clubHtml(c) : `<section class="card clubnew"><h2>Join a club or start one</h2>
       <p class="lead">Every game you and your clubmates play earns the club points: 3 for a win, 1 for playing. Clubs are ranked each month, and owners can challenge other clubs.</p>
       <div class="row2"><button class="btn gold" id="ccb" type="button">Start a club</button><button class="sec" id="cjb" type="button">Join with code</button></div></section>`;
   el.insertAdjacentHTML('beforeend', `<section class="card"><h3>Find a club</h3><input class="in" id="csq" placeholder="Club name or tag" maxlength="24" aria-label="Find a club"><ul class="lb clubl" id="csr"></ul></section>
-    <section class="card"><h3>Top clubs · ${esc(monthName(c?.month || new Date().toISOString().slice(0, 7)))}</h3><ol class="lb clubl" id="clb"><li class="hint">Loading…</li></ol></section>`);
+    <section class="card"><h3>Top clubs · ${esc(monthName(c?.month || new Date().toISOString().slice(0, 7)))}</h3><ol class="lb clubl" id="clb">${SK.li(4)}</ol></section>`);
   if (c) bindClub(c); else { $('#ccb').onclick = clubCreateSheet; $('#cjb').onclick = joinSheet; }
   let qt; $('#csq').oninput = e => { clearTimeout(qt); qt = setTimeout(async () => {
     const q = e.target.value.trim(), r = $('#csr'); if (!r) return;
@@ -3764,7 +3847,7 @@ async function renderClubs() {
   }, 250); };
   const {data: b, error: be} = await sb.rpc('club_board');
   const lb = $('#clb'); if (!lb) return;
-  lb.innerHTML = be ? `<li class="err">${esc(errMsg(be))}</li>` : b.length ? b.map(x => clubRow(x, x.place, c && x.club_id === c.id)).join('') : '<li class="hint">No club points yet this month. Play a game to put your club on the board.</li>';
+  lb.innerHTML = be ? errState(be, null, 'li') : b.length ? b.map(x => clubRow(x, x.place, c && x.club_id === c.id)).join('') : '<li class="hint">No club points yet this month. Play a game to put your club on the board.</li>';
 }
 const clubRow = (x, place, me) => `<li class="lbr${me ? ' me' : ''}"><a class="clr" href="#/club/${esc(x.club_id)}">${place ? `<span class="rk">${place <= 3 ? MEDAL[place] : place}</span>` : ''}<span class="cem">${EMBLEMS[x.emblem] || '🛡️'}</span><span class="nm"><b>${esc(x.name)} <i class="ctag">${esc(x.tag)}</i></b><small>${x.members} member${x.members === 1 ? '' : 's'}${x.games != null ? ` · ${x.wins} win${x.wins === 1 ? '' : 's'} in ${x.games} games` : ''}</small></span>${x.points != null ? `<span class="pts">${x.points}</span>` : '<span class="chev">›</span>'}</a></li>`;
 
@@ -3784,19 +3867,19 @@ function clubHtml(c) {
 function bindClub(c) {
   if ($('#ccp')) $('#ccp').onclick = () => copy(clubLink(c.code));
   if ($('#chb')) $('#chb').onclick = () => challengeSheet(c);
-  app.querySelectorAll('[data-ck]').forEach(b => b.onclick = () => confirmTap(b, 'Tap to confirm', async () => { const {error} = await sb.rpc('club_kick', {p_user: b.dataset.ck}); if (error) return toast(errMsg(error)); route(); }));
-  app.querySelectorAll('[data-own]').forEach(b => b.onclick = () => confirmTap(b, 'Tap to confirm', async () => { const {error} = await sb.rpc('club_transfer', {p_user: b.dataset.own}); if (error) return toast(errMsg(error)); toast('Ownership handed over'); route(); }));
+  app.querySelectorAll('[data-ck]').forEach(b => b.onclick = () => confirmTap(b, 'Tap to confirm', async () => { const {error} = await sb.rpc('club_kick', {p_user: b.dataset.ck}); if (error) return toast(errMsg(error), 'err'); route(); }));
+  app.querySelectorAll('[data-own]').forEach(b => b.onclick = () => confirmTap(b, 'Tap to confirm', async () => { const {error} = await sb.rpc('club_transfer', {p_user: b.dataset.own}); if (error) return toast(errMsg(error), 'err'); toast('Ownership handed over'); route(); }));
   if ($('#clv')) $('#clv').onclick = e => confirmTap(e.currentTarget, c.members.length === 1 ? 'Tap again to close the club' : 'Tap again to leave', async () => {
-    const {error} = await sb.rpc('club_leave'); if (error) return toast(errMsg(error));
+    const {error} = await sb.rpc('club_leave'); if (error) return toast(errMsg(error), 'err');
     toast(c.members.length === 1 ? 'Club closed' : 'You left the club'); go('#/clubs'); route();
   });
 }
 
 async function renderClub(id) {
-  app.innerHTML = `${backLink('#/clubs', 'Clubs')}<div class="page" id="clc"><div class="loading" style="min-height:20vh"><div class="spinner"></div></div></div>`;
+  app.innerHTML = `${backLink('#/clubs', 'Clubs')}<div class="page" id="clc">${SK.page()}</div>`;
   const {data: c, error} = await sb.rpc('club_card', {p_club: id});
   const el = $('#clc'); if (!el || parse().a !== 'club') return;
-  if (error) { el.innerHTML = needs16(error) ? clubMissing : `<div class="err">${esc(errMsg(error))}</div>`; return; }
+  if (error) { el.innerHTML = needs16(error) ? clubMissing : errState(error); return; }
   if (!c) { el.innerHTML = `<div class="card"><h2>Club not found</h2><p class="lead">It may have closed.</p></div>`; return; }
   if (c.my_club && c.my_club !== c.id) {
     const {data: mineC} = await sb.rpc('club_card'); c.viewer_owner = !!mineC && mineC.owner_id === user.id;
@@ -3806,7 +3889,7 @@ async function renderClub(id) {
 }
 
 async function renderClubJoin(code) {
-  app.innerHTML = `${backLink('#/clubs', 'Clubs')}<div class="loading"><div class="spinner"></div><p>Finding club ${esc(code)}…</p></div>`;
+  app.innerHTML = `${backLink('#/clubs', 'Clubs')}<div class="loading" role="status"><div class="dload" aria-hidden="true"><i></i><i></i></div><p>Finding club ${esc(code)}…</p></div>`;
   const {data: p, error} = await sb.rpc('club_preview', {p_code: code});
   if (parse().a !== 'cj') return;
   if (error) { app.innerHTML = `${backLink('#/clubs', 'Clubs')}<div class="center"><div class="card narrow">${needs16(error) ? '<p class="lead">Clubs need the latest database update.</p>' : `<div class="err">${esc(errMsg(error))}</div>`}</div></div>`; return; }
@@ -3912,7 +3995,7 @@ async function say(kind, body, btn) {
   if (btn) btn.disabled = true;
   const {error} = await sb.rpc('room_say', {p_room: R.room.id, p_kind: kind, p_body: body});
   if (btn) btn.disabled = false;
-  if (error) { toast(errMsg(error)); return false; }
+  if (error) { toast(errMsg(error), 'err'); return false; }
   buzz(15); return true;
 }
 function chatSheet() {

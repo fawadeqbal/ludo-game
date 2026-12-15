@@ -49,6 +49,9 @@
     'Your name': 'آپ کا نام', 'Forgot password?': 'پاس ورڈ بھول گئے؟', 'Back to sign in': 'واپس سائن ان',
     'Password saved': 'پاس ورڈ محفوظ ہو گیا', 'Email confirmed. Welcome!': 'ای میل کی تصدیق ہو گئی۔ خوش آمدید!',
     // general
+    "You're offline. Reconnecting…": 'آپ آف لائن ہیں۔ دوبارہ جڑ رہے ہیں…', '✓ Back online': '✓ دوبارہ آن لائن', 'Trying again…': 'دوبارہ کوشش ہو رہی ہے…',
+    "You're offline. This needs the internet.": 'آپ آف لائن ہیں۔ اس کے لیے انٹرنیٹ چاہیے۔', "You're offline. Connect and try again.": 'آپ آف لائن ہیں۔ انٹرنیٹ سے جڑ کر دوبارہ کوشش کریں۔',
+    'Tap sound': 'ٹیپ کی آواز', 'This is taking longer than usual.': 'اس میں معمول سے زیادہ وقت لگ رہا ہے۔', 'by Fawad Iqbal': 'از فواد اقبال',
     'Loading…': 'لوڈ ہو رہا ہے…', 'Try again': 'دوبارہ کوشش کریں', 'Share': 'شیئر کریں', 'Copy link': 'لنک کاپی کریں', 'Link copied': 'لنک کاپی ہو گیا',
     'Invite': 'دعوت دیں', 'Invite friends': 'دوستوں کو بلائیں', 'Invite to a game': 'گیم کی دعوت دیں', 'Invite players': 'کھلاڑیوں کو بلائیں',
     'Players': 'کھلاڑی', 'Player': 'کھلاڑی', 'Game': 'گیم', 'Games': 'گیمز', 'You': 'آپ', 'Wins': 'جیت', 'Win': 'جیت', 'Roll': 'ڈائس پھینکیں',

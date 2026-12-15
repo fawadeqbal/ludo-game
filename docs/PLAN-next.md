@@ -1,6 +1,6 @@
 # Game Night: next batch plan
 
-Seven steps, in this order. Each one ships as its own pull request, so the app works after every step.
+Eight steps, in this order. Each one ships as its own pull request, so the app works after every step.
 Tick a box when its pull request is merged. If you finish a step with Claude Code, follow its checklist.
 
 Rules for every step:
@@ -94,7 +94,7 @@ If the phone locks or the app closes, you land back in your match.
   last 3), Rewards (the ladder, your tier, games still needed) and Past seasons (your final place, tier and reward, and the top 3),
   plus time left in the season and a "season is over" sheet with your reward. Before 0026 is run, the page shows the old board.
 
-## 8. One loading and feedback system  ☐
+## 8. One loading and feedback system  ☑ (done: `#splash` in `index.html`; `toast`, `SK`, `stateBox`, `busy`, `netBanner` in `js/app.js`)
 Fawad asked for this after step 7. One standard way, like real games, used on every screen:
 - A branded launch screen (logo and dice) until the first screen is ready, instead of the plain "Loading…".
 - Skeleton placeholders (grey shimmering rows and tiles) for lists and pages while data loads, replacing the 19 spinners.
