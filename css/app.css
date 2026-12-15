@@ -1788,3 +1788,24 @@ body[data-screen=home] main{padding-bottom:max(10px,env(safe-area-inset-bottom))
 .card .credit{color:var(--muted)}
 .inv.rej .rejd{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--accent);color:var(--accent-ink);flex:none}
 .inv.rej .rejd svg{width:20px;height:20px}
+/* quick emotes */
+.emop h2{margin:0 0 12px}
+.emoe{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:10px}
+.emoe button{all:unset;cursor:pointer;display:grid;place-items:center;height:54px;border-radius:16px;background:var(--soft);font-size:30px;transition:transform .12s}
+.emoph{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.emoph button{all:unset;cursor:pointer;text-align:center;padding:12px 8px;border-radius:14px;background:var(--soft);color:var(--ink);font-weight:800;font-size:15px;transition:transform .12s}
+.emoe button:active,.emoph button:active,.ggrow button:active{transform:scale(.92)}
+.emofx{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 64px);z-index:61;display:grid;justify-items:center;gap:6px;pointer-events:none;padding:0 12px}
+.emob{display:flex;align-items:center;gap:8px;max-width:min(92vw,360px);padding:6px 14px 6px 6px;border-radius:99px;background:var(--card);color:var(--ink);box-shadow:0 8px 22px rgba(0,0,0,.3);animation:emoin .28s cubic-bezier(.2,.9,.3,1.2) both}
+.emob.mine{background:var(--gold);color:var(--gold-ink)}
+.emob .av{width:34px;height:34px;font-size:15px;flex:none}
+.emob span{display:grid;line-height:1.15}.emob small{font-size:11px;font-weight:800;opacity:.75}.emob b{font-size:16px}
+.emob.big b{font-size:28px;line-height:1}
+.emob.out{opacity:0;transform:translateY(-10px);transition:opacity .28s,transform .28s}
+@keyframes emoin{from{opacity:0;transform:translateY(-14px) scale(.9)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.emob{animation:none}}
+.gb.gem svg{width:24px;height:24px}
+.ggrow{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:4px 0 10px}
+.ggrow button{all:unset;cursor:pointer;min-height:40px;padding:6px 14px;border-radius:99px;background:var(--soft);color:var(--ink);font-weight:800;font-size:15px;transition:transform .12s}
+.rmc{display:flex;align-items:center;justify-content:center;gap:8px;margin:0 0 8px;font-weight:800}
+.rmav{display:flex}.rmav .av{width:28px;height:28px;font-size:13px;margin-left:-8px;border:2px solid var(--card)}.rmav .av:first-child{margin-left:0}

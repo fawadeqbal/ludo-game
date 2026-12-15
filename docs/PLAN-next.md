@@ -46,13 +46,15 @@ If the phone locks or the app closes, you land back in your match.
 - Also shipped here: the "Game Night by Fawad Iqbal" credit on the sign-in screen and at the bottom of Settings.
 - No migration.
 
-## 4. Rematch and quick emotes  ☐
+## 4. Rematch and quick emotes  ☑ (done: emote button in the game bar, GG row and rematch count on results)
 - Rematch exists (`room_rematch`, 0013). Make it the main button on the results screen for everyone, show "Asked by N players".
 - The emoji and phrase list comes from a small table `emote_sets` (read by everyone), with the built-in list as a fallback,
   so the admin panel can change it later. Migration `0023_fair_play.sql` creates that table too (it is tiny).
-- Quick emotes for players (not just watchers): a small button in the game bar opens 6 emojis and 4 phrases
-  ("Nice roll!", "Good game", "So close!", "Your turn"). Sent over the room's realtime channel (no database), max 1 every 2 s,
-  shown as a bubble by the sender's avatar. A "mute emotes" switch in the game menu.
+- Quick emotes for players (not just watchers): a smiley button in the game bar opens 6 emojis and 4 phrases
+  ("Nice roll!", "Good game", "So close!", "Your turn"). Sent over the room's realtime channel (nothing saved), max 1 every 2 s,
+  shown as a bubble with the sender's avatar under the game bar. Receivers accept only known emotes from players in the room,
+  one per player every 1.5 s. An Emotes on/off switch in the game menu. The results screen has a quick GG row and shows
+  "N of M want a rematch" with avatars.
 - No migration.
 
 ## 5. Bots for empty seats and leavers  ☐
@@ -82,6 +84,17 @@ Seasons, tiers and the top-3 awards exist (0014, 0019). This adds rewards for ev
 - `js/app.js`: the Ranked page becomes the standings page: your place, tier and points on top, time left in the season,
   the reward ladder, the full standings list (with friends filter), and a "Past seasons" tab with final results.
   A "Season rewards" sheet shows on first open after a season ends.
+
+## 8. One loading and feedback system  ☐
+Fawad asked for this after step 7. One standard way, like real games, used on every screen:
+- A branded launch screen (logo and dice) until the first screen is ready, instead of the plain "Loading…".
+- Skeleton placeholders (grey shimmering rows and tiles) for lists and pages while data loads, replacing the 19 spinners.
+- Busy buttons: a small spinner in the button, `aria-busy`, and a global guard so a second tap within 400 ms is ignored.
+- One toast with three looks (success, error, info), with an icon, from the top; `toast(text, kind)`.
+- Error states with a Try again button (`stateBox('error', text, retry)`), and empty states (`stateBox('empty', …)`) everywhere a list can be empty.
+- An offline banner ("You're offline. Reconnecting…") that turns into "Back online", and pauses actions that need the server.
+- Tap feedback: a press animation on every button and link, a light vibration when Vibration is on, and an optional tap sound.
+- No database change.
 
 ---
 

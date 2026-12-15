@@ -131,6 +131,7 @@ function chainHtml(chain, done) {
 }
 
 const SVG = {
+  smile: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><path d="M9 9.5h.01M15 9.5h.01"/></svg>',
   menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
   trophy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>',
@@ -167,7 +168,7 @@ function mount(el, ctx) {
   el.innerHTML = `<div class="gs">
     <header class="gbar"><a class="gb" href="${ctx.back || '#/'}" aria-label="${ctx.back ? 'Back to the tournament' : 'Back to the menu'}">${SVG.back}</a>
       <div class="gt"><b>${esc(room.name)}</b><span>${esc(rulesSummary(room.rules))}${room.match_id ? (ctx.watch ? ' · Watching live' : ' · Tournament match') : room.id === 'cpu' ? ' · Practice vs computer' : ' · Room ' + esc(room.code)}</span></div>
-      <button class="gb sco" id="gsc" type="button" aria-label="Scores">${SVG.trophy}</button><button class="gb" id="gmn" type="button" aria-label="Menu" aria-haspopup="dialog">${SVG.menu}</button></header>
+      <button class="gb sco" id="gsc" type="button" aria-label="Scores">${SVG.trophy}</button>${ctx.onEmote ? `<button class="gb gem" id="gem" type="button" aria-label="Send an emote" aria-haspopup="dialog">${SVG.smile}</button>` : ''}<button class="gb" id="gmn" type="button" aria-label="Menu" aria-haspopup="dialog">${SVG.menu}</button></header>
     <div class="strip" id="strip"></div>
     <section class="felt" id="tbl">
       <button class="wct" id="wct" type="button" hidden></button>
@@ -193,6 +194,7 @@ function mount(el, ctx) {
     if (b.dataset.cheer) { view.ctx.onCheer(b.dataset.cheer); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
     if (b.id === 'gsnd') { $('#snd')?.click(); sndSync(); }
     if (b.id === 'gmn') GN.gameOpts(view.ctx);
+    if (b.id === 'gem' && view.ctx.onEmote) view.ctx.onEmote(b);
     if (b.id === 'gsc' || b.id === 'gsc2') { view.sheet = GN.sheet(`<h2>Scores</h2><p class="lead">${esc(rulesSummary(view.ctx.room.rules))}</p><div class="sb" id="ssb">${scoreboard(view.ctx)}</div>`); }
   };
   update(ctx);
