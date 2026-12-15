@@ -195,7 +195,7 @@ function mount(el, ctx) {
   sndSync();
   el.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.id === 'roll' || (b.id === 'hit' && view.ctx.myTurn)) view.ctx.onRoll();
+    if (b.id === 'roll' || b.id === 'hit') view.ctx.onRoll();
     if (b.id === 'skip') view.ctx.onSkip();
     if (b.id === 'rer' && view.ctx.onReroll) view.ctx.onReroll(b);
     if (b.dataset.cheer) { view.ctx.onCheer(b.dataset.cheer); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
@@ -233,10 +233,10 @@ function update(ctx) {
   let msg = view.msgFor === (last && last.id) && last && last.seat === cur.seat ? view.msg : '';
   if (!msg) msg = mine ? (chain && chain.length ? `<span class="warn">${room.rules.dice === 2 ? 'Double six' : 'Six'}! Roll again</span>` : 'Tap the dice or press Roll') : '';
   $('#msg', el).innerHTML = msg;
-  $('#hit', el).setAttribute('aria-disabled', !mine);
+  $('#hit', el).setAttribute('aria-disabled', !(mine && ctx.myTurn));
   $('#tbl', el).classList.toggle('myturn', mine);
   $('#act', el).innerHTML = mine
-    ? `<div class="rring" id="rring"><button class="rollb" id="roll" type="button"${ctx.rolling ? ' disabled' : ''}><span>Roll</span></button></div>`
+    ? `<div class="rring" id="rring"><button class="rollb" id="roll" type="button"${ctx.myTurn ? '' : ' disabled'}><span>Roll</span></button></div>`
     : `<div class="wait">${GN.av(cur.seat, cur.name, cur.user_id)}<span>${esc(cur.name)}'s turn</span><span class="dots"><i></i><i></i><i></i></span></div>`;
   const rr = mine && ctx.reroll && !ctx.rolling ? ctx.reroll : null;
   $('#hr', el).innerHTML = (rr ? `<button class="gb wide rerb" id="rer" type="button" title="Throw away your last roll and roll again">${SVG.redo}<span>Re-roll</span><small>${rr.token ? `🎟️ ${rr.token}` : `${GEMI}${rr.cost}`}</small></button>` : '')
@@ -268,10 +268,13 @@ function tick() {
   if (left <= 0 && !view.anim && c.onTimeout) c.onTimeout();
 }
 
-function startTumble() {
+// remote: another phone's player is rolling. That only spins the dice here; it never disables anything on this phone.
+function startTumble(remote) {
   if (!view) return;
   view.el.querySelectorAll('.cube').forEach(c => c.classList.add('tumble'));
+  if (remote) return;
   const r = $('#roll', view.el); if (r) r.disabled = true;
+  $('#hit', view.el)?.setAttribute('aria-disabled', 'true');
 }
 function stopTumble() { if (view) view.el.querySelectorAll('.cube').forEach(c => c.classList.remove('tumble')); }
 

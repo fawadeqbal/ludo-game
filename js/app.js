@@ -50,7 +50,6 @@ function paintAvatars(root = document) {
 }
 new MutationObserver(() => { clearTimeout(paintAvatars.t); paintAvatars.t = setTimeout(() => paintAvatars(), 30); }).observe(document.body, {childList: true, subtree: true});
 const nameOf = u => (u?.user_metadata?.name || '').trim() || (u?.email || 'Player').split('@')[0];
-document.addEventListener('click', e => { const a = e.target.closest('a[data-hist]'); if (a && NAVN > 0) { e.preventDefault(); history.back(); } });
 // Tap a player (anything marked data-prof) to open their profile. Buttons and links inside keep their own job.
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-prof]'); if (!el || !user) return;
@@ -59,13 +58,53 @@ document.addEventListener('click', e => {
   e.preventDefault(); go('#/u/' + el.dataset.prof);
 });
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-prof]')) { e.preventDefault(); e.target.click(); } });
-let NAVN = 0; window.addEventListener('hashchange', () => { NAVN++; });
+/* ---------- history: a back stack like a phone app ---------- */
+// Every history entry carries its depth in the app (n) and the address it came from (p). Back (the arrow, the phone's
+// button or a swipe) steps to the previous screen. A screen opened straight from a link has nowhere earlier in the app
+// to go, so its arrow goes to the screen's parent instead. Sheets get an entry of their own, so Back closes the sheet first.
+let NAV = 0, LASTHASH = location.hash, ROOT_TO = null, ROUTED = '';
+(() => { const s = history.state; if (s && s.n != null) { NAV = s.n; if (s.sh) history.replaceState({n: s.n, p: s.p}, ''); } else history.replaceState({n: 0}, ''); })();
+const SHEETS = []; let SHEET_ID = 0;
+// Runs first on every move through history: new entries get their depth, old ones bring theirs back.
+function stamp() {
+  const s = history.state;
+  if (s && s.n != null) NAV = s.n; else { NAV++; history.replaceState({n: NAV, p: LASTHASH}, ''); }
+  LASTHASH = location.hash;
+}
+window.addEventListener('hashchange', stamp);
+window.addEventListener('popstate', () => {
+  const was = NAV, s = history.state || {}; stamp();
+  // Back from a sheet's entry closes the sheets above where we are now.
+  for (let i = SHEETS.length - 1; i >= 0; i--) if (SHEETS[i].id > (s.sh || 0)) SHEETS[i].close(true);
+  // Popping to the first screen to start again from there (go(h, 'root')).
+  if (ROOT_TO && NAV > 0) return history.go(-NAV);
+  if (ROOT_TO) { const h = ROOT_TO; ROOT_TO = null; history.replaceState({n: 0}, '', h); LASTHASH = location.hash; ROUTED = ''; return onNav(); }
+  // An entry left behind by a sheet that's gone: step over it in the same direction.
+  if (s.sh && !SHEETS.some(x => x.id === s.sh) && s.n < was) history.back();
+});
+// Routes once per entry: a real hashchange that follows one we already handled does nothing.
+function onNav() { const k = (history.state?.n ?? '') + location.hash; if (k === ROUTED) return; ROUTED = k; route(); }
+// Change the address without a new entry, and tell everything listening that the screen changed.
+function replaceHash(h) {
+  const s = history.state || {}, old = location.href;
+  history.replaceState({n: s.n ?? NAV, p: s.p}, '', h); LASTHASH = location.hash; ROUTED = '';
+  window.dispatchEvent(new HashChangeEvent('hashchange', {oldURL: old, newURL: location.href}));
+}
+// The back arrow: the previous screen when there is one in the app, otherwise the screen's parent.
+function goBack(fallback = '#/') { if (NAV > 0) history.back(); else replaceHash(fallback); }
+document.addEventListener('click', e => {
+  if (e.defaultPrevented || e.button > 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  const a = e.target.closest('a[href^="#/"]'); if (!a) return;
+  if (a.hasAttribute('data-hist')) { e.preventDefault(); return goBack(a.getAttribute('href')); }
+  // A link inside a sheet replaces the sheet's entry, so Back from the new screen lands on the screen under the sheet.
+  if (history.state?.sh) { e.preventDefault(); go(a.getAttribute('href')); }
+});
 // full: the whole element acts as a link. Rows that hold their own buttons get the tap only.
 const profAttr = (uid, full = true) => !uid || isBot(uid) ? '' : full ? ` data-prof="${esc(uid)}" tabindex="0" role="link"` : ` data-prof="${esc(uid)}"`;
 const base = () => location.origin + location.pathname;
 const inviteLink = code => base() + '#/join/' + code;
 // The bar at the top of every screen but home: a back arrow, the screen's title and, where it matters, your coins.
-const backLink = (href = '#/', label = 'Home', hist = false) => `<header class="sbar"><a class="back" href="${href}"${hist ? ' data-hist' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="bl">${label}</span></a><div class="sbt"></div><div class="sba"></div></header>`;
+const backLink = (href = '#/', label = 'Back') => `<header class="sbar"><a class="back" href="${href}" data-hist aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="bl">${label}</span></a><div class="sbt"></div><div class="sba"></div></header>`;
 const crown = `<svg class="crown" viewBox="0 0 84 60" aria-hidden="true"><path d="M8 50 4 14l20 16L42 4l18 26 20-16-4 36z" fill="#ffc94d" stroke="#b8862a" stroke-width="3" stroke-linejoin="round"/><rect x="8" y="48" width="68" height="9" rx="3" fill="#e0a92c"/><circle cx="42" cy="34" r="6" fill="#c42a40"/><circle cx="22" cy="40" r="4" fill="#2ec4b6"/><circle cx="62" cy="40" r="4" fill="#2ec4b6"/></svg>`;
 const waIcon = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3z"/></svg>`;
 
@@ -138,6 +177,26 @@ document.addEventListener('click', e => {
 });
 // Settings kept on this phone: sound pack (classic, stadium or quiet) and haptics (vibration) on or off.
 const PREF = {get: (k, d) => { try { return localStorage.getItem('gn_' + k) ?? d; } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem('gn_' + k, v); } catch (e) {} }};
+// Light or dark. 'system' follows the phone. The choice is kept on this phone, and the <head> of the
+// page puts it on before anything draws, so there's no flash. Colours themselves come from css/theme.css.
+const THEME = (() => {
+  const d = document.documentElement, mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : {matches: false};
+  const SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>';
+  const MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>';
+  const mode = () => { const m = PREF.get('mode', 'system'); return m === 'light' || m === 'dark' ? m : 'system'; };
+  const dark = () => mode() === 'dark' || (mode() === 'system' && mq.matches);
+  function paint() {
+    const m = mode();
+    if (m === 'system') delete d.dataset.mode; else d.dataset.mode = m;
+    // The phone's status bar takes the colour of the page behind it, so it matches the board and the mode.
+    requestAnimationFrame(() => { const c = getComputedStyle(document.body).backgroundColor; if (c) document.querySelectorAll('meta[name=theme-color]').forEach(x => { x.content = c; }); });
+    const b = document.getElementById('thm');
+    if (b) { const k = dark(); b.innerHTML = k ? SUN : MOON; b.setAttribute('aria-pressed', String(k)); b.title = k ? 'Switch to light mode' : 'Switch to dark mode'; b.setAttribute('aria-label', b.title); }
+    document.querySelectorAll('#smd [data-m]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.m === m)));
+  }
+  if (mq.addEventListener) mq.addEventListener('change', paint);
+  return {mode, dark, paint, set(m) { PREF.set('mode', m); paint(); }, toggle() { this.set(dark() ? 'light' : 'dark'); }};
+})();
 function buzz(p) { if (PREF.get('haptics', 'on') === 'off') return; try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
 // A crowd: shaped noise that swells and fades, like a stand cheering. Used by the Stadium pack.
 function crowd(t, dur = 1.6, gain = .22) {
@@ -280,7 +339,18 @@ window.GN = {av, esc, toast, beep, buzz, confetti, ordinal, sheet, gameOpts, rst
 
 /* ---------- routing ---------- */
 const parse = () => { const [a, b] = location.hash.replace(/^#\/?/, '').split('/'); return {a: a || '', b: b ? decodeURIComponent(b) : ''}; };
-function go(h) { if (location.hash === h) route(); else location.hash = h; }
+// go(h) opens a screen. how: 'replace' swaps the current entry (a redirect, or a form that's done), 'up' goes to a parent
+// (Back when it's the screen we came from), 'root' starts the stack again from the first screen (leaving a game, signing out).
+function go(h, how) {
+  const s = history.state || {}, onSheet = !!s.sh;
+  // Leaving from a sheet's entry (open, or just closed): the new screen takes that entry over.
+  if (onSheet && !SHEETS.some(x => x.id === s.sh)) history.replaceState({n: s.n ?? NAV, p: s.p}, '');
+  if (location.hash === h && !onSheet) return route();
+  if (how === 'up' && s.p === h && NAV > 0) return history.go(onSheet ? -2 : -1);
+  if (how === 'root' && NAV > 0) { ROOT_TO = h; return history.go(-NAV - (onSheet ? 1 : 0)); }
+  if (how || onSheet) return replaceHash(h);
+  location.hash = h;
+}
 function saveNext(h) { try { localStorage.setItem('gn_next', h); } catch (e) {} }
 function takeNext() { try { const n = localStorage.getItem('gn_next'); localStorage.removeItem('gn_next'); return n && n.startsWith('#/') ? n : null; } catch (e) { return null; } }
 
@@ -288,7 +358,7 @@ function route() {
   const {a, b} = parse();
   if (!(a === 'room' && R && R.code === b.toUpperCase())) {
     // In the middle of your own game, Back (the phone's button, a swipe or the arrow) asks first.
-    if (inMyGame() && !R.away) { const to = location.hash; history.pushState(null, '', '#/room/' + R.code); return gameMenu(to); }
+    if (inMyGame() && !R.away) { const to = location.hash; NAV++; history.pushState({n: NAV, p: to}, '', '#/room/' + R.code); LASTHASH = location.hash; ROUTED = NAV + LASTHASH; return gameMenu(to); }
     // Leaving the search screen of a quick match stops the search, so nobody gets matched with an empty seat.
     // (A Supabase call only runs once something waits for it.)
     if (R && R.room && R.room.status === 'lobby' && (R.room.kind === 'quick' || R.room.kind === 'ranked')) sb.rpc('room_leave', {p_room: R.room.id}).then(() => {}, () => {});
@@ -298,9 +368,9 @@ function route() {
   if (a !== 'cpu' || b !== 'play') window.CPU?.stop();
   if (a !== 'replay' && RP) { RP.stop(); RP = null; }
   if (!sb) return renderNoBackend();
-  if (a === 'reset') return user ? renderReset() : go('#/login');
-  if (!user) { if (a !== 'login') { if (a) saveNext(location.hash); return go('#/login'); } return renderAuth('in'); }
-  if (a === 'login') return go(takeNext() || '#/');
+  if (a === 'reset') return user ? renderReset() : go('#/login', 'replace');
+  if (!user) { if (a !== 'login') { if (a === 'r' && b) PREF.set('ref', b.toUpperCase()); if (a) saveNext(location.hash); return go('#/login', 'replace'); } return renderAuth('in'); }
+  if (a === 'login') return go(takeNext() || '#/', 'replace');
   if (a === 'save') return renderSave();
   if (upgradePending() && a !== 'reset') return finishUpgrade();
   if (needsName() && a !== 'reset') return renderNameStep();
@@ -324,9 +394,12 @@ function route() {
   if (a === 'add') return renderAdd(b.toUpperCase());
   if (a === 'tnew') return renderTNew();
   if (a === 'shop') return renderShop();
-  if (a === 'daily') return renderActivities('daily');
+  // Old address of the daily rewards: open Activities on its Daily tab.
+  if (a === 'daily') { history.replaceState(history.state, '', '#/activities/daily'); LASTHASH = location.hash; return renderActivities('daily'); }
   if (a === 'activities') return renderActivities(b);
   if (a === 'stash') return renderStash();
+  if (a === 'invite') return renderInvite();
+  if (a === 'r') return renderRefLanding(b);
   if (a === 'store') return renderStore();
   if (a === 'wallet') return renderWallet();
   if (a === 'inventory') return renderInventory();
@@ -434,8 +507,8 @@ function renderAuth(mode = 'in', note = '', isErr = false) {
   const next = (() => { try { return localStorage.getItem('gn_next') || ''; } catch (e) { return ''; } })();
   const body = mode === 'code'
     ? `<h2>Check your email</h2>${note ? `<div class="${isErr ? 'err' : 'ok'}">${esc(note)}</div>` : ''}${codeBox(pend.email)}`
-    : `<h2>${next.startsWith('#/join/') ? 'Join the game' : 'Welcome'}</h2>
-    <p class="lead">${next.startsWith('#/join/') ? 'Enter your email or play as a guest to join your friend\'s room.' : 'Enter your email. We\'ll send you a code to sign in. New here? This makes your account.'}</p>
+    : `<h2>${next.startsWith('#/join/') ? 'Join the game' : next.startsWith('#/r/') ? 'A friend invited you' : 'Welcome'}</h2>
+    <p class="lead">${next.startsWith('#/join/') ? 'Enter your email or play as a guest to join your friend\'s room.' : next.startsWith('#/r/') ? 'Enter your email to make your account. Your welcome gift of 500 coins, 10 gems and a Lucky box is waiting.' : 'Enter your email. We\'ll send you a code to sign in. New here? This makes your account.'}</p>
     ${note ? `<div class="${isErr ? 'err' : 'ok'}">${esc(note)}</div>` : ''}<div id="ax"></div>
     <label class="f">Email<input class="in" id="ae" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" enterkeyhint="send" required value="${esc(remembered)}" placeholder="you@example.com"></label>
     <button class="btn gold" id="ab" type="submit">Send me a code</button>
@@ -456,7 +529,7 @@ function renderAuth(mode = 'in', note = '', isErr = false) {
       OTP.clear();
       user = data.user || (data.session && data.session.user); updateMe();
       if (needsName()) return renderNameStep();
-      go(takeNext() || '#/');
+      go(takeNext() || '#/', 'replace');
     }
   });
 
@@ -466,7 +539,7 @@ function renderAuth(mode = 'in', note = '', isErr = false) {
     try {
       const {data, error} = await sb.auth.signInAnonymously({options: {data: {name}}});
       if (error) throw error;
-      user = data.user; updateMe(); go(takeNext() || '#/');
+      user = data.user; updateMe(); go(takeNext() || '#/', 'replace');
       toast(`You're playing as ${name}. Change the name in your profile.`);
     } catch (err) { busy(btn, false); $('#ax').innerHTML = `<div class="err">${esc(errMsg(err))}</div>`; }
   };
@@ -499,7 +572,7 @@ function renderNameStep() {
     busy($('#nmb'), true);
     const {data, error} = await sb.auth.updateUser({data: {name}});
     if (error) { busy($('#nmb'), false); return errBox(out, errMsg(error)); }
-    user = data.user; updateMe(); go(takeNext() || '#/');
+    user = data.user; updateMe(); go(takeNext() || '#/', 'replace');
   };
 }
 
@@ -514,7 +587,7 @@ function renderReset() {
     busy($('#rb'), true);
     const {error} = await sb.auth.updateUser({password: p});
     if (error) { busy($('#rb'), false); $('#rx').innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
-    toast('Password saved'); go('#/');
+    toast('Password saved'); go('#/', 'replace');
   };
 }
 
@@ -650,12 +723,12 @@ function existsPanel(out, email, via) {
     try { if (email) localStorage.setItem('gn_email', email); } catch (_) {}
     OTP.clear(); await PUSH.forget(); await sb.auth.signOut(); user = null; updateMe();
     if (via === 'google') { const {error} = await sb.auth.signInWithOAuth({provider: 'google', options: {redirectTo: base()}}); if (error) toast(errMsg(error), 'err'); }
-    else go('#/login');
+    else go('#/login', 'root');
   });
 }
 
 async function renderSave() {
-  if (!isGuest()) return upgradePending() ? finishUpgrade() : go('#/profile');
+  if (!isGuest()) return upgradePending() ? finishUpgrade() : go('#/profile', 'replace');
   const sent = OTP.get('save');
   const pending = user.new_email || (sent && sent.email) || '';
   const nm = nameOf(user), auto = GUEST_NAME.test(nm);
@@ -722,7 +795,7 @@ function finishUpgrade() {
     if (error) { if (!btn) { form(); out = $('#spx'); } busy(btn, false); return errBox(out, errMsg(error)); }
     user = data.user; updateMe(); loadProgress();
     try { localStorage.setItem('gn_cel_' + user.id, '1'); } catch (_) {}
-    go('#/'); setTimeout(() => welcomeSheet(name), 50);
+    go('#/', 'root'); setTimeout(() => welcomeSheet(name), 50);
   };
   const form = () => {
     const pre = guestNm ? (m.full_name || '').slice(0, 24) : nm;
@@ -831,6 +904,7 @@ function renderHome() {
       <div class="mrow"><a class="mbtn cpu" href="#/cpu">${ICONS.bot}<span><b>Vs computer</b><small>Practise any time</small></span></a>
       <a class="mbtn off" href="local.html">${ICONS.table}<span><b>Offline</b><small>One phone around the table</small></span></a></div>
     </nav>
+    <a class="refban" href="#/invite"><span class="rbi" aria-hidden="true">${boxSvg('box_gold')}</span><span><b>Invite friends, you both win</b><small>Coins, gems and lucky boxes for every friend</small></span><i>Invite</i></a>
     <nav class="tiles" aria-label="More">
       <a href="#/leaderboard">${ICONS.trophy}<span>Leaderboard</span></a>
       <a href="#/friends" class="frt${isGuest() ? ' lk' : ''}">${ICONS.friends}<span>Friends</span><b class="badge" data-badge="friends" hidden></b></a>
@@ -852,7 +926,7 @@ function renderHome() {
   paintBadges(); loadSocial();
   if (PG) homeExtras();
   loadProgress().then(homeExtras);
-  paintCounts(); loadCounts();
+  paintCounts(); loadCounts(); tryRef();
   loadRanked().then(() => { const h = $('#rkh'); if (h && RK && RK.games) h.textContent = `${TIERS[RK.tier][0]} · ${RK.points} pts`; });
   let rot = [0, 0];
   $('#dice2').onclick = () => {
@@ -918,11 +992,26 @@ function sheet(html) {
   d.innerHTML = `<div class="sheetm" role="dialog" aria-modal="true"><button class="x" type="button" aria-label="Close">×</button>${html}</div>`;
   document.body.appendChild(d);
   document.documentElement.classList.add('lock');
-  const close = () => { d.remove(); document.removeEventListener('keydown', esc_); if (!$('.overlay')) document.documentElement.classList.remove('lock'); };
+  // Its own history entry on the same address, so the phone's Back closes the sheet instead of leaving the screen.
+  const id = ++SHEET_ID, st = history.state || {};
+  if (st.sh && !SHEETS.some(x => x.id === st.sh)) history.replaceState({...st, sh: id}, '');
+  else history.pushState({n: st.n ?? NAV, p: st.p, sh: id}, '');
+  let open = true;
+  const close = fromBack => {
+    if (!open) return; open = false;
+    d.remove(); document.removeEventListener('keydown', esc_); window.removeEventListener('hashchange', onHash);
+    const i = SHEETS.findIndex(x => x.id === id); if (i >= 0) SHEETS.splice(i, 1);
+    if (!$('.overlay')) document.documentElement.classList.remove('lock');
+    // Closed with ×, a tap outside or a button: take its entry back off, unless the code goes on to open a screen
+    // (go() then swaps the entry for that screen) or another sheet (which takes the entry over).
+    if (fromBack !== true) setTimeout(() => { if (history.state?.sh === id) history.back(); }, 0);
+  };
+  const onHash = () => close(true);
   const esc_ = e => { if (e.key === 'Escape') close(); };
   d.onclick = e => { if (e.target === d || e.target.closest('.x')) close(); };
   document.addEventListener('keydown', esc_);
-  window.addEventListener('hashchange', close, {once: true});
+  window.addEventListener('hashchange', onHash);
+  SHEETS.push({id, close});
   return {el: d, close};
 }
 
@@ -1019,7 +1108,7 @@ async function renderProfile() {
     <a href="#/wallet"><span class="psi">${COIN}</span><b>${PG ? PG.coins : '—'}</b><small>Wallet</small></a>
     <a href="#/shop">${KICON.dice}<b>Locker</b><small>Looks to try</small></a>
     <a href="#/inventory">${ICONS.locker}<b>Inventory</b><small>What you own</small></a>
-    <a href="#/daily">${ICONS.gift}<b>Daily</b><small>Rewards</small></a></nav>`;
+    <a href="#/activities/daily">${ICONS.gift}<b>Daily</b><small>Rewards</small></a></nav>`;
   el.innerHTML = heroHtml(p, true) + statsHtml(p, [['Ranked', '—', 'data-rk']]) + short
     + (error ? `<div class="card"><p class="lead" style="margin:0">Trophies and badges need the latest database update (0010_achievements.sql).</p></div>` : achievementsHtml(p));
   bindMyHero(); bindProfile(el, p); paintTags(user.id); paintAvatars();
@@ -1055,11 +1144,14 @@ function nameSheet() {
 
 // Settings: sound, language, notifications and your account, on a page of their own.
 function renderSettings() {
-  const signOut = async () => { await PUSH.forget(); await sb.auth.signOut(); user = null; updateMe(); go('#/login'); };
+  const signOut = async () => { await PUSH.forget(); await sb.auth.signOut(); user = null; updateMe(); go('#/login', 'root'); };
   app.innerHTML = `${backLink('#/profile', 'Profile')}<div class="page setp"><h1 class="sech">Settings</h1>
     <section class="card"><h3>Account</h3>
       <div class="acct">${av(0, nameOf(user), user.id)}<span><b>${esc(nameOf(user))}</b><small>${isGuest() ? 'Guest account. Your progress is only on this phone.' : esc(user.email || '')}</small></span></div>
       <div class="actions">${isGuest() ? `<a class="btn gold" href="#/save">Save your progress</a>` : ''}<button class="sec" type="button" id="sname">${PEN}<span>Change your name</span></button><button class="danger" id="out" type="button">Sign out</button></div></section>
+    <section class="card" id="sapp"><h3>Appearance</h3>
+      <label class="f">Light or dark</label><div class="chips" id="smd" role="group" aria-label="Light or dark">${[['system', 'Same as phone'], ['light', 'Light'], ['dark', 'Dark']].map(([k, l]) => `<button type="button" class="chip2" data-m="${k}" aria-pressed="${k === THEME.mode()}">${l}</button>`).join('')}</div>
+      <p class="small muted" style="margin:6px 0 0">Your board colours the whole app: cards, buttons and the table. <a href="#/shop/theme">Change your board</a></p></section>
     ${settingsHtml()}
     <section class="card"><h3>Fair play</h3><p class="small muted" style="margin:0 0 10px">Every online roll is made on the server. See how often each face has come up.</p>
       <div class="actions"><a class="btn soft" href="#/fair">🎲 Fair dice check</a></div></section>
@@ -1068,6 +1160,7 @@ function renderSettings() {
       <p class="small muted" style="margin:6px 0 0">Your friends can follow your friendly and quick games live. They can't see the room chat or hear voice. Ranked games are never shown.</p></section>
     <p class="credit">Game Night by Fawad Iqbal<small>${esc(window.GN_CRASH?.version || '')}</small></p></div>`;
   bindSettings($('.setc'));
+  $('#smd').onclick = e => { const b = e.target.closest('[data-m]'); if (b) THEME.set(b.dataset.m); };
   $('#sname').onclick = nameSheet;
   bindWatchSetting();
   $('#out').onclick = () => isGuest() ? guestSignOut(signOut) : signOut();
@@ -1264,20 +1357,20 @@ async function loadAchievements(uid, el) {
 
 // Another player's profile: photo, level, stats, trophies and badges. Anyone signed in can open it.
 async function renderPlayer(uid) {
-  if (!/^[0-9a-f-]{36}$/i.test(uid || '')) return go('#/');
+  if (!/^[0-9a-f-]{36}$/i.test(uid || '')) return go('#/', 'replace');
   if (uid === user.id) return renderProfile();
-  app.innerHTML = `${backLink('#/', 'Back', true)}<div class="loading" role="status"><div class="dload" aria-hidden="true"><i></i><i></i></div><p>Opening profile…</p></div>`;
+  app.innerHTML = `${backLink('#/', 'Back')}<div class="loading" role="status"><div class="dload" aria-hidden="true"><i></i><i></i></div><p>Opening profile…</p></div>`;
   const {data: p, error} = await slow(sb.rpc('player_profile', {p_user: uid}));
   if (parse().a !== 'u' || parse().b !== uid) return;
   if (error || !p) {
     const old = error && (error.code === 'PGRST202' || /player_profile/.test(error.message || ''));
-    if (error && !old) { app.innerHTML = `${backLink('#/', 'Back', true)}<div class="center">${errState(error, () => renderPlayer(uid))}</div>`; return; }
-    app.innerHTML = `${backLink('#/', 'Back', true)}<div class="center"><div class="card narrow"><h2>${old ? 'Profiles are almost ready' : 'Player not found'}</h2><p class="lead">${old ? 'Player profiles need the latest database update (0010_achievements.sql).' : "This player doesn't exist any more."}</p></div></div>`;
+    if (error && !old) { app.innerHTML = `${backLink('#/', 'Back')}<div class="center">${errState(error, () => renderPlayer(uid))}</div>`; return; }
+    app.innerHTML = `${backLink('#/', 'Back')}<div class="center"><div class="card narrow"><h2>${old ? 'Profiles are almost ready' : 'Player not found'}</h2><p class="lead">${old ? 'Player profiles need the latest database update (0010_achievements.sql).' : "This player doesn't exist any more."}</p></div></div>`;
     return;
   }
   AVS.set(uid, p.avatar_path || null);
   p.user_id = uid;
-  app.innerHTML = `${backLink('#/', 'Back', true)}<div class="page achp prof">${heroHtml(p, false)}${statsHtml(p, [['With you', p.games_together || 0, p.games_together ? 'data-gl="all"' : '']])}${achievementsHtml(p)}</div>`;
+  app.innerHTML = `${backLink('#/', 'Back')}<div class="page achp prof">${heroHtml(p, false)}${statsHtml(p, [['With you', p.games_together || 0, p.games_together ? 'data-gl="all"' : '']])}${achievementsHtml(p)}</div>`;
   paintRel(p); bindProfile($('.achp'), p); loadH2H(uid); paintTags(uid);
 }
 
@@ -1387,7 +1480,7 @@ async function renderScorecard(id) {
   if (!r.error) g = r.data;
   else { const q = await sb.from('game_results').select('*').eq('id', id).maybeSingle(); g = q.data; error = q.error; }
   if (parse().a !== 'game') return;
-  const back = NAVN > 0 ? backLink('#/history', 'Back', true) : backLink('#/history', 'Your games');
+  const back = backLink('#/history', 'Your games');
   if (error || !g) { app.innerHTML = `${back}<div class="center"><div class="card narrow"><h2>Scorecard not found</h2><p class="lead">${error ? esc(errMsg(error)) : "This game doesn't exist any more."}</p></div></div>`; return; }
   const game = GAMES[g.game] || {title: g.game, rulesSummary: () => '', scorecard: () => ''};
   const me = g.players.find(p => p.user_id === user.id);
@@ -1589,10 +1682,10 @@ async function watchMatch(id) {
   const {data: m} = await sb.from('tournament_matches').select('id,room_id,tournament_id').eq('id', id).maybeSingle();
   const {data: r} = m && m.room_id ? await sb.from('game_rooms').select('code').eq('id', m.room_id).maybeSingle() : {data: null};
   if (parse().a !== 'watch') return;
-  if (r) { history.replaceState(null, '', '#/room/' + r.code); return route(); }
+  if (r) { history.replaceState(history.state, '', '#/room/' + r.code); return route(); }
   const {data: t} = m ? await sb.from('tournaments').select('code').eq('id', m.tournament_id).maybeSingle() : {data: null};
   toast(m ? "This match hasn't started yet" : 'Match not found');
-  history.replaceState(null, '', t ? '#/t/' + t.code : '#/tournaments'); route();
+  history.replaceState(history.state, '', t ? '#/t/' + t.code : '#/tournaments'); route();
 }
 
 async function loadRooms() {
@@ -1773,14 +1866,14 @@ async function renderJoin(code) {
   if (!error && !data) {
     const {data: tp} = await sb.rpc('tournament_preview', {p_code: code});
     if (parse().a !== 'join') return;
-    if (tp) { history.replaceState(null, '', '#/t/' + tp.code); return route(); }
+    if (tp) { history.replaceState(history.state, '', '#/t/' + tp.code); return route(); }
     const {data: cp} = await sb.rpc('club_preview', {p_code: code});
     if (parse().a !== 'join') return;
-    if (cp) { history.replaceState(null, '', '#/cj/' + cp.code); return route(); }
+    if (cp) { history.replaceState(history.state, '', '#/cj/' + cp.code); return route(); }
   }
   if (error) { app.innerHTML = `${backLink()}<div class="center"><div class="card narrow"><h2>Something went wrong</h2>${errState(error)}</div></div>`; return; }
   if (!data) { app.innerHTML = `${backLink()}<div class="center"><div class="card narrow"><h2>Not found</h2><p class="lead">There's no room, tournament or club with the code <b>${esc(code)}</b>. It may have been closed, or the code has a typo.</p><a class="btn" style="display:grid;place-items:center;text-decoration:none;border-radius:14px" href="#/">Back home</a></div></div>`; return; }
-  if (data.member) { history.replaceState(null, '', '#/room/' + data.code); return route(); }
+  if (data.member) { history.replaceState(history.state, '', '#/room/' + data.code); return route(); }
   const g = GAMES[data.game] || {title: data.game, rulesSummary: () => '', art: ''};
   const open = data.status === 'lobby', full = data.players >= data.max_players;
   app.innerHTML = `${backLink()}<div class="center" style="min-height:auto"><div class="card mid" style="text-align:center">
@@ -1794,7 +1887,7 @@ async function renderJoin(code) {
     busy(jb, true, 'Joining…');
     const {data: c, error: e2} = await sb.rpc('room_join', {p_code: code});
     if (e2) { busy(jb, false); $('#jx').innerHTML = `<div class="err">${esc(errMsg(e2))}</div>`; return; }
-    go('#/room/' + c);
+    go('#/room/' + c, 'replace');
   };
 }
 
@@ -1822,12 +1915,16 @@ function leaveRoomView() {
 }
 
 async function fetchRoom() {
+  const lastRoll = id => sb.from('room_events').select('*').eq('room_id', id).eq('kind', 'roll').order('id', {ascending: false}).limit(1).maybeSingle();
+  // While the die is locked, read the newest roll before the room, so a room read from before our roll
+  // can never come back paired with our roll (that pair would unlock the die on an old turn).
+  const early = R.lockEv && R.room ? await lastRoll(R.room.id) : null;
   const {data: room, error} = await sb.from('game_rooms').select('*').eq('code', R.code).maybeSingle();
   if (error) throw error;
   if (!room) return null;
   const [pl, ev] = await Promise.all([
     sb.from('room_players').select('*').eq('room_id', room.id).order('seat'),
-    sb.from('room_events').select('*').eq('room_id', room.id).eq('kind', 'roll').order('id', {ascending: false}).limit(1).maybeSingle()
+    early && !early.error && R.room && R.room.id === room.id ? early : lastRoll(room.id)
   ]);
   if (pl.error) throw pl.error;
   let match = null;
@@ -1848,6 +1945,33 @@ async function fetchRoom() {
   return {room, players: pl.data || [], last: ev.data || null, match};
 }
 
+/* ---------- one tap, one roll ---------- */
+// After any roll, the die stays dead until the room has been read again with that roll in it. Only then
+// do we know for sure whose turn it is (a chain roll on a 6 keeps it yours, anything else may pass it on).
+// The server checks this too: rolls send the newest roll this phone has shown (0031_roll_lock.sql).
+function lockRoll(id) {
+  if (!R || id == null) return;
+  if (!R.lockEv || id > R.lockEv) R.lockEv = id;
+  R.lockAt = Date.now();
+}
+const seenMax = () => { let m = 0; if (R) for (const id of R.seen) if (id > m) m = id; return m || null; };
+// Can this phone roll right now? Every check uses what the server last told us, never an old screen.
+function rollReady() {
+  if (!R || R.mode !== 'playing' || R.watch || R.rolling || R.busy || R.autoBusy || R.lockEv || !R.room) return false;
+  const cur = (R.players || []).find(p => p.seat === R.room.turn_seat);
+  return !!cur && cur.user_id === user.id && R.room.status === 'playing';
+}
+// Before 0031 is run the server only knows the one-argument roll; fall back to it once and remember.
+let ROLL_SEEN = true;
+async function rollCall(fn, room) {
+  if (ROLL_SEEN) {
+    const r = await sb.rpc(fn, {p_room: room, p_seen: seenMax()});
+    if (!(r.error && (r.error.code === 'PGRST202' || r.error.code === 'PGRST203'))) return r;
+    ROLL_SEEN = false;
+  }
+  return sb.rpc(fn, {p_room: room});
+}
+
 async function renderRoom(code) {
   if (R && R.code === code) return refresh();
   R = {code, alive: true, mode: null, seen: new Set(), q: Promise.resolve(), busy: false, pending: false, live: false, rolling: false};
@@ -1860,7 +1984,7 @@ async function renderRoom(code) {
   if (!d) {
     const {data: p} = await sb.rpc('room_preview', {p_code: code});
     if (R !== mine) return;
-    if (p && !p.member) { history.replaceState(null, '', '#/join/' + code); leaveRoomView(); return route(); }
+    if (p && !p.member) { history.replaceState(history.state, '', '#/join/' + code); leaveRoomView(); return route(); }
     return renderClosed();
   }
   R.game = GAMES[d.room.game];
@@ -1880,7 +2004,7 @@ function subscribe(id) {
     .on('postgres_changes', {event: '*', schema: 'public', table: 'game_rooms', filter: 'id=eq.' + id}, () => refresh())
     .on('postgres_changes', {event: '*', schema: 'public', table: 'room_players', filter: 'room_id=eq.' + id}, () => refresh())
     .on('postgres_changes', {event: 'INSERT', schema: 'public', table: 'room_events', filter: 'room_id=eq.' + id}, p => onEvent(p.new))
-    .on('broadcast', {event: 'rolling'}, () => { if (R && R.mode === 'playing' && !R.busy) { R.game.startTumble(); clearTimeout(R.tt); R.tt = setTimeout(() => { R && !R.busy && R.game.stopTumble(); }, 5000); } })
+    .on('broadcast', {event: 'rolling'}, m => onRolling(m.payload))
     .on('broadcast', {event: 'aim'}, m => { if (R && R.mode === 'playing' && !R.busy && R.game.peerAim) R.game.peerAim(m.payload); })
     .on('broadcast', {event: 'closed'}, () => { if (R) { toast('The host closed the room'); renderClosed(); } })
     .on('broadcast', {event: 'cheer'}, m => showCheer(m.payload))
@@ -1895,7 +2019,17 @@ function subscribe(id) {
   R.channel = ch;
   loadChat(id);
   // A safety net: if live updates drop, keep the room fresh anyway.
-  R.poll = setInterval(() => { if (!R || document.hidden) return; if (!R.live || Date.now() - (R.fetched || 0) > 20000) refresh(); }, 5000);
+  R.poll = setInterval(() => { if (!R || document.hidden) return; if (!R.live || Date.now() - (R.fetched || 0) > 20000 || (R.lockEv && !R.busy && Date.now() - R.lockAt > 4000)) refresh(); }, 5000);
+}
+
+// Another phone says its player tapped Roll. Only a spin to watch, and only from the player whose turn it
+// really is: it never locks this phone's own die, so taps from the wrong player can't get in anyone's way.
+function onRolling(p) {
+  if (!R || R.mode !== 'playing' || R.busy || !R.room || !p) return;
+  const cur = (R.players || []).find(x => x.seat === R.room.turn_seat);
+  if (!cur || cur.user_id === user.id || p.seat !== cur.seat || (p.u && p.u !== cur.user_id)) return;
+  R.game.startTumble(true); clearTimeout(R.tt);
+  R.tt = setTimeout(() => { R && !R.busy && R.game.stopTumble(true); }, 5000);
 }
 
 // Who is watching a tournament match: everyone on the room channel who isn't playing.
@@ -2092,7 +2226,7 @@ function refresh() {
     try {
       const d = await fetchRoom(); if (R !== mine || !R.alive) return; if (!d) return renderClosed(); if (R.busy) { R.pending = true; return; }
       // A roll we haven't shown yet: animate it first, then show the new state.
-      if (R.mode === 'playing' && d.last && !R.seen.has(d.last.id) && d.last.round === R.room.round) { R.seen.add(d.last.id); queue(() => R.game.animate(d.last, ctx())); return; }
+      if (R.mode === 'playing' && d.last && !R.seen.has(d.last.id) && d.last.round === R.room.round) { R.seen.add(d.last.id); lockRoll(d.last.id); queue(() => R.game.animate(d.last, ctx())); return; }
       apply(d);
     }
     catch (e) { /* keep showing the last state; the next poll retries */ }
@@ -2115,7 +2249,7 @@ function onEvent(ev) {
   if (ev.kind === 'roll') {
     if (R.seen.has(ev.id)) return;
     R.seen.add(ev.id);
-    if (R.mode === 'playing') { clearTimeout(R.tt); queue(() => R.game.animate(ev, ctx())); } else refresh();
+    if (R.mode === 'playing') { clearTimeout(R.tt); lockRoll(ev.id); queue(() => R.game.animate(ev, ctx())); } else refresh();
     return;
   }
   if (ev.kind === 'reroll') {
@@ -2143,7 +2277,7 @@ function ctx() {
   const room = R.room, players = R.players, me = user.id;
   const mineP = players.find(p => p.user_id === me), cur = players.find(p => p.seat === room.turn_seat);
   return {room, players, me, last: R.last, isHost: room.host_id === me, mine: mineP, cur, rolling: R.rolling,
-    myTurn: room.status === 'playing' && !!cur && cur.user_id === me && !R.rolling && !R.busy, back: R.match ? matchBack() : null,
+    myTurn: room.status === 'playing' && !!cur && cur.user_id === me && rollReady(), back: R.match ? matchBack() : null,
     watch: !!R.watch, cheers: CHEERS, onRoll: doRoll, onSkip: doSkip, onCheer: sendCheer, onEmote: canEmote() ? emotePicker : null,
     onShot: doShot, onAim: sendAim, reroll: rerollState(room, players), onReroll: doReroll,
     deadline: room.status === 'playing' && room.turn_deadline ? parseTs(room.turn_deadline) - CLOCK.off : null, onTimeout: autoRoll};
@@ -2167,7 +2301,7 @@ function autoRoll() {
     R.autoBusy = false; if (mine) R.rolling = false;
     if (error || !data) { if (mine) R.game.stopTumble(); if (error?.code === 'PGRST202') R.autoKey = R.room.turn_deadline, R.autoAt = Date.now() + 600000; refresh(); return; }
     if (R.seen.has(data.id)) return;
-    R.seen.add(data.id);
+    R.seen.add(data.id); lockRoll(data.id);
     const ev = {id: data.id, user_id: data.user_id || c.cur.user_id, seat: data.seat ?? c.cur.seat, round: R.room.round, kind: 'roll', data: {...data, name: data.name || c.cur.name}};
     queue(() => R.game.animate(ev, ctx()));
   });
@@ -2177,7 +2311,12 @@ function apply(d) {
   const prev = R.room;
   const prevPlayers = R.players || [];
   const sig = JSON.stringify([d.room, d.players, d.last && d.last.id, d.match]);
-  if (sig === R.sig && d.room.status === R.mode) return;
+  // The room now includes our last roll: the die can come back to life if it's really our turn.
+  let unlocked = false;
+  if (R.lockEv && (!d.last || d.last.id >= R.lockEv || d.room.status !== 'playing')) { R.lockEv = null; unlocked = true; }
+  // Same room as last time, but redraw anyway if the die went from locked to free (or back) since then,
+  // for example when a timer call or a turned-down roll finished without changing the room.
+  if (sig === R.sig && d.room.status === R.mode && !unlocked && rollReady() === R.shownReady) return;
   R.sig = sig;
   Object.assign(R, d);
   // Fresh looks for everyone at the table once per room, so a dice skin someone just put on shows here.
@@ -2205,6 +2344,7 @@ function apply(d) {
     const cur = d.players.find(p => p.seat === d.room.turn_seat);
     if (cur && cur.user_id === user.id) { beep('turn'); buzz([100, 50, 100]); }
   }
+  R.shownReady = rollReady();
   paintWatchers(); roomBar(); awayCheck(prevPlayers);
   if (st === 'lobby' && prev && prevPlayers.length && d.players.length > prevPlayers.length) {
     const nw = d.players.find(p => !prevPlayers.some(q => q.user_id === p.user_id));
@@ -2222,29 +2362,30 @@ async function rpc(fn, args, btn) {
 }
 
 async function doRoll() {
-  if (!R || R.rolling || R.busy) return;
-  const c = ctx(); if (!c.cur || c.cur.user_id !== user.id) return;
+  // A tap that isn't a real turn does nothing at all: no sound, no spin, nothing sent to the other phones.
+  if (!rollReady()) return;
+  const r = R, c = ctx();
   R.rolling = true; R.game.startTumble(); beep('roll'); buzz(30);
-  try { R.channel?.send({type: 'broadcast', event: 'rolling', payload: {seat: c.cur.seat}}); } catch (e) {}
-  const {data, error} = await sb.rpc(R.game.rollFn || 'dice_roll', {p_room: R.room.id});
-  if (!R) return;
+  try { R.channel?.send({type: 'broadcast', event: 'rolling', payload: {seat: c.cur.seat, u: user.id}}); } catch (e) {}
+  const {data, error} = await rollCall(R.game.rollFn || 'dice_roll', R.room.id);
+  if (R !== r) return;
   R.rolling = false;
-  if (error) { R.game.stopTumble(); toast(errMsg(error), 'err'); refresh(); return; }
-  R.seen.add(data.id);
+  if (error) { R.game.stopTumble(); if (!/not your turn|last roll to land/i.test(error.message || '')) toast(errMsg(error), 'err'); refresh(); return; }
+  R.seen.add(data.id); lockRoll(data.id);
   const ev = {id: data.id, user_id: user.id, seat: c.cur.seat, round: R.room.round, kind: 'roll', data: {...data, name: c.cur.name}};
   queue(() => R.game.animate(ev, ctx()));
 }
 
 // Carrom: the shot was already played on this phone; the server checks it, keeps the score and tells everyone.
 async function doShot(shot) {
-  if (!R || R.rolling || R.busy) return R && R.game.stopTumble();
-  const c = ctx(); if (!c.cur || c.cur.user_id !== user.id) return R.game.stopTumble();
+  if (!rollReady()) return R && R.game.stopTumble();
+  const r = R, c = ctx();
   R.rolling = true;
   const {data, error} = await sb.rpc('carrom_shot', {p_room: R.room.id, p_shot: shot});
-  if (!R) return;
+  if (R !== r) return;
   R.rolling = false;
   if (error) { R.game.stopTumble(); toast(errMsg(error), 'err'); refresh(); return; }
-  R.seen.add(data.id);
+  R.seen.add(data.id); lockRoll(data.id);
   const ev = {id: data.id, user_id: user.id, seat: c.cur.seat, round: R.room.round, kind: 'roll', data: {...data, name: c.cur.name}};
   queue(() => R.game.animate(ev, ctx()));
 }
@@ -2325,7 +2466,7 @@ async function leave(close) {
   if (error && error.code === 'PGRST202') ({error} = await sb.rpc('room_leave', {p_room: id}));
   if (error) return toast(errMsg(error), 'err');
   if (close) { try { R.channel?.send({type: 'broadcast', event: 'closed', payload: {}}); } catch (e) {} }
-  toast(close ? 'Room closed' : 'You left the room'); leaveRoomView(); go('#/');
+  toast(close ? 'Room closed' : 'You left the room'); leaveRoomView(); go('#/', 'root');
 }
 
 // The host removes a player: in the lobby, or during a game while they're away.
@@ -2372,7 +2513,7 @@ function gameMenu(to) {
     if (error) return toast(errMsg(error), 'err');
     toast(duel ? 'You forfeited' : 'You left the game');
     if (R) R.away = true;
-    leaveRoomView(); go('#/');
+    leaveRoomView(); go('#/', 'root');
   });
 }
 
@@ -2454,7 +2595,7 @@ function drawResults(celebrate) {
   // A friend who watched: no rematch or leave buttons, just the result.
   if (R.watch) {
     app.querySelectorAll('.row2, .waiting, .ggrow, #lvh, .rmw, .rmc').forEach(x => x.remove());
-    const lv = $('#lv'); lv.className = 'btn soft'; lv.textContent = 'Back to friends'; lv.onclick = () => go('#/friends');
+    const lv = $('#lv'); lv.className = 'btn soft'; lv.textContent = 'Back to friends'; lv.onclick = () => go('#/friends', 'up');
     if (celebrate) beep('win');
     return;
   }
@@ -2573,7 +2714,7 @@ function renderTNew() {
     let {data, error} = fmt === 'knockout' ? await sb.rpc('tournament_create', args) : await sb.rpc('tournament_new', {...args, p_format: fmt});
     if (error && error.code === 'PGRST202') error = {message: 'Round robin and league need the latest database update (0016_clubs_leagues.sql).'};
     if (error) { busy(btn, false); $('#nx').innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
-    go('#/t/' + data);
+    go('#/t/' + data, 'replace');
   };
 }
 
@@ -2633,7 +2774,7 @@ function drawTInvite(p) {
     busy(jb, true, 'Joining…');
     const {data: c, error} = await sb.rpc('tournament_join', {p_code: p.code});
     if (error) { busy(jb, false); $('#jx').innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
-    beep('join'); toast(p.fee ? `You're in! ${p.fee} coins paid. Waiting for the draw` : "You're in! Waiting for the draw"); if (p.fee) loadProgress(); go('#/t/' + c);
+    beep('join'); toast(p.fee ? `You're in! ${p.fee} coins paid. Waiting for the draw` : "You're in! Waiting for the draw"); if (p.fee) loadProgress(); go('#/t/' + c, 'replace');
   };
 }
 
@@ -2656,7 +2797,7 @@ function tRefresh() {
     try {
       const d = await fetchT(); if (T !== mine || !T.alive) return;
       if (!d) { leaveTView(); toast('The organiser deleted this tournament'); return drawTGone(mine.code); }
-      if (!d.players.some(p => p.user_id === user.id)) { leaveTView(); toast('You are no longer in this tournament'); return go('#/tournaments'); }
+      if (!d.players.some(p => p.user_id === user.id)) { leaveTView(); toast('You are no longer in this tournament'); return go('#/tournaments', 'up'); }
       drawT(d);
     } catch (e) { /* keep the last state; the next poll retries */ }
   }, 150);
@@ -2917,7 +3058,7 @@ function bindT(d) {
   if ($('#tl2')) $('#tl2').onclick = e => confirmTap(e.currentTarget, host ? 'Tap again to delete for everyone' : 'Tap again to leave', async () => {
     const {error} = await sb.rpc('tournament_leave', {p_t: t.id});
     if (error) return toast(errMsg(error), 'err');
-    leaveTView(); toast(host ? 'Tournament deleted' : 'You left the tournament'); go('#/tournaments');
+    leaveTView(); toast(host ? 'Tournament deleted' : 'You left the tournament'); go('#/tournaments', 'up');
   });
   if ($('#pm')) $('#pm').onclick = e => openMatch(e.currentTarget.dataset.m, e.currentTarget);
   app.querySelectorAll('.bm').forEach(b => b.onclick = () => matchSheet(d, b.dataset.m));
@@ -3218,6 +3359,7 @@ async function renderFriends(soft) {
       </div><div class="fcol">
         <section class="card mycode"><h3>Your friend code</h3><p class="muted small" style="margin:0">Friends can type it in search, or open your link.</p><div class="codebig" id="fcode">······</div>
           <div class="invite"><button class="sec" id="fcp" type="button">Copy link</button>${navigator.share ? '<button class="sec" id="fsh" type="button">Share</button>' : ''}<a class="wa" id="fwa" href="#" target="_blank" rel="noopener">${waIcon}WhatsApp</a></div></section>
+        <a class="rfpromo" href="#/invite"><span aria-hidden="true">💌</span><span><b>Invite friends, get rewards</b><small>Up to 1,700 coins, 35 gems and 3 boxes for each friend</small></span>${ICONS.chev}</a>
         <section class="card" id="fsug" hidden><h3>People you've played with</h3><ul class="plist2"></ul></section>
         <section class="card" id="fsent" hidden><h3>Requests you sent</h3><ul class="plist2"></ul></section>
       </div></div>`;
@@ -3339,11 +3481,13 @@ async function renderAdd(code) {
     busy(e.currentTarget, true, 'Sending…');
     const {data, error: e2} = await sb.rpc('friend_request', {p_user: p.user_id});
     if (e2) { busy(e.currentTarget, false); $('#ax').innerHTML = `<div class="err">${esc(errMsg(e2))}</div>`; return; }
-    beep('join'); toast(data === 'friend' ? `You and ${p.name} are friends now` : `Friend request sent to ${p.name}`); go('#/friends');
+    beep('join'); toast(data === 'friend' ? `You and ${p.name} are friends now` : `Friend request sent to ${p.name}`); go('#/friends', 'replace');
   };
 }
 
 /* ---------- global controls ---------- */
+$('#thm').onclick = () => { THEME.toggle(); beep('tap'); };
+THEME.paint();
 $('#snd').onclick = () => { sound = !sound; $('#snd').setAttribute('aria-pressed', sound); $('#sw').style.display = sound ? '' : 'none'; try { localStorage.setItem('gn_sound', sound ? '1' : '0'); } catch (e) {} toast(sound ? 'Sound on' : 'Sound off'); };
 try { if (localStorage.getItem('gn_sound') === '0') { sound = false; $('#snd').setAttribute('aria-pressed', 'false'); $('#sw').style.display = 'none'; } } catch (e) {}
 document.addEventListener('keydown', e => {
@@ -3387,7 +3531,10 @@ const ITEMS = {
   boost: ['🚀', 'Coin boost', 'Your next 3 games with friends pay double coins.', 150, 8],
   reroll: ['🔄', 'Challenge swap', 'Swaps a daily challenge after your free swap. Used for you when you swap.', 100, 5],
   freeze: ['🧊', 'Streak freeze', 'Keeps your daily streak when you miss a day. Used for you, up to 3 days in a row.', null, 10],
-  dice_reroll: ['🎲', 'Dice re-roll', 'Throw away your last roll in Double six and roll again. Used before gems.', null, 5]
+  dice_reroll: ['🎲', 'Dice re-roll', 'Throw away your last roll in Double six and roll again. Used before gems.', null, 5],
+  box_lucky: ['🎁', 'Lucky box', 'Coins, gems, an item or, now and then, a new look.', null, null],
+  box_gold: ['🎁', 'Golden box', 'Bigger coin and gem prizes, 3 re-rolls or a new look.', null, null],
+  box_diamond: ['🎁', 'Diamond box', 'The biggest prizes, with the best chance of a rare look.', null, null]
 };
 const SHOP_TABS = [['dice', 'Dice'], ['theme', 'Boards'], ['frame', 'Frames'], ['title', 'Titles'], ['sound', 'Sounds'], ['stickers', 'Stickers'], ['items', 'Items']];
 // One small picture for each kind of thing in the locker, used on tabs, headings and buttons.
@@ -3405,7 +3552,7 @@ const KICON = {
 // A small picture for each line of the wallet's history.
 const WHY_ICON = {game: '🎲', game_boost: '🚀', challenge: '✅', all_challenges: '🏅', daily: '🎁', buy: '🛍️', item: '🧰', swap: '🔄', stake: '🪙', pot: '💰',
   refund: '↩️', fee: '🎟️', prize: '🏆', champion: '👑', season: '🏆', level: '⭐', topup: '➕', exchange: '💎', lucky: '🍀', other: '⚙️',
-  stash: '🧰', activity: '🎯', shop: '🛒', gift: '🎁', reroll: '🎲'};
+  stash: '🧰', activity: '🎯', shop: '🛒', gift: '🎁', reroll: '🎲', referral: '💌', invited: '🎉', box: '🎁'};
 const KIND_NAME = {dice: 'Dice', theme: 'Boards', frame: 'Frames', title: 'Titles', sound: 'Sounds', stickers: 'Sticker packs'};
 const owns = (k, id) => !!PG && (PG.unlocked || []).includes(k + ':' + id);
 const skinFor = uid => uid === user?.id ? (PG?.equipped?.dice || 'classic') : (COS.get(uid)?.dice || 'classic');
@@ -3425,6 +3572,7 @@ function applyLooks() {
   if (!PG) return;
   const e = PG.equipped || {}, d = document.documentElement;
   d.dataset.board = e.theme || 'classic';
+  PREF.set('board', d.dataset.board); THEME.paint();
   d.dataset.dice = e.dice || 'classic';
   const c = COS.get(user.id) || {};
   COS.set(user.id, {...c, frame: e.frame, title: e.title, dice: e.dice, champs: c.champs || 0});
@@ -3533,9 +3681,9 @@ async function renderShop() {
   app.innerHTML = `${backLink()}<div class="page"><div class="shoph"><h1 class="sech" style="margin:0">Locker</h1><a class="wallink" href="#/wallet" id="scoins" aria-label="Wallet"></a></div>
     <div class="tabs shopt" role="tablist">${SHOP_TABS.map(([k, l]) => `<button type="button" role="tab" data-k="${k}" aria-selected="${k === SHOP_TAB}">${KICON[k] || ''}<span>${l}</span></button>`).join('')}</div>
     <div class="shopg" id="shopg">${SK.tiles(6)}</div>
-    <div class="actions inl"><a class="sec" href="#/inventory">${ICONS.locker}<span>Your inventory</span></a><a class="sec" href="#/daily">${ICONS.gift}<span>Free coins daily</span></a></div>
+    <div class="actions inl"><a class="sec" href="#/inventory">${ICONS.locker}<span>Your inventory</span></a><a class="sec" href="#/activities/daily">${ICONS.gift}<span>Free coins daily</span></a></div>
     <p class="intro small">Tap a look to try it on. Coins and gems come from playing, daily rewards, challenges and Lucky dice. They're play money: nothing here costs real money.</p></div>`;
-  $('.shopt').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; SHOP_TAB = b.dataset.k; $('.shopt').querySelectorAll('[data-k]').forEach(x => x.setAttribute('aria-selected', x === b)); drawShop(); };
+  $('.shopt').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; SHOP_TAB = b.dataset.k; history.replaceState(history.state, '', '#/shop/' + SHOP_TAB); LASTHASH = location.hash; $('.shopt').querySelectorAll('[data-k]').forEach(x => x.setAttribute('aria-selected', x === b)); drawShop(); };
   if (!PG) await loadProgress();
   if (parse().a !== 'shop') return;
   if (!PG) { $('#shopg').innerHTML = `<div class="card"><p class="lead" style="margin:0">The locker needs the latest database update (0013_rewards.sql).</p></div>`; return; }
@@ -3560,7 +3708,7 @@ function drawShop() {
   $('#scoins').innerHTML = coinsHtml(PG.coins) + (eco() ? gemsHtml(PG.gems) : '');
   const k = SHOP_TAB;
   if (k === 'items') {
-    g.innerHTML = eco() ? Object.entries(ITEMS).map(([id, [ic, name, what, c, gm]]) => `<div class="item cons"><span class="tprev ip">${ic}<small>×${PG.items?.[id] || 0}</small></span><b>${esc(name)}</b><small>${esc(what)}</small>
+    g.innerHTML = eco() ? Object.entries(ITEMS).filter(([id]) => !id.startsWith('box_')).map(([id, [ic, name, what, c, gm]]) => `<div class="item cons"><span class="tprev ip">${ic}<small>×${PG.items?.[id] || 0}</small></span><b>${esc(name)}</b><small>${esc(what)}</small>
       <span class="bb">${c ? `<button class="btn gold buy" type="button" data-item="${id}" data-with="coins"${PG.coins < c ? ' disabled' : ''}>${COIN}${c}</button>` : ''}${gm ? `<button class="btn buy gemb" type="button" data-item="${id}" data-with="gems"${PG.gems < gm ? ' disabled' : ''}>${GEM}${gm}</button>` : ''}</span></div>`).join('')
       : `<div class="card"><p class="lead" style="margin:0">Items need the latest database update (0019_economy.sql).</p></div>`;
   } else {
@@ -3652,7 +3800,7 @@ function drawInventory() {
   const g = $('#invg'); if (!g || !PG) return;
   $('#icoins').innerHTML = coinsHtml(PG.coins) + (eco() ? gemsHtml(PG.gems) : '');
   // Only what you own. Items you have none of are one link to the shop, not rows of ×0.
-  const owned = eco() ? Object.entries(ITEMS).filter(([id]) => (PG.items?.[id] || 0) > 0) : [];
+  const owned = eco() ? Object.entries(ITEMS).filter(([id]) => !id.startsWith('box_') && (PG.items?.[id] || 0) > 0) : [];
   const items = owned.map(([id, [ic, name, what]]) => {
     const n = PG.items[id];
     return `<li class="invr"><span class="ii">${ic}<i class="qty">×${n}</i></span><span class="itx"><b>${esc(name)}</b><small>${esc(what)}</small></span>${id === 'boost' ? `<button class="btn gold" type="button" data-useitem="boost">Use</button>` : ''}</li>`;
@@ -3668,8 +3816,11 @@ function drawInventory() {
   }).join('');
   const itemsSec = eco() ? `<section class="invk">${head(KICON.items, 'Items', '', '#/shop/items')}${boost}${items ? `<ul class="invl">${items}</ul><p class="invnote">Challenge swaps and streak freezes are used for you when you need them.</p>`
     : `<a class="invempty" href="#/shop/items"><span>🧰</span><b>No items yet</b><small>Coin boosts, challenge swaps and streak freezes are in the shop.</small></a>`}</section>` : '';
-  g.innerHTML = itemsSec + looks;
+  const boxSec = eco() ? `<section class="invk" id="invbox">${head('🎁 ', 'Lucky boxes', '', '#/store')}${boxesHtml()}</section>` : '';
+  g.innerHTML = boxSec + itemsSec + looks;
   g.onclick = async e => {
+    const ob = e.target.closest('[data-open]'); if (ob) return openBox(ob.dataset.open);
+    const od = e.target.closest('[data-odds]'); if (od) return oddsSheet(od.dataset.odds);
     const pv = e.target.closest('[data-pv]'); if (pv) return previewSheet(pv.dataset.k, pv.dataset.pv);
     const u = e.target.closest('[data-use]'); if (u) return takeItem(u, u.dataset.k, u.dataset.use, false);
     const b = e.target.closest('[data-useitem]'); if (!b || b.disabled) return;
@@ -3684,15 +3835,19 @@ function drawInventory() {
 const WHY = {game: 'Game', game_boost: 'Game, boosted', challenge: 'Challenge done', all_challenges: 'All 3 challenges', daily: 'Daily reward', buy: 'Bought', item: 'Bought an item',
   swap: 'Swapped a challenge', stake: 'Table stake', pot: 'Won the pot', refund: 'Stake or fee back', fee: 'Tournament entry', prize: 'Tournament prize', champion: 'Tournament champion',
   season: 'Season reward', level: 'Level up', topup: 'Free top-up', exchange: 'Gems to coins', lucky: 'Lucky dice', other: 'Adjustment',
-  activity: 'Activity reward', shop: 'Shop', gift: 'Free gift', reroll: 'Dice re-roll', gift_box: 'Gift'};
+  activity: 'Activity reward', shop: 'Shop', gift: 'Free gift', reroll: 'Dice re-roll', gift_box: 'Gift', referral: 'Invite reward', invited: 'Welcome gift', box: 'Lucky box'};
 const OFFER_NAME = {coins_s: 'Pile of coins', coins_m: 'Bag of coins', coins_l: 'Chest of coins', gems_s: 'Handful of gems', gems_m: 'Pouch of gems', gems_l: 'Crate of gems',
-  reroll_1: 'Dice re-roll', reroll_5: '5 dice re-rolls', boost_1: 'Coin boost', swap_1: 'Challenge swap', freeze_1: 'Streak freeze', starter: 'Starter pack', pro: 'Pro pack'};
+  reroll_1: 'Dice re-roll', reroll_5: '5 dice re-rolls', boost_1: 'Coin boost', swap_1: 'Challenge swap', freeze_1: 'Streak freeze', starter: 'Starter pack', pro: 'Pro pack',
+  box_lc: 'Lucky box', box_l1: 'Lucky box', box_l5: '5 Lucky boxes', box_g1: 'Golden box', box_d1: 'Diamond box'};
 function whyText(w) {
   if (String(w || '').startsWith('stash:')) return whyText(String(w).slice(6));
   const [k, a, b] = String(w || 'other').split(':');
   if (k === 'activity') { const x = (ECO.acts?.items || []).find(i => i.id === a); return x ? `Activity: ${x.title}` : WHY.activity; }
   if (k === 'shop') return `Shop: ${OFFER_NAME[a] || a}`;
   if (k === 'reroll') return `${WHY.reroll}${a ? ' · ' + a : ''}`;
+  if (k === 'referral') return `Invite reward · your friend ${REF_STEP[a] || 'joined'}`;
+  if (k === 'invited') return a === 'join' ? 'Welcome gift from your invite' : `Invite gift · you ${REF_STEP[a] || ''}`;
+  if (k === 'box') return `Opened a ${(ITEMS[a]?.[1] || 'box').toLowerCase()}`;
   if (k === 'buy' && a) { const it = itemOf(a, b); return `Bought ${it ? it[1] : b}${KIND_NAME[a] ? ` (${KIND_NAME[a].toLowerCase().replace(/s$/, '')})` : ''}`; }
   if (k === 'item' && ITEMS[a]) return `Bought ${ITEMS[a][1].toLowerCase()}`;
   if (k === 'level') return `Reached level ${a}`;
@@ -3758,7 +3913,7 @@ function drawWallet() {
 const LUCKY = {sixes: ['Three sixes!', '150 coins and 3 gems'], triple: ['Triple!', '80 coins and 2 gems'], straight: ['Straight!', '60 coins and a free item'], pair: ['Pair', '30 coins'], none: ['No match', 'Coins equal to your dice total']};
 let LK = null;
 async function renderLucky() {
-  app.innerHTML = `${backLink('#/daily', 'Daily')}<div class="page luckyp"><div class="shoph"><h1 class="sech" style="margin:0">Lucky dice</h1><a class="wallink" href="#/wallet" id="lcoins" aria-label="Wallet"></a></div>
+  app.innerHTML = `${backLink('#/activities/daily', 'Activities')}<div class="page luckyp"><div class="shoph"><h1 class="sech" style="margin:0">Lucky dice</h1><a class="wallink" href="#/wallet" id="lcoins" aria-label="Wallet"></a></div>
     <p class="muted" style="margin:4px 0 10px">Roll 3 dice. Tap any dice to keep them, roll the rest up to 2 more times, then cash in. 3 free plays a day.</p>
     <div class="ltable" id="ltable"></div>
     <div class="lboard" id="lboard">${[0, 1, 2].map(i => `<button class="ld" type="button" data-i="${i}" aria-pressed="false" aria-label="Die ${i + 1}">${cubeHtml('lk' + i)}<span class="keep">Keep</span></button>`).join('')}</div>
@@ -3825,7 +3980,7 @@ async function luckyCall(btn, fn, args) {
 const CPUSET = {game: 'double_six', bots: 1, rules: null};
 function renderCpu() { return renderSetup('cpu'); }
 function startCpu() {
-  if (!window.CPU || !CPUSET.rules) return go('#/cpu');
+  if (!window.CPU || !CPUSET.rules) return go('#/cpu', 'replace');
   const g = GAMES[CPUSET.game], {_g, ...rules} = CPUSET.rules;
   CPU.start({game: g, rules, bots: CPUSET.bots, me: {id: user.id, name: nameOf(user)}, el: app, dice: skinFor(user.id), onFinish: cpuResults});
 }
@@ -3937,6 +4092,7 @@ const ECO_IC = {
   chest: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10.5h17V19a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19z"/><path d="M3.5 10.5V8a4.5 4.5 0 0 1 4.5-4.5h8A4.5 4.5 0 0 1 20.5 8v2.5"/><rect x="10" y="9" width="4" height="4.5" rx="1"/><path d="M8 3.8v6.7M16 3.8v6.7"/></svg>',
   cart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2.5l2.2 10.5a1.5 1.5 0 0 0 1.5 1.2h8.3a1.5 1.5 0 0 0 1.5-1.1L21 8H6.3"/><circle cx="9.5" cy="19.5" r="1.5"/><circle cx="17.5" cy="19.5" r="1.5"/></svg>',
   goals: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3.5" width="16" height="17" rx="2.5"/><path d="M8 8.5l1.4 1.4L12 7.3M8 14.5l1.4 1.4 2.6-2.6M14.5 9h2.5M14.5 15h2.5"/></svg>',
+  mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M12 9v12M3 13h18"/><path d="M12 9c-2-4-7-5-7-2 0 1.5 3 2 7 2zM12 9c2-4 7-5 7-2 0 1.5-3 2-7 2z"/></svg>',
   lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>'
 };
 function renderSetup(kind, arg) {
@@ -4005,7 +4161,7 @@ function renderSetup(kind, arg) {
     if (b.classList.contains('lk')) return upgradeSheet(b.dataset.m === 'ranked' ? 'Save your progress to play ranked.' : 'Save your progress to play for coins.');
     if (b.disabled) return;
     mode = b.dataset.m; if (quick) SETUP.qmode = mode; else if (room) SETUP.mode = mode;
-    if (quick) history.replaceState(null, '', mode === 'ranked' ? '#/quick/ranked' : '#/quick');
+    if (quick) history.replaceState(history.state, '', mode === 'ranked' ? '#/quick/ranked' : '#/quick');
     if (quick) document.querySelectorAll('.sbt, .suh .sech').forEach(h => { if (h.textContent.trim()) h.textContent = mode === 'ranked' ? 'Ranked match' : 'Quick match'; });
     drawModes();
   };
@@ -4024,7 +4180,7 @@ function renderSetup(kind, arg) {
       const {error: e2} = r ? await sb.rpc('room_set_stake', {p_room: r.id, p_stake: SETUP.stake}) : {error: {message: 'Room not found'}};
       if (e2) toast(`Room made as a friendly table: ${errMsg(e2)}`, 'err');
     }
-    go('#/room/' + data);
+    go('#/room/' + data, 'replace');
   };
   if (!PG) loadProgress().then(() => { if ($('#' + ids.form)) { wal(); if (!cpu) renderSetup(kind, quick ? SETUP.qmode === 'ranked' : arg); } });
   if (quick) sb.rpc('quick_waiting').then(({data}) => { for (const w of data || []) { const el = document.querySelector(`[data-w="${w.game}"]`); if (el && (w.kind === 'ranked') === (mode === 'ranked')) el.textContent = `${w.waiting} waiting now`; } }, () => {});
@@ -4072,7 +4228,7 @@ async function renderActivities(tab) {
   app.innerHTML = `${backLink()}<div class="page actp"><div class="shoph"><h1 class="sech" style="margin:0">Activities</h1><a class="wallink" href="#/wallet" id="dcoins" aria-label="Wallet"></a></div>
     <div class="tabs t3 acttabs" role="tablist">${[['daily', 'Daily'], ['weekly', 'Weekly'], ['milestones', 'Milestones']].map(([k, l]) => `<button type="button" role="tab" data-t="${k}" aria-selected="${k === t}">${l}<b class="tcount" data-tc="${k}"${n(k) ? '' : ' hidden'}>${n(k)}</b></button>`).join('')}</div>
     <div id="actb">${SK.rows(4)}</div></div>`;
-  $('.acttabs').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; ECO.actTab = b.dataset.t; history.replaceState(null, '', '#/activities/' + b.dataset.t); $('.acttabs').querySelectorAll('[data-t]').forEach(x => x.setAttribute('aria-selected', x === b)); drawActs(); };
+  $('.acttabs').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; ECO.actTab = b.dataset.t; history.replaceState(history.state, '', '#/activities/' + b.dataset.t); LASTHASH = location.hash; $('.acttabs').querySelectorAll('[data-t]').forEach(x => x.setAttribute('aria-selected', x === b)); drawActs(); };
   await Promise.all([PG ? null : loadProgress(), loadActs()]);
   if (parse().a !== 'activities') return;
   drawActs();
@@ -4123,7 +4279,7 @@ function drawActs() {
 }
 
 /* ---------- the stash: every reward waiting to be claimed ---------- */
-const SRC_IC = {season: '🏆', level: '⭐', challenge: '✅', all_challenges: '🏅', champion: '👑', prize: '🏆', gift_box: '🎁'};
+const SRC_IC = {season: '🏆', level: '⭐', challenge: '✅', all_challenges: '🏅', champion: '👑', prize: '🏆', gift_box: '🎁', referral: '💌', invited: '🎉'};
 async function renderStash() {
   app.innerHTML = `${backLink()}<div class="page stashp"><div class="shoph"><h1 class="sech" style="margin:0">Stash</h1><a class="wallink" href="#/wallet" id="stw" aria-label="Wallet"></a></div><div id="stb">${SK.rows(3)}</div></div>`;
   await Promise.all([PG ? null : loadProgress(), loadStash()]);
@@ -4163,14 +4319,17 @@ function drawStash() {
 }
 
 /* ---------- the shop: deals, coins, gems, bundles and items. Paid with coins and gems only. ---------- */
-const STORE_SECT = [['deals', 'Deals'], ['coins', 'Coins'], ['gems', 'Gems'], ['bundles', 'Bundles'], ['items', 'Items']];
+const STORE_SECT = [['deals', 'Deals'], ['boxes', 'Boxes'], ['coins', 'Coins'], ['gems', 'Gems'], ['bundles', 'Bundles'], ['items', 'Items']];
 async function renderStore() {
   app.innerHTML = `${backLink()}<div class="page storep"><div class="shoph"><h1 class="sech" style="margin:0">Shop</h1><a class="wallink" href="#/wallet" id="stow" aria-label="Wallet"></a></div>
     <nav class="stnav" aria-label="Shop sections">${STORE_SECT.map(([k, l]) => `<a href="#/store" data-go="${k}">${l}</a>`).join('')}<a href="#/shop">Looks</a></nav>
     <div id="storeb">${SK.tiles(6)}</div></div>`;
   $('.stnav').onclick = e => { const a = e.target.closest('[data-go]'); if (!a) return; e.preventDefault(); document.getElementById('ss-' + a.dataset.go)?.scrollIntoView({behavior: 'smooth', block: 'start'}); };
   await Promise.all([PG ? null : loadProgress(), loadStore()]);
-  if (parse().a === 'store') drawStore();
+  if (parse().a !== 'store') return;
+  drawStore();
+  // #/store/coins and the like open the shop at that section.
+  const sec = parse().b; if (sec) document.getElementById('ss-' + sec)?.scrollIntoView({block: 'start'});
 }
 async function loadStore() {
   if (!ECO.ok) return null;
@@ -4194,9 +4353,11 @@ function drawStore() {
   const deal = d => { const it = itemOf(d.kind, d.id), nm = it ? it[1] : d.id, off = Math.round((1 - d.price / d.was) * 100);
     return `<div class="deal${d.owned ? ' own' : ''}"><span class="ptag">−${off}%</span><button class="pvb" type="button" data-pv="${esc(d.id)}" data-k="${esc(d.kind)}" aria-label="Try ${esc(nm)}">${previewOf(d.kind, d.id, nm)}</button><b>${esc(nm)}</b><small>${esc(KIND_NAME[d.kind]?.replace(/s$/, '') || d.kind)}</small><span class="was">${COIN}${d.was}</span>${d.owned ? '<span class="pill playing">Yours</span>' : `<button class="btn gold sbuy" type="button" data-d="${esc(d.kind)}:${esc(d.id)}"${coins < d.price ? ' disabled' : ''}>${COIN}${d.price}</button>`}</div>`; };
   const bundle = o => `<div class="bundle${o.left === 0 ? ' done' : ''}"><span class="ptag">${esc(o.tag || '')}</span><span class="bki" aria-hidden="true">${esc(o.icon)}</span><div class="bkt"><b>${esc(o.title)}</b><span class="arw">${rewardChips(o)}</span></div>${buyBtn(o)}</div>`;
+  const boxOffer = o => `<div class="bxo ${esc(o.item)}">${o.tag ? `<span class="ptag">${esc(o.tag)}</span>` : ''}<span class="bxart">${boxSvg(o.item)}${o.qty > 1 ? `<i class="qty">×${o.qty}</i>` : ''}</span><b>${esc(o.title)}</b>${left(o)}${buyBtn(o)}<button class="lnk" type="button" data-odds="${esc(o.item)}">What's inside</button></div>`;
   const item = o => `<div class="sitem"><span class="ii" aria-hidden="true">${esc(o.icon)}<i class="qty">×${PG?.items?.[o.item] || 0}</i></span><span class="itx"><b>${esc(o.title)}${o.tag ? ` <em class="ptag in">${esc(o.tag)}</em>` : ''}</b><small>${esc(ITEMS[o.item]?.[2] || '')}</small></span>${buyBtn(o)}</div>`;
   el.innerHTML = `<section class="gift${ready ? ' ready' : ''}"><span class="gki" aria-hidden="true">🎁</span><div><b>Free gift</b><small>${ready ? `${gift.coins} coins, free every few hours` : `Next gift in ${leftText(gift.ready_at)}`}</small></div><button class="btn gold" id="sgift" type="button"${ready ? '' : ' disabled'}>${ready ? 'Claim' : leftText(gift.ready_at)}</button></section>
     <section class="ssec" id="ss-deals"><div class="acth"><h3>Daily deals</h3><span class="pill">Ends in ${leftText(S.deals_end)}</span></div><div class="dealg">${S.deals.map(deal).join('')}</div></section>
+    ${by('boxes').length ? `<section class="ssec" id="ss-boxes"><div class="acth"><h3>Lucky boxes</h3><a class="invmore" href="#/inventory">Open yours ›</a></div><div class="boxshop">${by('boxes').map(boxOffer).join('')}</div><p class="small muted" style="margin:8px 0 0">Tap "What's inside" to see every prize and its chance.</p></section>` : ''}
     <section class="ssec" id="ss-coins"><div class="acth"><h3>Coins</h3><span class="pill">Paid with gems</span></div><div class="packg">${by('coins').map(pack).join('')}</div></section>
     <section class="ssec" id="ss-gems"><div class="acth"><h3>Gems</h3><span class="pill">Paid with coins</span></div><div class="packg">${by('gems').map(pack).join('')}</div><p class="small muted" style="margin:8px 0 0">Gems also come from activities, milestones, levels, Lucky dice and ranked seasons.</p></section>
     <section class="ssec" id="ss-bundles"><div class="acth"><h3>Bundles</h3></div><div class="bundg">${by('bundles').map(bundle).join('')}</div></section>
@@ -4205,6 +4366,7 @@ function drawStore() {
     <p class="intro small">Coins and gems are play money. Nothing in the shop costs real money, and nothing can be cashed out.</p>`;
   el.onclick = async e => {
     const pv = e.target.closest('[data-pv]'); if (pv) return previewSheet(pv.dataset.k, pv.dataset.pv);
+    const od = e.target.closest('[data-odds]'); if (od) return oddsSheet(od.dataset.odds);
     const g = e.target.closest('#sgift');
     if (g && !g.disabled) {
       busy(g, true, '…'); const {data, error} = await sb.rpc('store_gift');
@@ -4226,10 +4388,167 @@ function drawStore() {
   };
 }
 
+/* ---------- invite friends (referrals) ---------- */
+// Your friend code is your invite code. A new player uses it once, in their first 14 days, and both of you
+// get rewards in three steps. Everything is checked and paid on the server (0030_referrals_lucky_boxes.sql).
+const REF = {info: null, err: null};
+const refLink = code => base() + '#/r/' + code;
+const REF_STEP = {join: 'joined', play: 'played 3 games', level: 'reached level 5'};
+async function loadRef() {
+  const {data, error} = await sb.rpc('referral_info');
+  if (error) { REF.err = missing(error) ? 'missing' : error; return null; }
+  REF.info = data; REF.err = null; return data;
+}
+// A code from an invite link waits on this phone until it can be used (after signing in or saving a guest's progress).
+async function tryRef() {
+  const code = PREF.get('ref', ''); if (!code || !user || isGuest() || !ECO.ok) return;
+  const {error} = await sb.rpc('referral_redeem', {p_code: code});
+  if (error) { if (!missing(error) && !/network|fetch/i.test(error.message || '')) PREF.set('ref', ''); return; }
+  PREF.set('ref', ''); REF.info = null;
+  rewardPop('Welcome gift', {coins: 500, gems: 10, item: 'box_lucky', qty: 1});
+  toast('Your welcome gift is in the stash'); loadCounts();
+}
+const stepChips = (s, who) => rewardChips({coins: s[who + '_coins'], gems: s[who + '_gems'], item: s[who + '_box'], qty: s[who + '_box'] ? 1 : 0});
+function stepTotal(steps, who) {
+  const t = {coins: 0, gems: 0, items: {}};
+  steps.forEach(s => { t.coins += s[who + '_coins']; t.gems += s[who + '_gems']; const b = s[who + '_box']; if (b) t.items[b] = (t.items[b] || 0) + 1; });
+  return t;
+}
+async function renderInvite() {
+  app.innerHTML = `${backLink()}<div class="page refp"><div class="shoph"><h1 class="sech" style="margin:0">Invite friends</h1><a class="wallink" href="#/wallet" id="rfw" aria-label="Wallet"></a></div><div id="rfb">${SK.rows(3)}</div></div>`;
+  // The referral check runs first, so a friend who just finished their games already counts for the milestones.
+  await Promise.all([PG ? null : loadProgress(), loadRef().then(loadActs)]);
+  if (parse().a === 'invite') drawInvite();
+}
+function drawInvite() {
+  const el = $('#rfb'); if (!el) return;
+  $('#rfw') && ($('#rfw').innerHTML = PG ? coinsHtml(PG.coins) + (eco() ? gemsHtml(PG.gems) : '') : '');
+  if (REF.err === 'missing') { el.innerHTML = `<div class="card"><p class="lead" style="margin:0">Inviting friends needs the latest database update (0030_referrals_lucky_boxes.sql).</p></div>`; return; }
+  if (REF.err || !REF.info) { el.innerHTML = errState(REF.err, () => renderInvite()); return; }
+  const I = REF.info, steps = I.steps || [], link = I.code ? refLink(I.code) : '';
+  const msg = encodeURIComponent(`Play dice games with me on Game Night! Use my invite code ${I.code} and we both get coins, gems and lucky boxes: ${link}`);
+  const share = I.guest
+    ? `<button class="btn gold" id="rfsave" type="button">Save your progress to get your invite code</button>`
+    : `<div class="rfcode"><span><small>Your invite code</small><b id="rfc">${esc(I.code || '')}</b></span><button class="sec" id="rfcc" type="button">Copy code</button></div>
+      <div class="invite"><button class="sec" id="rfcp" type="button">Copy link</button>${navigator.share ? '<button class="sec" id="rfsh" type="button">Share</button>' : ''}<a class="wa" href="https://wa.me/?text=${msg}" target="_blank" rel="noopener">${waIcon}WhatsApp</a></div>`;
+  const dots = f => `<span class="rfdots">${[['Joined', true], [`${f.games}/3 games`, f.played], [`Level ${Math.min(f.level, 5)}/5`, f.leveled]].map(([l, d]) => `<i class="${d ? 'd' : ''}">${d ? '✓ ' : ''}${esc(l)}</i>`).join('')}</span>`;
+  const friends = (I.friends || []).map(f => `<li class="rff">${fav(f.user_id, f.name, false)}<span class="at"><b>${esc(f.name)}</b>${dots(f)}</span></li>`).join('');
+  const tiers = (ECO.acts?.items || []).filter(a => a.metric === 'referrals').sort((a, b) => a.tier - b.tier);
+  const cur = tiers.find(a => !a.claimed);
+  el.innerHTML = `<section class="rfhero"><div class="rfart" aria-hidden="true">${boxSvg('box_gold')}<span class="rfenv">💌</span>${boxSvg('box_lucky')}</div>
+      <h2>Invite friends. You both win.</h2>
+      <p>For every friend who joins with your code and plays, you get up to</p><div class="arw rfbig">${rewardChips(stepTotal(steps, 'inviter'))}</div>
+      <p>and your friend gets</p><div class="arw rfbig">${rewardChips(stepTotal(steps, 'invitee'))}</div>
+      ${share}</section>
+    ${I.invited_by ? `<section class="rfby">${fav(I.invited_by.user_id, I.invited_by.name, false)}<span><small>You were invited by</small><b>${esc(I.invited_by.name)}</b></span></section>` : ''}
+    <section class="actsec"><div class="acth"><h3>How it works</h3><span class="pill">Rewards go to your stash</span></div>
+      <ol class="rfsteps">${steps.map((s, i) => `<li><span class="rfn">${i + 1}</span><div class="rfst"><b>Your friend ${esc(s.title.charAt(0).toLowerCase() + s.title.slice(1))}</b>
+        <div class="rfwho"><span><small>You get</small><span class="arw">${stepChips(s, 'inviter')}</span></span><span><small>They get</small><span class="arw">${stepChips(s, 'invitee')}</span></span></div></div></li>`).join('')}</ol></section>
+    <section class="actsec"><div class="acth"><h3>Your friends</h3><span class="pill">${I.joined} joined · ${I.qualified} played</span></div>
+      ${friends ? `<ul class="acts rfl">${friends}</ul>` : `<div class="rfempty">Nobody yet. Send your link to a friend. When they join, you both get your first rewards straight away.</div>`}</section>
+    ${tiers.length ? `<section class="actsec"><div class="acth"><h3>Invite milestones</h3><span class="pill">${cur ? `Next: ${cur.goal} friend${cur.goal === 1 ? '' : 's'}` : 'All done'}</span></div>
+      <p class="small muted" style="margin:0 0 10px">A friend counts once they've played 3 games. Claim each tier to unlock the next.</p>
+      <ul class="acts" id="rftiers">${tiers.map(a => actRow({...a, claimed: a.claimed}, '')).join('')}</ul></section>` : ''}
+    ${I.can_redeem ? `<section class="card rfredeem"><h3>Got an invite code?</h3><p class="small muted" style="margin:0 0 10px">New players can use a friend's code until ${shortDate(I.redeem_until)}. You both get rewards.</p>
+      <form id="rff" class="rfform"><input class="in codein" id="rfi" maxlength="6" placeholder="ABC123" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Invite code"><button class="btn gold" type="submit">Use code</button></form><div id="rfx"></div></section>` : ''}
+    <p class="intro small">Up to ${I.max} friends can use one code. Coins, gems and boxes are play money.</p>`;
+  if ($('#rfsave')) $('#rfsave').onclick = () => upgradeSheet('Save your progress to get your invite code and rewards for every friend you bring in.');
+  if ($('#rfcc')) $('#rfcc').onclick = async () => { try { await navigator.clipboard.writeText(I.code); toast('Code copied'); } catch (e) { toast(I.code); } };
+  if ($('#rfcp')) $('#rfcp').onclick = () => copy(link);
+  if ($('#rfsh')) $('#rfsh').onclick = () => navigator.share({title: 'Play with me on Game Night', text: `Use my invite code ${I.code} and we both get rewards`, url: link}).catch(() => {});
+  const inp = $('#rfi'); if (inp) inp.oninput = () => { inp.value = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); };
+  if ($('#rff')) $('#rff').onsubmit = async e => {
+    e.preventDefault(); const b = e.target.querySelector('button'); if (inp.value.length !== 6) return $('#rfx').innerHTML = `<div class="err">Invite codes have 6 letters and numbers.</div>`;
+    busy(b, true, '…');
+    const {data, error} = await sb.rpc('referral_redeem', {p_code: inp.value});
+    if (error) { busy(b, false); $('#rfx').innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
+    REF.info = data; rewardPop(`Invited by ${data.invited_by?.name || 'a friend'}`, {coins: 500, gems: 10, item: 'box_lucky', qty: 1});
+    toast('Your welcome gift is in the stash'); loadCounts(); drawInvite();
+  };
+  const tl = $('#rftiers'); if (tl) tl.onclick = async e => {
+    const b = e.target.closest('[data-claim]'); if (!b || b.disabled) return;
+    busy(b, true, '…');
+    const {data, error} = await sb.rpc('activity_claim', {p_id: b.dataset.claim});
+    if (error) { if (b.isConnected) busy(b, false); return toast(errMsg(error), 'err'); }
+    rewardPop('Invite milestone', data);
+    await Promise.all([loadProgress(), loadActs(), loadCounts()]);
+    if (parse().a === 'invite') drawInvite();
+  };
+}
+// Someone opened an invite link.
+async function renderRefLanding(code) {
+  code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  app.innerHTML = `<div class="loading" role="status"><div class="dload" aria-hidden="true"><i></i><i></i></div><p>Opening your invite…</p></div>`;
+  const {data: p} = await sb.rpc('friend_code_preview', {p_code: code});
+  if (parse().a !== 'r') return;
+  const page = inner => { app.innerHTML = `${backLink('#/', 'Home')}<div class="center" style="min-height:auto"><div class="card narrow rfland"><div class="rfart" aria-hidden="true">${boxSvg('box_lucky')}<span class="rfenv">💌</span></div>${inner}</div></div>`; };
+  if (!p) return page(`<h2>Invite not found</h2><p class="lead">No player has the invite code <b>${esc(code)}</b>. Check it with your friend.</p><a class="btn gold" href="#/">Go home</a>`);
+  if (p.relation === 'me') return page(`<h2>This is your invite link</h2><p class="lead">Send it to friends. When they join, you both get rewards.</p><a class="btn gold" href="#/invite">See your invites</a>`);
+  const gift = `<div class="arw rfbig">${rewardChips({coins: 500, gems: 10, item: 'box_lucky', qty: 1})}</div>`;
+  if (isGuest()) {
+    PREF.set('ref', code);
+    page(`<h2>${esc(p.name)} invited you</h2><p class="lead">Save your progress to get your welcome gift. You're playing as a guest right now.</p>${gift}<button class="btn gold" id="rfsv" type="button">Save progress and claim</button>`);
+    $('#rfsv').onclick = () => upgradeSheet(`Save your progress to get ${p.name}'s welcome gift.`);
+    return;
+  }
+  const {data, error} = await sb.rpc('referral_redeem', {p_code: code});
+  PREF.set('ref', '');
+  if (parse().a !== 'r') return;
+  if (error) return page(`<h2>${esc(p.name)} invited you</h2><div class="err">${esc(errMsg(error))}</div><div class="actions"><a class="btn gold" href="#/invite">Invite your own friends</a></div>`);
+  REF.info = data; loadCounts(); confetti(); beep('win');
+  page(`<h2>Welcome! You and ${esc(p.name)} are friends now</h2><p class="lead">Your welcome gift is waiting in the stash.</p>${gift}<div class="actions"><a class="btn gold" href="#/stash">Claim it</a><a class="btn soft" href="#/invite">Invite your own friends</a></div>`);
+}
+
+/* ---------- lucky boxes ---------- */
+const BOX_IDS = ['box_lucky', 'box_gold', 'box_diamond'];
+const BOX_COL = {box_lucky: ['#34d399', '#059669', '#fde047'], box_gold: ['#fcd34d', '#d97706', '#ef4444'], box_diamond: ['#7dd3fc', '#7c3aed', '#f9a8d4']};
+setTimeout(() => BOX_IDS.forEach(id => { ITEMS[id][0] = boxSvg(id, 'bxi'); }));
+// A gift box drawn in the box's colours. The lid is its own group so it can lift off when the box opens.
+function boxSvg(id, cls = '') {
+  const [a, b, r] = BOX_COL[id] || BOX_COL.box_lucky, g = 'bg' + id;
+  return `<svg class="bxsvg ${cls}" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>
+    <rect x="10" y="28" width="44" height="30" rx="4" fill="url(#${g})"/><rect x="29" y="28" width="6" height="30" fill="${r}"/>${id === 'box_diamond' ? '<path d="M18 40l4-4 4 4-4 6z" fill="#fff" opacity=".7"/>' : ''}
+    <g class="bxlid"><rect x="7" y="20" width="50" height="11" rx="3" fill="url(#${g})" stroke="rgba(0,0,0,.12)"/><rect x="29" y="20" width="6" height="11" fill="${r}"/>
+    <path d="M32 20c-4-9-15-9-13-2 1 3 8 3 13 2zM32 20c4-9 15-9 13-2-1 3-8 3-13 2z" fill="${r}" stroke="rgba(0,0,0,.15)"/></g></svg>`;
+}
+let BOX_ODDS = null;
+async function oddsSheet(id) {
+  if (!BOX_ODDS) { const {data, error} = await sb.rpc('box_odds'); if (error) return toast(errMsg(error), 'err'); BOX_ODDS = data; }
+  const rows = (BOX_ODDS[id] || []).map(o => `<li><span>${o.prize === 'look' ? '✨ A look you don\'t own yet' : o.item ? `${ITEMS[o.item]?.[0] || ''} ${o.qty} × ${esc(ITEMS[o.item]?.[1] || o.item)}` : o.coins ? `${COIN} ${fmtN(o.coins)} coins` : `${GEM} ${fmtN(o.gems)} gems`}</span><b>${o.pct}%</b></li>`).join('');
+  sheet(`<div class="oddh">${boxSvg(id)}<h2>${esc(ITEMS[id][1])}</h2></div><p class="lead">${esc(ITEMS[id][2])} Every box gives one of these, picked on the server:</p><ul class="odds">${rows}</ul>`);
+}
+// Opens one box: the lid lifts, light comes out, and the prize card grows in. No shaking.
+async function openBox(id) {
+  const s = sheet(`<div class="bxstage"><div class="bxglow"></div>${boxSvg(id, 'big')}</div><div class="bxres" id="bxres"><p class="muted">Opening your ${esc(ITEMS[id][1].toLowerCase())}…</p></div>`);
+  s.el.classList.add('bxsheet'); beep('roll'); buzz(30);
+  const [{data, error}] = await Promise.all([sb.rpc('box_open', {p_box: id}), new Promise(r => setTimeout(r, 900))]);
+  if (!s.el.isConnected) { if (data) { PG = data.progress; redrawEco(); } return; }
+  if (error) { $('#bxres', s.el).innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
+  PG = data.progress; applyLooks();
+  const p = data.prize, left = PG.items?.[id] || 0;
+  s.el.querySelector('.bxstage').classList.add('open'); confetti(); beep('win'); buzz([40, 30, 80]);
+  let what;
+  if (p.prize === 'look') { const it = itemOf(p.kind, p.id), nm = it ? it[1] : p.id; what = `<div class="bxlook">${previewOf(p.kind, p.id, nm)}</div><b class="bxname">New ${esc((KIND_NAME[p.kind] || '').toLowerCase().replace(/s$/, ''))}: ${esc(nm)}</b>`; }
+  else if (p.item) what = `<span class="bxbig">${ITEMS[p.item]?.[0] || '🎁'}</span><b class="bxname">${p.qty} × ${esc(ITEMS[p.item]?.[1] || p.item)}</b>`;
+  else what = `<div class="arw rfbig">${rewardChips(p)}</div><b class="bxname">${p.gems ? `${fmtN(p.gems)} gems` : `${fmtN(p.coins)} coins`}</b>`;
+  $('#bxres', s.el).innerHTML = `<div class="bxcard">${what}${p.note ? `<small>${esc(p.note)}</small>` : ''}</div>
+    <div class="actions">${p.prize === 'look' ? `<button class="btn gold" id="bxuse" type="button">Use it now</button>` : ''}${left ? `<button class="${p.prize === 'look' ? 'sec' : 'btn gold'}" id="bxmore" type="button">Open another (${left} left)</button>` : ''}<button class="sec" id="bxdone" type="button">Done</button></div>`;
+  $('#bxdone', s.el).onclick = () => s.close();
+  if ($('#bxmore', s.el)) $('#bxmore', s.el).onclick = () => { s.close(); openBox(id); };
+  if ($('#bxuse', s.el)) $('#bxuse', s.el).onclick = () => { s.close(); takeItem(null, p.kind, p.id, false); };
+  redrawEco();
+}
+function boxesHtml(where) {
+  const have = BOX_IDS.filter(id => (PG?.items?.[id] || 0) > 0);
+  if (!have.length) return `<a class="invempty" href="#/store"><span>🎁</span><b>No boxes yet</b><small>Get them by inviting friends, finishing activities and milestones, or in the shop.</small></a>`;
+  return `<div class="boxg">${have.map(id => `<div class="boxc ${id}"><span class="bxart">${boxSvg(id)}<i class="qty">×${PG.items[id]}</i></span><b>${esc(ITEMS[id][1])}</b><button class="btn gold" type="button" data-open="${id}">Open</button><button class="lnk" type="button" data-odds="${id}">What's inside</button></div>`).join('')}</div>`;
+}
+
 /* ---------- gem re-rolls in Double six ---------- */
 // What the re-roll button needs, or null when there's no re-roll to offer right now.
 function rerollState(room, players) {
-  if (!room || room.game !== 'double_six' || room.status !== 'playing' || !(room.rules.reroll > 0) || room.kind === 'ranked' || R.watch || R.busy || !ECO.ok) return null;
+  // Same lock as the die: no re-roll button until the last roll has landed and the room is read again.
+  if (!room || room.game !== 'double_six' || room.status !== 'playing' || !(room.rules.reroll > 0) || room.kind === 'ranked' || R.watch || !rollReady() || !ECO.ok) return null;
   const cur = players.find(p => p.seat === room.turn_seat); if (!cur || cur.user_id !== user.id) return null;
   if ((room.state && room.state.chain || []).length || (room.state && room.state.so)) return null;
   const main = ((cur.state && cur.state.results) || []).filter(r => !r.so).length;
@@ -4238,21 +4557,21 @@ function rerollState(room, players) {
   return {left: room.rules.reroll - used, cost: ECO.store?.reroll_gems || 5, token: PG?.items?.dice_reroll || 0};
 }
 function doReroll(b) {
-  if (!R || R.rolling || R.busy) return;
+  if (!rollReady()) return;
   const c = ctx(), rr = c.reroll; if (!rr) return;
   if (!rr.token && PG && PG.gems < rr.cost) return toast(`A re-roll costs ${rr.cost} gems. Earn gems in Activities or get them in the Shop.`, 'err');
   confirmTap(b, 'Tap again', async () => {
-    if (!R || R.rolling || R.busy) return;
-    b.remove();
+    if (!rollReady() || !ctx().reroll) return;
+    const r = R; b.remove();
     R.rolling = true; R.game.startTumble(); beep('roll'); buzz(30);
-    const {data, error} = await sb.rpc('dice_reroll', {p_room: R.room.id});
-    if (!R) return;
+    const {data, error} = await rollCall('dice_reroll', R.room.id);
+    if (R !== r) return;
     R.rolling = false;
     if (error) { R.game.stopTumble(); toast(missing(error) ? 'Re-rolls need the latest database update (0029).' : errMsg(error), 'err'); refresh(); return; }
     R.rrRound = R.room.round; R.rrUsed = (R.room.rules.reroll || 0) - (data.reroll_left ?? 0);
     if (PG) { if (data.token) PG.items = {...(PG.items || {}), dice_reroll: Math.max(0, (PG.items?.dice_reroll || 1) - 1)}; else PG.gems = Math.max(0, PG.gems - rr.cost); paintWallet(); }
     toast(`Your ${data.rerolled} is gone. Here's the new roll!`);
-    R.seen.add(data.id);
+    R.seen.add(data.id); lockRoll(data.id);
     const ev = {id: data.id, user_id: user.id, seat: c.cur.seat, round: R.room.round, kind: 'roll', data: {...data, name: c.cur.name}};
     queue(() => R.game.animate(ev, ctx()));
   });
@@ -4287,7 +4606,7 @@ async function findMatch(game, ranked, btn) {
   const stake = ranked || isGuest() ? 0 : QS.stake;
   const {data, error} = await sb.rpc('quick_match', stake ? {p_game: game, p_ranked: ranked, p_stake: stake} : {p_game: game, p_ranked: ranked});
   if (error) { if (btn && btn.isConnected) busy(btn, false); return toast(error.code === 'PGRST202' ? 'Quick match needs the latest database update (0014_ranked_seasons.sql).' : errMsg(error)); }
-  go('#/room/' + data);
+  go('#/room/' + data, parse().a === 'quick' ? 'replace' : undefined);
 }
 const QS = {game: 'double_six', stake: 0};
 const STAKES = [0, 25, 50, 100, 250, 500];
@@ -4310,7 +4629,7 @@ function drawSearch() {
       const id = room.id; leaveRoomView();
       const {error} = await sb.rpc('room_leave', {p_room: id});
       if (error) toast(errMsg(error), 'err');
-      go('#/');
+      goBack('#/');
     };
     $('#qcpu').onclick = () => { CPUSET.game = room.game; CPUSET.bots = 1; CPUSET.rules = {...GAMES[room.game].defaults, _g: room.game}; go('#/cpu/play'); };
     const tick = () => {
@@ -4341,7 +4660,7 @@ const rewardText = r => [r.coins ? `${r.coins} ${COIN}` : '', r.gems ? `${r.gems
 // The Ranked page: your tier, the play buttons and a way into the Season page.
 async function renderRanked(arg) {
   // Older links (#/ranked/past, #/ranked/2026-11) now open the Season page.
-  if (['board', 'rewards', 'past'].includes(arg) || /^\d{4}-\d{2}$/.test(arg || '')) { history.replaceState(null, '', '#/season/' + arg); return route(); }
+  if (['board', 'rewards', 'past'].includes(arg) || /^\d{4}-\d{2}$/.test(arg || '')) { history.replaceState(history.state, '', '#/season/' + arg); return route(); }
   if (!$('#rkc')) app.innerHTML = `${backLink()}<div class="page"><h1 class="sech" style="margin:0 0 12px">Ranked</h1><div id="rkc">${SK.page()}</div></div>`;
   await Promise.all([loadRanked(), loadSeasonRules()]);
   if (parse().a !== 'ranked') return;
@@ -4401,7 +4720,7 @@ function rankedPane(sel, seasons) {
   el.innerHTML = `<div class="seamo" role="tablist" aria-label="Month">${seasons.map(s => `<button type="button" role="tab" class="chip2" data-s="${s}" aria-selected="${s === sel}" aria-pressed="${s === sel}" title="${esc(seasonName(s))}">${esc(monthShort(s))}</button>`).join('')}</div>
     ${SEA.ok ? `<div class="pills3 rkf" role="group" aria-label="Who to show">${[[false, 'Everyone'], [true, 'Friends']].map(([k, l]) => `<button type="button" data-f="${k}" aria-pressed="${k === SEA.friends}">${l}</button>`).join('')}</div>` : ''}
     <ol class="lb rkb" id="rkb">${SK.li(5)}</ol>`;
-  $('.seamo', el).onclick = e => { const b = e.target.closest('[data-s]'); if (b && b.dataset.s !== sel) go('#/season/' + b.dataset.s); };
+  $('.seamo', el).onclick = e => { const b = e.target.closest('[data-s]'); if (b && b.dataset.s !== sel) go('#/season/' + b.dataset.s, 'replace'); };
   const on = $('.seamo [aria-selected=true]', el); if (on && on.scrollIntoView) on.scrollIntoView({block: 'nearest', inline: 'center'});
   if ($('.rkf', el)) $('.rkf', el).onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; SEA.friends = b.dataset.f === 'true'; rankedPane(sel, seasons); };
   loadStandings(sel);
@@ -4507,7 +4826,7 @@ function bindClub(c) {
   app.querySelectorAll('[data-own]').forEach(b => b.onclick = () => confirmTap(b, 'Tap to confirm', async () => { const {error} = await sb.rpc('club_transfer', {p_user: b.dataset.own}); if (error) return toast(errMsg(error), 'err'); toast('Ownership handed over'); route(); }));
   if ($('#clv')) $('#clv').onclick = e => confirmTap(e.currentTarget, c.members.length === 1 ? 'Tap again to close the club' : 'Tap again to leave', async () => {
     const {error} = await sb.rpc('club_leave'); if (error) return toast(errMsg(error), 'err');
-    toast(c.members.length === 1 ? 'Club closed' : 'You left the club'); go('#/clubs'); route();
+    toast(c.members.length === 1 ? 'Club closed' : 'You left the club'); go('#/clubs', 'up');
   });
 }
 
@@ -4530,7 +4849,7 @@ async function renderClubJoin(code) {
   if (parse().a !== 'cj') return;
   if (error) { app.innerHTML = `${backLink('#/clubs', 'Clubs')}<div class="center"><div class="card narrow">${needs16(error) ? '<p class="lead">Clubs need the latest database update.</p>' : `<div class="err">${esc(errMsg(error))}</div>`}</div></div>`; return; }
   if (!p) { app.innerHTML = `${backLink('#/clubs', 'Clubs')}<div class="center"><div class="card narrow"><h2>Club not found</h2><p class="lead">There's no club with the code <b>${esc(code)}</b>.</p></div></div>`; return; }
-  if (p.member) return go('#/clubs');
+  if (p.member) return go('#/clubs', 'replace');
   app.innerHTML = `${backLink('#/clubs', 'Clubs')}<div class="center" style="min-height:auto"><div class="card mid" style="text-align:center"><span class="cembig">${EMBLEMS[p.emblem] || '🛡️'}</span>
     <p class="muted" style="margin:10px 0 4px;font-weight:800">You're invited to join</p><h2>${esc(p.name)} <i class="ctag">${esc(p.tag)}</i></h2>
     <p class="lead">${p.members} member${p.members === 1 ? '' : 's'}. Your games earn the club points every month.</p><div id="jx"></div>
@@ -4539,7 +4858,7 @@ async function renderClubJoin(code) {
     busy(jb, true, 'Joining…');
     const {error: e2} = await sb.rpc('club_join', {p_code: code});
     if (e2) { busy(jb, false); $('#jx').innerHTML = `<div class="err">${esc(errMsg(e2))}</div>`; return; }
-    beep('join'); toast(`Welcome to ${p.name}!`); go('#/clubs');
+    beep('join'); toast(`Welcome to ${p.name}!`); go('#/clubs', 'replace');
   };
 }
 
@@ -4789,7 +5108,7 @@ async function boot() {
     if (was && user && !isGuest()) setTimeout(route, 0);
     if (ev === 'PASSWORD_RECOVERY') setTimeout(() => go('#/reset'), 0);
     if (ev === 'SIGNED_IN') setTimeout(() => PUSH.sync(), 0);
-    if (ev === 'SIGNED_OUT') setTimeout(() => { leaveRoomView(); go('#/login'); }, 0);
+    if (ev === 'SIGNED_OUT') setTimeout(() => { leaveRoomView(); go('#/login', 'root'); }, 0);
   });
   // Crash reports (js/crash.js): sent only while someone is signed in; the rest wait in the queue.
   const CRASH = window.GN_CRASH;
@@ -4805,11 +5124,11 @@ async function boot() {
     sb.auth.onAuthStateChange(() => setTimeout(CRASH.flush, 0));
   }
   updateMe();
-  window.addEventListener('hashchange', route);
+  window.addEventListener('hashchange', onNav);
   if (fromLink) {
     if (linkErr) { ['error', 'error_code', 'error_description'].forEach(k => qp.delete(k)); }
     const search = qp.toString() ? '?' + qp.toString() : '';
-    history.replaceState(null, '', location.pathname + search + (isRecovery && user ? '#/reset' : linkErr && isGuest() ? '#/save' : user ? (takeNext() || '#/') : '#/login'));
+    history.replaceState(history.state, '', location.pathname + search + (isRecovery && user ? '#/reset' : linkErr && isGuest() ? '#/save' : user ? (takeNext() || '#/') : '#/login'));
     const lm = linkErr ? linkMsg(linkCode, linkErr.replace(/\+/g, ' ')) : '';
     if (linkErr && !user) { route(); return renderAuth('in', lm + ' Please try again.', true); }
     if (linkErr && isGuest()) LINKERR = {code: linkCode, text: lm};

@@ -609,10 +609,11 @@ function update(ctx) {
   clock();
 }
 
-function startTumble() { if (view) view.lock = true; }
+// remote: another phone's player is shooting. Never lock this phone for that.
+function startTumble(remote) { if (view && !remote) view.lock = true; }
 // The server turned the shot down (or the timer call failed): put the board back as the server has it.
-function stopTumble() {
-  if (!view) return;
+function stopTumble(remote) {
+  if (!view || remote) return;
   const l = view.live;
   if (!l) { view.lock = false; return; }
   l.p.then(() => { if (view && view.live === l) { view.live = null; view.anim = false; view.lock = false; update(view.ctx); } });

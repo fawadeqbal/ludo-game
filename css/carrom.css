@@ -8,7 +8,7 @@
 .cmarea{gap:8px}
 .cmboard{position:relative;width:300px;height:300px;flex:none;border-radius:clamp(14px,3vmin,22px);
   box-shadow:0 2px 0 #1a0a04,0 26px 44px rgba(0,0,0,.65),0 8px 14px rgba(0,0,0,.45);transition:box-shadow .3s;touch-action:none;-webkit-user-select:none;user-select:none}
-.cmboard.myturn{box-shadow:0 0 0 3px rgba(46,196,182,.65),0 26px 44px rgba(0,0,0,.65),0 8px 14px rgba(0,0,0,.45)}
+.cmboard.myturn{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 65%,transparent),0 26px 44px rgba(0,0,0,.65),0 8px 14px rgba(0,0,0,.45)}
 .cmin{position:absolute;inset:0}
 .cmsvg{display:block;width:100%;height:100%;touch-action:none}
 .cmboard.myturn .cmsvg{cursor:crosshair}

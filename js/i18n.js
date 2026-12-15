@@ -4,6 +4,32 @@
 // Add a line to UR to translate more of the app.
 (() => {
   const UR = {
+    // invite friends and lucky boxes (0030)
+    'Invite friends. You both win.': 'دوستوں کو بلائیں۔ دونوں جیتیں۔',
+    'Your invite code': 'آپ کا دعوتی کوڈ',
+    'Copy code': 'کوڈ کاپی کریں',
+    'How it works': 'یہ کیسے کام کرتا ہے',
+    'Rewards go to your stash': 'انعامات آپ کے خزانے میں جاتے ہیں',
+    'You get': 'آپ کو ملے گا',
+    'They get': 'انہیں ملے گا',
+    'Invite milestones': 'دعوت کے سنگ میل',
+    'Got an invite code?': 'دعوتی کوڈ ہے؟',
+    'Use code': 'کوڈ استعمال کریں',
+    'You were invited by': 'آپ کو دعوت دی',
+    'Invite friends, get rewards': 'دوستوں کو بلائیں، انعام پائیں',
+    'A friend invited you': 'ایک دوست نے آپ کو بلایا ہے',
+    'Welcome gift': 'خوش آمدید تحفہ',
+    'Lucky boxes': 'لکی باکس',
+    'Lucky box': 'لکی باکس',
+    'Golden box': 'سنہری باکس',
+    'Diamond box': 'ہیرے کا باکس',
+    '5 Lucky boxes': '5 لکی باکس',
+    'Open': 'کھولیں',
+    "What's inside": 'اندر کیا ہے',
+    'No boxes yet': 'ابھی کوئی باکس نہیں',
+    'Use it now': 'ابھی استعمال کریں',
+    'Open yours ›': 'اپنے کھولیں ›',
+    'Boxes': 'باکس',
     // start screen, activities, stash, shop and re-rolls (0029)
     'New room': 'نیا روم',
     'Game': 'گیم',
@@ -146,6 +172,7 @@
     'Your wins': 'آپ کی جیت', 'Your win rate': 'آپ کی جیت کی شرح', 'Your best game': 'آپ کی بہترین گیم', 'All games': 'تمام گیمز', 'No wins yet. Next game!': 'ابھی کوئی جیت نہیں۔ اگلی گیم!',
     "Today's challenges": 'آج کے چیلنج', 'New ones every day': 'روز نئے', 'Name saved. New rooms will use it.': 'نام محفوظ ہو گیا۔',
     // settings
+    'Appearance': 'ظاہری شکل', 'Light or dark': 'روشن یا گہرا', 'Same as phone': 'فون کے مطابق', 'Light': 'روشن', 'Dark': 'گہرا', 'Change your board': 'اپنا بورڈ بدلیں',
     'Sound and feel': 'آواز اور احساس', 'Sound pack': 'آواز کا پیک', 'Vibration': 'وائبریشن', 'Notifications': 'نوٹیفکیشن', 'Language': 'زبان',
     'On': 'آن', 'Off': 'آف', 'Classic': 'کلاسک', 'Stadium crowd': 'اسٹیڈیم کا شور', 'Quiet': 'خاموش',
     'Open the locker: dice, boards, frames and titles': 'لاکر کھولیں: ڈائس، بورڈ، فریم اور ٹائٹل',

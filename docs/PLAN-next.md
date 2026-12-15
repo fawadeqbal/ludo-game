@@ -124,6 +124,15 @@ rewards wait in a stash until claimed, an Activities screen with missions and mi
 - Tested on a local Postgres: all 29 files on a fresh database, 0029 run twice, and a played game with a stake, a re-roll, claims and shop buys.
 - Screens hide or explain themselves until 0029 is run.
 
+
+---
+
+## 11. Invite friends and lucky boxes  ☑ (done: `renderInvite`, `renderRefLanding`, `openBox` in `js/app.js`, `0030_referrals_lucky_boxes.sql`)
+Fawad asked for referral rewards for both players, referral milestones, and lucky boxes in the inventory.
+- Migration `0030`: `referrals` (one per new player) with three paid steps (joined, 3 games, level 5) checked by a trigger on
+  `game_results` and on the invite screen; `referral_redeem`, `referral_info`; referral milestones in `activity_defs` (metric `referrals`);
+  `box_opens`, `box_loot`, `box_odds`, `box_open`; boxes added to `store_offers` and a few activity rewards.
+- Tested on a local Postgres: all 30 files on a fresh database, 0030 run twice, and invites, steps, refusals, box opens and box buys.
 ---
 
 ## Later: admin panel (not in this batch)
@@ -142,4 +151,4 @@ Fawad runs all the database files together at the end. Until then the live app m
 for its function or table and hides or skips itself quietly when it's missing.
 
 Database files to run, in order, once all steps ship: `0022_client_errors.sql`, `0023_fair_play.sql`, `0024_room_bots.sql`,
-`0025_watch_friends.sql`, `0026_tier_rewards.sql`, `0027_leaderboard_friends.sql`, `0028_carrom.sql`, `0029_stash_activities_shop.sql`. (Steps 3 and 4 need no database change.)
+`0025_watch_friends.sql`, `0026_tier_rewards.sql`, `0027_leaderboard_friends.sql`, `0028_carrom.sql`, `0029_stash_activities_shop.sql`, `0030_referrals_lucky_boxes.sql`. (Steps 3 and 4 need no database change.)
