@@ -35,11 +35,11 @@ html[data-board=arcade] .skboard:not(.myturn){box-shadow:0 0 0 2px #ff2bd6,0 0 2
 .pbody{position:absolute;inset:0;transform:translateY(var(--lift)) rotate(var(--tilt));transform-origin:50% 90%;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))}
 .pbody svg{display:block;width:100%;height:100%}
 .psh{position:absolute;left:8%;right:8%;bottom:1%;height:16%;border-radius:50%;background:radial-gradient(closest-side,rgba(10,5,0,.62),rgba(10,5,0,0));transform:translate(14%,8%) scale(var(--sh));opacity:var(--sh)}
-.pawn.on .pbody{animation:pbob 1.2s ease-in-out infinite}
+.pawn.on .psh{background:radial-gradient(closest-side,rgba(255,240,190,.75),rgba(255,214,120,.35) 55%,rgba(255,214,120,0));transform:translate(0,8%) scale(1.5)}
 .pawn.lift .pbody{animation:none}
 .pawn.lift{transition:none}
 .pawn.me::after{content:"";position:absolute;left:50%;top:-20%;width:26%;aspect-ratio:1;transform:translateX(-50%) rotate(45deg);background:#fff;border-radius:2px;box-shadow:0 1px 3px rgba(0,0,0,.5);opacity:0;transition:opacity .3s}
-.pawn.me.on::after{opacity:.95;animation:pbob 1.2s ease-in-out infinite}
+.pawn.me.on::after{opacity:.95}
 @keyframes pbob{50%{translate:0 -7%}}
 .skmsg{flex:none;max-width:calc(100% - 8px);background:rgba(18,12,8,.82);color:#fff;border-radius:99px;padding:6px 14px;font-weight:800;font-size:clamp(13px,3.4vw,16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 6px 16px rgba(0,0,0,.35);pointer-events:none;transition:background .3s}
 .skmsg.empty{background:transparent;box-shadow:none}
@@ -50,8 +50,6 @@ html[data-board=arcade] .skboard:not(.myturn){box-shadow:0 0 0 2px #ff2bd6,0 0 2
 .skboard .fx{z-index:70;transform:none}
 .pop.skl{color:#b9f0a0;box-shadow:0 0 0 3px #6bbf59,0 10px 30px rgba(0,0,0,.4);text-shadow:0 4px 0 #1f4a1a}
 .pop.sks{color:#ff7a6b}
-.skboard.shake{animation:skshake .45s}
-@keyframes skshake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
 .skhud{min-height:104px}
 .skhl{display:flex;align-items:center;gap:12px;opacity:1}
 .skdie{all:unset;cursor:pointer;flex:none;width:64px;height:64px;display:grid;place-items:center;perspective:500px;border-radius:14px}
@@ -75,3 +73,15 @@ html[data-board=arcade] .skboard:not(.myturn){box-shadow:0 0 0 2px #ff2bd6,0 0 2
 @media(max-height:700px){.skhud{min-height:90px;padding-top:6px}.snk .strip{padding-bottom:4px}.snk .rollb{width:80px;height:80px;font-size:24px}.snk .sp{width:58px}.snk .ring{width:44px;height:44px}}
 @media(min-width:900px){.skarea{padding:0 12px 8px}}
 @media(prefers-reduced-motion:reduce){.bsvg .tongue,.pawn.on .pbody,.pawn.me.on::after{animation:none}}
+
+/* The die sits where a Roll button would be: tap it to roll. */
+.skhc{display:grid;justify-items:center;gap:6px}
+.skhc .skdie{width:96px;height:96px;border-radius:22px;background:radial-gradient(circle at 50% 40%,rgba(255,235,190,.16),rgba(0,0,0,.25));box-shadow:inset 0 0 0 2px rgba(255,220,170,.15)}
+.skhc .skdie .dwrap{--s:66px}
+.skhc .skdie .dwrap::after{bottom:-14px;height:10px}
+.skhc .skdie.go{cursor:pointer;box-shadow:inset 0 0 0 2px rgba(255,201,77,.8),0 0 0 4px rgba(255,201,77,.25),0 0 26px 6px rgba(255,201,77,.35);animation:skglow 1.6s ease-in-out infinite}
+@keyframes skglow{50%{box-shadow:inset 0 0 0 2px rgba(255,201,77,.95),0 0 0 6px rgba(255,201,77,.3),0 0 34px 10px rgba(255,201,77,.45)}}
+.sklbl{font-weight:900;font-size:13px;white-space:nowrap;max-width:44vw;overflow:hidden;text-overflow:ellipsis;opacity:.85}
+.sklbl.mine{color:var(--gold);opacity:1;font-family:"Lilita One";font-weight:400;font-size:16px;letter-spacing:.02em}
+@media(max-height:700px){.skhc .skdie{width:80px;height:80px}.skhc .skdie .dwrap{--s:54px}}
+@media(prefers-reduced-motion:reduce){.skhc .skdie.go{animation:none}}
