@@ -6,6 +6,10 @@
   const UR = {
     // home, menus and pages
     // fair dice and crash reports (2026-12-15)
+    'Carrom': 'کیرم', 'Beta': 'بیٹا', 'Pull back': 'پیچھے کھینچیں', 'and let go to shoot': 'اور چھوڑ کر شاٹ ماریں', 'Slide to place the striker': 'اسٹرائیکر رکھنے کے لیے سلائیڈ کریں',
+    'Points': 'پوائنٹس', 'Shoot again!': 'دوبارہ شاٹ ماریں!', 'Board cleared!': 'بورڈ صاف!', 'Turns for each player': 'ہر کھلاڑی کی باریاں', 'Time for each shot': 'ہر شاٹ کا وقت',
+    'When time runs out, that turn is over.': 'وقت ختم ہونے پر وہ باری ختم ہو جاتی ہے۔', 'Every shot': 'ہر شاٹ', 'Move the striker off the disc first': 'پہلے اسٹرائیکر کو گوٹی سے ہٹائیں',
+    'Flick the striker and pocket the discs. White 20, black 10, the red queen 50.': 'اسٹرائیکر چلائیں اور گوٹیاں پاکٹ کریں۔ سفید 20، کالی 10، لال رانی 50۔',
     'Standings': 'اسٹینڈنگز', 'Past seasons': 'پچھلے سیزن', 'Season rewards': 'سیزن کے انعامات',
     'A win is +25 points, a loss −15, a tie +5. Silver at 300, Gold at 700 and Diamond at 1200.': 'جیت پر +25 پوائنٹس، ہار پر −15، برابری پر +5۔ 300 پر سلور، 700 پر گولڈ اور 1200 پر ڈائمنڈ۔',
     'Everyone starts here': 'سب یہاں سے شروع کرتے ہیں', 'Added to your wallet.': 'آپ کے والٹ میں شامل کر دیا گیا۔', 'See final standings': 'آخری اسٹینڈنگز دیکھیں',

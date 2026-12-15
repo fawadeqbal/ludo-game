@@ -43,11 +43,11 @@ function relation(db,a,b){const f=pairOf(db,a,b);return !f?'none':f.status==='ac
 const together=(db,a,b)=>(db.results||[]).filter(g=>g.player_ids.includes(a)&&g.player_ids.includes(b)).length;
 function thost(db,u,id){const t=db.tours.find(x=>x.id===id);if(!t||t.host_id!==u.id)throw 'Only the organiser can do that';return t}
 function pname(u){return (u.user_metadata.name||u.email.split('@')[0]).slice(0,24)}
-function clean(r,g){if(g==='snakes'){const t=r.timer??15;if(![0,10,15,20,30].includes(t))throw 'Choose a roll timer of 10, 15, 20 or 30 seconds, or Off';return{exact:r.exact!==false,six:r.six!==false,timer:t}}const d=r.dice??2,n=r.results??5,t=r.timer??15;if(![1,2].includes(d))throw 'Choose 1 or 2 dice';if(n<1||n>50)throw 'Rolls must be between 1 and 50';if(![0,10,15,20,30].includes(t))throw 'Choose a roll timer of 10, 15, 20 or 30 seconds, or Off';return{dice:d,results:n,timer:t}}
+function clean(r,g){if(g==='carrom'){const t=r.timer??20,n=r.turns??8;if(![0,10,15,20,30].includes(t))throw 'Choose a shot timer of 15, 20 or 30 seconds, or Off';if(![5,8,12,15].includes(n))throw 'Choose 5, 8, 12 or 15 turns';return{turns:n,timer:t}}if(g==='snakes'){const t=r.timer??15;if(![0,10,15,20,30].includes(t))throw 'Choose a roll timer of 10, 15, 20 or 30 seconds, or Off';return{exact:r.exact!==false,six:r.six!==false,timer:t}}const d=r.dice??2,n=r.results??5,t=r.timer??15;if(![1,2].includes(d))throw 'Choose 1 or 2 dice';if(n<1||n>50)throw 'Rolls must be between 1 and 50';if(![0,10,15,20,30].includes(t))throw 'Choose a roll timer of 10, 15, 20 or 30 seconds, or Off';return{dice:d,results:n,timer:t}}
 // Same as 0008: each roll gets timer + 2 seconds. Tests turn the clock on with localStorage.mocktimer = 'on'
 // (or a number of seconds to use instead of the room's timer), so older tests stay deterministic.
 function dl(r){const m=localStorage.getItem('mocktimer');if(!m||r.status!=='playing'||r.turn_seat==null)return null;const t=m==='on'?(r.rules.timer??15):+m;return t>0?new Date(Date.now()+(t+2)*1000).toISOString():null}
-function advance(db,room,ch){if(room.game==='snakes'){const ss=db.players.filter(p=>p.room_id===room.id).map(p=>p.seat).sort((a,b)=>a-b);room.turn_seat=ss.find(x=>x>room.turn_seat)??ss[0];room.state={};room.turn_deadline=dl(room);room.updated_at=new Date().toISOString();ch.push({table:'game_rooms',event:'UPDATE',row:room});return}const so=room.state.so||0,tied=room.state.tied||[];
+function advance(db,room,ch){if(room.game==='carrom'){const cp=db.players.find(p=>p.room_id===room.id&&p.seat===room.turn_seat);if(cp){cp.state={...cp.state,turns:(cp.state.turns||0)+1};ch.push({table:'room_players',event:'UPDATE',row:cp})}const ps=db.players.filter(p=>p.room_id===room.id),n=room.rules.turns||8;if(ps.every(p=>(p.state.turns||0)>=n)){room.status='finished';room.turn_seat=null;room.state={};room.turn_deadline=null;saveResult(db,room);ev(db,room,null,null,'finish',{},ch);if(room.match_id)matchFinished(db,room,ch);room.updated_at=now();ch.push({table:'game_rooms',event:'UPDATE',row:room});return}const ss=ps.map(p=>p.seat).sort((a,b)=>a-b);room.turn_seat=ss.find(x=>x>room.turn_seat)??ss[0];room.state={};room.turn_deadline=dl(room);room.updated_at=now();ch.push({table:'game_rooms',event:'UPDATE',row:room});return}if(room.game==='snakes'){const ss=db.players.filter(p=>p.room_id===room.id).map(p=>p.seat).sort((a,b)=>a-b);room.turn_seat=ss.find(x=>x>room.turn_seat)??ss[0];room.state={};room.turn_deadline=dl(room);room.updated_at=new Date().toISOString();ch.push({table:'game_rooms',event:'UPDATE',row:room});return}const so=room.state.so||0,tied=room.state.tied||[];
  const nx=db.players.filter(p=>p.room_id===room.id&&p.seat>room.turn_seat&&(!so||tied.includes(p.seat))).map(p=>p.seat).sort((a,b)=>a-b)[0];
  // Same as 0012: everyone has rolled and the top is tied -> a super over for the tied players.
  const ps=db.players.filter(p=>p.room_id===room.id),top=Math.max(...ps.map(p=>p.score)),tp=ps.filter(p=>p.score===top).sort((a,b)=>a.seat-b.seat);
@@ -55,6 +55,9 @@ function advance(db,room,ch){if(room.game==='snakes'){const ss=db.players.filter
  else if(room.game==='double_six'&&tp.length>=2){room.turn_seat=tp[0].seat;room.state={so:so+1,tied:tp.map(p=>p.seat)};ev(db,room,null,null,'superover',{so:so+1,score:top,seats:tp.map(p=>p.seat),names:tp.map(p=>p.name)},ch)}
  else{room.status='finished';room.turn_seat=null;room.state={};saveResult(db,room);ev(db,room,null,null,'finish',{},ch);if(room.match_id)matchFinished(db,room,ch)}
  room.turn_deadline=dl(room);room.updated_at=new Date().toISOString();ch.push({table:'game_rooms',event:'UPDATE',row:room})}
+function carromPass(db,r,p,ch){const S=window.GAMES.carrom.sim,last=db.events.filter(e=>e.room_id===r.id&&e.round===r.round&&e.kind==='roll').pop(),board=last?last.data.board:S.RACK;
+ p.state={...p.state,results:[...(p.state.results||[]),{pass:true,pts:0,auto:true}]};ch.push({table:'room_players',event:'UPDATE',row:p});
+ const e=ev(db,r,p.user_id,p.seat,'roll',{pass:true,board,potted:[],pts:0,auto:true,name:p.name,score:p.score},ch);advance(db,r,ch);return{...e.data,id:e.id,seat:p.seat,user_id:p.user_id}}
 function dropRoom(db,id){(db.results||[]).forEach(g=>{if(g.room_id===id)g.room_id=null});db.rooms=db.rooms.filter(x=>x.id!==id);db.players=db.players.filter(x=>x.room_id!==id);db.events=db.events.filter(x=>x.room_id!==id)}
 // Same as 0018: one on one, the game ends and the other player wins; with three or more, they're out and the rest play on.
 function forfeit(db,r,p,why,ch){const act=db.players.filter(x=>x.room_id===r.id&&!x.forfeit);ev(db,r,p.user_id,p.seat,'forfeit',{name:p.name,why},ch);
@@ -290,7 +293,22 @@ const RPC={
  server_now(){return new Date().toISOString()},
  room_auto_roll(db,u,{p_room},ch){if(!member(db,p_room,u.id)&&!watcher(db,p_room,u.id))throw 'Room not found';const r=db.rooms.find(x=>x.id===p_room);if(!r)throw 'Room not found';
   if(r.status!=='playing'||!r.turn_deadline||Date.now()<Date.parse(r.turn_deadline))return null;const p=db.players.find(x=>x.room_id===p_room&&x.seat===r.turn_seat);if(!p){ev(db,r,null,r.turn_seat,'skip',{},ch);advance(db,r,ch);return null}
+  if(r.game==='carrom')return carromPass(db,r,p,ch);
   return RPC[r.game==='snakes'?'snakes_roll':'dice_roll'](db,{id:p.user_id},{p_room,_auto:true},ch)},
+ // Same as 0028: the shot is checked (turn, striker on the shooter's line, a sensible board) and the server keeps the score.
+ carrom_shot(db,u,{p_room,p_shot},ch){const S=window.GAMES.carrom.sim,r=db.rooms.find(x=>x.id===p_room);if(!r||r.game!=='carrom')throw 'Room not found';if(r.status!=='playing')throw 'The game is not running';const p=db.players.find(x=>x.room_id===p_room&&x.user_id===u.id);if(!p)throw 'You are not in this room';if(p.seat!==r.turn_seat)throw 'It is not your turn';
+  const last=db.events.filter(e=>e.room_id===r.id&&e.round===r.round&&e.kind==='roll').pop(),before=last?last.data.board:S.RACK;if((last?last.id:0)!==(+p_shot.from||0))throw 'The board changed. Try again';
+  const ps=db.players.filter(x=>x.room_id===r.id),side=S.sideOf(ps,p.seat),[lx,ly]=S.rot(p_shot.x,p_shot.y,(4-side)%4);if(Math.abs(ly-860)>1||lx<199||lx>801)throw 'Put the striker on your line';
+  if(Math.hypot(p_shot.vx,p_shot.vy)>S.VMAX+1)throw 'That shot is too hard';
+  const ids=new Set(before.map(b=>b[0])),potted=p_shot.potted||[];if(potted.some(i=>!ids.has(i)))throw 'That shot does not fit the board';const after=p_shot.board||[];
+  const want=p_shot.foul?[...ids]:[...ids].filter(i=>!potted.includes(i));if(after.length!==want.length||!want.every(i=>after.some(b=>b[0]===i)))throw 'That shot does not fit the board';
+  const foul=!!p_shot.foul,pts=foul?-10:potted.reduce((a,i)=>a+S.PTS[S.colorOf(i)],0),clear=after.length===0,again=!foul&&potted.length>0&&!clear;
+  p.score=Math.max(0,p.score+pts);p.state={...p.state,results:[...(p.state.results||[]),{c:foul?'':potted.map(S.colorOf).join(''),f:foul,pts}]};ch.push({table:'room_players',event:'UPDATE',row:p});
+  const shot={x:p_shot.x,y:p_shot.y,vx:p_shot.vx,vy:p_shot.vy};
+  const e=ev(db,r,u.id,p.seat,'roll',{shot,before,board:after,potted,foul,pts,again,clear,score:p.score,name:p.name,auto:false},ch);
+  if(clear){r.status='finished';r.turn_seat=null;r.state={};r.turn_deadline=null;saveResult(db,r);ev(db,r,null,null,'finish',{},ch);if(r.match_id)matchFinished(db,r,ch);r.updated_at=now();ch.push({table:'game_rooms',event:'UPDATE',row:r})}
+  else if(again){r.state={again:(r.state.again||0)+1};r.turn_deadline=dl(r);r.updated_at=now();ch.push({table:'game_rooms',event:'UPDATE',row:r})}else advance(db,r,ch);
+  return{...e.data,id:e.id,seat:p.seat,user_id:u.id}},
  snakes_roll(db,u,{p_room,_auto},ch){const r=db.rooms.find(x=>x.id===p_room);if(!r||r.game!=='snakes')throw 'Room not found';if(r.status!=='playing')throw 'The game is not running';const p=db.players.find(x=>x.room_id===p_room&&x.user_id===u.id);if(!p)throw 'You are not in this room';if(p.seat!==r.turn_seat)throw 'It is not your turn';
   const J={17:7,49:11,56:33,62:19,64:42,87:24,95:72,99:54,2:23,8:34,20:77,32:68,41:79,74:88,82:98};const forced=(window.__snk||[]).shift();const d=forced||die();const from=p.state.pos||0;let land=from+d,over=false;const auto=!!_auto;
   if(land>100){if(r.rules.exact){land=from;over=true}else land=100}const to=J[land]??land,via=J[land]==null?null:(J[land]>land?'ladder':'snake');

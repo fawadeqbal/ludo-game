@@ -22,7 +22,8 @@ function ctx() {
   const cur = players.find(p => p.seat === room.turn_seat), mine = players.find(p => p.user_id === me);
   return {room, players, me, last: G.last, isHost: false, mine, cur, rolling: G.rolling,
     myTurn: room.status === 'playing' && !!cur && cur.user_id === me && !G.rolling && !G.busy, back: '#/cpu',
-    watch: false, cheers: [], onRoll: () => myRoll(), onSkip: () => {}, onCheer: () => {}, deadline: null, onTimeout: null};
+    watch: false, cheers: [], onRoll: () => myRoll(), onSkip: () => {}, onCheer: () => {}, deadline: null, onTimeout: null,
+    onShot: shot => myShot(shot)};
 }
 
 function event(kind, seat, data, uid) {
@@ -80,10 +81,33 @@ function snakesRoll(p) {
   return ev;
 }
 
-async function play(p) {
+// Carrom: the same rules as public.carrom_shot (0028). The shot itself is worked out by js/games/carrom.js.
+function carromShot(p, shot) {
+  const S = window.GAMES.carrom.sim, r = G.room, before = (G.last && G.last.data && G.last.data.board) || S.RACK;
+  const o = S.outcome(S.simulate(before, shot, false)), n = r.rules.turns || 8;
+  p.score = Math.max(0, p.score + o.pts);
+  const results = [...(p.state.results || []), {c: o.foul ? '' : o.potted.map(S.colorOf).join(''), f: o.foul, pts: o.pts}];
+  let turns = p.state.turns || 0;
+  if (!o.again && !o.clear) turns++;
+  p.state = {...p.state, results, turns};
+  const ev = event('roll', p.seat, {shot: {x: shot.x, y: shot.y, vx: shot.vx, vy: shot.vy}, before, board: o.board, potted: o.potted, foul: o.foul, pts: o.pts,
+    again: o.again, clear: o.clear, score: p.score, turns, name: p.name}, p.user_id);
+  if (o.clear || (!o.again && G.players.every(q => (q.state.turns || 0) >= n))) { r.status = 'finished'; r.turn_seat = null; r.state = {}; }
+  else if (o.again) r.state = {again: (r.state.again || 0) + 1};
+  else { const ss = G.players.map(x => x.seat).sort((a, b) => a - b); r.turn_seat = ss.find(x => x > r.turn_seat) ?? ss[0]; r.state = {}; }
+  return ev;
+}
+
+async function myShot(shot) {
+  if (!G || G.busy) return;
+  const c = ctx(); if (!c.cur || c.cur.user_id !== G.me.id) return;
+  play(c.cur, shot);
+}
+
+async function play(p, shot) {
   const before = ctx();
   const snap = {...before, room: clone(before.room), players: clone(before.players)};
-  const ev = G.room.game === 'snakes' ? snakesRoll(p) : diceRoll(p);
+  const ev = G.room.game === 'carrom' ? carromShot(p, shot) : G.room.game === 'snakes' ? snakesRoll(p) : diceRoll(p);
   G.last = ev; G.busy = true;
   await G.game.animate(ev, snap);
   if (!G || !G.alive) return;
@@ -111,11 +135,27 @@ function next() {
   const mine = G;
   setTimeout(async () => {
     if (G !== mine || !G.alive || G.busy) return;
+    if (G.room.game === 'carrom') return botShot(mine);
     G.game.startTumble(); GN.beep('roll');
     await sleep(650);
     if (G !== mine || !G.alive) return;
     play(ctx().cur);
   }, 700 + Math.random() * 700);
+}
+
+// The computer lines up a shot, shows its aim for a moment, then flicks.
+async function botShot(mine) {
+  const S = window.GAMES.carrom.sim, p = ctx().cur, board = (G.last && G.last.data && G.last.data.board) || S.RACK;
+  const side = S.sideOf(G.players, p.seat), shot = await S.bestShot(board, side, .55 + Math.random() * .3);
+  if (G !== mine || !G.alive) return;
+  const sp = Math.sqrt(shot.vx * shot.vx + shot.vy * shot.vy) || 1;
+  G.game.peerAim({seat: p.seat, x: shot.x, y: shot.y, dx: 0, dy: 0, p: 0});
+  await sleep(500);
+  if (G !== mine || !G.alive) return;
+  G.game.peerAim({seat: p.seat, x: shot.x, y: shot.y, dx: shot.vx / sp, dy: shot.vy / sp, p: sp / S.VMAX});
+  await sleep(700);
+  if (G !== mine || !G.alive) return;
+  play(ctx().cur, shot);
 }
 
 function finish() {

@@ -931,18 +931,20 @@ function joinSheet() {
 function howSheet() {
   const g = GAMES.double_six;
   sheet(`<h2>How to play</h2>
-    <ol class="steps"><li><b>Play</b><span>Pick a game (Double six dice or Snakes and ladders) and set its rules.</span></li>
+    <ol class="steps"><li><b>Play</b><span>Pick a game (Double six dice, Snakes and ladders or Carrom) and set its rules.</span></li>
     <li><b>Invite</b><span>Send the room link or code to friends. They sign in and join the lobby.</span></li>
     <li><b>Roll</b><span>Players take turns. Everyone sees every roll live, on their own phone.</span></li>
     <li><b>Win</b><span>Highest total wins. Every game is saved to My games and the leaderboard.</span></li>
     <li><b>Friends</b><span>Search players by name, add them as friends, and invite them straight into your rooms and tournaments.</span></li>
     <li><b>Tournaments</b><span>Make a knockout cup, a round robin or a league, invite players, draw the fixtures and play it out.</span></li><li><b>Clubs</b><span>Start or join a club. Every game you play earns it points on the monthly club board, and owners can challenge other clubs.</span></li></ol>
-    <h3 style="margin-top:18px">Double six dice</h3>${g.rulesHtml({dice: 2})}${GAMES.snakes ? `<h3 style="margin-top:18px">Snakes and ladders</h3>${GAMES.snakes.rulesHtml({exact: true, six: true})}` : ''}`);
+    <h3 style="margin-top:18px">Double six dice</h3>${g.rulesHtml({dice: 2})}${GAMES.snakes ? `<h3 style="margin-top:18px">Snakes and ladders</h3>${GAMES.snakes.rulesHtml({exact: true, six: true})}` : ''}${GAMES.carrom ? `<h3 style="margin-top:18px">Carrom</h3>${GAMES.carrom.rulesHtml({turns: 8})}` : ''}`);
 }
 
+// New games carry a Beta tag until they've been played for a while.
+const betaTag = g => g && g.beta ? ' <span class="beta">Beta</span>' : '';
 function renderPlay() {
   app.innerHTML = `${backLink()}<h1 class="sech" style="margin:0 0 16px;font-size:clamp(34px,5vw,48px)">Choose a game</h1>
-    <div class="games big">${Object.values(GAMES).map(g => `<a class="game" href="#/new/${g.id}"><div class="art">${g.art}</div><div class="body"><h3>${esc(g.title)}</h3><p>${esc(g.blurb)}</p><span class="btn gold" style="display:grid;place-items:center;border-radius:14px;font-size:18px;min-height:48px;margin-top:4px">Create room</span></div></a>`).join('')}
+    <div class="games big">${Object.values(GAMES).map(g => `<a class="game" href="#/new/${g.id}"><div class="art">${g.art}</div><div class="body"><h3>${esc(g.title)}${betaTag(g)}</h3><p>${esc(g.blurb)}</p><span class="btn gold" style="display:grid;place-items:center;border-radius:14px;font-size:18px;min-height:48px;margin-top:4px">Create room</span></div></a>`).join('')}
       <div class="game soon"><b>More games coming soon</b><span class="small">New games will appear here, with the same rooms, invite links and leaderboard.</span></div></div>`;
 }
 
@@ -1090,7 +1092,7 @@ async function renderFair() {
       <p>When you tap Roll, the server picks the dice, saves them and only then shows them to everyone. No phone chooses a number or sees it first,
       the server checks it's your turn, and the computer's automatic rolls for away players use the same dice.</p>
       <p class="small muted">Games against the computer are played on your phone and aren't counted here.</p></section>
-    <div class="tabs gtabs" role="tablist">${[['', 'All games'], ...Object.values(GAMES).map(x => [x.id, x.title])].map(([k, l]) => `<button type="button" role="tab" data-g="${k}" aria-selected="${FAIR.game === k}">${esc(l)}</button>`).join('')}</div>
+    <div class="tabs gtabs" role="tablist">${[['', 'All games'], ...Object.values(GAMES).filter(x => !x.casual).map(x => [x.id, x.title])].map(([k, l]) => `<button type="button" role="tab" data-g="${k}" aria-selected="${FAIR.game === k}">${esc(l)}</button>`).join('')}</div>
     <div class="pills3" role="group" aria-label="Period">${[[7, '7 days'], [30, '30 days'], [365, '1 year']].map(([k, l]) => `<button type="button" data-d="${k}" aria-pressed="${FAIR.days === k}">${l}</button>`).join('')}</div>
     <section class="card" id="fst"><p class="muted">Counting the dice…</p></section></div>`;
   app.querySelector('.gtabs').onclick = e => { const b = e.target.closest('[data-g]'); if (b && b.dataset.g !== FAIR.game) { FAIR.game = b.dataset.g; renderFair(); } };
@@ -1444,7 +1446,7 @@ const lbShow = (r, k) => k === 'rate' ? Math.round(lbVal(r, k) * 100) + '%' : k 
 const FILTER_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>';
 // The leaderboard, the way games show it: pick the game and period, see the podium and the list, your own row stays at the bottom.
 // Everything else (who, rolls, what to rank by) sits behind the filter button.
-const LB_SHORT = {double_six: 'Double six', snakes: 'Snakes'};
+const LB_SHORT = {double_six: 'Double six', snakes: 'Snakes', carrom: 'Carrom'};
 // Friends' ids, for the Friends view of the leaderboard (kept for a minute).
 async function friendIds() {
   if (friendIds.v && Date.now() - friendIds.at < 60000) return friendIds.v;
@@ -1758,7 +1760,7 @@ function renderNew(gid) {
   const g = GAMES[gid]; if (!g) return go('#/');
   let rules = {...g.defaults};
   app.innerHTML = `${backLink()}<div class="center" style="min-height:auto"><form class="card mid" id="nf">
-    <h2>New room</h2><p class="lead">${esc(g.title)}. Set the rules for everyone; you can still change them in the lobby.</p>
+    <h2>New room</h2><p class="lead">${esc(g.title)}${betaTag(g)}. ${g.beta ? 'This game is new, so tell us if anything looks wrong. ' : ''}Set the rules for everyone; you can still change them in the lobby.</p>
     <label class="f">Room name<input class="in" id="rn" maxlength="40" value="${esc(nameOf(user))}'s room"></label>
     <div id="re"></div>
     <div id="nx"></div><button class="btn gold" id="cb" type="submit">Create room</button></form></div>`;
@@ -1792,7 +1794,7 @@ async function renderJoin(code) {
   app.innerHTML = `${backLink()}<div class="center" style="min-height:auto"><div class="card mid" style="text-align:center">
     <div style="display:grid;place-items:center;margin-bottom:6px" class="game"><div class="art" style="width:100%;border-radius:16px">${g.art}</div></div>
     <p class="muted" style="margin:10px 0 4px;font-weight:800">${esc(data.host || 'A friend')} invited you to</p><h2>${esc(data.name)}</h2>
-    <p class="lead" style="margin-top:8px">${esc(g.title)} · ${esc(g.rulesSummary(data.rules))} · ${data.players} of ${data.max_players} players</p>
+    <p class="lead" style="margin-top:8px">${esc(g.title)}${betaTag(g)} · ${esc(g.rulesSummary(data.rules))} · ${data.players} of ${data.max_players} players</p>
     <div id="jx"></div>
     ${open && !full ? `<button class="btn gold" id="jb" type="button">Join room</button>` : `<div class="waiting">${full ? 'This room is full.' : 'This game has already started. You can join when the host opens the lobby again.'}</div><div class="actions"><button class="sec" type="button" onclick="location.reload()">Check again</button></div>`}</div></div>`;
   const jb = $('#jb');
@@ -1882,6 +1884,7 @@ function subscribe(id) {
     .on('postgres_changes', {event: '*', schema: 'public', table: 'room_players', filter: 'room_id=eq.' + id}, () => refresh())
     .on('postgres_changes', {event: 'INSERT', schema: 'public', table: 'room_events', filter: 'room_id=eq.' + id}, p => onEvent(p.new))
     .on('broadcast', {event: 'rolling'}, () => { if (R && R.mode === 'playing' && !R.busy) { R.game.startTumble(); clearTimeout(R.tt); R.tt = setTimeout(() => { R && !R.busy && R.game.stopTumble(); }, 5000); } })
+    .on('broadcast', {event: 'aim'}, m => { if (R && R.mode === 'playing' && !R.busy && R.game.peerAim) R.game.peerAim(m.payload); })
     .on('broadcast', {event: 'closed'}, () => { if (R) { toast('The host closed the room'); renderClosed(); } })
     .on('broadcast', {event: 'cheer'}, m => showCheer(m.payload))
     .on('broadcast', {event: 'emote'}, m => showEmote(m.payload))
@@ -2139,6 +2142,7 @@ function ctx() {
   return {room, players, me, last: R.last, isHost: room.host_id === me, mine: mineP, cur, rolling: R.rolling,
     myTurn: room.status === 'playing' && !!cur && cur.user_id === me && !R.rolling && !R.busy, back: R.match ? matchBack() : null,
     watch: !!R.watch, cheers: CHEERS, onRoll: doRoll, onSkip: doSkip, onCheer: sendCheer, onEmote: canEmote() ? emotePicker : null,
+    onShot: doShot, onAim: sendAim,
     deadline: room.status === 'playing' && room.turn_deadline ? parseTs(room.turn_deadline) - CLOCK.off : null, onTimeout: autoRoll};
 }
 
@@ -2226,6 +2230,25 @@ async function doRoll() {
   R.seen.add(data.id);
   const ev = {id: data.id, user_id: user.id, seat: c.cur.seat, round: R.room.round, kind: 'roll', data: {...data, name: c.cur.name}};
   queue(() => R.game.animate(ev, ctx()));
+}
+
+// Carrom: the shot was already played on this phone; the server checks it, keeps the score and tells everyone.
+async function doShot(shot) {
+  if (!R || R.rolling || R.busy) return R && R.game.stopTumble();
+  const c = ctx(); if (!c.cur || c.cur.user_id !== user.id) return R.game.stopTumble();
+  R.rolling = true;
+  const {data, error} = await sb.rpc('carrom_shot', {p_room: R.room.id, p_shot: shot});
+  if (!R) return;
+  R.rolling = false;
+  if (error) { R.game.stopTumble(); toast(errMsg(error), 'err'); refresh(); return; }
+  R.seen.add(data.id);
+  const ev = {id: data.id, user_id: user.id, seat: c.cur.seat, round: R.room.round, kind: 'roll', data: {...data, name: c.cur.name}};
+  queue(() => R.game.animate(ev, ctx()));
+}
+// Where the shooter has the striker and is aiming, so the others can follow along (nothing is saved).
+function sendAim(m) {
+  if (!R || !R.channel || R.watch) return;
+  try { R.channel.send({type: 'broadcast', event: 'aim', payload: m}); } catch (e) {}
 }
 
 function doSkip() {
@@ -3795,7 +3818,7 @@ function renderCpu() {
   if (!CPUSET.rules || CPUSET.rules._g !== gid) CPUSET.rules = {...g.defaults, _g: gid};
   app.innerHTML = `${backLink()}<div class="center" style="min-height:auto"><form class="card mid" id="cf">
     <h2>Play vs computer</h2><p class="lead">Practise when friends are offline. The computer rolls the same dice by the same rules. Practice games don't pay coins or count on the leaderboard.</p>
-    <div class="chips cpug" role="group" aria-label="Game">${Object.values(GAMES).map(x => `<button type="button" class="chip2" data-g="${x.id}" aria-pressed="${x.id === gid}">${esc(x.title)}</button>`).join('')}</div>
+    <div class="chips cpug" role="group" aria-label="Game">${Object.values(GAMES).map(x => `<button type="button" class="chip2" data-g="${x.id}" aria-pressed="${x.id === gid}">${esc(x.title)}${betaTag(x)}</button>`).join('')}</div>
     <label class="f" style="margin-top:12px">Computer players</label><div class="chips cpub" role="group" aria-label="Computer players">${[1, 2, 3].map(n => `<button type="button" class="chip2" data-b="${n}" aria-pressed="${n === CPUSET.bots}">${n}</button>`).join('')}</div>
     <div id="re" class="cpu-re" style="margin-top:12px"></div>
     <button class="btn gold" id="cs" type="submit">Start</button></form></div>`;
@@ -3948,7 +3971,7 @@ async function renderQuick(ranked) {
   app.innerHTML = `${backLink()}<div class="center" style="min-height:auto"><div class="card mid quickc">
     <h2>${ranked ? 'Ranked match' : 'Quick match'}</h2><p class="lead">${ranked ? 'Play a random player for ranked points. A win is +25, a loss −15.' : 'Play a random player right now, with the standard rules. Wins pay coins like any game with friends.'}</p>
     <div class="tabs qkind" role="tablist"><button type="button" role="tab" data-r="0" aria-selected="${!ranked}">Casual</button><button type="button" role="tab" data-r="1" aria-selected="${ranked}">Ranked</button></div>
-    <div class="qgames">${Object.values(GAMES).map(x => `<button type="button" class="qg" data-g="${x.id}" aria-pressed="${x.id === QS.game}"><span class="qart">${x.art || ''}</span><b>${esc(x.title)}</b><small data-w="${x.id}"></small></button>`).join('')}</div>
+    <div class="qgames">${Object.values(GAMES).filter(x => !x.casual).map(x => `<button type="button" class="qg" data-g="${x.id}" aria-pressed="${x.id === QS.game}"><span class="qart">${x.art || ''}</span><b>${esc(x.title)}</b><small data-w="${x.id}"></small></button>`).join('')}</div>
     ${!ranked && !isGuest() && PG && PG.gems != null ? `<label class="f" style="margin-top:14px">Table stake</label>${stakeChips(QS.stake, 'qst', PG.coins)}<p class="small muted" id="qsn" style="margin:6px 0 0"></p>` : ''}
     <button class="btn gold" id="qf" type="button">${ICONS.bolt} Find a player</button>
     <p class="small muted" style="margin:10px 0 0">If nobody is free in 30 seconds, you can play the computer instead.</p></div></div>`;
@@ -4025,7 +4048,7 @@ async function renderRanked(arg) {
         <small>${nextT ? `${t[2] - RK.points} points to ${TIERS[nextT][0]}` : 'Top tier. Stay in the top 3 for a season badge.'}</small>
         ${myRew ? `<small class="rkrew">${RK.games >= need ? `Season reward so far: ${rewardText(myRew)}` : `Play ${need - RK.games} more ranked game${need - RK.games === 1 ? '' : 's'} to earn this season's reward`}</small>` : ''}</div>
     </section>
-    <div class="row2 rkplay">${Object.values(GAMES).map(x => `<button class="btn gold" type="button" data-rg="${x.id}">${ICONS.bolt} ${esc(x.title)}</button>`).join('')}</div>
+    <div class="row2 rkplay">${Object.values(GAMES).filter(x => !x.casual).map(x => `<button class="btn gold" type="button" data-rg="${x.id}">${ICONS.bolt} ${esc(x.title)}</button>`).join('')}</div>
     <p class="small muted rkhow">A win is +25 points, a loss −15, a tie +5. Silver at 300, Gold at 700 and Diamond at 1200.</p>
     ${RK.awards.length ? `<div class="medals">${RK.awards.map(a => `<span class="medal">${MEDAL[a.place]} ${esc(seasonName(a.season))}</span>`).join('')}</div>` : ''}
     <a class="seanav" href="#/season">${ICONS.podium}<span><b>Season standings</b><small>${RK.place ? `You're #${RK.place} of ${RK.players} in ${esc(seasonName(RK.season).split(' ')[0])}` : 'See who leads this month'}</small></span><span class="chev" aria-hidden="true">›</span></a>`;
@@ -4231,7 +4254,7 @@ function challengeSheet(c) {
   let gid = 'double_six', rules = {...GAMES[gid].defaults};
   const s = sheet(`<p class="kick">Club match</p><h2>Challenge ${esc(c.name)}</h2>
     <p class="lead">Members of both clubs join with the code, up to 6 a side. Every player meets every player of the other club, and each win is 3 points for the club.</p>
-    <div class="field"><b>Game</b><div class="seg" id="cg">${Object.values(GAMES).map(x => `<button type="button" data-g="${x.id}" aria-pressed="${x.id === gid}">${esc(x.title)}</button>`).join('')}</div></div>
+    <div class="field"><b>Game</b><div class="seg" id="cg">${Object.values(GAMES).filter(x => !x.casual).map(x => `<button type="button" data-g="${x.id}" aria-pressed="${x.id === gid}">${esc(x.title)}</button>`).join('')}</div></div>
     <div id="cre"></div><div id="cx"></div><button class="btn gold" id="cgo" type="button">Create the match</button>`);
   const bindR = () => GAMES[gid].bindRulesEditor($('#cre', s.el), rules, r => { rules = r; });
   bindR();
