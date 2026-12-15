@@ -174,10 +174,10 @@ function mount(el, ctx) {
   el.innerHTML = `<div class="gs">
     <header class="gbar"><a class="gb" href="${ctx.back || '#/'}" aria-label="${ctx.back ? 'Back to the tournament' : 'Back to the menu'}">${SVG.back}</a>
       <div class="gt"><b>${esc(room.name)}</b><span>${esc(rulesSummary(room.rules))}${ctx.watch ? ' · Watching live' : room.match_id ? ' · Tournament match' : room.id === 'cpu' ? ' · Practice vs computer' : ' · Room ' + esc(room.code)}</span></div>
-      <button class="gb sco" id="gsc" type="button" aria-label="Scores">${SVG.trophy}</button>${ctx.onEmote ? `<button class="gb gem" id="gem" type="button" aria-label="Send an emote" aria-haspopup="dialog">${SVG.smile}</button>` : ''}<button class="gb" id="gmn" type="button" aria-label="Menu" aria-haspopup="dialog">${SVG.menu}</button></header>
+      <button class="gb sco" id="gsc" type="button" aria-label="Scores">${SVG.trophy}</button><button class="gb" id="gmn" type="button" aria-label="Menu" aria-haspopup="dialog">${SVG.menu}</button></header>
     <div class="strip" id="strip"></div>
+    ${GN.rstrip(ctx, SVG.smile)}
     <section class="felt" id="tbl">
-      <button class="wct" id="wct" type="button" hidden></button>
       <div class="trow"><div class="turn" id="who"></div><div class="tmr" id="tmr" role="timer" aria-live="off" hidden><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="tk" cx="18" cy="18" r="15.5"/><circle class="tf" id="tmf" cx="18" cy="18" r="15.5"/></svg><b id="tms"></b></div></div>
       <div class="stage"><button class="hit" id="hit" type="button" aria-label="Roll the dice">${Array.from({length: n}, (_, i) => cube(i, lastDice[i])).join('')}</button></div>
       <div class="need" id="need" aria-live="polite"></div>

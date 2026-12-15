@@ -365,12 +365,12 @@ function mount(el, ctx) {
   el.innerHTML = `<div class="gs cmg">
     <header class="gbar"><a class="gb" href="${ctx.back || '#/'}" aria-label="${ctx.back ? 'Back to the tournament' : 'Back to the menu'}">${SVG.back}</a>
       <div class="gt"><b>${esc(room.name)}</b><span>Carrom (Beta)${ctx.watch ? ' · Watching live' : room.match_id ? ' · Tournament match' : room.id === 'cpu' ? ' · Practice vs computer' : ' · Room ' + esc(room.code)}</span></div>
-      <button class="gb sco" id="gsc" type="button" aria-label="Scores">${SVG.trophy}</button>${ctx.onEmote ? `<button class="gb gem" id="gem" type="button" aria-label="Send an emote" aria-haspopup="dialog">${SVG.smile}</button>` : ''}<button class="gb" id="gmn" type="button" aria-label="Menu" aria-haspopup="dialog">${SVG.menu}</button></header>
+      <button class="gb sco" id="gsc" type="button" aria-label="Scores">${SVG.trophy}</button><button class="gb" id="gmn" type="button" aria-label="Menu" aria-haspopup="dialog">${SVG.menu}</button></header>
     <div class="strip" id="strip"></div>
+    ${GN.rstrip(ctx, SVG.smile)}
     <section class="skarea cmarea" id="cmarea">
       <div class="skmsg cmmsg" id="cmmsg"></div>
       <div class="cmboard" id="cmboard"><div class="cmin">${boardSvg(COLORS[(ctx.mine ? ctx.mine.seat : 0) % COLORS.length])}</div>
-        <button class="wct" id="wct" type="button" hidden></button>
         <div class="fx" id="fx" aria-hidden="true"></div></div>
       <div class="cmrail" id="cmrail"><input type="range" id="cmpos" min="0" max="1000" value="500" aria-label="Move the striker along your line"><span class="cmlbl">Slide to place the striker</span></div>
     </section>

@@ -46,7 +46,6 @@ html[data-board=arcade] .skboard:not(.myturn){box-shadow:0 0 0 2px #ff2bd6,0 0 2
 .skmsg.mine{background:var(--accent);color:var(--accent-ink)}
 .skmsg.good{background:#2f6b3a}.skmsg.bad{background:#8a1f24}.skmsg.warn{background:#7a5212}
 .skmsg b{font-family:"Lilita One";font-weight:400;font-size:1.12em;letter-spacing:.02em}
-.skboard .wct{position:absolute;right:8px;bottom:8px;z-index:61}
 .skboard .fx{z-index:70;transform:none}
 .pop.skl{color:#b9f0a0;box-shadow:0 0 0 3px #6bbf59,0 10px 30px rgba(0,0,0,.4);text-shadow:0 4px 0 #1f4a1a}
 .pop.sks{color:#ff7a6b}

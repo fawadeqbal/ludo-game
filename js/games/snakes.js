@@ -374,12 +374,12 @@ function mount(el, ctx) {
   el.innerHTML = `<div class="gs snk">
     <header class="gbar"><a class="gb" href="${ctx.back || '#/'}" aria-label="${ctx.back ? 'Back to the tournament' : 'Back to the menu'}">${SVG.back}</a>
       <div class="gt"><b>${esc(room.name)}</b><span>Snakes and ladders${ctx.watch ? ' · Watching live' : room.match_id ? ' · Tournament match' : room.id === 'cpu' ? ' · Practice vs computer' : ' · Room ' + esc(room.code)}</span></div>
-      <button class="gb sco" id="gsc" type="button" aria-label="Scores">${SVG.trophy}</button>${ctx.onEmote ? `<button class="gb gem" id="gem" type="button" aria-label="Send an emote" aria-haspopup="dialog">${SVG.smile}</button>` : ''}<button class="gb" id="gmn" type="button" aria-label="Menu" aria-haspopup="dialog">${SVG.menu}</button></header>
+      <button class="gb sco" id="gsc" type="button" aria-label="Scores">${SVG.trophy}</button><button class="gb" id="gmn" type="button" aria-label="Menu" aria-haspopup="dialog">${SVG.menu}</button></header>
     <div class="strip" id="strip"></div>
+    ${GN.rstrip(ctx, SVG.smile)}
     <section class="skarea" id="skarea">
       <div class="skmsg" id="skmsg"></div>
       <div class="skboard" id="skboard"><div class="skin">${boardSvg()}<div class="pawns" id="pawns"></div>
-        <button class="wct" id="wct" type="button" hidden></button>
         <div class="fx" id="fx" aria-hidden="true"></div></div></div>
     </section>
     <footer class="hud skhud${ctx.watch ? ' watching' : ''}">${ctx.watch ? `<div class="cheers" role="group" aria-label="Cheer the players">${ctx.cheers.map(c => `<button type="button" data-cheer="${c}" aria-label="Send ${c}">${c}</button>`).join('')}</div>` : ''}

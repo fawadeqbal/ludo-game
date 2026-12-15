@@ -17,7 +17,7 @@ async def page(ctx, tag):
   p.on('console', lambda m: m.type=='error' and errs.append(f'{tag} console: {m.text}'))
   return p
 async def signup(p, name, email):
-  await p.wait_for_selector('#af'); await p.fill('#ae', email); await p.click('#ab'); await p.fill('#ac', '123456'); await p.fill('#nmn', name); await p.click('#nmb')
+  await p.wait_for_selector('#af'); await p.wait_for_timeout(900); await p.fill('#ae', email); await p.click('#ab'); await p.fill('#ac', '123456'); await p.fill('#nmn', name); await p.click('#nmb')
 async def shot(p, name, full=False, wait=500):
   await p.bring_to_front(); await p.wait_for_timeout(wait); await p.screenshot(path=OUT+name, full_page=full); print('shot', name)
 async def main():
@@ -91,7 +91,7 @@ async def main():
         for e in ['🔥','👏','😮']:
           await W1.click(f'[data-cheer="{e}"]'); await W1.wait_for_timeout(550)
         await W2.click('[data-cheer="🍀"]')
-        await A.wait_for_selector('.cheer', timeout=5000); cheered=True
+        await A.wait_for_selector('#rsfx .rsc.cheerc', timeout=5000); cheered=True
         await A.wait_for_timeout(600); await shot(A,'w6-player-sees-cheers-phone.png', wait=0)
         t=await A.inner_text('#wct'); check(W1n in t and W2n in t, f'Ali sees both watchers by name: "{t}"')
         await A.click('#wct'); await A.wait_for_selector('.wlist li')
