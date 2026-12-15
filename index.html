@@ -30,7 +30,8 @@
     <a id="me" class="tbtn me" href="#/" hidden></a>
   </div>
 </header>
-<main id="app" aria-live="polite"><div class="loading"><div class="spinner"></div><p>Loading…</p></div></main>
+<main id="app" aria-live="polite"><div id="splash" role="status"><img src="img/brand/mark.svg" alt="" width="88" height="88"><b>Game Night</b><div class="dload" aria-hidden="true"><i></i><i></i></div><p>Loading…</p><small>by Fawad Iqbal</small></div></main>
+<script>setTimeout(function () { var s = document.getElementById('splash'); if (!s || s.querySelector('button')) return; var p = s.querySelector('p'); p.textContent = 'This is taking longer than usual.'; var b = document.createElement('button'); b.className = 'btn soft'; b.type = 'button'; b.textContent = 'Try again'; b.onclick = function () { location.reload(); }; s.appendChild(b); }, 9000);</script>
 <div class="toast" id="toast" role="status"></div>
 <script src="js/config.js"></script>
 <script src="js/crash.js"></script>
