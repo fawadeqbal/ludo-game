@@ -722,6 +722,7 @@ const ICONS = {
   games: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5z"/><path d="M9 10h7M9 14h7M9 18h4"/></svg>',
   rooms: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a2 2 0 0 1 2-2h8l6 3v15"/><path d="M2 21h20M14 12v.01"/></svg>',
   help: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.5v.01"/></svg>',
+  chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
   chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg>',
   mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>',
   micoff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 10V6a3 3 0 0 0-5.7-1.3M9 9v2a3 3 0 0 0 4.6 2.5M5.5 11a6.5 6.5 0 0 0 10.6 5M18.5 11c0 .6-.1 1.2-.2 1.7M12 17.5V21M3 3l18 18"/></svg>',
@@ -4112,23 +4113,99 @@ function drawChat() {
     : `<li class="hint">No messages yet. Say hi, or send an emote.</li>`;
   el.scrollTop = el.scrollHeight; paintAvatars();
 }
-// The floating room bar: chat, and voice controls with who's in voice.
+// The floating room bar: a thin pill with chat and voice, like an in-call pill in a phone app.
+// Drag it anywhere: it snaps to the nearest side and remembers where it was. In voice it shows who's
+// there (their photos), and it folds down to just the faces and your mic, or opens to all the controls.
+const VBAR = {
+  get() { try { return {side: 'right', y: .62, c: false, ...JSON.parse(PREF.get('vbar', '{}'))}; } catch (e) { return {side: 'right', y: .62, c: false}; } },
+  put(s) { PREF.set('vbar', JSON.stringify({...this.get(), ...s})); }
+};
 function roomBar() {
   // Friends watching a friendly game don't get the room chat or voice; tournament watchers do.
   if (!R || !R.room || (!R.players?.some(p => p.user_id === user.id) && !(R.watch && R.match))) { $('#rbar')?.remove(); return; }
   // Not while searching for a quick or ranked opponent: there's nobody to talk to yet.
   if (R.room.status === 'lobby' && (R.room.kind === 'quick' || R.room.kind === 'ranked')) { window.VOICE?.leave(); $('#rbar')?.remove(); return; }
   let bar = $('#rbar');
-  if (!bar) { bar = document.createElement('div'); bar.id = 'rbar'; bar.className = 'rbar'; document.body.append(bar); bar.onclick = roomBarClick; }
-  const v = window.VOICE ? VOICE.state() : {on: false, peers: []}, n = R.unread || 0;
+  if (!bar) { bar = document.createElement('div'); bar.id = 'rbar'; bar.className = 'rbar'; document.body.append(bar); bar.onclick = roomBarClick; dragBar(bar); }
+  const v = window.VOICE ? VOICE.state() : {on: false, peers: []}, n = R.unread || 0, pos = VBAR.get();
+  const inCall = v.on && !v.joining, folded = inCall && pos.c, canVoice = window.VOICE && VOICE.supported();
+  const ppl = inCall ? [{id: user.id, name: nameOf(user), muted: v.muted, live: true, me: true}, ...v.peers] : [];
   const stName = {connecting: 'connecting', reconnecting: 'reconnecting'};
-  const chips = v.on && !v.joining ? [{id: user.id, name: nameOf(user), muted: v.muted, live: true}, ...v.peers].map(p => `<span class="vchip${p.muted ? ' muted' : ''}${p.id !== user.id && !p.live ? ' wait' : ''}" data-vid="${esc(p.id)}" title="${esc(p.name)}${p.muted ? ' (muted)' : ''}${p.id !== user.id && !p.live ? ` (${stName[p.state] || 'connecting'})` : ''}">${esc((p.name || '?').trim()[0].toUpperCase())}</span>`).join('') : '';
-  bar.innerHTML = `${CHAT_OK ? `<button type="button" class="rb" data-a="chat" aria-label="Chat${n ? `, ${n} new` : ''}">${ICONS.chat}${n ? `<b class="badge">${n > 9 ? '9+' : n}</b>` : ''}</button>` : ''}
-    ${window.VOICE && VOICE.supported() ? (v.on && v.joining ? `<button type="button" class="rb" data-a="leave" aria-label="Joining voice. Tap to cancel">${ICONS.mic}<span>…</span></button>`
-      : v.on ? `<button type="button" class="rb${v.muted ? ' off' : ' live'}" data-a="mute" aria-label="${v.listenOnly ? 'Turn the microphone on' : v.muted ? 'Unmute' : 'Mute'}" aria-pressed="${!v.muted}">${v.muted ? ICONS.micoff : ICONS.mic}</button>
+  const face = p => `<span class="vp${p.muted ? ' muted' : ''}${!p.me && !p.live ? ' wait' : ''}" data-vid="${esc(p.id)}" title="${esc(p.me ? 'You' : p.name)}${p.muted ? ' (muted)' : ''}${!p.me && !p.live ? ` (${stName[p.state] || 'connecting'})` : ''}">${av(colorIx(p.id), p.name, p.id)}${p.muted ? `<i class="vm">${ICONS.micoff}</i>` : ''}</span>`;
+  const SHOW = folded ? 3 : 4;
+  const faces = ppl.length ? `<button type="button" class="vfaces" data-a="who" aria-label="In voice: ${esc(ppl.map(p => p.me ? 'you' : p.name).join(', '))}. Tap to see everyone">${ppl.slice(0, SHOW).map(face).join('')}${ppl.length > SHOW ? `<b class="vmore">+${ppl.length - SHOW}</b>` : ''}</button>` : '';
+  const chat = CHAT_OK ? `<button type="button" class="rb" data-a="chat" aria-label="Chat${n ? `, ${n} new` : ''}">${ICONS.chat}${n ? `<b class="badge">${n > 9 ? '9+' : n}</b>` : ''}</button>` : '';
+  const mic = `<button type="button" class="rb${v.muted ? ' off' : ' live'}" data-a="mute" aria-label="${v.listenOnly ? 'Turn the microphone on' : v.muted ? 'Unmute' : 'Mute'}" aria-pressed="${!v.muted}">${v.muted ? ICONS.micoff : ICONS.mic}</button>`;
+  bar.classList.toggle('call', inCall); bar.classList.toggle('folded', folded);
+  bar.innerHTML = folded
+    ? `${faces}${mic}${n ? `<b class="badge dot" aria-hidden="true">${n > 9 ? '9+' : n}</b>` : ''}<button type="button" class="rb fold" data-a="open" aria-label="Show voice controls">${ICONS.chev}</button>`
+    : inCall
+    ? `${faces}<span class="vsep"></span>${mic}
       <button type="button" class="rb${v.deaf ? ' off' : ''}" data-a="spk" aria-label="${v.deaf ? 'Turn the speaker on' : 'Turn the speaker off'}" aria-pressed="${!v.deaf}">${v.deaf ? ICONS.spkoff : ICONS.spk}</button>
-      <button type="button" class="rb hang" data-a="leave" aria-label="Leave voice">${ICONS.hang}</button><span class="vchips">${chips}</span>`
-      : `<button type="button" class="rb" data-a="join" aria-label="Join voice chat">${ICONS.mic}<span>Voice</span></button>`) : ''}`;
+      ${chat}<button type="button" class="rb hang" data-a="leave" aria-label="Leave voice">${ICONS.hang}</button><button type="button" class="rb fold" data-a="fold" aria-label="Make smaller">${ICONS.chev}</button>`
+    : `${chat}${canVoice ? (v.on && v.joining ? `<button type="button" class="rb wide wait" data-a="leave" aria-label="Joining voice. Tap to cancel">${ICONS.mic}<span>Joining…</span></button>`
+      : `<button type="button" class="rb wide" data-a="join" aria-label="Join voice chat">${ICONS.mic}<span>Voice</span></button>`) : ''}`;
+  bar.dataset.side = pos.side;
+  placeBar(bar);
+  window.VOICE?.repaint();
+  drawWho(ppl);
+}
+// Put the pill against its side at its remembered height, inside the screen and clear of notches.
+function placeBar(bar, anim) {
+  const pos = VBAR.get(), r = bar.getBoundingClientRect(), m = 8;
+  const pr = getComputedStyle(bar), sl = parseFloat(pr.getPropertyValue('--sl')) || 0, sr = parseFloat(pr.getPropertyValue('--sr')) || 0;
+  const top = 64, bottom = innerHeight - r.height - 12;
+  const x = pos.side === 'left' ? m + sl : innerWidth - r.width - m - sr;
+  const y = Math.round(Math.max(top, Math.min(bottom, pos.y * innerHeight - r.height / 2)));
+  bar.classList.toggle('anim', !!anim);
+  bar.style.transform = `translate(${Math.round(x)}px,${y}px)`;
+}
+// Drag the pill with a finger or the mouse. A short move is still a tap on the button under it.
+function dragBar(bar) {
+  let d = null;
+  bar.addEventListener('pointerdown', e => {
+    if (e.button > 0) return;
+    const r = bar.getBoundingClientRect();
+    d = {id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: e.clientX - r.left, oy: e.clientY - r.top, on: false};
+  });
+  bar.addEventListener('pointermove', e => {
+    if (!d || e.pointerId !== d.id) return;
+    if (!d.on) {
+      if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 8) return;
+      d.on = true; bar.classList.add('drag'); bar.classList.remove('anim');
+      try { bar.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+    e.preventDefault();
+    const r = bar.getBoundingClientRect();
+    const x = Math.max(0, Math.min(innerWidth - r.width, e.clientX - d.ox)), y = Math.max(0, Math.min(innerHeight - r.height, e.clientY - d.oy));
+    bar.style.transform = `translate(${x}px,${y}px)`;
+  });
+  const end = e => {
+    if (!d || e.pointerId !== d.id) return;
+    const was = d.on; d = null;
+    if (!was) return;
+    bar.classList.remove('drag');
+    const r = bar.getBoundingClientRect();
+    VBAR.put({side: r.left + r.width / 2 < innerWidth / 2 ? 'left' : 'right', y: Math.max(0, Math.min(1, (r.top + r.height / 2) / innerHeight))});
+    bar.dataset.side = VBAR.get().side;
+    placeBar(bar, true); buzz(10);
+    bar.dataset.dragged = '1'; setTimeout(() => delete bar.dataset.dragged, 0);   // the click that ends a drag isn't a tap
+  };
+  bar.addEventListener('pointerup', end); bar.addEventListener('pointercancel', end);
+  new ResizeObserver(() => placeBar(bar)).observe(bar);
+  addEventListener('resize', () => bar.isConnected && placeBar(bar));
+}
+// Everyone in voice, with their photo and whether they're muted or still connecting.
+function whoSheet() {
+  const s = sheet(`<h2>In voice</h2><ul class="vwho" id="vwho"></ul>`);
+  const v = VOICE.state();
+  drawWho(v.on && !v.joining ? [{id: user.id, name: nameOf(user), muted: v.muted, live: true, me: true}, ...v.peers] : []);
+  return s;
+}
+function drawWho(ppl) {
+  const el = $('#vwho'); if (!el) return;
+  el.innerHTML = ppl.length ? ppl.map(p => `<li data-vid="${esc(p.id)}">${av(colorIx(p.id), p.name, p.id)}<span>${esc(p.me ? `${p.name} (you)` : p.name)}<small>${!p.me && !p.live ? (p.state === 'reconnecting' ? 'Reconnecting…' : 'Connecting…') : p.muted ? 'Muted' : 'Mic on'}</small></span>${p.muted ? ICONS.micoff : ICONS.mic}</li>`).join('')
+    : '<li class="hint">Nobody is in voice.</li>';
   window.VOICE?.repaint();
 }
 // Voice connection servers. Cloudflare's relay (the voice-ice function) first, because it also works
@@ -4142,9 +4219,11 @@ async function voiceIce() {
   const {data, error} = await sb.rpc('voice_ice'); if (error || !data) throw error || new Error('no ice'); return data;
 }
 async function roomBarClick(e) {
-  const b = e.target.closest('[data-a]'); if (!b || !R) return;
+  const b = e.target.closest('[data-a]'), bar = e.currentTarget; if (!b || !R || bar.dataset.dragged) return;
   const a = b.dataset.a;
   if (a === 'chat') return chatSheet();
+  if (a === 'who') { if (bar.classList.contains('folded')) { VBAR.put({c: false}); return roomBar(); } return whoSheet(); }
+  if (a === 'fold' || a === 'open') { VBAR.put({c: a === 'fold'}); buzz(10); return roomBar(); }
   if (a === 'join') {
     if (!R.channel || b.disabled) return;
     b.disabled = true; toast('Joining voice…');

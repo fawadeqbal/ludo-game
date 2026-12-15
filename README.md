@@ -36,6 +36,10 @@ Play dice games with friends online. Sign in with email, create a room, set its 
 |---|---|---|---|
 | ![](docs/screenshots/tm2-countdown-your-turn-phone.png) | ![](docs/screenshots/tm4-hurry-phone.png) | ![](docs/screenshots/tm5-auto-rolled-phone.png) | ![](docs/screenshots/t7a-ready-waiting-phone.png) |
 
+| Voice pill in a call | Who's in voice | Folded pill | Dragged to the other side |
+|---|---|---|---|
+| ![](docs/screenshots/v2-pill-in-voice-phone.png) | ![](docs/screenshots/v3-who-in-voice-phone.png) | ![](docs/screenshots/v4-pill-folded-phone.png) | ![](docs/screenshots/v5-pill-dragged-left-phone.png) |
+
 | Watch a match live | Cheers on the player's phone | Live now on the tournament | Live now on the home screen |
 |---|---|---|---|
 | ![](docs/screenshots/w5-watching-double-six-phone.png) | ![](docs/screenshots/w6-player-sees-cheers-phone.png) | ![](docs/screenshots/w3-live-now-phone.png) | ![](docs/screenshots/w4-home-live-phone.png) |
