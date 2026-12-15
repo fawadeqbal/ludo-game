@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><title>Save your progress</title>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet"></head>
+<body style="margin:0;padding:0;background:#9b1b2e;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">Your Game Night code is {{ .Token }}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#9b1b2e;background-image:radial-gradient(ellipse 80% 60% at 50% 0%,#c42a40,#9b1b2e 70%);">
+<tr><td align="center" style="padding:32px 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:460px;">
+<tr><td align="center" style="padding:0 0 22px;"><img src="https://gamenight.fawadiqbal.dev/img/brand/logo-dark-bg.png" width="220" alt="Game Night" style="display:block;width:220px;max-width:70%;height:auto;border:0;"></td></tr>
+<tr><td style="background:#fffaf1;border-radius:22px;padding:30px 26px 26px;box-shadow:0 8px 0 #5a3420;font-family:Nunito,'Segoe UI',Helvetica,Arial,sans-serif;color:#2a1418;">
+<h1 style="margin:0 0 8px;font-family:'Lilita One','Arial Black',Arial,sans-serif;font-weight:400;font-size:28px;line-height:1.15;color:#2a1418;">Save your progress</h1>
+<p style="margin:0 0 20px;font-size:16px;line-height:1.5;color:#7a5a5e;">Enter this code to save your guest progress to {{ .NewEmail }}. Your coins, level and games all come with you.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" style="background:#f4e9dc;border:2px dashed #ffc94d;border-radius:16px;padding:18px 10px;">
+<div style="font-family:'Lilita One','Arial Black',Arial,sans-serif;font-size:40px;line-height:1;letter-spacing:10px;color:#2a1418;padding-left:10px;">{{ .Token }}</div>
+</td></tr></table>
+<p style="margin:16px 0 0;font-size:14px;line-height:1.5;color:#7a5a5e;text-align:center;">Type it in the Game Night app, or tap the code your keyboard suggests.<br>It works for <b style="color:#2a1418;">1 hour</b>.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:22px;"><tr><td style="border-top:2px solid #ecdccd;padding-top:16px;font-size:13px;line-height:1.5;color:#7a5a5e;">
+<b style="color:#2a1418;">Didn't ask for this?</b> You can ignore this email. Nobody can sign in without the code, and we will never ask you to share it.</td></tr></table>
+</td></tr>
+<tr><td align="center" style="padding:20px 10px 0;font-family:Nunito,'Segoe UI',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#f4d6d9;">You got this because someone entered {{ .NewEmail }} on Game Night.<br>Game Night by Fawad Iqbal &middot; <a href="https://gamenight.fawadiqbal.dev" style="color:#ffc94d;text-decoration:none;">gamenight.fawadiqbal.dev</a></td></tr>
+</table></td></tr></table></body></html>

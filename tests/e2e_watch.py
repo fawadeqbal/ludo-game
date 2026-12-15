@@ -17,7 +17,7 @@ async def page(ctx, tag):
   p.on('console', lambda m: m.type=='error' and errs.append(f'{tag} console: {m.text}'))
   return p
 async def signup(p, name, email):
-  await p.wait_for_selector('#af'); await p.click('[data-m="up"]'); await p.fill('#an', name); await p.fill('#ae', email); await p.fill('#ap', 'secret123'); await p.click('#ab')
+  await p.wait_for_selector('#af'); await p.fill('#ae', email); await p.click('#ab'); await p.fill('#ac', '123456'); await p.fill('#nmn', name); await p.click('#nmb')
 async def shot(p, name, full=False, wait=500):
   await p.bring_to_front(); await p.wait_for_timeout(wait); await p.screenshot(path=OUT+name, full_page=full); print('shot', name)
 async def main():

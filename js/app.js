@@ -303,6 +303,7 @@ function route() {
   if (a === 'login') return go(takeNext() || '#/');
   if (a === 'save') return renderSave();
   if (upgradePending() && a !== 'reset') return finishUpgrade();
+  if (needsName() && a !== 'reset') return renderNameStep();
   if (isGuest()) { const g = GUEST_GATES[a] || (a === 'quick' && b === 'ranked' ? GUEST_GATES.ranked : ''); if (g) return renderGuestGate(g); }
   if (a === 'new') return renderNew(b);
   if (a === 'join') return renderJoin(b.toUpperCase());
@@ -358,30 +359,101 @@ function renderNoBackend() {
   <div class="actions"><a class="btn gold" style="display:grid;place-items:center;text-decoration:none;border-radius:14px" href="local.html">Play offline on one device</a></div></div></div>`;
 }
 
-/* ---------- sign in ---------- */
+/* ---------- sign in: email, then a code ---------- */
+// No passwords and no links. Type your email, we email a short code, type it (the keyboard offers it, or paste it) and you're in.
+// The same code step saves a guest (see renderSave). Supabase's email templates must show {{ .Token }} (README, "Sign-in emails").
+const CODE_LEN = +((window.GAME_NIGHT_CONFIG || {}).otpLength) || 6;
+// The code we're waiting for, so a reload or a trip to the mail app comes straight back to the code box.
+const OTP = {
+  get(kind) { try { const o = JSON.parse(localStorage.getItem('gn_otp') || 'null'); return o && o.kind === kind && Date.now() - o.at < 3600e3 ? o : null; } catch (e) { return null; } },
+  put(kind, email, extra) { try { localStorage.setItem('gn_otp', JSON.stringify({kind, email, at: Date.now(), ...extra})); localStorage.setItem('gn_email', email); } catch (e) {} },
+  clear() { try { localStorage.removeItem('gn_otp'); } catch (e) {} }
+};
+const codeErr = e => /otp_expired|expired or is invalid|invalid.*(otp|token|code)|token.*(invalid|expired)/i.test(((e && e.code) || '') + ' ' + ((e && e.message) || ''))
+  ? 'That code is wrong or has expired. Check the newest email, or send a new code.' : errMsg(e);
+
+// The code box: one field, so the keyboard's "From Mail" suggestion and a paste both fill it at once. It checks itself when full.
+const codeBox = email => `<p class="lead">We sent a ${CODE_LEN}-digit code to <b>${esc(email)}</b>.</p><div id="cx"></div>
+  <input class="in code" id="ac" type="text" inputmode="numeric" autocomplete="one-time-code" enterkeyhint="go" placeholder="${'•'.repeat(CODE_LEN)}" aria-label="${CODE_LEN}-digit code from the email">
+  <button class="btn gold" id="acb" type="submit">Continue</button>
+  ${navigator.clipboard && navigator.clipboard.readText ? '<button class="sec" id="acp" type="button" style="width:100%;margin-top:10px">Paste code</button>' : ''}
+  <div class="crow"><button class="link" type="button" id="acr">Send a new code</button><button class="link" type="button" id="aco">Use another email</button></div>
+  <p class="small muted" style="margin:4px 0 0;text-align:center">No email? Look in spam or promotions.</p>`;
+function wireCode(form, {sentAt, verify, resend, back}) {
+  const inp = $('#ac', form), btn = $('#acb', form), out = $('#cx', form);
+  let checking = false;
+  const digits = s => { const m = String(s || '').match(new RegExp(`\\b\\d{${CODE_LEN}}\\b`)); return m ? m[0] : String(s || '').replace(/\D/g, '').slice(0, CODE_LEN); };
+  const check = async () => {
+    const token = digits(inp.value);
+    if (checking) return;
+    if (token.length !== CODE_LEN) { errBox(out, `Enter the ${CODE_LEN}-digit code from the email.`); return inp.focus(); }
+    if (offline(out)) return;
+    checking = true; out.innerHTML = ''; busy(btn, true, 'Checking…'); inp.readOnly = true;
+    try { await verify(token); }
+    catch (err) { checking = false; busy(btn, false); inp.readOnly = false; inp.value = ''; errBox(out, codeErr(err)); inp.focus(); }
+  };
+  inp.oninput = () => { const v = digits(inp.value); if (v !== inp.value) inp.value = v; if (v.length === CODE_LEN) check(); };
+  inp.onpaste = e => { const t = (e.clipboardData || window.clipboardData)?.getData('text'); if (t) { e.preventDefault(); inp.value = digits(t); inp.oninput(); } };
+  form.onsubmit = e => { e.preventDefault(); check(); };
+  const pb = $('#acp', form);
+  if (pb) pb.onclick = async () => {
+    try { const t = digits(await navigator.clipboard.readText()); if (t.length === CODE_LEN) { inp.value = t; return check(); } errBox(out, `Copy the ${CODE_LEN}-digit code from the email first.`); }
+    catch (_) { inp.focus(); errBox(out, 'Long-press the box and choose Paste.'); }
+  };
+  // Supabase sends one email a minute, so the button counts down instead of failing.
+  const rb = $('#acr', form);
+  const tick = () => {
+    if (!rb.isConnected) return;
+    const left = Math.ceil((sentAt() + 60e3 - Date.now()) / 1000);
+    if (left > 0) { rb.disabled = true; rb.textContent = `New code in ${left}s`; setTimeout(tick, 1000); } else { rb.disabled = false; rb.textContent = 'Send a new code'; }
+  };
+  tick();
+  rb.onclick = async () => {
+    if (offline(out)) return;
+    busy(rb, true, 'Sending…');
+    try { await resend(); busy(rb, false); out.innerHTML = '<div class="ok">A new code is on its way.</div>'; inp.value = ''; inp.focus(); }
+    catch (err) { busy(rb, false); errBox(out, errMsg(err)); }
+    tick();
+  };
+  $('#aco', form).onclick = back;
+  inp.focus();
+}
+
 function renderAuth(mode = 'in', note = '', isErr = false) {
-  const tabs = mode === 'forgot' ? '' : `<div class="tabs" role="tablist"><button type="button" role="tab" data-m="in" aria-selected="${mode === 'in'}">Sign in</button><button type="button" role="tab" data-m="up" aria-selected="${mode === 'up'}">Create account</button></div>`;
+  const pend = OTP.get('in');
+  if (mode === 'in' && pend && !isErr) mode = 'code';
+  if (mode === 'code' && !pend) mode = 'in';
   const remembered = (() => { try { return localStorage.getItem('gn_email') || ''; } catch (e) { return ''; } })();
-  const fields = mode === 'up'
-    ? `<label class="f">Your name<input class="in" id="an" maxlength="24" autocomplete="nickname" required placeholder="What friends call you"></label>
-       <label class="f">Email<input class="in" id="ae" type="email" autocomplete="email" required value="${esc(remembered)}"></label>
-       <label class="f">Password<input class="in" id="ap" type="password" minlength="6" autocomplete="new-password" required placeholder="At least 6 characters"></label>`
-    : mode === 'forgot'
-    ? `<label class="f">Email<input class="in" id="ae" type="email" autocomplete="email" required value="${esc(remembered)}"></label>`
-    : `<label class="f">Email<input class="in" id="ae" type="email" autocomplete="email" required value="${esc(remembered)}"></label>
-       <label class="f">Password<input class="in" id="ap" type="password" autocomplete="current-password" required></label>`;
   const next = (() => { try { return localStorage.getItem('gn_next') || ''; } catch (e) { return ''; } })();
+  const body = mode === 'code'
+    ? `<h2>Check your email</h2>${note ? `<div class="${isErr ? 'err' : 'ok'}">${esc(note)}</div>` : ''}${codeBox(pend.email)}`
+    : `<h2>${next.startsWith('#/join/') ? 'Join the game' : 'Welcome'}</h2>
+    <p class="lead">${next.startsWith('#/join/') ? 'Enter your email or play as a guest to join your friend\'s room.' : 'Enter your email. We\'ll send you a code to sign in. New here? This makes your account.'}</p>
+    ${note ? `<div class="${isErr ? 'err' : 'ok'}">${esc(note)}</div>` : ''}<div id="ax"></div>
+    <label class="f">Email<input class="in" id="ae" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" enterkeyhint="send" required value="${esc(remembered)}" placeholder="you@example.com"></label>
+    <button class="btn gold" id="ab" type="submit">Send me a code</button>
+    <div class="orl"><span>or</span></div><button class="sec guestb" id="gb" type="button">Play as guest</button><p class="small muted gnote">No email needed. You can save your progress any time.</p>
+    <div style="display:flex;justify-content:flex-end;margin-top:8px"><a class="link" href="local.html">Play offline</a></div>`;
   app.innerHTML = `<div class="center authw"><div class="titlescr"><h1 class="logo sm"><span>Game</span><span>Night</span></h1><div class="dice2 sm" aria-hidden="true">${cubeHtml('ac0', 'l')}${cubeHtml('ac1', 'r')}</div><p>Dice games with friends, live on every phone.</p></div><form class="card narrow" id="af" novalidate>
-    <h2>${mode === 'forgot' ? 'Reset password' : mode === 'up' ? 'Join Game Night' : 'Welcome back'}</h2>
-    <p class="lead">${mode === 'forgot' ? "We'll email you a link to choose a new password." : next.startsWith('#/join/') ? 'Sign in, create an account or play as a guest to join your friend\'s room.' : 'Sign in to create rooms and play dice with friends online.'}</p>
-    ${tabs}${note ? `<div class="${isErr ? 'err' : 'ok'}">${esc(note)}</div>` : ''}<div id="ax"></div>${fields}
-    <button class="btn gold" id="ab" type="submit">${mode === 'forgot' ? 'Send reset link' : mode === 'up' ? 'Create account' : 'Sign in'}</button>
-    ${mode === 'forgot' ? '' : `<div class="orl"><span>or</span></div><button class="sec guestb" id="gb" type="button">Play as guest</button><p class="small muted gnote">No email needed. You can save your progress any time.</p>`}
-    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;margin-top:8px">${mode === 'in' ? '<button class="link" type="button" data-m="forgot">Forgot password?</button>' : mode === 'forgot' ? '<button class="link" type="button" data-m="in">Back to sign in</button>' : '<span></span>'}<a class="link" href="local.html">Play offline</a></div>
-  </form><p class="credit">Game Night by Fawad Iqbal</p></div>`;
+    ${body}</form><p class="credit">Game Night by Fawad Iqbal</p></div>`;
   const f = $('#af');
-  f.onclick = e => { const m = e.target.closest('[data-m]'); if (m) renderAuth(m.dataset.m); };
-  if ($('#gb')) $('#gb').onclick = async e => {
+  const send = email => sb.auth.signInWithOtp({email, options: {shouldCreateUser: true, emailRedirectTo: base()}}).then(({error}) => { if (error) throw error; });
+
+  if (mode === 'code') return wireCode(f, {
+    sentAt: () => (OTP.get('in') || {}).at || 0,
+    resend: async () => { await send(pend.email); OTP.put('in', pend.email); },
+    back: () => { OTP.clear(); renderAuth('in'); },
+    verify: async token => {
+      const {data, error} = await sb.auth.verifyOtp({email: pend.email, token, type: 'email'});
+      if (error) throw error;
+      OTP.clear();
+      user = data.user || (data.session && data.session.user); updateMe();
+      if (needsName()) return renderNameStep();
+      go(takeNext() || '#/');
+    }
+  });
+
+  $('#gb').onclick = async e => {
     const btn = e.currentTarget, name = 'Guest ' + (1000 + Math.floor(Math.random() * 9000));
     busy(btn, true, 'Starting…');
     try {
@@ -391,33 +463,36 @@ function renderAuth(mode = 'in', note = '', isErr = false) {
       toast(`You're playing as ${name}. Change the name in your profile.`);
     } catch (err) { busy(btn, false); $('#ax').innerHTML = `<div class="err">${esc(errMsg(err))}</div>`; }
   };
-  (mode === 'up' ? $('#an') : $('#ae').value && $('#ap') ? $('#ap') : $('#ae')).focus();
+  $('#ae').focus();
   f.onsubmit = async e => {
     e.preventDefault();
-    const email = $('#ae').value.trim(), pass = $('#ap')?.value || '', name = $('#an')?.value.trim() || '';
-    const showErr = m => { $('#ax').innerHTML = `<div class="err">${esc(m)}</div>`; };
-    if (!/^\S+@\S+\.\S+$/.test(email)) return showErr('Enter a valid email address.');
-    if (mode === 'up' && !name) return showErr('Enter your name.');
-    if (mode !== 'forgot' && pass.length < 6) return showErr('The password needs at least 6 characters.');
-    try { localStorage.setItem('gn_email', email); } catch (_) {}
-    const btn = $('#ab'); busy(btn, true);
-    try {
-      if (mode === 'in') {
-        const {data, error} = await sb.auth.signInWithPassword({email, password: pass});
-        if (error) throw error;
-        user = data.user; updateMe(); go(takeNext() || '#/');
-      } else if (mode === 'up') {
-        const {data, error} = await sb.auth.signUp({email, password: pass, options: {data: {name}, emailRedirectTo: base()}});
-        if (error) throw error;
-        if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) throw new Error('That email already has an account. Sign in instead.');
-        if (data.session) { user = data.session.user; updateMe(); go(takeNext() || '#/'); }
-        else renderAuth('in', `Account created! We sent a confirmation link to ${email}. Open it, then sign in here.`);
-      } else {
-        const {error} = await sb.auth.resetPasswordForEmail(email, {redirectTo: base()});
-        if (error) throw error;
-        renderAuth('in', `If ${email} has an account, a reset link is on its way.`);
-      }
-    } catch (err) { busy(btn, false); showErr(errMsg(err)); }
+    const email = $('#ae').value.trim().toLowerCase(), out = $('#ax');
+    if (!/^\S+@\S+\.\S+$/.test(email)) return errBox(out, 'Enter a valid email address.');
+    if (offline(out)) return;
+    const btn = $('#ab'); busy(btn, true, 'Sending…');
+    try { await send(email); OTP.put('in', email); renderAuth('code'); }
+    catch (err) { busy(btn, false); errBox(out, errMsg(err)); }
+  };
+}
+
+// A brand-new player signed in with a code: ask the one thing we need, the name friends will see.
+const needsName = () => !!user && !isGuest() && !upMeta().name && !upMeta().full_name && !upMeta().bot;
+function renderNameStep() {
+  app.innerHTML = `<div class="center"><form class="card narrow" id="nmf" novalidate><div class="gicon">${ICONS.star}</div>
+    <h2>Welcome to Game Night!</h2><p class="lead">What should friends call you?</p><div id="nmx"></div>
+    <label class="f">Your name<input class="in" id="nmn" maxlength="24" autocomplete="nickname" enterkeyhint="done" required placeholder="What friends call you"></label>
+    <button class="btn gold" id="nmb" type="submit">Let's play</button></form></div>`;
+  $('#nmn').focus();
+  $('#nmf').onsubmit = async e => {
+    e.preventDefault();
+    const out = $('#nmx'), name = $('#nmn').value.trim();
+    if (!name) return errBox(out, 'Enter your name.');
+    if (GUEST_NAME.test(name)) return errBox(out, 'Choose your own name, not a guest name.');
+    if (offline(out)) return;
+    busy($('#nmb'), true);
+    const {data, error} = await sb.auth.updateUser({data: {name}});
+    if (error) { busy($('#nmb'), false); return errBox(out, errMsg(error)); }
+    user = data.user; updateMe(); go(takeNext() || '#/');
   };
 }
 
@@ -438,17 +513,17 @@ function renderReset() {
 
 /* ---------- guests ---------- */
 // A guest signs in with no email. The server keeps guests out of ranked, coin tables, tournaments, clubs,
-// friends, photos and gem spending. Saving progress links an email (confirmed by a link) or a Google account
+// friends, photos and gem spending. Saving progress links an email (confirmed with a code) or a Google account
 // to the same player, so everything earned stays; the locks come off the moment the account is saved.
 //
 // The flow, in user_metadata so every phone sees the same step:
-//   guest  -> (email link sent: user.new_email)  -> saved, upgrade: 'pending'  -> name (and password) -> upgrade: 'done'
+//   guest  -> (code emailed: user.new_email)  -> code entered: saved, upgrade: 'pending'  -> name -> upgrade: 'done'
 function isGuest() { return !!(user && user.is_anonymous); }
 const GUEST_NAME = /^Guest \d{4}$/;
 const GUEST_GATES = {ranked: 'play ranked', season: 'join the ranked season', tournaments: 'play tournaments', tnew: 'make a tournament', t: 'play tournaments',
   clubs: 'join a club', club: 'join a club', cj: 'join a club', friends: 'add friends', add: 'add friends'};
 const upMeta = () => (user && user.user_metadata) || {};
-// Saved, but the name (and, for email, the password) are still to choose.
+// Saved, but the name is still to choose.
 const upgradePending = () => !!user && !isGuest() && upMeta().upgrade === 'pending';
 let LINKERR = null;      // an error a link came back with: {code, text}
 let GOOGLE = null;       // whether Google sign-in is switched on in Supabase (a promise)
@@ -534,16 +609,19 @@ async function startGoogle(btn, out) {
 // A link's error, in plain words where we know it.
 const linkMsg = (code, text) => { const m = errMsg({message: (code ? code + ' ' : '') + text}); return code && m.startsWith(code + ' ') ? text : m; };
 const isExists = e => /already (been )?registered|email_exists|identity_already_exists|already linked/i.test((e && (e.message || e.code)) || String(e || ''));
+// Asks Supabase to email a code to this guest's new address. The guest stays a guest until the code is entered.
+async function askCode(email, name) {
+  const {data, error} = await sb.auth.updateUser({email, data: {...(name ? {name} : {}), upgrade: 'pending', upgrade_via: 'email'}}, {emailRedirectTo: base()});
+  if (error) throw error;
+  if (data && data.user) user = data.user;
+  OTP.put('save', email);
+}
 async function sendUpgrade(email, name, btn, out) {
   if (offline(out)) return;
   busy(btn, true, 'Sending…');
   try {
-    const {data, error} = await sb.auth.updateUser({email, data: {...(name ? {name} : {}), upgrade: 'pending', upgrade_via: 'email'}}, {emailRedirectTo: base()});
-    if (error) throw error;
-    if (data && data.user) user = data.user;
-    LINKERR = null;
-    try { localStorage.setItem('gn_upsent', String(Date.now())); } catch (_) {}
-    updateMe();
+    await askCode(email, name);
+    LINKERR = null; updateMe();
     if (!isGuest()) return finishUpgrade();   // "Confirm email" is off in Supabase: saved straight away
     renderSave();
   } catch (err) {
@@ -563,30 +641,20 @@ function existsPanel(out, email, via) {
   out.querySelector('[data-other]').onclick = () => { out.innerHTML = ''; if (via === 'google') go('#/save'); else { const i = $('#sve'); if (i) { i.value = ''; i.focus(); } } };
   out.querySelector('[data-signin]').onclick = e => confirmTap(e.currentTarget, 'Tap again. This guest will be lost', async () => {
     try { if (email) localStorage.setItem('gn_email', email); } catch (_) {}
-    await PUSH.forget(); await sb.auth.signOut(); user = null; updateMe();
+    OTP.clear(); await PUSH.forget(); await sb.auth.signOut(); user = null; updateMe();
     if (via === 'google') { const {error} = await sb.auth.signInWithOAuth({provider: 'google', options: {redirectTo: base()}}); if (error) toast(errMsg(error), 'err'); }
     else go('#/login');
   });
 }
 
-let SAVEPOLL = null;
-async function checkUpgraded() {
-  const {data, error} = await sb.auth.getUser();
-  if (error || !data || !data.user || data.user.is_anonymous) return false;
-  try { await sb.auth.refreshSession(); } catch (_) {}
-  const {data: d2} = await sb.auth.getSession();
-  user = (d2 && d2.session && d2.session.user) || data.user; updateMe();
-  return true;
-}
-
 async function renderSave() {
-  clearInterval(SAVEPOLL);
   if (!isGuest()) return upgradePending() ? finishUpgrade() : go('#/profile');
-  const pending = user.new_email || '';
+  const sent = OTP.get('save');
+  const pending = user.new_email || (sent && sent.email) || '';
   const nm = nameOf(user), auto = GUEST_NAME.test(nm);
   const le = LINKERR;
   const form = async () => {
-    clearInterval(SAVEPOLL);
+    OTP.clear();
     const g = await googleOn();
     if (parse().a !== 'save' || !isGuest()) return;
     app.innerHTML = `${backLink('#/profile', 'Profile')}<div class="center" style="min-height:auto"><form class="card narrow" id="svf" novalidate>
@@ -595,16 +663,16 @@ async function renderSave() {
       <div id="svx">${le ? `<div class="err">${esc(le.text)}</div>` : ''}</div>
       ${g ? `<button class="btn gbtn" type="button" id="svg">${GICON}<span>Continue with Google</span></button><div class="orl"><span>or use your email</span></div>` : ''}
       <label class="f">Your name<input class="in" id="svn" maxlength="24" autocomplete="nickname" value="${auto ? '' : esc(nm)}" placeholder="What friends call you"></label>
-      <label class="f">Email<input class="in" id="sve" type="email" autocomplete="email" required></label>
-      <button class="btn gold" id="svb" type="submit">Send me the link</button>
-      <p class="small muted" style="margin:8px 0 0">We'll email a link to confirm it's you. Then you choose a password.</p></form></div>`;
+      <label class="f">Email<input class="in" id="sve" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" enterkeyhint="send" required placeholder="you@example.com"></label>
+      <button class="btn gold" id="svb" type="submit">Send me a code</button>
+      <p class="small muted" style="margin:8px 0 0">We'll email you a ${CODE_LEN}-digit code. No password needed.</p></form></div>`;
     LINKERR = null;
     if (!g) $(auto ? '#svn' : '#sve').focus();
     if ($('#svg')) $('#svg').onclick = e => startGoogle(e.currentTarget, $('#svx'));
     if (le && isExists({message: le.code + ' ' + le.text})) existsPanel($('#svx'), '', 'google');
     $('#svf').onsubmit = e => {
       e.preventDefault();
-      const email = $('#sve').value.trim(), name = $('#svn').value.trim();
+      const email = $('#sve').value.trim().toLowerCase(), name = $('#svn').value.trim();
       if (!/^\S+@\S+\.\S+$/.test(email)) return errBox($('#svx'), 'Enter a valid email address.');
       if (!name && auto) return errBox($('#svx'), 'Enter your name.');
       if (GUEST_NAME.test(name)) return errBox($('#svx'), 'Choose your own name, not a guest name.');
@@ -613,77 +681,60 @@ async function renderSave() {
   };
   if (!pending) return form();
 
-  // Waiting for the link. It can be opened on this phone or any other; this page notices either way.
-  app.innerHTML = `${backLink('#/profile', 'Profile')}<div class="center" style="min-height:auto"><section class="card narrow">
-    <div class="gicon">${ICONS.star}</div><h2>Check your email</h2>
-    <p class="lead">We sent a link to <b>${esc(pending)}</b>. Open it on this phone or any other. This page moves on by itself once it's done.</p>
-    <div id="svx">${le ? `<div class="err">${esc(le.text)}</div>` : ''}</div>
-    <div class="waiting"><span>Waiting for the link</span><span class="dots"><i></i><i></i><i></i></span></div>
-    <button class="btn gold" id="svd" type="button">I opened the link</button>
-    <div class="row2" style="margin-top:10px"><button class="sec" id="svr" type="button">Send it again</button><button class="sec" id="svo" type="button">Change email</button></div>
-    <p class="small muted" style="margin:10px 0 0">Nothing came? Look in spam, or send it again.</p></section></div>`;
+  // Waiting for the code. Entering it turns this guest into a saved player, with everything they earned.
+  app.innerHTML = `${backLink('#/profile', 'Profile')}<div class="center" style="min-height:auto"><form class="card narrow" id="svc" novalidate>
+    <div class="gicon">${ICONS.star}</div><h2>Check your email</h2>${le ? `<div class="err">${esc(le.text)}</div>` : ''}${codeBox(pending)}</form></div>`;
   LINKERR = null;
-  const done = async () => { if (await checkUpgraded()) { clearInterval(SAVEPOLL); route(); return true; } return false; };
-  SAVEPOLL = setInterval(() => { if (!$('#svd')) return clearInterval(SAVEPOLL); if (!document.hidden) done(); }, 5000);
-  $('#svd').onclick = async e => {
-    const btn = e.currentTarget; if (offline($('#svx'))) return;
-    busy(btn, true, 'Checking…');
-    if (await done()) return;
-    busy(btn, false); errBox($('#svx'), 'Not yet. Open the link in the email first. If it says the link expired, send it again.');
-  };
-  // Supabase allows one email a minute; the button counts down instead of failing.
-  const rb = $('#svr');
-  const tick = () => {
-    let sent = 0; try { sent = +localStorage.getItem('gn_upsent') || 0; } catch (_) {}
-    const left = Math.ceil((sent + 60e3 - Date.now()) / 1000);
-    if (!rb.isConnected) return;
-    if (left > 0) { rb.disabled = true; rb.textContent = `Send again in ${left}s`; setTimeout(tick, 1000); } else { rb.disabled = false; rb.textContent = 'Send it again'; }
-  };
-  tick();
-  rb.onclick = () => sendUpgrade(pending, '', rb, $('#svx'));
-  $('#svo').onclick = form;
+  if (!sent) OTP.put('save', pending);
+  wireCode($('#svc'), {
+    sentAt: () => (OTP.get('save') || {}).at || 0,
+    resend: () => askCode(pending, ''),
+    back: form,
+    verify: async token => {
+      const {data, error} = await sb.auth.verifyOtp({email: pending, token, type: 'email_change'});
+      if (error) throw error;
+      OTP.clear();
+      user = (data.session && data.session.user) || data.user || user; updateMe();
+      if (isGuest()) throw new Error('Something went wrong. Send a new code and try again.');
+      finishUpgrade();
+    }
+  });
 }
 
-// ----- saved: choose a real name (and a password, for email), then celebrate -----
-function strength(p) {
-  if (!p) return 0;
-  let k = 0; if (p.length >= 8) k++; if (p.length >= 12) k++; if (/[a-z]/i.test(p) && /\d/.test(p)) k++; if (/[^a-z0-9]/i.test(p) || (/[a-z]/.test(p) && /[A-Z]/.test(p))) k++;
-  if (/^(.)\1+$/.test(p) || /^(password|12345678|qwerty|gamenight)/i.test(p)) k = 0;
-  return Math.min(k, 3);
-}
+// ----- saved: make sure there's a real name, then celebrate -----
+let FINISHING = false;
 function finishUpgrade() {
-  clearInterval(SAVEPOLL);
-  if ($('#spf')) return;   // already on this step (a refresh and a tab update can both land here)
-  const m = upMeta(), via = m.upgrade_via || (user.app_metadata && user.app_metadata.provider === 'google' ? 'google' : 'email');
-  const nm = nameOf(user), guestNm = GUEST_NAME.test(nm);
-  const pre = guestNm ? (m.full_name || '').slice(0, 24) : nm;
-  const needPw = via !== 'google';
-  app.innerHTML = `<div class="center"><form class="card narrow" id="spf" novalidate><div class="gicon">${ICONS.star}</div>
-    <h2>Your progress is saved!</h2><p class="lead">${needPw ? `Last step: choose your name and a password, so you can sign in as ${esc(user.email || '')} on any phone.` : 'Last step: choose the name friends will see.'}</p><div id="spx"></div>
-    <label class="f">Your name<input class="in" id="spn" maxlength="24" autocomplete="nickname" value="${esc(pre)}" placeholder="What friends call you" required></label>
-    ${needPw ? `<label class="f">Password<input class="in" id="spp" type="password" minlength="8" autocomplete="new-password" required placeholder="8 or more letters and numbers"></label>
-    <div class="pwm" id="pwm" data-s="0"><i></i><i></i><i></i><span></span></div>` : ''}
-    <button class="btn gold" id="spb">Done</button>${needPw ? '<button class="link" type="button" id="sps" style="margin-top:8px">Set a password later</button>' : ''}</form></div>`;
-  confetti(); beep('win');
-  $('#spn').focus();
-  const pw = $('#spp');
-  if (pw) pw.oninput = () => { const k = strength(pw.value); $('#pwm').dataset.s = pw.value ? k || 'w' : 0; $('#pwm span').textContent = pw.value ? ['Too easy to guess', 'OK', 'Good', 'Strong'][k] : ''; };
-  const save = async (withPw, btn) => {
-    const out = $('#spx'), name = $('#spn').value.trim();
-    if (!name) return errBox(out, 'Enter your name.');
-    if (GUEST_NAME.test(name)) return errBox(out, 'Choose your own name, not a guest name.');
-    if (withPw && pw.value.length < 8) return errBox(out, 'The password needs at least 8 characters.');
-    if (withPw && strength(pw.value) < 1) return errBox(out, 'That password is too easy to guess. Mix letters and numbers.');
+  if ($('#spf') || FINISHING) return;   // already on this step (a refresh and a tab update can both land here)
+  OTP.clear();
+  const m = upMeta(), nm = nameOf(user), guestNm = GUEST_NAME.test(nm);
+  const save = async (name, btn, out) => {
     if (offline(out)) return;
-    busy(btn, true);
-    const {data, error} = await sb.auth.updateUser({...(withPw ? {password: pw.value} : {}), data: {name, upgrade: 'done', upgraded_at: new Date().toISOString()}});
-    if (error) { busy(btn, false); return errBox(out, errMsg(error)); }
+    FINISHING = true; busy(btn, true);
+    const {data, error} = await sb.auth.updateUser({data: {name, upgrade: 'done', upgraded_at: new Date().toISOString()}});
+    FINISHING = false;
+    if (error) { if (!btn) { form(); out = $('#spx'); } busy(btn, false); return errBox(out, errMsg(error)); }
     user = data.user; updateMe(); loadProgress();
     try { localStorage.setItem('gn_cel_' + user.id, '1'); } catch (_) {}
     go('#/'); setTimeout(() => welcomeSheet(name), 50);
   };
-  $('#spf').onsubmit = e => { e.preventDefault(); save(needPw, $('#spb')); };
-  if ($('#sps')) $('#sps').onclick = e => save(false, e.currentTarget);
+  const form = () => {
+    const pre = guestNm ? (m.full_name || '').slice(0, 24) : nm;
+    app.innerHTML = `<div class="center"><form class="card narrow" id="spf" novalidate><div class="gicon">${ICONS.star}</div>
+      <h2>Your progress is saved!</h2><p class="lead">Last step: choose the name friends will see.</p><div id="spx"></div>
+      <label class="f">Your name<input class="in" id="spn" maxlength="24" autocomplete="nickname" enterkeyhint="done" value="${esc(pre)}" placeholder="What friends call you" required></label>
+      <button class="btn gold" id="spb">Done</button></form></div>`;
+    $('#spn').focus();
+    $('#spf').onsubmit = e => {
+      e.preventDefault();
+      const out = $('#spx'), name = $('#spn').value.trim();
+      if (!name) return errBox(out, 'Enter your name.');
+      if (GUEST_NAME.test(name)) return errBox(out, 'Choose your own name, not a guest name.');
+      save(name, $('#spb'), out);
+    };
+  };
+  // They already chose their name (before asking for the code): nothing left to ask.
+  if (!guestNm && m.name) return save(nm, null, null);
+  form(); confetti(); beep('win');
 }
 function welcomeSheet(name) {
   confetti(); beep('win'); buzz([60, 40, 120]);

@@ -15,7 +15,7 @@ async def page(ctx, w, h, tag):
   p.on('console', lambda m: m.type=='error' and errs.append(f'{tag} console: {m.text}'))
   return p
 async def signup(p, name, email):
-  await p.click('[data-m="up"]'); await p.fill('#an', name); await p.fill('#ae', email); await p.fill('#ap', 'secret123'); await p.click('#ab')
+  await p.fill('#ae', email); await p.click('#ab'); await p.fill('#ac', '123456'); await p.fill('#nmn', name); await p.click('#nmb')
 async def roll(p, dice, wait=1700, shot=None, at=1250, who=None):
   await p.evaluate(f"window.__force.push(...{dice})")
   await p.wait_for_selector('#roll:not([disabled])', timeout=8000); await p.click('#roll')

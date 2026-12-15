@@ -121,10 +121,9 @@ async def main():
       # signed out screens
       await p.evaluate("sessionStorage.removeItem('mockuser')"); await p.goto(BASE+'index.html#/login'); await p.reload(); await p.wait_for_timeout(900)
       report[f'{w} sign-in']=await p.evaluate(CHECK); await p.screenshot(path=f'{d}sign-in.png', full_page=True)
-      await p.click('[data-m="up"]'); await p.wait_for_timeout(300)
-      report[f'{w} sign-up']=await p.evaluate(CHECK); await p.screenshot(path=f'{d}sign-up.png', full_page=True)
-      await p.fill('#ae','ali@example.com') if False else None
-      await p.click('[data-m="in"]'); await p.fill('#ae','ali@example.com'); await p.fill('#ap','secret123'); await p.click('#ab'); await p.wait_for_timeout(900)
+      await p.fill('#ae','ali@example.com'); await p.click('#ab'); await p.wait_for_selector('#ac'); await p.wait_for_timeout(300)
+      report[f'{w} sign-in code']=await p.evaluate(CHECK); await p.screenshot(path=f'{d}sign-in-code.png', full_page=True)
+      await p.fill('#ac','123456'); await p.wait_for_timeout(900)
       # offline game
       await p.goto(BASE+'local.html'); await p.wait_for_timeout(900)
       report[f'{w} offline']=await p.evaluate(CHECK); await p.screenshot(path=f'{d}offline.png', full_page=True)
