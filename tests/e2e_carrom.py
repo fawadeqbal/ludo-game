@@ -30,7 +30,7 @@ async def page(ctx, tag, w=390, h=844):
   p.on('console', lambda m: m.type=='error' and errs.append(f'{tag} console: {m.text}'))
   return Phone(p)
 async def signup(p, name, email):
-  await p.wait_for_selector('#af'); await p.click('[data-m="up"]'); await p.fill('#an', name); await p.fill('#ae', email); await p.fill('#ap', 'secret123'); await p.press('#ap', 'Enter')
+  await p.wait_for_selector('#af'); await p.wait_for_timeout(900); await p.fill('#ae', email); await p.click('#ab'); await p.fill('#ac', '123456'); await p.fill('#nmn', name); await p.click('#nmb')
 # A second phone in the same test browser: make the account straight in the stand-in database.
 async def login(p, name, email):
   await p.goto(BASE); await p.wait_for_selector('#af')
