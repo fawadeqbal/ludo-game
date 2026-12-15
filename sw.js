@@ -1,7 +1,7 @@
 // Game Night service worker: lets the app be installed and opens offline.
 // Network first, so players always get the newest version when online;
 // the cache is only a fallback when there is no connection.
-const CACHE = 'gn-v18';
+const CACHE = 'gn-v19';
 const CORE = ['./', './index.html', './css/app.css', './js/app.js', './js/cpu.js', './js/voice.js', './js/replay.js', './js/i18n.js', './js/config.js', './js/crash.js', './js/games/double-six.js', './js/games/snakes.js', './css/snakes.css',
   './manifest.webmanifest', './img/brand/icon-192.png', './img/brand/mark.svg', './img/brand/favicon.svg'];
 

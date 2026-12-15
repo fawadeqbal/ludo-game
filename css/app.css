@@ -1823,3 +1823,30 @@ body[data-screen=home] main{padding-bottom:max(10px,env(safe-area-inset-bottom))
 .livew small{color:var(--muted);font-weight:700}
 .livew .go{display:inline-flex;align-items:center;gap:6px;font-weight:900;color:var(--accent)}
 .livew .go svg,#rwat svg,.actions .btn svg{width:18px;height:18px;vertical-align:-3px}
+
+/* ranked: standings, rewards, past seasons */
+.rkhow{margin:0 0 8px}
+.rkinfo .rkrew{color:var(--accent)}
+.rktab{margin:10px 0 0}
+.rkf{margin:0 0 10px}
+.rkb li.gap{display:block;text-align:center;background:none;color:var(--muted);padding:0;line-height:1}
+.rwlad{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.rwlad li{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;padding:8px 12px;border-radius:14px;background:var(--soft)}
+.rwlad li.me{box-shadow:inset 0 0 0 2px var(--accent)}
+.rwlad .rwem svg{width:40px;height:40px}
+.rwlad b{display:block}
+.rwlad small{color:var(--muted);font-weight:700}
+.rwamt{font-weight:900;white-space:nowrap}
+.rwamt svg,.seagot svg{width:16px;height:16px;vertical-align:-3px}
+.pastl{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}
+.pasth{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.pasth b{font-family:"Lilita One";font-weight:400;font-size:20px}
+.pasth small{color:var(--muted);font-weight:800}
+.pastme{margin:6px 0 8px;font-weight:700}
+.pastt{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.pastt li{display:flex;align-items:center;gap:8px;font-weight:800}
+.pastt li .av{width:28px;height:28px;font-size:14px}
+.pastt li small{margin-left:auto;color:var(--muted)}
+.seanews{text-align:center}
+.seanews .rkem svg{width:84px;height:84px}
+.seagot{font-family:"Lilita One";font-size:28px;margin:6px 0 0}

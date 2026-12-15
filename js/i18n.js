@@ -6,6 +6,11 @@
   const UR = {
     // home, menus and pages
     // fair dice and crash reports (2026-12-15)
+    'Standings': 'اسٹینڈنگز', 'Past seasons': 'پچھلے سیزن', 'Season rewards': 'سیزن کے انعامات',
+    'A win is +25 points, a loss −15, a tie +5. Silver at 300, Gold at 700 and Diamond at 1200.': 'جیت پر +25 پوائنٹس، ہار پر −15، برابری پر +5۔ 300 پر سلور، 700 پر گولڈ اور 1200 پر ڈائمنڈ۔',
+    'Everyone starts here': 'سب یہاں سے شروع کرتے ہیں', 'Added to your wallet.': 'آپ کے والٹ میں شامل کر دیا گیا۔', 'See final standings': 'آخری اسٹینڈنگز دیکھیں',
+    'None of your friends played ranked then.': 'اس وقت آپ کے کسی دوست نے رینکڈ نہیں کھیلا۔', "You didn't play ranked that season.": 'آپ نے اس سیزن میں رینکڈ نہیں کھیلا۔',
+    'No finished seasons yet. Final results show here after the season ends.': 'ابھی کوئی سیزن ختم نہیں ہوا۔ سیزن ختم ہونے کے بعد آخری نتائج یہاں دکھیں گے۔',
     "Your friends' games": 'آپ کے دوستوں کی گیمز', 'Watch live': 'لائیو دیکھیں', 'Playing now': 'ابھی کھیل رہے ہیں',
     'Friends can watch my games': 'دوست میری گیمز دیکھ سکتے ہیں', 'Friends can watch your games': 'دوست آپ کی گیمز دیکھ سکتے ہیں', "Friends can't watch your games now": 'اب دوست آپ کی گیمز نہیں دیکھ سکتے',
     "Your friends can follow your friendly and quick games live. They can't see the room chat or hear voice. Ranked games are never shown.": 'آپ کے دوست آپ کی دوستانہ اور کوئیک گیمز لائیو دیکھ سکتے ہیں۔ وہ روم چیٹ نہیں دیکھ سکتے اور آواز نہیں سن سکتے۔ رینکڈ گیمز کبھی نہیں دکھائی جاتیں۔',
@@ -118,6 +123,7 @@
   };
   // Words that come with a number or a name.
   const PAT = [
+    [/^(\d+) days left$/, '$1 دن باقی'], [/^From (\d+) points$/, '$1 پوائنٹس سے'], [/^(.+) is over$/, '$1 ختم ہو گیا'],
     [/^(.+) is playing for (.+)$/, '$1، $2 کی جگہ کھیل رہا ہے'],
     [/^(\d+) of (\d+) want a rematch$/, '$2 میں سے $1 دوبارہ کھیلنا چاہتے ہیں'],
     [/^Round (\d+)$/, 'راؤنڈ $1'], [/^Matchday (\d+)$/, 'میچ ڈے $1'], [/^(\d+) players?$/, '$1 کھلاڑی'], [/^(\d+) games?$/, '$1 گیمز'],
