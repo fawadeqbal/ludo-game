@@ -126,6 +126,10 @@ function stateBox(kind, text, retry, tag = 'div') {
   const icon = {error: '⚠️', empty: '🎲', offline: '📡'}[kind] || 'ℹ️';
   return `<${tag} class="state st-${kind}" role="${kind === 'error' ? 'alert' : 'status'}"><span class="sti" aria-hidden="true">${icon}</span><p>${esc(text)}</p>${kind === 'error' || kind === 'offline' ? `<button class="btn soft" type="button" data-retry="${id}">Try again</button>` : ''}</${tag}>`;
 }
+// A request that takes too long (a stalled connection, a sign-in refresh that never ends) gives up with an error
+// instead of leaving a screen on its loading skeleton for ever. Throws become errors too.
+const slow = (p, ms = 12000) => Promise.race([Promise.resolve(p).catch(e => ({data: null, error: e || {message: 'Something went wrong'}})),
+  new Promise(r => setTimeout(() => r({data: null, error: {message: 'This is taking too long. Check your connection and try again.', code: 'TIMEOUT'}}), ms))]);
 const errState = (e, retry, tag) => stateBox(navigator.onLine === false ? 'offline' : 'error', navigator.onLine === false ? "You're offline. Connect and try again." : errMsg(e), retry, tag);
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-retry]'); if (!b) return;
@@ -940,9 +944,14 @@ async function renderProfile() {
   app.innerHTML = `${backLink()}<a class="ib gear" href="#/settings" data-bar aria-label="Settings">${GEAR}</a><div class="page achp prof" id="ach">${heroHtml({name: nm, user_id: user.id}, true)}
     ${SK.page()}</div><input type="file" id="avf" accept="image/*" hidden>`;
   bindMyHero();
-  const [{data, error}] = await Promise.all([sb.rpc('player_profile', {p_user: user.id}), loadProgress()]);
-  if (parse().a !== 'profile') return;
-  const el = $('#ach'); if (!el) return;
+  // Your own profile opens from #/profile and from #/u/<your id> (tapping your own name), so check the page is still there, not the route.
+  const at = location.hash;
+  const [{data, error}] = await Promise.all([slow(sb.rpc('player_profile', {p_user: user.id})), slow(loadProgress(), 8000)]);
+  const el = $('#ach'); if (location.hash !== at || !el) return;
+  if (error && error.code !== 'PGRST202' && !/player_profile/.test(error.message || '')) {
+    const sk = el.querySelector('.sk-page'); if (sk) sk.outerHTML = errState(error, renderProfile);
+    return;
+  }
   const p = data || {name: nm, user_id: user.id, stats: {games: 0, wins: 0}, all: {games: 0, wins: 0}, tournaments: {titles: [], finals: [], semis: 0, played: 0}, streak: 0, dice: {}, me: true};
   p.name = nm; p.user_id = user.id;
   const short = `<nav class="pshort" aria-label="Your things">
@@ -951,7 +960,7 @@ async function renderProfile() {
     <a href="#/inventory">${ICONS.locker}<b>Inventory</b><small>What you own</small></a>
     <a href="#/daily">${ICONS.gift}<b>Daily</b><small>Rewards</small></a></nav>`;
   el.innerHTML = heroHtml(p, true) + statsHtml(p, [['Ranked', '—', 'data-rk']]) + short
-    + (error ? `<div class="card"><p class="lead" style="margin:0">${error.code === 'PGRST202' ? 'Trophies and badges need the latest database update (0010_achievements.sql).' : esc(errMsg(error))}</p></div>` : achievementsHtml(p));
+    + (error ? `<div class="card"><p class="lead" style="margin:0">Trophies and badges need the latest database update (0010_achievements.sql).</p></div>` : achievementsHtml(p));
   bindMyHero(); bindProfile(el, p); paintTags(user.id); paintAvatars();
   const rk = el.querySelector('[data-rk]'); if (rk) rk.onclick = () => go('#/ranked');
   loadRanked().then(() => { const b = $('#ach [data-rk] b'); if (b) b.textContent = RK ? RK.points : '0'; });
@@ -1186,9 +1195,9 @@ async function tournamentSheet(id) {
 async function loadAchievements(uid, el) {
   if (!el) return;
   el.innerHTML = SK.rows(3);
-  const {data, error} = await sb.rpc('player_profile', {p_user: uid});
+  const {data, error} = await slow(sb.rpc('player_profile', {p_user: uid}));
   if (!el.isConnected) return;
-  if (error || !data) { el.innerHTML = ''; return; }
+  if (error || !data) { el.innerHTML = error && error.code !== 'PGRST202' ? errState(error, () => loadAchievements(uid, el)) : ''; return; }
   el.innerHTML = achievementsHtml(data); bindProfile(el, data);
 }
 
@@ -1197,10 +1206,11 @@ async function renderPlayer(uid) {
   if (!/^[0-9a-f-]{36}$/i.test(uid || '')) return go('#/');
   if (uid === user.id) return renderProfile();
   app.innerHTML = `${backLink('#/', 'Back', true)}<div class="loading" role="status"><div class="dload" aria-hidden="true"><i></i><i></i></div><p>Opening profile…</p></div>`;
-  const {data: p, error} = await sb.rpc('player_profile', {p_user: uid});
+  const {data: p, error} = await slow(sb.rpc('player_profile', {p_user: uid}));
   if (parse().a !== 'u' || parse().b !== uid) return;
   if (error || !p) {
     const old = error && (error.code === 'PGRST202' || /player_profile/.test(error.message || ''));
+    if (error && !old) { app.innerHTML = `${backLink('#/', 'Back', true)}<div class="center">${errState(error, () => renderPlayer(uid))}</div>`; return; }
     app.innerHTML = `${backLink('#/', 'Back', true)}<div class="center"><div class="card narrow"><h2>${old ? 'Profiles are almost ready' : 'Player not found'}</h2><p class="lead">${old ? 'Player profiles need the latest database update (0010_achievements.sql).' : "This player doesn't exist any more."}</p></div></div>`;
     return;
   }

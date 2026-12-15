@@ -132,6 +132,14 @@ async def main():
     # Opening your own id shows your own profile page
     await p.goto(BASE+'#/u/'+ids['S']); await p.wait_for_selector('#avb', timeout=8000)
     check(await p.locator('.phero').count()==0, 'your own id opens your own profile')
+    await p.wait_for_selector('#ach .pstats', timeout=8000)
+    check(await p.locator('#ach .sk-page').count()==0, 'your own id finishes loading (no skeleton left)')
+    # A stalled request gives up with Try again instead of loading for ever
+    await p.evaluate("sessionStorage.setItem('mockhang', '^player_profile$')")
+    await p.goto(BASE+'#/profile'); await p.wait_for_selector('#ach [data-retry]', timeout=16000)
+    check(await p.locator('#ach .sk-page').count()==0, 'a stalled profile shows an error, not a skeleton')
+    await p.evaluate("sessionStorage.removeItem('mockhang')"); await p.click('#ach [data-retry]')
+    await p.wait_for_selector('#ach .pstats', timeout=8000); check(True, 'Try again loads the profile')
     # In a room lobby, tap a player
     await p.evaluate("""async () => { const c = window.supabase.createClient(); const me = JSON.parse(sessionStorage.getItem('mockuser'));
       const code = (await c.rpc('room_create', {p_game: 'double_six', p_name: 'Tea break', p_rules: {dice: 2, results: 3}})).data;
