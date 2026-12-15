@@ -2,7 +2,7 @@
 // sends them to public.log_client_error once a player is signed in (see supabase/migrations/0022_client_errors.sql).
 // At most 5 reports per page load, each one once, never while offline. Bump VERSION with CACHE in sw.js.
 (() => {
-  const VERSION = 'gn-v15';
+  const VERSION = 'gn-v16';
   const MAX = 5;
   // Errors that say nothing useful: lost connections, cancelled requests, browser extensions, other sites' scripts.
   const NOISE = /^(Script error\.?|ResizeObserver loop.*)$|Failed to fetch|NetworkError|Load failed|network connection was lost|AbortError|The operation was aborted|chrome-extension:|moz-extension:|safari-extension:/i;

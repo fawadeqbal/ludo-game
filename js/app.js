@@ -1488,6 +1488,7 @@ async function fetchRoom() {
 async function renderRoom(code) {
   if (R && R.code === code) return refresh();
   R = {code, alive: true, mode: null, seen: new Set(), q: Promise.resolve(), busy: false, pending: false, live: false, rolling: false};
+  loadEmotes();
   const mine = R;
   app.innerHTML = `<div class="loading"><div class="spinner"></div><p>Opening room ${esc(code)}…</p></div>`;
   let d;
@@ -1519,6 +1520,7 @@ function subscribe(id) {
     .on('broadcast', {event: 'rolling'}, () => { if (R && R.mode === 'playing' && !R.busy) { R.game.startTumble(); clearTimeout(R.tt); R.tt = setTimeout(() => { R && !R.busy && R.game.stopTumble(); }, 5000); } })
     .on('broadcast', {event: 'closed'}, () => { if (R) { toast('The host closed the room'); renderClosed(); } })
     .on('broadcast', {event: 'cheer'}, m => showCheer(m.payload))
+    .on('broadcast', {event: 'emote'}, m => showEmote(m.payload))
     .on('broadcast', {event: 'rtc'}, m => window.VOICE?.signal(m.payload))
     .on('postgres_changes', {event: 'INSERT', schema: 'public', table: 'room_messages', filter: 'room_id=eq.' + id}, p => onChat(p.new))
     .on('presence', {event: 'sync'}, () => paintWatchers())
@@ -1569,6 +1571,61 @@ function sendCheer(e) {
   showCheer(p, true); buzz(12);
   try { R.channel?.send({type: 'broadcast', event: 'cheer', payload: p}); } catch (err) {}
 }
+/* ---------- quick emotes for players (step 4) ---------- */
+// Players send an emoji or a short phrase over the room's live channel (nothing is saved). The list comes from
+// public.emote_sets (0023) so it can be changed later; before that file is run, the built-in list is used.
+const EMOTES_DEF = [['e_clap', 'emoji', '👏'], ['e_fire', 'emoji', '🔥'], ['e_wow', 'emoji', '😮'], ['e_luck', 'emoji', '🍀'], ['e_laugh', 'emoji', '😂'], ['e_cry', 'emoji', '😭'],
+  ['p_nice', 'phrase', 'Nice roll!'], ['p_gg', 'phrase', 'Good game'], ['p_close', 'phrase', 'So close!'], ['p_turn', 'phrase', 'Your turn']];
+const EMO = {list: EMOTES_DEF.map(([id, kind, value]) => ({id, kind, value})), loaded: false, last: new Map()};
+async function loadEmotes() {
+  if (EMO.loaded || !sb) return; EMO.loaded = true;
+  try {
+    const {data, error} = await sb.from('emote_sets').select('id,kind,value,sort').order('kind').order('sort');
+    if (!error && data && data.length) EMO.list = data.filter(x => x && x.id && x.value && (x.kind === 'emoji' || x.kind === 'phrase')).map(x => ({id: String(x.id), kind: x.kind, value: String(x.value).slice(0, 40)}));
+  } catch (e) { /* keep the built-in list */ }
+}
+const emoteOf = id => EMO.list.find(x => x.id === id) || EMOTES_DEF.map(([i, kind, value]) => ({id: i, kind, value})).find(x => x.id === id);
+function canEmote() {
+  return !!(R && R.room && R.room.id !== 'cpu' && !R.watch && R.players?.some(p => p.user_id === user.id && !p.forfeit) && R.players.length > 1);
+}
+function emotePicker() {
+  if (!canEmote() || $('.overlay .emop')) return;
+  loadEmotes();
+  const em = EMO.list.filter(x => x.kind === 'emoji'), ph = EMO.list.filter(x => x.kind === 'phrase');
+  const s = sheet(`<div class="emop"><h2>Quick emotes</h2>
+    <div class="emoe">${em.map(x => `<button type="button" data-e="${esc(x.id)}" aria-label="Send ${esc(x.value)}">${esc(x.value)}</button>`).join('')}</div>
+    <div class="emoph">${ph.map(x => `<button type="button" data-e="${esc(x.id)}">${esc(x.value)}</button>`).join('')}</div>
+    <p class="small muted" style="margin:0">Everyone in the room sees it. Turn emotes off in the game menu.</p></div>`);
+  s.el.querySelector('.emop').onclick = e => { const b = e.target.closest('[data-e]'); if (!b) return; if (sendEmote(b.dataset.e)) s.close(); };
+}
+function sendEmote(id) {
+  if (!canEmote() || !emoteOf(id)) return false;
+  const t = Date.now(); if (t - (R.emoteAt || 0) < 2000) { toast('One emote every 2 seconds'); return false; }
+  R.emoteAt = t;
+  const p = {id, u: user.id, n: nameOf(user).split(' ')[0].slice(0, 14)};
+  showEmote(p, true); buzz(12);
+  try { R.channel?.send({type: 'broadcast', event: 'emote', payload: p}); } catch (err) {}
+  return true;
+}
+// A bubble with the sender's avatar slides in under the game bar. Only players of this room, only known emotes,
+// at most one bubble per player every 1.5 seconds, so a changed app can't flood the screen.
+function showEmote(p, mine) {
+  if (!R || !p || typeof p.id !== 'string' || typeof p.u !== 'string') return;
+  const x = emoteOf(p.id), pl = R.players?.find(q => q.user_id === p.u);
+  if (!x || !pl) return;
+  if (!mine && PREF.get('emotes', 'on') === 'off') return;
+  const t = Date.now(); if (!mine && t - (EMO.last.get(p.u) || 0) < 1500) return; EMO.last.set(p.u, t);
+  let layer = $('#emofx');
+  if (!layer) { layer = document.createElement('div'); layer.id = 'emofx'; layer.className = 'emofx'; layer.setAttribute('aria-live', 'polite'); document.body.append(layer); }
+  while (layer.childElementCount > 2) layer.firstElementChild.remove();
+  const c = document.createElement('div');
+  c.className = 'emob' + (mine ? ' mine' : '') + (x.kind === 'emoji' ? ' big' : '');
+  c.innerHTML = `${av(pl.seat, pl.name, pl.user_id)}<span><small>${esc(mine ? 'You' : pl.name.split(' ')[0])}</small><b>${esc(x.value)}</b></span>`;
+  layer.append(c);
+  if (!mine) beep('join');
+  setTimeout(() => { c.classList.add('out'); setTimeout(() => c.remove(), 300); }, 2600);
+}
+
 // Cheers float up the screen for the players and everyone watching.
 function showCheer(p, mine) {
   if (!R || !p || !CHEERS.includes(p.e)) return;
@@ -1639,7 +1696,7 @@ function ctx() {
   const mineP = players.find(p => p.user_id === me), cur = players.find(p => p.seat === room.turn_seat);
   return {room, players, me, last: R.last, isHost: room.host_id === me, mine: mineP, cur, rolling: R.rolling,
     myTurn: room.status === 'playing' && !!cur && cur.user_id === me && !R.rolling && !R.busy, back: R.match ? matchBack() : null,
-    watch: !!R.watch, cheers: CHEERS, onRoll: doRoll, onSkip: doSkip, onCheer: sendCheer,
+    watch: !!R.watch, cheers: CHEERS, onRoll: doRoll, onSkip: doSkip, onCheer: sendCheer, onEmote: canEmote() ? emotePicker : null,
     deadline: room.status === 'playing' && room.turn_deadline ? parseTs(room.turn_deadline) - CLOCK.off : null, onTimeout: autoRoll};
 }
 
@@ -1843,6 +1900,7 @@ function gameMenu(to) {
 // The menu button in a game's top bar: sound, vibration and the way out, in one place.
 const VIB = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="18" rx="2"/><path d="M4 8v8M20 8v8"/></svg>';
 const NOTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>';
+const EMO_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><path d="M9 9.5h.01M15 9.5h.01"/></svg>';
 function gameOpts(ctx) {
   if ($('.overlay .gopts')) return;
   const mine = inMyGame(), cpu = parse().a === 'cpu', watch = !!(R && R.watch);
@@ -1851,6 +1909,7 @@ function gameOpts(ctx) {
     <div class="gorow"><span>${ICONS.spk}Sound</span>${chips('gos', 's', sound ? 'on' : 'off', [['on', 'On'], ['off', 'Off']])}</div>
     <div class="gorow"><span>${NOTE}Sound pack</span>${chips('gop', 'p', PREF.get('pack', 'classic'), [['classic', 'Classic'], ['stadium', 'Stadium'], ['quiet', 'Quiet']])}</div>
     <div class="gorow"><span>${VIB}Vibration</span>${chips('goh', 'h', PREF.get('haptics', 'on'), [['on', 'On'], ['off', 'Off']])}</div>
+    ${R && R.room && R.room.id !== 'cpu' ? `<div class="gorow"><span>${EMO_ICON}Emotes</span>${chips('goe', 'e', PREF.get('emotes', 'on'), [['on', 'On'], ['off', 'Off']])}</div>` : ''}
     <button class="btn gold" type="button" data-k>${watch ? 'Keep watching' : 'Keep playing'}</button>
     <button class="btn danger" type="button" data-l>${mine ? 'Leave game' : cpu ? 'Quit practice' : watch ? 'Stop watching' : 'Leave'}</button></div>`);
   const q = sel => s.el.querySelector(sel);
@@ -1858,6 +1917,7 @@ function gameOpts(ctx) {
   q('#gos').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; if ((b.dataset.s === 'on') !== sound) $('#snd').click(); mark(e.currentTarget, b); document.querySelectorAll('#gsnd .sw').forEach(x => { x.style.display = sound ? '' : 'none'; }); };
   q('#gop').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; PREF.set('pack', b.dataset.p); mark(e.currentTarget, b); beep('six'); };
   q('#goh').onclick = e => { const b = e.target.closest('[data-h]'); if (!b) return; PREF.set('haptics', b.dataset.h); mark(e.currentTarget, b); buzz([60, 40, 60]); };
+  if (q('#goe')) q('#goe').onclick = e => { const b = e.target.closest('[data-e]'); if (!b) return; PREF.set('emotes', b.dataset.e); mark(e.currentTarget, b); };
   q('[data-k]').onclick = s.close;
   q('[data-l]').onclick = e => {
     if (mine) { s.close(); return gameMenu('#/'); }
@@ -1893,14 +1953,18 @@ function drawResults(celebrate) {
   const want = (room.state && room.state.rematch) || [], asked = want.includes(user.id);
   const askers = players.filter(p => want.includes(p.user_id) && p.user_id !== user.id).map(p => p.name.split(' ')[0]);
   const wantTxt = askers.length ? `${askers.join(' and ')} ${askers.length === 1 ? 'wants' : 'want'} a rematch!` : '';
+  const active = players.filter(p => !p.forfeit), wantP = active.filter(p => want.includes(p.user_id));
+  const wantRow = want.length && active.length > 1 ? `<div class="rmc"><span class="rmav">${wantP.map(p => av(p.seat, p.name, p.user_id)).join('')}</span><span>${wantP.length} of ${active.length} want a rematch</span></div>` : '';
+  const ggRow = canEmote() ? `<div class="ggrow" role="group" aria-label="Quick emotes">${['p_gg', 'e_clap', 'p_close', 'e_cry'].map(id => emoteOf(id)).filter(Boolean).map(x => `<button type="button" data-e="${esc(x.id)}">${esc(x.value)}</button>`).join('')}</div>` : '';
   app.innerHTML = `${backLink()}<div class="center" style="min-height:auto"><div class="card mid" style="text-align:center">${crown}
     <h2>${winners.length > 1 ? "It's a tie!" : iWon ? 'You win!' : esc(winners[0]?.name || '') + ' wins!'}</h2>
     <p class="lead">${quit ? (quit.user_id === user.id ? 'You left the game.' : `${esc(quit.name)} left the game.`) + ' ' : ''}${winners.length > 1 ? esc(winners.map(w => w.name).join(' and ')) + ' share the top score of ' + top + '.' : quit ? '' : g.unit === 'square' ? 'First to square 100.' : soWin ? `Won in a super over, ${top} in all.` : 'Top score of ' + top + '.'} ${esc(room.name)} · ${esc(g.rulesSummary(room.rules))}</p>
     <p class="potw" id="potw"${R.pot ? '' : ' hidden'}>${R.pot ? potLine(R.pot) : ''}</p>
     <div class="podium">${ranked.map(p => { const rs = p.state?.results || []; return `<div class="pod${winners.includes(p) ? ' w' : ''}${p.forfeit ? ' ff' : ''}"${profAttr(p.user_id)}><span class="rk">${p.forfeit ? '–' : ranked.findIndex(x => x.score === p.score && !x.forfeit) + 1}</span>${av(p.seat, p.name, p.user_id)}<span class="n">${esc(p.name)}${p.user_id === user.id ? ' (you)' : ''}${ttl(p.user_id)}<br><small>${p.forfeit ? 'Left the game' : g.podiumNote ? esc(g.podiumNote(p)) : `${rs.length} rolls · ${rs.filter(r => r.cancelled).length} cancelled`}</small>${g.resultChips(p)}</span><span class="t">${p.score}</span></div>`; }).join('')}</div>
-    ${wantTxt ? `<p class="rmw">${esc(wantTxt)}</p>` : ''}
+    ${wantTxt ? `<p class="rmw">${esc(wantTxt)}</p>` : ''}${wantRow}
     ${host ? `<div class="row2"><button class="btn gold${want.length ? ' pulse2' : ''}" id="pa" type="button">Rematch</button><button class="btn" id="bl" type="button">Back to lobby</button></div><p class="small muted">Rematch starts the next game now with the same players. Back to lobby lets new friends join and the rules change.</p>`
            : `<div class="row2"><button class="btn gold" id="rmq" type="button"${asked ? ' disabled' : ''}>${asked ? 'Rematch asked' : 'Rematch'}</button></div><div class="waiting"><span>${asked ? `Waiting for ${esc(hostP?.name || 'the host')} to start` : `Tap Rematch to play again, or wait for ${esc(hostP?.name || 'the host')}`}</span><span class="dots"><i></i><i></i><i></i></span></div>`}
+    ${ggRow}
     <div class="actions"><a class="btn soft" id="fsc" hidden href="#/history">See full scorecard</a>${host && players.length > 1 ? '<button class="sec" id="lvh" type="button">Leave room</button>' : ''}<button class="danger" id="lv" type="button">${host ? 'Close room' : 'Leave room'}</button></div>
     <div id="eg" style="text-align:left"></div></div></div>`;
   (async () => {
@@ -1910,6 +1974,7 @@ function drawResults(celebrate) {
   earlierGames($('#eg'), room, room.round);
   if ($('#pa')) $('#pa').onclick = e => rematch(e.currentTarget);
   if ($('#rmq')) $('#rmq').onclick = e => rematch(e.currentTarget);
+  if ($('.ggrow')) $('.ggrow').onclick = e => { const b = e.target.closest('[data-e]'); if (b) sendEmote(b.dataset.e); };
   if (celebrate) { afterGame(); guestAfterGame(iWon); }
   if ($('#bl')) $('#bl').onclick = e => rpc('room_reopen', {p_room: room.id}, e.currentTarget);
   $('#lv').onclick = e => confirmTap(e.currentTarget, host ? 'Tap again to close for everyone' : 'Tap again to leave', () => leave(host));

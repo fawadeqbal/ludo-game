@@ -6,6 +6,8 @@
   const UR = {
     // home, menus and pages
     // fair dice and crash reports (2026-12-15)
+    'Quick emotes': 'فوری ایموٹس', 'Emotes': 'ایموٹس', 'Send an emote': 'ایموٹ بھیجیں', 'Nice roll!': 'زبردست رول!', 'Good game': 'اچھی گیم', 'So close!': 'بس تھوڑا سا!',
+    'One emote every 2 seconds': 'ہر 2 سیکنڈ میں ایک ایموٹ', 'Everyone in the room sees it. Turn emotes off in the game menu.': 'روم میں سب اسے دیکھتے ہیں۔ گیم مینو میں ایموٹس بند کر سکتے ہیں۔',
     'Your game is still on': 'آپ کی گیم ابھی جاری ہے', 'Go back': 'واپس جائیں', 'Back to your game': 'اپنی گیم پر واپس', 'Game Night by Fawad Iqbal': 'گیم نائٹ، از فواد اقبال',
     'Fair dice': 'منصفانہ ڈائس', 'Fair play': 'منصفانہ کھیل', '🎲 Fair dice check': '🎲 ڈائس کی جانچ', 'How online rolls are made': 'آن لائن رول کیسے ہوتے ہیں',
     '1 year': '1 سال', 'Your rolls, all time': 'آپ کے رول، شروع سے', 'Counting the dice…': 'ڈائس گنے جا رہے ہیں…',
@@ -109,6 +111,7 @@
   };
   // Words that come with a number or a name.
   const PAT = [
+    [/^(\d+) of (\d+) want a rematch$/, '$2 میں سے $1 دوبارہ کھیلنا چاہتے ہیں'],
     [/^Round (\d+)$/, 'راؤنڈ $1'], [/^Matchday (\d+)$/, 'میچ ڈے $1'], [/^(\d+) players?$/, '$1 کھلاڑی'], [/^(\d+) games?$/, '$1 گیمز'],
     [/^Starts (.+)$/, 'شروع: $1'], [/^(.+)'s turn$/, '$1 کی باری'], [/^(.+) wins!?$/, '$1 جیت گئے!'], [/^(\d+) coins$/, '$1 سکے'],
     [/^Day (\d+)$/, 'دن $1'], [/^\+(\d+) XP$/, '+$1 XP']
