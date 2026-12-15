@@ -3675,6 +3675,19 @@ async function boot() {
     if (ev === 'SIGNED_IN') setTimeout(() => PUSH.sync(), 0);
     if (ev === 'SIGNED_OUT') setTimeout(() => { leaveRoomView(); go('#/login'); }, 0);
   });
+  // Crash reports (js/crash.js): sent only while someone is signed in; the rest wait in the queue.
+  const CRASH = window.GN_CRASH;
+  if (CRASH) {
+    CRASH.setSender(async r => {
+      if (!user) return false;
+      const page = location.origin + location.pathname + (location.hash.startsWith('#/') ? location.hash.split('?')[0] : '');
+      const {error} = await sb.rpc('log_client_error', {p_message: r.message, p_source: r.source, p_line: r.line, p_col: r.col,
+        p_stack: r.stack, p_url: page, p_agent: navigator.userAgent.slice(0, 300), p_version: CRASH.version});
+      // A database without 0022 yet answers "function not found": drop the report rather than retrying for ever.
+      return !error || /log_client_error|PGRST202|42883/.test(error.message + ' ' + error.code);
+    });
+    sb.auth.onAuthStateChange(() => setTimeout(CRASH.flush, 0));
+  }
   updateMe();
   window.addEventListener('hashchange', route);
   if (fromLink) {

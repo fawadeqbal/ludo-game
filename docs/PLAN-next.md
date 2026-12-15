@@ -16,7 +16,7 @@ Rules for every step:
 
 ---
 
-## 1. Crash reports  ☐
+## 1. Crash reports  ☑ (done: `js/crash.js`, `0022_client_errors.sql`)
 Quietly record errors from real phones, so problems on browsers we can't test show up.
 - Migration `0022_client_errors.sql`: table `public.client_errors` (id, at, user_id, message, source, line, col, stack, url, agent, app_version).
   RPC `log_client_error(...)` (security definer): trims every field, at most 20 rows per user per hour, inserts. No select for players.
@@ -42,6 +42,8 @@ If the phone locks or the app closes, you land back in your match.
 
 ## 4. Rematch and quick emotes  ☐
 - Rematch exists (`room_rematch`, 0013). Make it the main button on the results screen for everyone, show "Asked by N players".
+- The emoji and phrase list comes from a small table `emote_sets` (read by everyone), with the built-in list as a fallback,
+  so the admin panel can change it later. Migration `0023_fair_play.sql` creates that table too (it is tiny).
 - Quick emotes for players (not just watchers): a small button in the game bar opens 6 emojis and 4 phrases
   ("Nice roll!", "Good game", "So close!", "Your turn"). Sent over the room's realtime channel (no database), max 1 every 2 s,
   shown as a bubble by the sender's avatar. A "mute emotes" switch in the game menu.
@@ -53,6 +55,7 @@ If the phone locks or the app closes, you land back in your match.
   (no 15 s wait). When a player forfeits or leaves a casual game with 3+ players, their seat can be taken by a bot (host chooses).
   Bots never count for ranked, coins, gems, leaderboard or badges.
 - Quick match: if nobody is found within 30 s, offer "Play a bot instead" (casual only).
+- Bot names and settings (how fast they roll, which games allow them) live in a table `bot_settings`, for the admin panel later.
 - `js/app.js`: "Add a bot" in the lobby, bot badge on avatars.
 
 ## 6. Watch friends' games live  ☐
@@ -67,7 +70,24 @@ Seasons, tiers and the top-3 awards exist (0014, 0019). This adds rewards for ev
 - Migration `0026_tier_rewards.sql`: at season end, every player who played 5+ ranked games gets coins and gems by their best tier
   (Bronze 100 coins, Silver 200 + 5 gems, Gold 400 + 10, Platinum 700 + 20, Diamond 1000 + 30), plus a season badge; recorded in `wallet_log`
   as `season`, once per player per season. A soft reset of points at the start of a season.
-- `js/app.js`: the Ranked page shows the reward ladder, days left in the season, and a "Season rewards" sheet on first open after a season ends.
+- Rewards per tier live in a table `season_rewards` (tier, coins, gems, badge), not in code, so the admin panel can change them later.
+- Season standings view: `season_standings(p_season)` returns every player's place, tier, points, wins and games this season;
+  `season_history()` returns past seasons with their final top 10 and your own final place and tier.
+- `js/app.js`: the Ranked page becomes the standings page: your place, tier and points on top, time left in the season,
+  the reward ladder, the full standings list (with friends filter), and a "Past seasons" tab with final results.
+  A "Season rewards" sheet shows on first open after a season ends.
+
+---
+
+## Later: admin panel (not in this batch)
+Fawad wants everything above managed from an admin panel later. Not built now; this batch keeps the values in tables so it can be added without rewriting the games.
+The panel will:
+- Start and end seasons, set their dates, and edit the rewards per tier (`season_rewards`).
+- See and correct players' standings and points for a season; see past seasons' results.
+- Edit the emote list (`emote_sets`) and bot settings (`bot_settings`).
+- Read crash reports (`client_errors`) with filters by version, browser and screen.
+- Manage players: rename, reset a photo, mute in chat, ban.
+It needs an admin role (a table of admin user ids checked by every admin function) and its own screen at `#/admin`, visible only to admins.
 
 ---
 
