@@ -36,9 +36,13 @@ Play dice games with friends online. Sign in with email, create a room, set its 
 |---|---|---|---|
 | ![](docs/screenshots/tm2-countdown-your-turn-phone.png) | ![](docs/screenshots/tm4-hurry-phone.png) | ![](docs/screenshots/tm5-auto-rolled-phone.png) | ![](docs/screenshots/t7a-ready-waiting-phone.png) |
 
-| Voice pill in a call | Who's in voice | Folded pill | Dragged to the other side |
+| Chat and voice strip | In a voice call | Emote in the strip | Strip in the lobby |
 |---|---|---|---|
-| ![](docs/screenshots/v2-pill-in-voice-phone.png) | ![](docs/screenshots/v3-who-in-voice-phone.png) | ![](docs/screenshots/v4-pill-folded-phone.png) | ![](docs/screenshots/v5-pill-dragged-left-phone.png) |
+| ![](docs/screenshots/r1-strip-snakes-phone.png) | ![](docs/screenshots/r2-strip-in-voice-phone.png) | ![](docs/screenshots/r3-emote-in-strip-phone.png) | ![](docs/screenshots/r0-lobby-strip-phone.png) |
+
+| Room chat | Stickers | Dice game | Carrom |
+|---|---|---|---|
+| ![](docs/screenshots/r4-chat-sheet-phone.png) | ![](docs/screenshots/r5-chat-stickers-phone.png) | ![](docs/screenshots/r6-strip-dice-phone.png) | ![](docs/screenshots/r7-strip-carrom-phone.png) |
 
 | Watch a match live | Cheers on the player's phone | Live now on the tournament | Live now on the home screen |
 |---|---|---|---|
