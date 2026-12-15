@@ -54,6 +54,7 @@ html[data-board=arcade] .skboard:not(.myturn){box-shadow:0 0 0 2px #ff2bd6,0 0 2
 .skhl{display:flex;align-items:center;gap:12px;opacity:1}
 .skdie{all:unset;cursor:pointer;flex:none;width:64px;height:64px;display:grid;place-items:center;perspective:500px;border-radius:14px}
 .skdie[aria-disabled=true]{cursor:default}
+.skhc .skdie.dead{cursor:default;filter:saturate(.75) brightness(.9)}
 .skdie:focus-visible{outline:3px solid var(--accent)}
 .skdie .dwrap{--s:50px}
 .skdie .dwrap::after{bottom:-12px;height:9px}
