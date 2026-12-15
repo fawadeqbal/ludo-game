@@ -61,7 +61,7 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-prof]')) { e.preventDefault(); e.target.click(); } });
 let NAVN = 0; window.addEventListener('hashchange', () => { NAVN++; });
 // full: the whole element acts as a link. Rows that hold their own buttons get the tap only.
-const profAttr = (uid, full = true) => !uid ? '' : full ? ` data-prof="${esc(uid)}" tabindex="0" role="link"` : ` data-prof="${esc(uid)}"`;
+const profAttr = (uid, full = true) => !uid || isBot(uid) ? '' : full ? ` data-prof="${esc(uid)}" tabindex="0" role="link"` : ` data-prof="${esc(uid)}"`;
 const base = () => location.origin + location.pathname;
 const inviteLink = code => base() + '#/join/' + code;
 // The bar at the top of every screen but home: a back arrow, the screen's title and, where it matters, your coins.
@@ -1455,7 +1455,7 @@ async function syncClock() {
 function leaveRoomView() {
   if (!R) return;
   window.VOICE?.leave(); $('#rbar')?.remove();
-  R.alive = false; clearInterval(R.poll); clearTimeout(R.tt); clearTimeout(R.rt);
+  R.alive = false; clearInterval(R.poll); clearTimeout(R.tt); clearTimeout(R.rt); clearTimeout(R.botT);
   try { R.channel && sb.removeChannel(R.channel); } catch (e) {}
   if (R.game && R.mode === 'playing') R.game.unmount();
   document.body.classList.remove('ingame');
@@ -1488,7 +1488,7 @@ async function fetchRoom() {
 async function renderRoom(code) {
   if (R && R.code === code) return refresh();
   R = {code, alive: true, mode: null, seen: new Set(), q: Promise.resolve(), busy: false, pending: false, live: false, rolling: false};
-  loadEmotes();
+  loadEmotes(); loadBots();
   const mine = R;
   app.innerHTML = `<div class="loading"><div class="spinner"></div><p>Opening room ${esc(code)}…</p></div>`;
   let d;
@@ -1571,6 +1571,39 @@ function sendCheer(e) {
   showCheer(p, true); buzz(12);
   try { R.channel?.send({type: 'broadcast', event: 'cheer', payload: p}); } catch (err) {}
 }
+/* ---------- bots in friendly rooms (0024_room_bots.sql) ---------- */
+// The host can add bots to a free friendly room. Before 0024 is run the tables are missing and nothing shows.
+const BOT = {ids: new Set(), cfg: null, loaded: false};
+const isBot = uid => !!uid && BOT.ids.has(uid);
+async function loadBots() {
+  if (BOT.loaded || !sb) return; BOT.loaded = true;
+  try {
+    const [{data: b, error}, {data: c}] = await Promise.all([sb.from('bot_settings').select('user_id,name'), sb.from('bot_config').select('*').maybeSingle()]);
+    if (!error && b) b.forEach(x => BOT.ids.add(x.user_id));
+    if (c) BOT.cfg = c;
+  } catch (e) { /* bots stay off */ }
+  if (R && R.mode === 'lobby' && !R.match && BOT.cfg) drawLobby();
+}
+const roomBots = () => (R?.players || []).filter(p => isBot(p.user_id)).length;
+function canAddBot() {
+  const room = R && R.room, c = BOT.cfg;
+  return !!(room && c && c.enabled && room.host_id === user.id && room.kind === 'casual' && !room.match_id && !(room.stake > 0)
+    && room.status === 'lobby' && (c.games || []).includes(room.game) && R.players.length < room.max_players && roomBots() < (c.max_per_room || 3));
+}
+// On a bot's turn, ask the server to roll for it once its short wait is over. The game's clock does this
+// too, but not when the room has its turn timer off. The server checks the time and rolls only once.
+function botKick() {
+  const r = R; if (!r) return; clearTimeout(r.botT);
+  if (r.mode !== 'playing' || !r.room?.turn_deadline) return;
+  const cur = r.players.find(p => p.seat === r.room.turn_seat); if (!cur || !isBot(cur.user_id)) return;
+  const wait = Math.max(0, parseTs(r.room.turn_deadline) - CLOCK.off - Date.now()) + 150 + (r.jit || 0) * .25;
+  r.botT = setTimeout(() => { if (R !== r || !r.alive) return; autoRoll(); r.botT = setTimeout(() => { if (R === r && r.alive) botKick(); }, 1600); }, wait);
+}
+async function addBot(btn) {
+  const r = await rpc('room_add_bot', {p_room: R.room.id}, btn);
+  if (!r.error) { beep('join'); refresh(); }
+}
+
 /* ---------- quick emotes for players (step 4) ---------- */
 // Players send an emoji or a short phrase over the room's live channel (nothing is saved). The list comes from
 // public.emote_sets (0023) so it can be changed later; before that file is run, the built-in list is used.
@@ -1676,7 +1709,8 @@ function onEvent(ev) {
     return;
   }
   if (ev.kind === 'rematch' && ev.user_id !== user.id) { toast(`${ev.data?.name || 'A player'} wants a rematch!`); beep('join'); buzz(60); }
-  if (ev.kind === 'leave') toast(`${ev.data?.name || 'A player'} left the room`);
+  if (ev.kind === 'leave') toast(ev.data?.bot ? `${ev.data.name} left the room` : `${ev.data?.name || 'A player'} left the room`);
+  if (ev.kind === 'join' && ev.data?.bot && ev.data.for) { toast(`${ev.data.name} is playing for ${ev.data.for}`); beep('join'); }
   if (ev.kind === 'stake' && ev.user_id !== user.id) toast(ev.data?.stake ? `The host set the stake to ${ev.data.stake} coins each` : 'The host made this a free table');
   if (ev.kind === 'pot' && ev.data) { const nm = ev.data.names || [], me = nameOf(user); R.pot = ev.data; toast(potText(ev.data)); beep('win'); const w = $('#potw'); if (w) { w.innerHTML = potLine(ev.data); w.hidden = false; } if (nm.includes(me)) loadProgress(); }
   if (ev.kind === 'forfeit' && ev.user_id !== user.id) toast(ev.data?.why === 'away' ? `${ev.data?.name || 'A player'} was away too long` : ev.data?.why === 'removed' ? `The host removed ${ev.data?.name || 'a player'}` : `${ev.data?.name || 'A player'} left the game`);
@@ -1708,7 +1742,8 @@ function autoRoll() {
   const c = ctx(); if (!c.deadline || !c.cur) return;
   const mine = c.cur.user_id === user.id, late = Date.now() - c.deadline;
   if (R.jit == null) R.jit = Math.random() * 1200;
-  if (late < (mine ? 150 : 1800 + R.jit)) return;
+  // A bot's turn: whoever is watching asks the server to roll for it right away (the server checks the time).
+  if (late < (mine ? 150 : isBot(c.cur.user_id) ? 80 + R.jit * .25 : 1800 + R.jit)) return;
   if (R.autoKey === R.room.turn_deadline && Date.now() - R.autoAt < 2500) return;
   R.autoKey = R.room.turn_deadline; R.autoAt = Date.now(); R.autoBusy = true;
   if (mine) { R.rolling = true; R.game.startTumble(); }
@@ -1747,6 +1782,7 @@ function apply(d) {
   } else if (st === 'lobby') R.match ? drawMatchLobby() : drawLobby();
   else if (st === 'playing') R.game.update(ctx());
   else R.match ? drawMatchResults(false) : drawResults(false);
+  botKick();
   const gv = $('#gv'), curP = st === 'playing' && d.players.find(p => p.seat === d.room.turn_seat);
   if (gv && curP) gv.dataset.dice = skinFor(curP.user_id);
   if (st === 'playing' && prev && prev.status === 'playing' && prev.turn_seat !== d.room.turn_seat) {
@@ -1804,13 +1840,16 @@ function drawLobby() {
       ${navigator.share ? '<button class="sec" id="sh" type="button">Share</button>' : ''}<a class="wa" href="https://wa.me/?text=${msg}" target="_blank" rel="noopener">${waIcon}WhatsApp</a></div>
       <button class="invfb" id="ivb" type="button">${ICONS.friends}Invite friends</button>
       <h3 style="margin-top:24px">Players <span class="muted" style="font-family:Nunito;font-size:16px;font-weight:800">${players.length} of ${room.max_players}</span></h3>
-      <ul class="plist">${players.map(p => `<li${profAttr(p.user_id, false)}>${av(p.seat, p.name, p.user_id)}<span class="nm">${esc(p.name)}${p.user_id === user.id ? ' (you)' : ''}${ttl(p.user_id)}</span>${p.user_id === room.host_id ? '<span class="pill playing">Host</span>' : host ? `<button class="kickb" type="button" data-kick="${esc(p.user_id)}" data-n="${esc(p.name)}" aria-label="Remove ${esc(p.name)}">×</button>` : ''}</li>`).join('')}
+      <ul class="plist">${players.map(p => `<li${profAttr(p.user_id, false)}${isBot(p.user_id) ? ' class="botl"' : ''}>${av(p.seat, p.name, p.user_id)}<span class="nm">${esc(p.name)}${p.user_id === user.id ? ' (you)' : ''}${isBot(p.user_id) ? '<span class="botb">Bot</span>' : ttl(p.user_id)}</span>${p.user_id === room.host_id ? '<span class="pill playing">Host</span>' : host ? `<button class="kickb" type="button" data-kick="${esc(p.user_id)}" data-n="${esc(p.name)}" aria-label="Remove ${esc(p.name)}">×</button>` : ''}</li>`).join('')}
       ${players.length < 2 ? '<li class="ghost">Waiting for friends to join…</li>' : ''}</ul>
+      ${canAddBot() ? `<button class="sec addbot" id="abot" type="button">${ICONS.bot}<span>Add a bot</span></button>` : ''}
+      ${roomBots() ? `<p class="small botnote">Games with a bot are just for fun: they don't count for history, the leaderboard, ranked or coins. If someone leaves, a bot plays their seat.</p>` : ''}
+      ${roomBots() && host && !isGuest() && room.stake != null && !room.match_id ? '<p class="small botnote">Remove the bots to play for coins</p>' : ''}
       <div id="eg"></div>
     </section>
     <section class="card"><h3>Rules</h3>
       ${host ? `<div id="re"></div>` : `<p style="font-weight:800;margin:0 0 10px">${esc(g.rulesSummary(room.rules))}</p>`}
-      ${room.stake != null && room.kind === 'casual' && !room.match_id ? (host && !isGuest() ? `<label class="f" style="margin-top:12px">Table stake</label>${stakeChips(room.stake || 0, 'lst')}` : '') + `<p class="small stnote">${room.stake ? `${COIN} Everyone puts in <b>${room.stake} coins</b> when the game starts. The winner takes the pot of ${room.stake * players.length}.` : 'Free table: no coins at stake.'}</p>` : ''}
+      ${room.stake != null && room.kind === 'casual' && !room.match_id ? (host && !isGuest() && !roomBots() ? `<label class="f" style="margin-top:12px">Table stake</label>${stakeChips(room.stake || 0, 'lst')}` : '') + `<p class="small stnote">${room.stake ? `${COIN} Everyone puts in <b>${room.stake} coins</b> when the game starts. The winner takes the pot of ${room.stake * players.length}.` : 'Free table: no coins at stake.'}</p>` : ''}
       <div class="actions">
         ${host ? `<button class="btn gold" id="st" type="button">${players.length < 2 ? 'Start game (just you)' : `Start game with ${players.length} players`}</button>`
                : `<div class="waiting"><span>Waiting for ${esc(hostP?.name || 'the host')} to start</span><span class="dots"><i></i><i></i><i></i></span></div>`}
@@ -1822,10 +1861,15 @@ function drawLobby() {
   $('#ivb').onclick = () => inviteFriendsSheet(room.code, room.name, players.map(p => p.user_id));
   if ($('#sh')) $('#sh').onclick = () => navigator.share({title: room.name, text: `Join my ${g.title} room on Game Night`, url: link}).catch(() => {});
   if ($('#st')) $('#st').onclick = e => rpc('room_start', {p_room: room.id}, e.currentTarget);
+  if ($('#abot')) $('#abot').onclick = e => addBot(e.currentTarget);
   if ($('#lst')) $('#lst').onclick = async e => { const b = e.target.closest('[data-st]'); if (!b || b.getAttribute('aria-pressed') === 'true') return; $('#lst').querySelectorAll('[data-st]').forEach(x => x.setAttribute('aria-pressed', x === b)); const r = await rpc('room_set_stake', {p_room: room.id, p_stake: +b.dataset.st}); if (r.error && R && R.mode === 'lobby') drawLobby(); };
   $('#lv').onclick = e => confirmTap(e.currentTarget, host ? 'Tap again to close for everyone' : 'Tap again to leave', () => leave(host));
   if ($('#lvh')) $('#lvh').onclick = e => confirmTap(e.currentTarget, 'Tap again: the next player becomes host', () => leave(false));
-  $('.plist').addEventListener('click', e => { const b = e.target.closest('[data-kick]'); if (!b) return; e.stopPropagation(); kickPlayer(b.dataset.kick, b.dataset.n, b); }, true);
+  $('.plist').addEventListener('click', e => {
+    const b = e.target.closest('[data-kick]'); if (!b) return; e.stopPropagation();
+    if (isBot(b.dataset.kick)) return rpc('room_remove_bot', {p_room: room.id, p_bot: b.dataset.kick}, b).then(r => { if (!r.error) refresh(); });
+    kickPlayer(b.dataset.kick, b.dataset.n, b);
+  }, true);
 }
 
 // Quick rematch: the host's tap starts the next game; anyone else's asks for one (0013). Older databases: the host starts it.
