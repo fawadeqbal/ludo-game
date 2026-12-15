@@ -96,6 +96,7 @@ function board(db,s){return(db.rank||[]).filter(r=>r.season===s&&r.games>0).sort
 function awards(db,id){const out=[];const ss=[...new Set((db.rank||[]).map(r=>r.season))].filter(x=>x<season());for(const s of ss)board(db,s).slice(0,3).forEach(r=>{if(r.user_id===id)out.push({season:s,place:r.place})});return out.sort((a,b)=>a.season<b.season?1:-1)}
 function ev(db,room,u,seat,kind,data,ch){const e={id:db.seq++,room_id:room.id,user_id:u,seat,round:room.round,kind,data,created_at:new Date().toISOString()};db.events.push(e);ch.push({table:'room_events',event:'INSERT',row:e});return e}
 const RPC={
+  dice_stats(db,u,a){return {all:[170,165,181,160,172,168],mine:[12,9,15,11,10,13],days:a.p_days,game:a.p_game}},
   log_client_error(db,u,a){(window.__crash=window.__crash||[]).push(a);return true},
  seen(db,u){return !!u.is_anonymous},
  room_say(db,u,{p_room,p_kind,p_body},ch){const p=db.players.find(x=>x.room_id===p_room&&x.user_id===u.id);if(!p&&!watcher(db,p_room,u.id))throw 'Join the room to chat';const b=String(p_body||'').trim();if(!b)throw 'Type a message first';if(b.length>200)throw 'Keep it under 200 characters';

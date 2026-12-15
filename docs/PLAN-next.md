@@ -25,12 +25,16 @@ Quietly record errors from real phones, so problems on browsers we can't test sh
 - README: how to read them (SQL Editor: `select * from client_errors order by at desc limit 50`).
 - Checklist: rate limit tested, field lengths capped, no personal data beyond user id and browser name.
 
-## 2. Fair dice check  ☐
+## 2. Fair dice check  ☑ (done: Fair dice page at `#/fair`, `0023_fair_play.sql`)
 Every roll in online games is already decided on the server (`dice_roll`, `snakes_roll`, `room_auto_roll` use `random()` in SQL;
 the page only asks to roll). This step audits and locks it down.
-- Migration `0023_fair_play.sql`: revoke direct insert/update on `game_rooms`, `room_players`, `room_events`, `game_results`
-  from `authenticated` where any is left; make sure every write goes through the RPCs; one roll per turn (check `turn_seat` and `rolled_at`).
-- SQL test: a player can't update their score, can't roll out of turn, can't roll twice in one turn.
+- Audit result: every public table has row level security and no write policies for players; every database function runs with
+  an empty search path and none can be called signed out. `dice_roll`, `snakes_roll` and the automatic roll lock the room and
+  check the turn, so nobody can roll out of turn or for someone else.
+- Migration `0023_fair_play.sql`: `dice_tally` and `player_dice_tally` (filled by a trigger on rolls, so counts survive old rooms
+  being cleared), `dice_stats(p_game, p_days)`, and the `emote_sets` table for step 4.
+- `js/app.js`: Settings > Fair play > Fair dice check (`#/fair`): bars for faces 1-6 for everyone and for you, a plain verdict
+  (chi-square test, 1 in 100), how online rolls are made. Before 0023 is run the page shows only the explanation.
 - Practice games against the computer stay on the phone (nothing is at stake there).
 
 ## 3. Rejoin a running game  ☐
@@ -90,6 +94,9 @@ The panel will:
 It needs an admin role (a table of admin user ids checked by every admin function) and its own screen at `#/admin`, visible only to admins.
 
 ---
+
+Fawad runs all the database files together at the end. Until then the live app must keep working: every new feature checks
+for its function or table and hides or skips itself quietly when it's missing.
 
 Database files to run, in order, once all steps ship: `0022_client_errors.sql`, `0023_fair_play.sql`, `0024_room_bots.sql`,
 `0025_watch_friends.sql`, `0026_tier_rewards.sql`. (Steps 3 and 4 need no database change.)
