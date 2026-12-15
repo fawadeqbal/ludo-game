@@ -1,0 +1,75 @@
+# Game Night: next batch plan
+
+Seven steps, in this order. Each one ships as its own pull request, so the app works after every step.
+Tick a box when its pull request is merged. If you finish a step with Claude Code, follow its checklist.
+
+Rules for every step:
+- The app is plain HTML, CSS and JS (no build). Bump `CACHE` in `sw.js` on every release.
+- New SQL goes in a new numbered file in `supabase/migrations/`, which is safe to run twice (`create or replace`, `if not exists`).
+  Then regenerate `supabase/setup.sql` (all migrations in order, see its header) and list the file in `README.md`.
+- The database is changed by Fawad only: say which file to run, never run it on the live project.
+- Coins and gems are play money. Nothing is bought with real money.
+- Guests (anonymous sign-in) keep their limits from `0020_guests.sql`.
+- Checks before merging: `node --check` on every JS file, ESLint, `node tests/voice-sim.js`, and the SQL tests in a local Postgres
+  (`supabase/migrations` applied on a fresh database, then the new file run twice).
+- Add Urdu strings for new text to `js/i18n.js`.
+
+---
+
+## 1. Crash reports  ☐
+Quietly record errors from real phones, so problems on browsers we can't test show up.
+- Migration `0022_client_errors.sql`: table `public.client_errors` (id, at, user_id, message, source, line, col, stack, url, agent, app_version).
+  RPC `log_client_error(...)` (security definer): trims every field, at most 20 rows per user per hour, inserts. No select for players.
+  Cron job `game-night-errors` deletes rows older than 30 days.
+- `js/app.js`: `window.onerror` and `unhandledrejection` send at most 5 reports per page load, de-duplicated, never while offline.
+- README: how to read them (SQL Editor: `select * from client_errors order by at desc limit 50`).
+- Checklist: rate limit tested, field lengths capped, no personal data beyond user id and browser name.
+
+## 2. Fair dice check  ☐
+Every roll in online games is already decided on the server (`dice_roll`, `snakes_roll`, `room_auto_roll` use `random()` in SQL;
+the page only asks to roll). This step audits and locks it down.
+- Migration `0023_fair_play.sql`: revoke direct insert/update on `game_rooms`, `room_players`, `room_events`, `game_results`
+  from `authenticated` where any is left; make sure every write goes through the RPCs; one roll per turn (check `turn_seat` and `rolled_at`).
+- SQL test: a player can't update their score, can't roll out of turn, can't roll twice in one turn.
+- Practice games against the computer stay on the phone (nothing is at stake there).
+
+## 3. Rejoin a running game  ☐
+If the phone locks or the app closes, you land back in your match.
+- `js/app.js`: on start, on sign-in and when the app comes back to the screen, look up your running game (`my_rooms` with status `playing`).
+  If you're on home: open it straight away once per session; on any other screen: show a top banner "Your game is still on · Go back".
+- The room already resumes from the database (state, turn, timer). Away players are rolled for by the computer (0018).
+- No migration.
+
+## 4. Rematch and quick emotes  ☐
+- Rematch exists (`room_rematch`, 0013). Make it the main button on the results screen for everyone, show "Asked by N players".
+- Quick emotes for players (not just watchers): a small button in the game bar opens 6 emojis and 4 phrases
+  ("Nice roll!", "Good game", "So close!", "Your turn"). Sent over the room's realtime channel (no database), max 1 every 2 s,
+  shown as a bubble by the sender's avatar. A "mute emotes" switch in the game menu.
+- No migration.
+
+## 5. Bots for empty seats and leavers  ☐
+- Migration `0024_room_bots.sql`: `room_players.is_bot boolean default false`; RPC `room_add_bot(p_room)` (host, casual rooms, lobby only,
+  no stake) adds "Bot Ali/Sara/..." with a fixed bot user id per seat; bots roll through `room_auto_roll` straight away on their turn
+  (no 15 s wait). When a player forfeits or leaves a casual game with 3+ players, their seat can be taken by a bot (host chooses).
+  Bots never count for ranked, coins, gems, leaderboard or badges.
+- Quick match: if nobody is found within 30 s, offer "Play a bot instead" (casual only).
+- `js/app.js`: "Add a bot" in the lobby, bot badge on avatars.
+
+## 6. Watch friends' games live  ☐
+Watching works for tournament matches today (0006). This opens it to friends.
+- Migration `0025_watch_friends.sql`: `private.can_watch(room)` true for tournament members (as now) and for accepted friends of any
+  player in a casual or quick game; `room_watch_list()` returns friends' games that are playing now. Ranked games: watchable after a 1-turn delay or not at all (start with not at all).
+- `js/app.js`: "Live now" row on the Friends page and a "Watch" button on a friend's profile while they play; watching uses the existing watch view and cheers.
+- A setting "Friends can watch my games" (default on), stored in `player_progress`.
+
+## 7. Ranked seasons: tiers and rewards  ☐
+Seasons, tiers and the top-3 awards exist (0014, 0019). This adds rewards for every tier.
+- Migration `0026_tier_rewards.sql`: at season end, every player who played 5+ ranked games gets coins and gems by their best tier
+  (Bronze 100 coins, Silver 200 + 5 gems, Gold 400 + 10, Platinum 700 + 20, Diamond 1000 + 30), plus a season badge; recorded in `wallet_log`
+  as `season`, once per player per season. A soft reset of points at the start of a season.
+- `js/app.js`: the Ranked page shows the reward ladder, days left in the season, and a "Season rewards" sheet on first open after a season ends.
+
+---
+
+Database files to run, in order, once all steps ship: `0022_client_errors.sql`, `0023_fair_play.sql`, `0024_room_bots.sql`,
+`0025_watch_friends.sql`, `0026_tier_rewards.sql`. (Steps 3 and 4 need no database change.)
