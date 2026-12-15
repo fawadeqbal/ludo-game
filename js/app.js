@@ -1354,6 +1354,7 @@ async function renderHistory() {
     <section class="card"><div class="filters" role="group" aria-label="Show"><button type="button" data-f="all" aria-pressed="true">All games</button><button type="button" data-f="wins" aria-pressed="false">Wins</button></div><div class="glist" id="gl"><div class="empty">Loading your games…</div></div></section></div>`;
   const data = await loadGames($('#gl'), q => q.limit(200), 'No finished games yet. Create a room, play a game, and it will be saved here.');
   if (parse().a !== 'history') return;
+  bindGameSwipes($('#gl'));
   const mine = data.map(g => g.players.find(p => p.user_id === user.id)).filter(Boolean);
   const wins = mine.filter(p => p.rank === 1).length;
   const best = mine.length ? Math.max(...mine.map(p => p.score)) : 0;
@@ -1364,6 +1365,7 @@ async function renderHistory() {
     document.querySelectorAll('[data-f]').forEach(x => x.setAttribute('aria-pressed', x === b));
     const list = b.dataset.f === 'wins' ? data.filter(g => g.players.find(p => p.user_id === user.id)?.rank === 1) : data;
     $('#gl').innerHTML = list.length ? list.map(gameItem).join('') : '<div class="empty">No wins yet. Next game!</div>';
+    bindGameSwipes($('#gl'));
   };
 }
 
@@ -1589,7 +1591,166 @@ async function loadRooms() {
   const el = $('#rl'); if (!el) return;
   if (error) { el.innerHTML = errState(error); return; }
   if (!data.length) { el.innerHTML = '<div class="empty">No rooms yet. Create one and invite your friends.</div>'; return; }
-  el.innerHTML = data.map(r => { const n = r.room_players?.[0]?.count ?? 0; return `<a class="room" href="#/room/${esc(r.code)}"><b>${esc(r.name)}</b><span class="pill ${esc(r.status)}">${statusLabel(r.status)}</span><small>${esc(GAMES[r.game]?.title || r.game)} · ${n} player${n === 1 ? '' : 's'} · ${r.match_id ? 'Tournament match' : esc(r.code)}${r.host_id === user.id && !r.match_id ? ' · you host' : ''}</small></a>`; }).join('');
+  ROOMS_SEEN.clear(); data.forEach(r => ROOMS_SEEN.set(r.code, r));
+  el.innerHTML = data.map(r => { const n = r.room_players?.[0]?.count ?? 0; return `<a class="room" data-code="${esc(r.code)}" href="#/room/${esc(r.code)}"><b>${esc(r.name)}</b><span class="pill ${esc(r.status)}">${statusLabel(r.status)}</span><small>${esc(GAMES[r.game]?.title || r.game)} · ${n} player${n === 1 ? '' : 's'} · ${r.match_id ? 'Tournament match' : esc(r.code)}${r.host_id === user.id && !r.match_id ? ' · you host' : ''}</small></a>`; }).join('');
+  bindRoomSwipes(el);
+}
+
+/* ---------- swipe actions on lists (js/swipe.js) ---------- */
+const SWI = {
+  trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+  leave: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/></svg>',
+  share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 12v8h14v-8"/></svg>',
+  rules: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>',
+  replay: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>'
+};
+const ROOMS_SEEN = new Map(), TOURS_SEEN = new Map();
+const swOk = () => !!window.SWIPE;
+// Share a link with the phone's share menu, or copy it.
+function shareLink(url, title, text) {
+  if (navigator.share) return navigator.share({title, text, url}).catch(() => {});
+  return copy(url);
+}
+// A small hint under a list until the player has opened a row's actions once.
+function swipeHint(list, what) {
+  if (!list || PREF.get('swiped') || list.parentNode.querySelector('.swhint')) return;
+  list.insertAdjacentHTML('afterend', `<p class="swhint">Swipe a ${what} left or right for more</p>`);
+}
+// Slide a row out of the list once it's gone (no shaking, just a quick fold), then redraw.
+function dropRow(row, then) {
+  const w = row.closest('.sw') || row;
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) { w.remove(); return then && then(); }
+  w.style.height = w.offsetHeight + 'px'; w.style.transition = 'height .22s ease, opacity .22s ease, margin .22s ease';
+  requestAnimationFrame(() => { w.style.height = '0px'; w.style.opacity = '0'; });
+  setTimeout(() => { w.remove(); then && then(); }, 240);
+}
+
+// Rooms: swipe left to leave or delete (host), right to edit the rules (host) or share the invite.
+// The server checks every one of these again (host only, not during a game, not tournament rooms).
+function bindRoomSwipes(el) {
+  if (!swOk()) return;
+  SWIPE.bind(el, '.room', row => {
+    const r = ROOMS_SEEN.get(row.dataset.code); if (!r) return null;
+    const host = r.host_id === user.id, match = !!r.match_id, playing = r.status === 'playing';
+    const n = r.room_players?.[0]?.count ?? 0;
+    const lead = [], trail = [];
+    if (host && !match && !playing) lead.push({label: 'Edit', icon: SWI.rules, tone: 'orange', run: () => editRoomSheet(r)});
+    if (!match && r.status === 'lobby') lead.push({label: 'Invite', icon: SWI.share, tone: 'blue', run: () => shareLink(inviteLink(r.code), r.name, `Join my ${GAMES[r.game]?.title || 'game'} room on Game Night`)});
+    if (!match) {
+      if (host && !playing) {
+        trail.push({label: 'Delete', icon: SWI.trash, tone: 'red', run: () => swipeLeave(row, r, 'close')});
+        if (n > 1) trail.push({label: 'Leave', icon: SWI.leave, tone: 'gray', run: () => swipeLeave(row, r, 'leave')});
+      } else trail.push({label: 'Leave', icon: SWI.leave, tone: 'red', run: () => swipeLeave(row, r, 'leave')});
+    }
+    return {lead, trail};
+  });
+  swipeHint(el, 'room');
+}
+
+async function swipeLeave(row, r, how) {
+  const host = r.host_id === user.id, playing = r.status === 'playing', n = r.room_players?.[0]?.count ?? 0;
+  const ok = await SWIPE.confirm(how === 'close'
+    ? {title: `Delete ${esc(r.name)}?`, text: n > 1 ? 'The room closes for everyone in it. Games already played stay in everyone\'s history.' : 'The room is closed. Games already played stay in your history.', ok: 'Delete room'}
+    : {title: `Leave ${esc(r.name)}?`, text: playing ? 'The game goes on without you and it counts as a loss.' : host ? 'Someone else in the room becomes the host.' : 'You can join again with the code while the lobby is open.', ok: playing ? 'Leave the game' : 'Leave room'});
+  if (!ok) return;
+  let {error} = await sb.rpc(how === 'close' ? 'room_close' : 'room_leave', {p_room: r.id});
+  if (error && error.code === 'PGRST202' && how === 'close') ({error} = await sb.rpc('room_leave', {p_room: r.id}));
+  if (error) return toast(errMsg(error), 'err');
+  toast(how === 'close' ? 'Room deleted' : 'You left the room');
+  dropRow(row, () => { if (parse().a === 'rooms') loadRooms(); });
+}
+
+// The room's name and rules, from the Rooms list, for the host between games.
+async function editRoomSheet(r0) {
+  const {data: r, error} = await sb.from('game_rooms').select('id,name,game,rules,status,host_id,match_id').eq('id', r0.id).maybeSingle();
+  if (error || !r) return toast(error ? errMsg(error) : 'This room has closed', 'err');
+  if (r.status === 'playing') return toast('Rules can only change between games', 'err');
+  const g = GAMES[r.game] || GAMES.double_six;
+  let rules = {...g.defaults, ...r.rules};
+  return new Promise(done => {
+    const s = sheet(`<h2>Edit room</h2><p class="lead">${esc(g.title)}. Everyone in the room sees the new rules straight away.</p>
+      <form id="erf"><label class="f">Room name<input class="in" id="ern" maxlength="40" value="${esc(r.name)}"></label><div id="ere"></div><div id="erx"></div>
+      <button class="btn gold" id="ers" type="submit">Save</button></form>`);
+    g.bindRulesEditor($('#ere', s.el), rules, x => { rules = x; });
+    new MutationObserver((_, o) => { if (!s.el.isConnected) { o.disconnect(); done(); } }).observe(document.body, {childList: true});
+    $('#erf', s.el).onsubmit = async e => {
+      e.preventDefault(); const btn = $('#ers', s.el); busy(btn, true, 'Saving…');
+      const name = $('#ern', s.el).value.trim();
+      let {error: e1} = await sb.rpc('room_update_rules', {p_room: r.id, p_rules: rules});
+      if (!e1 && name && name !== r.name) ({error: e1} = await sb.rpc('room_rename', {p_room: r.id, p_name: name}));
+      if (e1) { busy(btn, false); $('#erx', s.el).innerHTML = `<div class="err">${esc(errMsg(e1))}</div>`; return; }
+      s.close(); toast('Room updated');
+      if (parse().a === 'rooms') loadRooms();
+    };
+  });
+}
+
+// Tournaments: the organiser swipes left to delete and right to edit before the draw; players swipe left to leave before the draw.
+function bindTourSwipes(el) {
+  if (!swOk()) return;
+  SWIPE.bind(el, '.titem', row => {
+    const t = TOURS_SEEN.get(row.dataset.code); if (!t) return null;
+    const host = t.host_id === user.id, reg = t.status === 'registration';
+    const lead = [], trail = [];
+    if (host && reg) lead.push({label: 'Edit', icon: SWI.rules, tone: 'orange', run: () => editTourSheet(t)});
+    lead.push({label: reg ? 'Invite' : 'Share', icon: SWI.share, tone: 'blue', run: () => shareLink(tLink(t.code), t.name, reg ? 'Join my tournament on Game Night' : `Follow ${t.name} on Game Night`)});
+    if (host) trail.push({label: 'Delete', icon: SWI.trash, tone: 'red', run: () => swipeTourLeave(row, t)});
+    else if (reg) trail.push({label: 'Leave', icon: SWI.leave, tone: 'red', run: () => swipeTourLeave(row, t)});
+    return {lead, trail};
+  });
+  swipeHint(el, 'tournament');
+}
+
+async function swipeTourLeave(row, t) {
+  const host = t.host_id === user.id;
+  const ok = await SWIPE.confirm(host
+    ? {title: `Delete ${esc(t.name)}?`, text: t.status === 'registration' ? 'It\'s removed for everyone who joined.' : t.status === 'playing' ? 'It\'s removed for every player, with its fixtures and results. Matches being played now stop.' : 'It\'s removed for every player, with its fixtures, results and the champion\'s title.', ok: 'Delete tournament'}
+    : {title: `Leave ${esc(t.name)}?`, text: 'You can join again before the draw if there\'s still room.', ok: 'Leave tournament'});
+  if (!ok) return;
+  const {error} = await sb.rpc('tournament_leave', {p_t: t.id});
+  if (error) return toast(errMsg(error), 'err');
+  toast(host ? 'Tournament deleted' : 'You left the tournament');
+  dropRow(row, () => { if (parse().a === 'tournaments') renderTournaments(); });
+}
+
+// The tournament's name, rules and size, from the list, before the draw.
+async function editTourSheet(t0) {
+  const [{data: t, error}, {count}] = await Promise.all([
+    sb.from('tournaments').select('*').eq('id', t0.id).maybeSingle(),
+    sb.from('tournament_players').select('user_id', {count: 'exact', head: true}).eq('tournament_id', t0.id)
+  ]);
+  if (error || !t) return toast(error ? errMsg(error) : 'This tournament is gone', 'err');
+  if (t.status !== 'registration') return toast('Settings can only change before the start', 'err');
+  const g = GAMES[t.game] || GAMES.double_six, joined = count || 1, clubs = t.format === 'clubs';
+  let rules = {...g.defaults, ...t.rules}, max = t.max_players;
+  return new Promise(done => {
+    const s = sheet(`<h2>Edit tournament</h2><p class="lead">${esc(g.title)} · ${esc(FMT[t.format]?.[0] || 'Knockout')}. You can change these until you draw the fixtures.</p>
+      <form id="etf"><label class="f">Tournament name<input class="in" id="etn" maxlength="40" value="${esc(t.name)}"></label><div id="ete"></div>
+      ${clubs ? '' : `<div class="field"><b>Players</b><div class="chips" id="etm">${maxChips(max, Math.max(2, joined), fmtCap(t.format))}</div><small class="muted">${joined} joined so far.</small></div>`}
+      <div id="etx"></div><button class="btn gold" id="ets" type="submit">Save</button></form>`);
+    g.bindRulesEditor($('#ete', s.el), rules, x => { rules = x; });
+    const mx = $('#etm', s.el);
+    if (mx) mx.onclick = e => { const b = e.target.closest('[data-max]'); if (!b || b.disabled) return; max = +b.dataset.max; mx.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); };
+    new MutationObserver((_, o) => { if (!s.el.isConnected) { o.disconnect(); done(); } }).observe(document.body, {childList: true});
+    $('#etf', s.el).onsubmit = async e => {
+      e.preventDefault(); const btn = $('#ets', s.el); busy(btn, true, 'Saving…');
+      const {error: e1} = await sb.rpc('tournament_update', {p_t: t.id, p_name: $('#etn', s.el).value, p_rules: rules, p_max: max});
+      if (e1) { busy(btn, false); $('#etx', s.el).innerHTML = `<div class="err">${esc(errMsg(e1))}</div>`; return; }
+      s.close(); toast('Tournament updated');
+      if (parse().a === 'tournaments') renderTournaments();
+    };
+  });
+}
+
+// Your games: swipe right to watch the replay, left to share the scorecard.
+function bindGameSwipes(el) {
+  if (!swOk() || !el) return;
+  SWIPE.bind(el, '.gitem', row => {
+    const id = row.getAttribute('href').split('/').pop();
+    const lead = window.REPLAY ? [{label: 'Replay', icon: SWI.replay, tone: 'purple', run: () => go('#/replay/' + id)}] : [];
+    return {lead, trail: [{label: 'Share', icon: SWI.share, tone: 'blue', run: () => shareLink(base() + '#/game/' + id, 'Game Night scorecard', 'See the scorecard on Game Night')}]};
+  });
+  swipeHint(el, 'game');
 }
 
 /* ---------- create a room ---------- */
@@ -2339,9 +2500,11 @@ async function renderTournaments() {
     const sub = t.status === 'registration' ? `${n} of ${t.max_players} players · waiting for the draw`
       : t.status === 'playing' ? `${n} players · ${stageName(t.rounds, live, t.format)}${!isKO(t) && FMT[t.format] ? ' · ' + FMT[t.format][0] : ''}`
       : `Champion: ${esc(t.champion_name || '—')}`;
-    return `<a class="titem ${t.status}" href="#/t/${esc(t.code)}"><span class="tbadge">${CUP}</span><span class="tt"><b>${esc(t.name)}</b><small>${sub}${t.host_id === user.id ? ' · you organise' : ''}</small></span>
+    TOURS_SEEN.set(t.code, t);
+    return `<a class="titem ${t.status}" data-code="${esc(t.code)}" href="#/t/${esc(t.code)}"><span class="tbadge">${CUP}</span><span class="tt"><b>${esc(t.name)}</b><small>${sub}${t.host_id === user.id ? ' · you organise' : ''}</small></span>
       ${myTurn ? '<span class="pill go">Your match</span>' : `<span class="pill ${t.status === 'registration' ? 'lobby' : t.status}">${tStatus(t)}</span>`}</a>`;
   }).join('');
+  bindTourSwipes(el);
 }
 
 function maxChips(cur, min = 2, cap = 32) {

@@ -187,6 +187,7 @@ const RPC={
   if(r.status==='playing'&&!p.forfeit){forfeit(db,r,p,'removed',ch);if(r.status==='playing')db.players=db.players.filter(x=>x!==p);return null}
   db.players=db.players.filter(x=>x!==p);r.updated_at=now();ch.push({table:'game_rooms',event:'UPDATE',row:r});return null},
  room_back(db,u,{p_room},ch){const p=db.players.find(x=>x.room_id===p_room&&x.user_id===u.id);if(p&&(p.missed||0)>=3){p.missed=0;tch(ch,'room_players',p)}return null},
+ room_rename(db,u,{p_room,p_name},ch){const r=host(db,u,p_room);r.name=(String(p_name||'').trim()||'Game room').slice(0,40);ch.push({table:'game_rooms',event:'UPDATE',row:r});return null},
  room_update_rules(db,u,{p_room,p_rules},ch){const r=host(db,u,p_room);if(r.match_id)throw 'Tournament rules are fixed';if(r.status==='playing')throw 'Rules can only change between games';r.rules=clean(p_rules,r.game);ch.push({table:'game_rooms',event:'UPDATE',row:r});return null},
  room_start(db,u,{p_room},ch){let r=db.rooms.find(x=>x.id===p_room);if(!r)throw 'Room not found';
   if(!r.match_id){r=host(db,u,p_room);if(r.status==='playing')throw 'The game is already running'}else{const me=db.players.find(p=>p.room_id===p_room&&p.user_id===u.id);if(!me)throw 'Only the two players can start this match';const m=db.tmatches.find(x=>x.id===r.match_id);if(m.status==='done'||m.status==='bye')throw 'This match is already decided';if(r.status==='playing')throw 'The game is already running';
