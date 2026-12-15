@@ -43,6 +43,8 @@ async def main():
     await ctx.route('**/js/config.js', lambda r: r.fulfill(body=CFG, content_type='application/javascript'))
     A=await page(ctx,'Ali'); S=await page(ctx,'Sara')
     await A.add_init_script(FAKE_VV)
+    # An installed app on iPhone: the status bar and home bar take room at the top and bottom (safe areas).
+    await A.add_init_script("addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');s.textContent='.overlay{padding-top:47px!important}';document.head.append(s)})")
     await A.goto(BASE); await signup(A,'Ali','ali@example.com'); await A.wait_for_selector('.menu')
     await S.goto(BASE); await signup(S,'Sara Khan','sara@example.com'); await S.wait_for_selector('.menu')
     await A.goto(BASE+'#/new/snakes'); await A.wait_for_selector('#nf'); await A.fill('#rn', "Meray's room")
