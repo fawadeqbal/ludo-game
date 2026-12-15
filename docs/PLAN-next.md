@@ -37,11 +37,13 @@ the page only asks to roll). This step audits and locks it down.
   (chi-square test, 1 in 100), how online rolls are made. Before 0023 is run the page shows only the explanation.
 - Practice games against the computer stay on the phone (nothing is at stake there).
 
-## 3. Rejoin a running game  ☐
+## 3. Rejoin a running game  ☑ (done: `rejoinCheck()` in `js/app.js`)
 If the phone locks or the app closes, you land back in your match.
 - `js/app.js`: on start, on sign-in and when the app comes back to the screen, look up your running game (`my_rooms` with status `playing`).
   If you're on home: open it straight away once per session; on any other screen: show a top banner "Your game is still on · Go back".
 - The room already resumes from the database (state, turn, timer). Away players are rolled for by the computer (0018).
+- Games you forfeited are skipped (also on the home Continue card). Tournament matches keep their own home card.
+- Also shipped here: the "Game Night by Fawad Iqbal" credit on the sign-in screen and at the bottom of Settings.
 - No migration.
 
 ## 4. Rematch and quick emotes  ☐
