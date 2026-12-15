@@ -1581,11 +1581,14 @@ body[data-screen]:not([data-screen=home]):not([data-screen=auth]):not([data-scre
 .gopts .btn{margin:0}
 
 /* Keyboard: sheets follow the part of the screen you can see, so a field and its button stay above the keyboard. */
-.overlay{inset:auto 0 auto 0;top:var(--vvt,0px);height:var(--vvh,100%);height:var(--vvh,100dvh);overscroll-behavior:contain;
+/* It moves with a transform, not top, so following the keyboard doesn't relayout the sheet. Its own layer also keeps
+   the board's pawns (which have layers of their own on iPhone) from drawing over it. */
+.overlay{inset:0 0 auto 0;height:var(--vvh,100%);height:var(--vvh,100dvh);transform:translate3d(0,var(--vvt,0px),0);overscroll-behavior:contain;isolation:isolate;
   padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
 .sheetm{max-height:calc(var(--vvh,100dvh) - 20px - env(safe-area-inset-top));overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 html.kb .overlay{padding-bottom:8px}
-html.kb .sheetm{padding-bottom:16px;animation:none}
+html.kb .sheetm{padding-bottom:16px}
+.overlay.in,.overlay.in>.sheetm{animation:none}
 html.lock,html.lock body{overflow:hidden}
 /* No zoom when a field is tapped on iPhone: every field is at least 16px. */
 .invite .in{font-size:16px}
@@ -2003,6 +2006,8 @@ button:active:not(:disabled),a.btn:active,a.sec:active{transform:scale(.96);filt
 /* ---------- room chat: a short sheet so the board stays in view ---------- */
 .overlay.chato{background:rgba(20,6,10,.3)}
 .sheetm.chats{display:flex;flex-direction:column;overflow:hidden;max-height:min(58dvh,500px,calc(var(--vvh,100dvh) - 20px));padding:12px 14px 12px;padding-bottom:max(12px,env(safe-area-inset-bottom));border-radius:22px}
+html.kb .sheetm.chats{height:calc(var(--vvh,100dvh) - 18px);max-height:none;padding-bottom:10px}
+html.kb .overlay.chato{padding-bottom:8px}
 .chats>.x{top:8px;right:8px;width:36px;height:36px;min-height:36px;font-size:22px}
 .chath{display:flex;align-items:baseline;gap:8px;min-width:0;padding-right:44px;margin:2px 2px 8px}
 .chath h2{font-size:22px;margin:0;padding:0;flex:none}
