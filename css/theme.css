@@ -1,0 +1,103 @@
+/* ==========================================================================
+   Theme tokens: the one place the app's colours come from.
+
+   Three layers, each built on the one before it:
+
+   1. Board palette (--b-*). Each board in the locker is one block below and
+      sets only its own base colours. To add a board, add one block. Nothing
+      else in the CSS needs to change.
+   2. Mode. Light or dark, from html[data-mode] (set by the toggle in the top
+      bar and in Settings), or the phone's own setting when there's no choice.
+   3. Semantic tokens (--card, --ink, --line, --accent ...). Components use
+      only these. They are worked out from the board's colours and the mode,
+      so every card, sheet, chip, button and text follows the board you pick.
+
+   Optional board keys (a board can leave these out):
+     --b-tint       the colour that tints cards and text (default: --b-felt2)
+     --b-accent     buttons, toggles and "your turn" (default: teal)
+     --b-accent-ink text on the accent colour
+     --b-felt-d, --b-felt2-d, --b-rim-d
+                    hand-picked dark-mode table colours (default: the light
+                    ones, darkened)
+   ========================================================================== */
+
+:root{color-scheme:light dark}
+html[data-mode=light]{color-scheme:light}
+html[data-mode=dark]{color-scheme:dark}
+
+/* ---------- 1. board palettes ---------- */
+
+/* Optional keys start empty on every board, so a board never inherits
+   another board's choices (a preview of Ocean inside a Classic page, say). */
+[data-board]{--b-tint:initial;--b-accent:initial;--b-accent-ink:initial;--b-felt-d:initial;--b-felt2-d:initial;--b-rim-d:initial}
+
+/* Classic is also the default before your looks load. */
+:root:not([data-board]),[data-board=classic]{--b-felt:#9b1b2e;--b-felt2:#c42a40;--b-rim:#5a3420;--b-felt-d:#5c0d1a;--b-felt2-d:#7d1426;--b-rim-d:#2c1a10;
+  --b-tint:#b0283c;
+  --sk0:#b98a5e;--sk1:#7f9772;--sk2:#c8a466;--sk3:#6f8b98;--sk4:#ae7259;--sknum:rgba(42,24,10,.72);--sknumhi:rgba(255,240,215,.42);--skgrain:.55}
+[data-board=emerald]{--b-felt:#0f5a33;--b-felt2:#1d8a50;--b-rim:#4a2e18;
+  --sk0:#3f8f5c;--sk1:#78b06c;--sk2:#2e7350;--sk3:#9cc77d;--sk4:#4f9a6a;--sknum:rgba(8,34,18,.75);--sknumhi:rgba(225,255,230,.35);--skgrain:.25}
+[data-board=ocean]{--b-felt:#0d3f6b;--b-felt2:#1a6aa8;--b-rim:#2c2a3a;
+  --sk0:#3d7fb0;--sk1:#68a8d0;--sk2:#2f6a99;--sk3:#8cc0de;--sk4:#4a8cbd;--sknum:rgba(6,26,48,.75);--sknumhi:rgba(225,245,255,.35);--skgrain:.2}
+[data-board=midnight]{--b-felt:#12121f;--b-felt2:#2a2a4a;--b-rim:#0a0a10;--b-tint:#4a4a8a;--b-felt-d:#0c0c16;--b-felt2-d:#1e1e36;
+  --sk0:#2a2a4a;--sk1:#3a3a66;--sk2:#22223c;--sk3:#4a4a80;--sk4:#30305a;--sknum:rgba(246,231,168,.85);--sknumhi:rgba(0,0,0,.4);--skgrain:.15}
+[data-board=royal]{--b-felt:#3d145e;--b-felt2:#6a2a9a;--b-rim:#c8a13a;--b-rim-d:#9c7a24;
+  --sk0:#6a3a9a;--sk1:#8c5cbc;--sk2:#552c80;--sk3:#a780cc;--sk4:#7647a8;--sknum:rgba(255,236,180,.9);--sknumhi:rgba(30,0,40,.45);--skgrain:.15}
+[data-board=wood]{--b-felt:#6b4220;--b-felt2:#a5703a;--b-rim:#3a2210;
+  --sk0:#b98a5e;--sk1:#7f9772;--sk2:#c8a466;--sk3:#6f8b98;--sk4:#ae7259;--sknum:rgba(42,24,10,.72);--sknumhi:rgba(255,240,215,.42);--skgrain:.55}
+[data-board=sunset]{--b-felt:#6e1f3a;--b-felt2:#b5483e;--b-rim:#3a1220;
+  --sk0:#e8915a;--sk1:#cf6464;--sk2:#f3b26a;--sk3:#b8507a;--sk4:#df7a52;--sknum:rgba(58,14,24,.78);--sknumhi:rgba(255,236,215,.4);--skgrain:.2}
+[data-board=sakura]{--b-felt:#6a1f45;--b-felt2:#a8406e;--b-rim:#3a1226;
+  --sk0:#f3b6c9;--sk1:#e895b0;--sk2:#f8cfdb;--sk3:#d97c9c;--sk4:#efaac0;--sknum:rgba(80,14,44,.78);--sknumhi:rgba(255,255,255,.45);--skgrain:.12}
+[data-board=desert]{--b-felt:#6e3c14;--b-felt2:#95581f;--b-rim:#3a200a;
+  --sk0:#d9a86a;--sk1:#c48a4e;--sk2:#e8c38c;--sk3:#b8783e;--sk4:#cf9c5c;--sknum:rgba(60,30,6,.78);--sknumhi:rgba(255,245,225,.4);--skgrain:.35}
+[data-board=arctic]{--b-felt:#0f4458;--b-felt2:#22789a;--b-rim:#cfe8f0;--b-rim-d:#7fa9b8;
+  --sk0:#cfe8f0;--sk1:#a9d4e4;--sk2:#e6f4f9;--sk3:#8fc3d8;--sk4:#bfe0ec;--sknum:rgba(10,50,70,.8);--sknumhi:rgba(255,255,255,.6);--skgrain:.08}
+[data-board=galaxy]{--b-felt:#140c30;--b-felt2:#3a2780;--b-rim:#0a0618;--b-tint:#5a40b0;--b-felt-d:#0e0822;--b-felt2-d:#2a1c60;
+  --sk0:#2b1f5c;--sk1:#3d2a86;--sk2:#1f1648;--sk3:#5038a0;--sk4:#30236a;--sknum:rgba(220,210,255,.9);--sknumhi:rgba(0,0,0,.45);--skgrain:.1}
+[data-board=arcade]{--b-felt:#080818;--b-felt2:#1c1c48;--b-rim:#ff2bd6;--b-tint:#5a2a9a;--b-accent:#3ff6ff;--b-accent-ink:#04252a;--b-felt-d:#05050f;--b-felt2-d:#141436;
+  --sk0:#1c1c48;--sk1:#2a1660;--sk2:#14143a;--sk3:#38207a;--sk4:#20204f;--sknum:#3ff6ff;--sknumhi:rgba(255,43,214,.55);--skgrain:0}
+
+/* ---------- 2 and 3. semantic tokens ----------
+   Worked out again on any element with its own board (shop previews), so
+   they pick up that board's colours. */
+:root,[data-board]{
+  /* the table and the page behind everything */
+  --felt:light-dark(var(--b-felt),var(--b-felt-d,color-mix(in oklab,var(--b-felt) 74%,#000)));
+  --felt2:light-dark(var(--b-felt2),var(--b-felt2-d,color-mix(in oklab,var(--b-felt2) 74%,#000)));
+  --rim:light-dark(var(--b-rim),var(--b-rim-d,color-mix(in oklab,var(--b-rim) 76%,#000)));
+
+  /* surfaces: cards, sheets, rows and dividers, tinted with the board */
+  --tint:var(--b-tint,var(--b-felt2));
+  --card:light-dark(color-mix(in oklab,var(--tint) 4%,#fffbf0),color-mix(in oklab,var(--tint) 14%,#141012));
+  --soft:light-dark(color-mix(in oklab,var(--tint) 8%,#f8efe2),color-mix(in oklab,var(--tint) 20%,#1b1618));
+  --line:light-dark(color-mix(in oklab,var(--tint) 13%,#eee0cf),color-mix(in oklab,var(--tint) 28%,#262022));
+
+  /* text on those surfaces */
+  --ink:light-dark(color-mix(in oklab,var(--tint) 16%,#1c1315),color-mix(in oklab,var(--tint) 6%,#f8f1ec));
+  --muted:light-dark(color-mix(in oklab,var(--tint) 30%,#6a5a5c),color-mix(in oklab,var(--tint) 18%,#c2b5b7));
+
+  /* dark see-through layers: sheet backdrops, bars and pops over the table */
+  --shade:color-mix(in oklab,var(--b-felt) 30%,#07050a);
+
+  /* tournament wood: cups, trophy cards and badges, stained with the board */
+  --trophy:color-mix(in oklab,var(--b-felt) 30%,#2c1a10);
+  --trophy-hi:color-mix(in oklab,var(--b-felt2) 28%,#5a3826);
+
+  /* action colours */
+  --accent:var(--b-accent,#2ec4b6);--accent-ink:var(--b-accent-ink,#06302c);
+  --accent-text:light-dark(color-mix(in oklab,var(--accent) 52%,#000),color-mix(in oklab,var(--accent) 62%,#fff));
+  --accent-soft:light-dark(color-mix(in oklab,var(--accent) 16%,var(--card)),color-mix(in oklab,var(--accent) 22%,var(--card)));
+
+  /* promo banners (invite friends, bundles): the board's colours, warmed up */
+  --hero:radial-gradient(circle at 50% 0,rgba(255,255,255,.22),transparent 60%),linear-gradient(140deg,color-mix(in oklab,var(--felt2) 55%,#ff8a4c),var(--felt2) 50%,color-mix(in oklab,var(--felt) 70%,#2a0b4a));
+  --hero-ink:#fff;
+}
+
+/* colours that mean the same thing on every board */
+:root{
+  --gold:#ffc94d;--gold-ink:#2a1418;--gold-edge:#b8862a;
+  --bad:light-dark(#c0392b,#ff7a6b);
+  --on-felt:#fff;
+  --die:#fffaf0;--pip:#1d1416;
+}

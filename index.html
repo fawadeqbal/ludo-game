@@ -17,6 +17,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<script>/* theme boot: your light/dark choice and last board, before anything draws */try{var d=document.documentElement,m=localStorage.getItem('gn_mode'),b=localStorage.getItem('gn_board');if(m==='light'||m==='dark')d.dataset.mode=m;if(b&&/^[a-z]+$/.test(b))d.dataset.board=b}catch(e){}</script>
+<link rel="stylesheet" href="css/theme.css">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/snakes.css">
 <link rel="stylesheet" href="css/carrom.css">
@@ -26,6 +28,7 @@
 <header class="top">
   <a class="brand" href="#/"><img src="img/brand/mark.svg" alt="" width="40" height="40"><span>Game Night</span></a>
   <div class="topr">
+    <button id="thm" class="tbtn" type="button" aria-pressed="false" title="Switch to dark mode" aria-label="Switch to dark mode"></button>
     <button id="snd" class="tbtn" type="button" aria-pressed="true" title="Sound on or off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path id="sw" d="M17 9a4 4 0 0 1 0 6M19.5 6.5a8 8 0 0 1 0 11"/></svg></button>
     <a id="lb" class="tbtn" href="#/leaderboard" title="Leaderboard" aria-label="Leaderboard" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg></a>
     <a id="wal" class="tbtn wal" href="#/wallet" title="Wallet" hidden></a>
