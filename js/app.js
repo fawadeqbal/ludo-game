@@ -4121,6 +4121,16 @@ function roomBar() {
       : `<button type="button" class="rb" data-a="join" aria-label="Join voice chat">${ICONS.mic}<span>Voice</span></button>`) : ''}`;
   window.VOICE?.repaint();
 }
+// Voice connection servers. Cloudflare's relay (the voice-ice function) first, because it also works
+// over TCP and TLS on port 443, which gets through mobile data and strict networks. If that isn't set
+// up or doesn't answer, the database's own list (public.voice_ice) is used.
+async function voiceIce() {
+  try {
+    const {data, error} = await sb.functions.invoke('voice-ice', {method: 'POST', body: {}});
+    if (!error && Array.isArray(data) && data.some(s => s && s.username)) return data;
+  } catch (e) {}
+  const {data, error} = await sb.rpc('voice_ice'); if (error || !data) throw error || new Error('no ice'); return data;
+}
 async function roomBarClick(e) {
   const b = e.target.closest('[data-a]'); if (!b || !R) return;
   const a = b.dataset.a;
@@ -4129,7 +4139,7 @@ async function roomBarClick(e) {
     if (!R.channel || b.disabled) return;
     b.disabled = true; toast('Joining voice…');
     const st = await VOICE.join({channel: () => R && R.channel, me: user.id, name: nameOf(user), onChange: voiceChanged,
-      getIce: async () => { const {data, error} = await sb.rpc('voice_ice'); if (error || !data) throw error || new Error('no ice'); return data; }});
+      getIce: voiceIce});
     if (!st.on) { roomBar(); return; }   // cancelled while joining
     if (st.listenOnly) toast(st.micError === 'NotAllowedError' ? "The microphone isn't allowed for Game Night, so you can listen but not talk. Allow it in your browser's settings, then tap the mic."
       : st.micError === 'NotFoundError' ? 'No microphone found, so you can listen but not talk.'

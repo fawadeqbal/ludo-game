@@ -20,7 +20,7 @@ const PING = 4000;             // how often everyone says "still here"
 const GONE = 20000;            // no ping for this long and no audio: they're gone
 const SILENT = 75000;          // no ping for this long at all: they're gone even if audio still flows
 const STUCK = 15000;           // connecting for this long: restart it
-const MIC_WAIT = 20000, ICE_WAIT = 8000, ICE_AGE = 4 * 3600e3;
+const MIC_WAIT = 20000, ICE_WAIT = 12000, ICE_AGE = 4 * 3600e3;
 const STUN = [{urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302']}];
 
 let V = null;   // the voice session, see join()
@@ -50,6 +50,7 @@ function label(p) {
   const s = connState(p.pc);
   return s === 'connected' ? 'connected' : s === 'disconnected' || s === 'failed' || p.tries ? 'reconnecting' : 'connecting';
 }
+const hasRelay = () => !!(V && Array.isArray(V.ice) && V.ice.some(s => s && s.username && [].concat(s.urls).some(u => /^turns?:/.test(u))));
 const liveTrack = () => { const t = V && V.stream && V.stream.getAudioTracks()[0]; return t && t.readyState === 'live' ? t : null; };
 function state() {
   if (!V) return {on: false, peers: []};
@@ -178,6 +179,9 @@ function fix(id, p) {
   const t = now();
   if (t - p.lastFix < 8000) return;
   p.lastFix = t; p.tries++;
+  // No relay yet (its fetch failed or timed out when we joined): get it now. Without it, a phone on
+  // mobile data can't be reached, so restarting would just fail again. The restart follows once it's in.
+  if (!hasRelay() && t - V.iceAt > 10000) { refreshIce(true); return; }
   if (V.me > id) return send('nudge', to(id, p));
   if (p.tries > 2) { p.tries = 0; renew(id, p); return; }
   offer(id, true);
@@ -265,13 +269,15 @@ function watch() {
   if (t - V.iceAt > ICE_AGE) refreshIce();
 }
 // The relay password lasts 6 hours: fetch a new one now and then for long sessions.
-async function refreshIce() {
+// restart: also restart every connection that isn't working, so it tries the relay it didn't have.
+async function refreshIce(restart) {
   const mine = V; mine.iceAt = now();
   try {
-    const ice = await timeout(mine.getIce(), ICE_WAIT);
+    const ice = await timeout(Promise.resolve().then(mine.getIce), ICE_WAIT);
     if (V !== mine || !Array.isArray(ice) || !ice.length) return;
     V.ice = ice;
     for (const p of V.peers.values()) try { p.pc.setConfiguration({...p.pc.getConfiguration(), iceServers: ice}); } catch (e) {}
+    if (restart) for (const [id, p] of V.peers) if (connState(p.pc) !== 'connected') { p.lastFix = 0; fix(id, p); }
   } catch (e) {}
 }
 
@@ -318,6 +324,20 @@ function onOnline() {
   V.pinged = 0; watch();
   for (const [id, p] of V.peers) if (connState(p.pc) !== 'connected') { p.lastFix = 0; fix(id, p); }
 }
+// The phone moved between Wi-Fi and mobile data: the old route is dead even if it still says
+// "connected", so restart every connection (an ICE restart keeps the call, only the route changes).
+let netTimer = 0;
+function onNetChange() {
+  if (!V || V.joining) return;
+  clearTimeout(netTimer);
+  netTimer = setTimeout(() => {
+    if (!V) return;
+    if (!hasRelay()) refreshIce();
+    V.pinged = 0; watch();
+    for (const [id, p] of V.peers) { p.lastFix = 0; p.tries = Math.min(p.tries, 1); fix(id, p); }
+  }, 1500);
+}
+const netInfo = () => navigator.connection || null;
 
 function leave(reason) {
   if (!V) return;
@@ -329,6 +349,8 @@ function leave(reason) {
   document.removeEventListener('visibilitychange', onVisible);
   document.removeEventListener('pointerdown', onTap, true);
   window.removeEventListener('online', onOnline);
+  try { netInfo()?.removeEventListener('change', onNetChange); } catch (e) {}
+  clearTimeout(netTimer);
   try { const r = v.ac?.close(); if (r && r.catch) r.catch(() => {}); } catch (e) {}
   paintTalk(v.me, false);
   V = null;
@@ -361,6 +383,7 @@ window.VOICE = {
     document.addEventListener('visibilitychange', onVisible);
     document.addEventListener('pointerdown', onTap, true);
     window.addEventListener('online', onOnline);
+    try { netInfo()?.addEventListener('change', onNetChange); } catch (e) {}
     send('hello', {muted: V.muted}); V.pinged = now();
     changed();
     return {...state(), micError: V.micError};

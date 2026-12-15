@@ -31,7 +31,8 @@ async function run(ms) {
 }
 
 // ---------- fake network ----------
-const net = {down: new Set(), chanDown: new Set(), lossy: null, latency: 40};
+// mobile: phones on mobile data (behind carrier NAT). A pair with one of them connects only through a relay.
+const net = {down: new Set(), chanDown: new Set(), mobile: new Set(), lossy: null, latency: 40};
 const linkOk = (a, b) => !net.down.has(a) && !net.down.has(b);
 const clients = new Map();   // key -> client
 let PCN = 0; const PCS = new Map();
@@ -70,7 +71,9 @@ class FakePC {
   }
   async addIceCandidate() { if (this.closed) throw new Error('closed'); }
   get partner() { if (!this.remoteDescription) return null; const p = PCS.get(JSON.parse(this.remoteDescription.sdp).pc); return p && !p.closed ? p : null; }
-  paired() { const p = this.partner; return !!(p && p.partner === this && this.signalingState === 'stable' && p.signalingState === 'stable' && linkOk(this.owner, p.owner)); }
+  hasRelay() { return (this.cfg.iceServers || []).some(s => s.username && [].concat(s.urls).some(u => /^turns?:/.test(u))); }
+  routeOk(p) { return !(net.mobile.has(this.owner) || net.mobile.has(p.owner)) || this.hasRelay() || p.hasRelay(); }
+  paired() { const p = this.partner; return !!(p && p.partner === this && this.signalingState === 'stable' && p.signalingState === 'stable' && linkOk(this.owner, p.owner) && this.routeOk(p)); }
   _try() {
     if (this.connectionState === 'connected' && this.paired()) return;
     const p = this.partner; if (!p) return;
@@ -100,7 +103,8 @@ function makeClient(key, uid, opts = {}) {
   const win = {addEventListener: (e, f) => { (listeners['w' + e] = listeners['w' + e] || new Set()).add(f); }, removeEventListener: (e, f) => listeners['w' + e] && listeners['w' + e].delete(f)};
   const mkTrack = () => { const t = {kind: 'audio', readyState: 'live', enabled: true, onended: null, stop() { if (t.readyState === 'live') { t.readyState = 'ended'; c.micStopped++; } }}; return t; };
   c.mic = {delay: opts.micDelay || 50, fail: opts.micFail || null, hang: !!opts.micHang};
-  const nav = {mediaDevices: {getUserMedia: () => new Promise((ok, no) => {
+  const netL = new Set();
+  const nav = {connection: {addEventListener: (e, f) => netL.add(f), removeEventListener: (e, f) => netL.delete(f)}, mediaDevices: {getUserMedia: () => new Promise((ok, no) => {
     if (c.mic.hang) return;
     addTimer(own(() => { if (c.mic.fail) return no(Object.assign(new Error(c.mic.fail), {name: c.mic.fail})); c.micStarted++; const t = mkTrack(); c.track = t; ok({getAudioTracks: () => [t], getTracks: () => [t]}); }), c.mic.delay, 0, key);
   })}};
@@ -112,7 +116,7 @@ function makeClient(key, uid, opts = {}) {
   ctx.window = Object.assign(ctx, win);
   vm.createContext(ctx);
   vm.runInContext(SRC, ctx);
-  c.V = ctx.VOICE; c.doc = doc; c.fire = (e, w) => [...(listeners[(w ? 'w' : '') + e] || [])].forEach(f => f({}));
+  c.V = ctx.VOICE; c.doc = doc; c.netChange = () => [...netL].forEach(f => f({})); c.fire = (e, w) => [...(listeners[(w ? 'w' : '') + e] || [])].forEach(f => f({}));
   c.channel = {send: own(msg => {
     if (net.chanDown.has(key)) return Promise.resolve('error');
     for (const o of clients.values()) {
@@ -123,7 +127,7 @@ function makeClient(key, uid, opts = {}) {
     }
     return Promise.resolve('ok');
   })};
-  c.join = () => c.V.join({channel: () => c.channel, me: uid, name: key, getIce: () => Promise.resolve([{urls: 'stun:x'}]), onChange: st => { if (st.reason) c.reasons.push(st.reason); }});
+  c.join = () => c.V.join({channel: () => c.channel, me: uid, name: key, getIce: () => (opts.getIce ? opts.getIce() : Promise.resolve([{urls: 'stun:x'}])), onChange: st => { if (st.reason) c.reasons.push(st.reason); }});
   c.kill = () => { c.alive = false; for (const [id, t] of timers) if (t.owner === key) timers.delete(id); for (const pc of PCS.values()) if (pc.owner === key && !pc.closed) { pc.closed = true; pc.connectionState = 'closed'; for (const q of PCS.values()) if (q.partner === null && q.remoteDescription && JSON.parse(q.remoteDescription.sdp).pc === pc.id) q._lose(); } clients.delete(key); };
   clients.set(key, c);
   return c;
@@ -149,7 +153,7 @@ function mesh(group, label) {
   // the live connections really point at each other
   for (const pc of PCS.values()) if (!pc.closed && pc.connectionState === 'connected') ok(pc.paired(), `${label}: connection ${pc.id} is connected to a live partner`);
 }
-function reset() { for (const c of [...clients.values()]) { try { c.V.leave(); } catch (e) {} c.kill(); } net.down.clear(); net.chanDown.clear(); net.lossy = null; }
+function reset() { for (const c of [...clients.values()]) { try { c.V.leave(); } catch (e) {} c.kill(); } net.down.clear(); net.chanDown.clear(); net.mobile.clear(); net.lossy = null; }
 
 async function scenario(name, fn) {
   if (ONLY && !name.includes(ONLY)) return; console.log('- ' + name); const f0 = fails; try { await fn(); } catch (e) { fails++; console.log('  FAIL (threw): ' + e.stack); } reset(); await run(1000); if (fails === f0) console.log('  ok'); }
@@ -313,6 +317,37 @@ async function scenario(name, fn) {
     const pb = [...PCS.values()].find(p => p.owner === 'B' && !p.closed);
     pb._set('failed'); await run(25000);
     mesh([a, b], 'after B asked A to restart');
+  });
+  const RELAY = [{urls: 'stun:x'}, {urls: ['turn:relay:3478?transport=udp', 'turns:relay:443?transport=tcp'], username: 'u', credential: 'p'}];
+  await scenario('mobile data without a relay never connects (the bug)', async () => {
+    const a = makeClient('A', 'u1'), b = makeClient('B', 'u2');
+    net.mobile.add('B');
+    a.join(); b.join(); await run(30000);
+    ok(!a.V.state().peers[0]?.live && !b.V.state().peers[0]?.live, 'no audio without a relay');
+  });
+  await scenario('Wi-Fi to mobile data connects through the relay', async () => {
+    const a = makeClient('A', 'u1', {getIce: () => Promise.resolve(RELAY)}), b = makeClient('B', 'u2', {getIce: () => Promise.resolve(RELAY)});
+    net.mobile.add('B');
+    a.join(); b.join(); await run(3000);
+    mesh([a, b], 'with relay');
+  });
+  await scenario('the relay fetch fails at join, then works: voice connects once it is fetched again', async () => {
+    let up = false;
+    const gi = () => up ? Promise.resolve(RELAY) : Promise.reject(new Error('offline'));
+    const a = makeClient('A', 'u1', {getIce: gi}), b = makeClient('B', 'u2', {getIce: gi});
+    net.mobile.add('B');
+    a.join(); b.join(); await run(5000);
+    ok(!a.V.state().peers[0]?.live, 'not connected without the relay');
+    up = true; await run(40000);
+    mesh([a, b], 'after the relay came');
+  });
+  await scenario('a phone switches from Wi-Fi to mobile data mid-call', async () => {
+    const a = makeClient('A', 'u1', {getIce: () => Promise.resolve(RELAY)}), b = makeClient('B', 'u2', {getIce: () => Promise.resolve(RELAY)});
+    a.join(); b.join(); await run(3000);
+    mesh([a, b], 'on Wi-Fi');
+    net.down.add('B'); await run(800); net.down.delete('B'); net.mobile.add('B'); b.netChange();
+    await run(8000);
+    mesh([a, b], 'on mobile data, 8s after the switch');
   });
   await scenario('closing the tab says goodbye', async () => {
     const a = makeClient('A', 'u1'), b = makeClient('B', 'u2');
