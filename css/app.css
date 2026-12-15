@@ -1970,3 +1970,30 @@ button:active:not(:disabled),a.btn:active,a.sec:active{transform:scale(.96);filt
 .in.code::placeholder{color:var(--line);letter-spacing:.42em}
 .crow{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;margin-top:8px}
 .crow .link:disabled{text-decoration:none;opacity:.7}
+
+/* swipe actions on list rows (js/swipe.js), like iPhone lists: the row slides over coloured action buttons */
+.sw{position:relative;overflow:hidden;isolation:isolate;border-radius:14px}
+.sw-titem{border-radius:20px;box-shadow:0 10px 24px rgba(0,0,0,.22)}
+.sw-gitem{border-radius:16px}
+.sw>.swc{border-radius:0;position:relative;z-index:1;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;will-change:transform}
+.sw>.titem{box-shadow:none}
+.sw>.titem:hover{transform:none}
+.sw.drag>.swc{cursor:grabbing}
+.swa{position:absolute;top:0;bottom:0;display:flex;width:0;overflow:hidden;z-index:0}
+.swa.swlead{left:0}
+.swa.swtrail{right:0;justify-content:flex-end}
+.swb{flex:1 1 0;min-width:0;min-height:0;border-radius:0;padding:6px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#fff;font-size:13px;font-weight:800;line-height:1.1;white-space:nowrap;overflow:hidden;transition:flex-grow .2s ease}
+.swb svg{width:22px;height:22px;flex:none}
+.swb span{overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.swb:focus-visible{outline:3px solid #fff;outline-offset:-5px}
+.swb.red{background:#ff3b30}.swb.blue{background:#007aff}.swb.orange{background:#ff9500}.swb.gray{background:#8e8e93}.swb.green{background:#34c759}.swb.purple{background:#5856d6}
+/* Past the full-swipe point the edge action fills the space */
+.swa.swtrail.full .swb{flex-grow:0;padding:0}.swa.swtrail.full .swb:last-child{flex-grow:1}
+.swa.swlead.full .swb{flex-grow:0;padding:0}.swa.swlead.full .swb:first-child{flex-grow:1}
+.sw.busy .swb{opacity:.7;pointer-events:none}
+.swhint{margin:10px 2px 0;font-size:13px;font-weight:700;color:var(--muted);text-align:center}
+.light .swhint,.tlist~.swhint{color:rgba(255,255,255,.75)}
+.swconf{display:grid;gap:10px;text-align:center}
+.swconf .lead{margin:0 0 6px}
+.swdel{background:#ff3b30;color:#fff}
+@media(prefers-reduced-motion:reduce){.swb{transition:none}}
