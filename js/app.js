@@ -72,7 +72,7 @@ const waIcon = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
 // Titles for screens whose page has no big heading of its own.
 const SCREEN_TITLE = {profile: 'Profile', new: 'New room', join: 'Join a game', room: 'Room', u: 'Player', game: 'Scorecard', replay: 'Replay', tnew: 'New tournament',
   t: 'Tournament', cpu: 'Vs computer', quick: 'Quick match', add: 'Add friend', save: 'Your account', club: 'Club', cj: 'Join club', watch: 'Watching',
-  play: 'Choose a game', leaderboard: 'Leaderboard', reset: 'New password', ranked: 'Ranked'};
+  play: 'Choose a game', leaderboard: 'Leaderboard', reset: 'New password', ranked: 'Ranked', fair: 'Fair dice'};
 // Runs after every screen draws: the full top bar shows on home only, and the page's heading and coins move up into the slim bar.
 function chrome() {
   const {a} = parse();
@@ -229,6 +229,7 @@ function route() {
   if (a === 'rooms') return renderRooms();
   if (a === 'profile') return renderProfile();
   if (a === 'settings') return renderSettings();
+  if (a === 'fair') return renderFair();
   if (a === 'u') return renderPlayer(b);
   if (a === 'game') return renderScorecard(b);
   if (a === 'replay') return renderReplay(b);
@@ -901,10 +902,53 @@ function renderSettings() {
     <section class="card"><h3>Account</h3>
       <div class="acct">${av(0, nameOf(user), user.id)}<span><b>${esc(nameOf(user))}</b><small>${isGuest() ? 'Guest account. Your progress is only on this phone.' : esc(user.email || '')}</small></span></div>
       <div class="actions">${isGuest() ? `<a class="btn gold" href="#/save">Save your progress</a>` : ''}<button class="sec" type="button" id="sname">${PEN}<span>Change your name</span></button><button class="danger" id="out" type="button">Sign out</button></div></section>
-    ${settingsHtml()}</div>`;
+    ${settingsHtml()}
+    <section class="card"><h3>Fair play</h3><p class="small muted" style="margin:0 0 10px">Every online roll is made on the server. See how often each face has come up.</p>
+      <div class="actions"><a class="btn soft" href="#/fair">🎲 Fair dice check</a></div></section></div>`;
   bindSettings($('.setc'));
   $('#sname').onclick = nameSheet;
   $('#out').onclick = () => isGuest() ? guestSignOut(signOut) : signOut();
+}
+
+/* ---------- fair dice check (0023_fair_play.sql) ---------- */
+// How often each face came up in online games, for everyone and for you, with a plain verdict.
+// Before 0023 is run the function is missing: the page then shows only how rolls are made.
+const FAIR = {game: '', days: 30};
+// Chi-square with 5 degrees of freedom: above 15.09 happens by chance about 1 time in 100.
+const fairChi = c => { const n = c.reduce((a, b) => a + b, 0); if (!n) return 0; const e = n / 6; return c.reduce((a, o) => a + (o - e) ** 2 / e, 0); };
+function fairBars(c, label) {
+  const n = c.reduce((a, b) => a + b, 0);
+  if (!n) return `<div class="fset"><h3>${esc(label)}</h3><p class="small muted">No online rolls here yet.</p></div>`;
+  const top = Math.max(...c.map(x => x / n), 1 / 6) * 1.15;
+  return `<div class="fset"><h3>${esc(label)} <small>${n.toLocaleString()} ${n === 1 ? 'die' : 'dice'}</small></h3>
+    <div class="fbars" style="--even:${(100 / 6 / top / 100).toFixed(4)}">${c.map((x, i) => `<div class="fb"><span class="fp">${(x / n * 100).toFixed(1)}%</span>
+      <span class="ft"><i style="height:${(x / n / top * 100).toFixed(1)}%"></i></span><b>${i + 1}</b></div>`).join('')}</div></div>`;
+}
+function fairVerdict(c) {
+  const n = c.reduce((a, b) => a + b, 0);
+  if (n < 120) return ['🕐', 'Not enough rolls yet to tell. Check again after a few more games.'];
+  return fairChi(c) <= 15.09 ? ['✅', 'These rolls look fair. Each face comes up about 1 time in 6, as it should.']
+    : ['🔎', 'These counts are a little further from even than usual. Chance alone does this about 1 time in 100.'];
+}
+async function renderFair() {
+  app.innerHTML = `${backLink('#/settings', 'Settings')}<div class="page fairp"><h1 class="sech">Fair dice</h1>
+    <section class="card fhow"><h3>How online rolls are made</h3>
+      <p>When you tap Roll, the server picks the dice, saves them and only then shows them to everyone. No phone chooses a number or sees it first,
+      the server checks it's your turn, and the computer's automatic rolls for away players use the same dice.</p>
+      <p class="small muted">Games against the computer are played on your phone and aren't counted here.</p></section>
+    <div class="tabs gtabs" role="tablist">${[['', 'All games'], ...Object.values(GAMES).map(x => [x.id, x.title])].map(([k, l]) => `<button type="button" role="tab" data-g="${k}" aria-selected="${FAIR.game === k}">${esc(l)}</button>`).join('')}</div>
+    <div class="pills3" role="group" aria-label="Period">${[[7, '7 days'], [30, '30 days'], [365, '1 year']].map(([k, l]) => `<button type="button" data-d="${k}" aria-pressed="${FAIR.days === k}">${l}</button>`).join('')}</div>
+    <section class="card" id="fst"><p class="muted">Counting the dice…</p></section></div>`;
+  app.querySelector('.gtabs').onclick = e => { const b = e.target.closest('[data-g]'); if (b && b.dataset.g !== FAIR.game) { FAIR.game = b.dataset.g; renderFair(); } };
+  app.querySelector('.pills3').onclick = e => { const b = e.target.closest('[data-d]'); if (b && +b.dataset.d !== FAIR.days) { FAIR.days = +b.dataset.d; renderFair(); } };
+  const {data, error} = await sb.rpc('dice_stats', {p_game: FAIR.game || null, p_days: FAIR.days});
+  const box = $('#fst'); if (!box) return;
+  if (error || !data) { box.innerHTML = `<p class="muted" style="margin:0">The dice counts aren't ready yet. They'll show here soon.</p>`; return; }
+  const [ic, txt] = fairVerdict(data.all || []);
+  box.innerHTML = `<div class="fver"><span>${ic}</span><p>${txt}</p></div>
+    ${fairBars(data.all || [], `Everyone, last ${FAIR.days === 365 ? 'year' : FAIR.days + ' days'}`)}
+    ${fairBars(data.mine || [], 'Your rolls, all time')}
+    <p class="small muted" style="margin:4px 0 0">The dashed line is 1 in 6 (16.7%). Short runs are never perfectly even, just like real dice.</p>`;
 }
 
 /* ---------- player profiles and achievements ---------- */

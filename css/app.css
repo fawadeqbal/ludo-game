@@ -1771,3 +1771,15 @@ body[data-screen=home] main{padding-bottom:max(10px,env(safe-area-inset-bottom))
 .page>.pacts{margin:0}
 .pacts .tbtn{min-height:46px;justify-content:center;text-align:center;padding:8px 10px!important;border-radius:14px;font-size:15px;line-height:1.15}
 .pacts .tbtn:active{transform:translateY(2px)}
+.fhow p{margin:0 0 8px;line-height:1.5}
+.fver{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--soft);margin-bottom:14px}
+.fver span{font-size:26px}.fver p{margin:0;font-weight:700;line-height:1.4}
+.fset{margin-bottom:16px}.fset h3{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 0 8px}
+.fset h3 small{font:600 13px system-ui,sans-serif;color:var(--muted)}
+.fbars{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.fb{display:grid;justify-items:center;gap:4px}
+.ft{position:relative;display:flex;align-items:flex-end;justify-content:center;width:100%;height:110px}
+.ft::after{content:"";position:absolute;left:-4px;right:-4px;bottom:calc(var(--even) * 100%);border-top:2px dashed var(--gold);pointer-events:none}
+.ft i{width:100%;max-width:44px;border-radius:8px 8px 3px 3px;background:linear-gradient(var(--accent),#1f9b90);min-height:3px}
+.fb b{font-family:"Lilita One";font-weight:400;font-size:20px}
+.fp{font-size:12px;font-weight:800;color:var(--muted)}
