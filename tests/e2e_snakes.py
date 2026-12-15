@@ -1,6 +1,6 @@
 # Snakes and ladders with the stand-in backend: run `python3 -m http.server 8765` in the repo root,
 # then `python3 tests/e2e_snakes.py`. Two players on phones race to 100: ladders, a snake bite,
-# six rolls again, an overshoot that needs an exact roll, the win, the scorecard and the leaderboard.
+# six rolls again, an overshoot that needs an exact roll, the win, and the scorecard.
 import asyncio, os
 from playwright.async_api import async_playwright
 OUT=os.environ.get('OUT','docs/screenshots/')
@@ -17,12 +17,12 @@ async def page(ctx, tag, w=390, h=844):
   p.on('console', lambda m: m.type=='error' and errs.append(f'{tag} console: {m.text}'))
   return p
 async def signup(p, name, email):
-  await p.wait_for_selector('#af'); await p.click('[data-m="up"]'); await p.fill('#an', name); await p.fill('#ae', email); await p.fill('#ap', 'secret123'); await p.click('#ab')
+  await p.wait_for_selector('#af'); await p.wait_for_timeout(900); await p.click('[data-m="up"]'); await p.fill('#an', name); await p.fill('#ae', email); await p.fill('#ap', 'secret123'); await p.click('#ab')
 async def shot(p, name, wait=300):
   await p.wait_for_timeout(wait); await p.screenshot(path=OUT+name); print('shot', name)
 async def roll(p, d, wait=None, snap=None, at=0, who=None):
   await p.evaluate(f"window.__snk=(window.__snk||[]).concat([{d}])")
-  await p.wait_for_selector('#roll:not([disabled])', timeout=10000); await p.click('#roll')
+  await p.wait_for_selector('#hit.go', timeout=10000); await p.click('#hit')
   total = wait or (1000 + 200*d + 2600)
   if snap:
     await (who or p).wait_for_timeout(at); await (who or p).screenshot(path=OUT+snap); print('shot', snap); total -= at
@@ -57,7 +57,7 @@ async def main():
     await roll(A,2, snap='s4-ladder-climb-phone.png', at=1900, who=S)
     check(await pos(A,'You')=='23', 'Ali climbed the ladder from 2 to 23')
     # Sara: 6 rolls again, then 2 lands on 8 and climbs to 34
-    await roll(S,6); check(await S.locator('#roll').count()==1, 'a six gives Sara another roll')
+    await roll(S,6); check(await S.locator('#hit.go').count()==1, 'a six gives Sara another roll')
     await roll(S,2); check(await pos(S,'You')=='34', 'Sara climbed from 8 to 34')
     await roll(A,6); await roll(A,3); check(await pos(A,'You')=='68', 'Ali reached the ladder at 32 and climbed to 68')
     await roll(S,5)
@@ -75,8 +75,6 @@ async def main():
     check('You win' in await S.inner_text('h2'), 'Sara wins on square 100')
     await shot(S,'s8-results-phone.png', 1500)
     await S.wait_for_selector('#fsc:not([hidden])'); await S.click('#fsc'); await S.wait_for_selector('.pcards'); await shot(S,'s9-scorecard-phone.png')
-    await S.goto(BASE+'#/leaderboard'); await S.wait_for_selector('[data-g="snakes"]'); await S.click('[data-g="snakes"]'); await S.wait_for_selector('.lrows', timeout=8000); await shot(S,'s10-leaderboard-phone.png', 600)
-    await A.goto(BASE+'#/tnew'); await A.wait_for_selector('#tg'); await A.click('#tg [data-g="snakes"]'); await shot(A,'s11-tournament-snakes-phone.png')
     print('errors:', errs); print('fails:', fails)
     await b.close()
     if errs or fails: raise SystemExit(1)

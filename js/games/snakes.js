@@ -247,18 +247,18 @@ async function hop(id, from, to) {
   }
 }
 let tickN = 0;
-function tick() { tickN++; try { if (tickN % 1 === 0) GN.buzz(8); } catch (e) {} }
+function tick() { tickN++; }
 
 async function slide(id, head) {
   const pts = GEO[head].pts;
   await tween(1500, t => {
     const e = ease(t), f = e * (pts.length - 1), i = Math.floor(f), q = pts[i], r = pts[Math.min(pts.length - 1, i + 1)], k = f - i;
-    setPawn(id, q.x + (r.x - q.x) * k, q.y + (r.y - q.y) * k, 10, Math.sin(t * Math.PI * 6) * 12);
+    setPawn(id, q.x + (r.x - q.x) * k, q.y + (r.y - q.y) * k, 10);
   });
 }
 async function climb(id, a, b) {
   const A = sq(a), B = sq(b);
-  await tween(1100, t => { const e = ease(t); setPawn(id, A.x + (B.x - A.x) * e, A.y + (B.y - A.y) * e, 6 + Math.abs(Math.sin(t * Math.PI * 7)) * 10, Math.sin(t * Math.PI * 7) * 6); });
+  await tween(1100, t => { const e = ease(t); setPawn(id, A.x + (B.x - A.x) * e, A.y + (B.y - A.y) * e, 8); });
 }
 
 // ---------- rules ----------
@@ -383,8 +383,8 @@ function mount(el, ctx) {
         <div class="fx" id="fx" aria-hidden="true"></div></div></div>
     </section>
     <footer class="hud skhud${ctx.watch ? ' watching' : ''}">${ctx.watch ? `<div class="cheers" role="group" aria-label="Cheer the players">${ctx.cheers.map(c => `<button type="button" data-cheer="${c}" aria-label="Send ${c}">${c}</button>`).join('')}</div>` : ''}
-      <div class="hl skhl"><button class="skdie" id="hit" type="button" aria-label="Roll the die">${cube(ctx.last && ctx.last.round === room.round ? ctx.last.data.dice[0] : 5)}</button><div class="skme" id="skme"></div></div>
-      <div class="hc" id="act"></div><div class="hr" id="hr"></div></footer>
+      <div class="hl skhl"><div class="skme" id="skme"></div></div>
+      <div class="hc skhc" id="act"><button class="skdie" id="hit" type="button" aria-label="Roll the die">${cube(ctx.last && ctx.last.round === room.round ? ctx.last.data.dice[0] : 5)}</button><span class="sklbl" id="sklbl"></span></div><div class="hr" id="hr"></div></footer>
     <aside class="side"><h3>Race to 100</h3><div class="rl">${esc(rulesSummary(room.rules))}</div><div class="sb" id="sb"></div></aside>
   </div>`;
   view = {el, ctx, turnSeat: room.turn_seat, shown: {}, pawns: {}, sheet: null, anim: false, timer: null, ro: null, toFired: null};
@@ -448,22 +448,23 @@ function update(ctx) {
   const me = ctx.mine, at = me ? (view.shown[me.user_id] ?? posOf(me)) : null;
   const meAt = me ? at : posOf(cur);
   $('#skme', el).innerHTML = `<span>${me ? 'Square' : esc(cur.name)}</span><b>${meAt || 'Start'}</b><span class="sktime" id="sktime" hidden></span>`;
-  $('#hit', el).setAttribute('aria-disabled', !mine);
+  const hit = $('#hit', el);
+  hit.setAttribute('aria-disabled', !mine); hit.classList.toggle('go', mine && !ctx.rolling && !view.anim);
+  hit.setAttribute('aria-label', mine ? 'Roll the die' : esc(cur.name) + "'s turn");
   $('#skboard', el).classList.toggle('myturn', mine);
-  $('#act', el).innerHTML = mine
-    ? `<button class="rollb" id="roll" type="button"${ctx.rolling ? ' disabled' : ''}><span>Roll</span></button>`
-    : `<div class="wait">${GN.av(cur.seat, cur.name, cur.user_id)}<span>${esc(cur.name)}'s turn</span><span class="dots"><i></i><i></i><i></i></span></div>`;
+  $('#sklbl', el).innerHTML = mine ? 'Tap to roll' : `${esc(cur.name)}'s turn`;
+  $('#sklbl', el).classList.toggle('mine', mine);
   $('#hr', el).innerHTML = (ctx.isHost && !mine && !ctx.room.match_id ? `<button class="gb wide" id="skip" type="button">Skip</button>` : '') + `<button class="gb wide sco" id="gsc2" type="button">${SVG.trophy}<span>Scores</span></button>`;
   $('#sb', el).innerHTML = scoreboard(ctx);
   const ss = document.getElementById('ssb'); if (ss) ss.innerHTML = scoreboard(ctx);
-  if (!view.anim && !$('#skmsg', el).dataset.keep) say(mine ? (room.state && room.state.sixes ? '<b>Six!</b> Roll again' : 'Your turn · tap the die or Roll') : '', mine ? 'mine' : '');
+  if (!view.anim && !$('#skmsg', el).dataset.keep) say(mine ? (room.state && room.state.sixes ? '<b>Six!</b> Roll again' : 'Your turn · tap the die to roll') : '', mine ? 'mine' : '');
   clock();
 }
 
 function startTumble() {
   if (!view) return;
   $('#skc', view.el)?.classList.add('tumble');
-  const r = $('#roll', view.el); if (r) r.disabled = true;
+  $('#hit', view.el)?.classList.remove('go');
 }
 function stopTumble() { if (view) $('#skc', view.el)?.classList.remove('tumble'); }
 
@@ -486,9 +487,9 @@ async function animate(ev, ctx) {
   say(`${who} rolled <b>${v}</b>`, mine ? 'mine' : '');
   if (view.shown[id] == null) view.shown[id] = d.from;
   if (d.over) {
-    GN.beep('bust'); $('#skboard', el).classList.add('shake');
+    GN.beep('bust');
     say(`${who} rolled ${v}. ${mine ? 'You need' : 'Needs'} exactly <b>${100 - d.from}</b> to finish`, 'warn');
-    await sleep(900); $('#skboard', el)?.classList.remove('shake');
+    await sleep(900);
   } else {
     trail(d.from, d.land);
     view.pawns[id]?.classList.add('lift');
@@ -496,12 +497,12 @@ async function animate(ev, ctx) {
     if (!view) return;
     view.shown[id] = d.land;
     if (d.via === 'ladder') {
-      GN.beep('six'); GN.buzz(60);
+      GN.beep('six');
       fx(`Ladder!<small>${d.land} → ${d.to}</small>`, 'big6 skl', 1500);
       say(`🪜 ${who} climbed from <b>${d.land}</b> to <b>${d.to}</b>`, 'good');
       await sleep(250); await climb(id, d.land, d.to);
     } else if (d.via === 'snake') {
-      GN.beep('bust'); GN.buzz([80, 60, 80]);
+      GN.beep('bust');
       fx(`Snake bite!<small>${d.land} → ${d.to}</small>`, 'stamp sks', 1600);
       say(`🐍 ${who} slid from <b>${d.land}</b> down to <b>${d.to}</b>`, 'bad');
       await sleep(300); await slide(id, d.land);
