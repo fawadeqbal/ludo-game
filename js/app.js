@@ -382,22 +382,26 @@ const codeBox = email => `<p class="lead">We sent a ${CODE_LEN}-digit code to <b
 function wireCode(form, {sentAt, verify, resend, back}) {
   const inp = $('#ac', form), btn = $('#acb', form), out = $('#cx', form);
   let checking = false;
-  const digits = s => { const m = String(s || '').match(new RegExp(`\\b\\d{${CODE_LEN}}\\b`)); return m ? m[0] : String(s || '').replace(/\D/g, '').slice(0, CODE_LEN); };
+  // Supabase codes are 6 to 10 digits (Email OTP Length). Take the whole code, never cut it to CODE_LEN.
+  const digits = s => { const m = String(s || '').match(/\b\d{6,10}\b/); return m ? m[0] : String(s || '').replace(/\D/g, '').slice(0, 10); };
+  const whole = t => t.length >= 6 && t.length <= 10;
   const check = async () => {
     const token = digits(inp.value);
     if (checking) return;
-    if (token.length !== CODE_LEN) { errBox(out, `Enter the ${CODE_LEN}-digit code from the email.`); return inp.focus(); }
+    if (!whole(token)) { errBox(out, `Enter the ${CODE_LEN}-digit code from the email.`); return inp.focus(); }
     if (offline(out)) return;
     checking = true; out.innerHTML = ''; busy(btn, true, 'Checking…'); inp.readOnly = true;
     try { await verify(token); }
-    catch (err) { checking = false; busy(btn, false); inp.readOnly = false; inp.value = ''; errBox(out, codeErr(err)); inp.focus(); }
+    catch (err) { checking = false; busy(btn, false); inp.readOnly = false; inp.value = ''; last = 0; errBox(out, codeErr(err)); inp.focus(); }
   };
-  inp.oninput = () => { const v = digits(inp.value); if (v !== inp.value) inp.value = v; if (v.length === CODE_LEN) check(); };
+  // Checks itself when the code is full, or when the keyboard or a paste drops a whole code in at once.
+  let last = 0;
+  inp.oninput = () => { const v = digits(inp.value); if (v !== inp.value) inp.value = v; const jump = v.length - last >= 6; last = v.length; if (v.length === CODE_LEN || (jump && whole(v))) check(); };
   inp.onpaste = e => { const t = (e.clipboardData || window.clipboardData)?.getData('text'); if (t) { e.preventDefault(); inp.value = digits(t); inp.oninput(); } };
   form.onsubmit = e => { e.preventDefault(); check(); };
   const pb = $('#acp', form);
   if (pb) pb.onclick = async () => {
-    try { const t = digits(await navigator.clipboard.readText()); if (t.length === CODE_LEN) { inp.value = t; return check(); } errBox(out, `Copy the ${CODE_LEN}-digit code from the email first.`); }
+    try { const t = digits(await navigator.clipboard.readText()); if (whole(t)) { inp.value = t; return check(); } errBox(out, `Copy the ${CODE_LEN}-digit code from the email first.`); }
     catch (_) { inp.focus(); errBox(out, 'Long-press the box and choose Paste.'); }
   };
   // Supabase sends one email a minute, so the button counts down instead of failing.
