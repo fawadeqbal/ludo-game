@@ -4,6 +4,8 @@
 window.GAME_NIGHT_CONFIG = {
   supabaseUrl: 'https://idbnrpfrdznyaiggncnx.supabase.co',
   supabaseKey: 'sb_publishable_XWEDOcY4Pe3V3bwyf0hYlA_fxViGRjw',
+  // Digits in the sign-in code: match Supabase > Authentication > Sign In / Providers > Email > Email OTP Length.
+  otpLength: 8,
   // Push notifications: paste the PUBLIC VAPID key here (docs/push-notifications.md). Never the private one.
   vapidPublicKey: 'BKRDMOuBifWC5Hk7OTTAvpdMCZ2cBMJ5-YHoIbOJ9iiQ0q4wiCKnRANUawOP4N81exlr5TY3K1MwhDW4f6LMslA'
 };
