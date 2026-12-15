@@ -4152,6 +4152,7 @@ function roomBar() {
 }
 // Put the pill against its side at its remembered height, inside the screen and clear of notches.
 function placeBar(bar, anim) {
+  if (bar.classList.contains('drag')) return;   // a finger is moving it
   const pos = VBAR.get(), r = bar.getBoundingClientRect(), m = 8;
   const pr = getComputedStyle(bar), sl = parseFloat(pr.getPropertyValue('--sl')) || 0, sr = parseFloat(pr.getPropertyValue('--sr')) || 0;
   const top = 64, bottom = innerHeight - r.height - 12;
@@ -4185,6 +4186,7 @@ function dragBar(bar) {
     const was = d.on; d = null;
     if (!was) return;
     bar.classList.remove('drag');
+    try { bar.releasePointerCapture(e.pointerId); } catch (_) {}
     const r = bar.getBoundingClientRect();
     VBAR.put({side: r.left + r.width / 2 < innerWidth / 2 ? 'left' : 'right', y: Math.max(0, Math.min(1, (r.top + r.height / 2) / innerHeight))});
     bar.dataset.side = VBAR.get().side;
