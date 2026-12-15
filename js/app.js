@@ -292,7 +292,7 @@ function renderAuth(mode = 'in', note = '', isErr = false) {
     <button class="btn gold" id="ab" type="submit">${mode === 'forgot' ? 'Send reset link' : mode === 'up' ? 'Create account' : 'Sign in'}</button>
     ${mode === 'forgot' ? '' : `<div class="orl"><span>or</span></div><button class="sec guestb" id="gb" type="button">Play as guest</button><p class="small muted gnote">No email needed. You can save your progress any time.</p>`}
     <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;margin-top:8px">${mode === 'in' ? '<button class="link" type="button" data-m="forgot">Forgot password?</button>' : mode === 'forgot' ? '<button class="link" type="button" data-m="in">Back to sign in</button>' : '<span></span>'}<a class="link" href="local.html">Play offline</a></div>
-  </form></div>`;
+  </form><p class="credit">Game Night by Fawad Iqbal</p></div>`;
   const f = $('#af');
   f.onclick = e => { const m = e.target.closest('[data-m]'); if (m) renderAuth(m.dataset.m); };
   if ($('#gb')) $('#gb').onclick = async e => {
@@ -725,7 +725,9 @@ function renderHome() {
     const cards = [];
     if (m && tOf(m)) { const t = tOf(m); cards.push(`<a class="contc cupc" href="#/t/${esc(t.code)}"><span class="pulse"></span><span><small>Your ${stageName(t.rounds, m.round, t.format)} is ${m.status === 'ready' ? 'ready' : 'on'}</small><b>${esc(t.name)}</b></span><span class="go">Play</span></a>`); }
     else {
-      const r = data && data[0];
+      let r = data && data[0];
+      // A game you forfeited goes on without you: no Continue card for it.
+      if (r && r.status === 'playing' && await gaveUp(r.id)) r = null;
       // A quick or ranked search still open: show it as a search you can cancel, not a lobby to wait in.
       const k = r && r.status === 'lobby' ? (await sb.from('game_rooms').select('kind').eq('id', r.id).maybeSingle()).data?.kind : null;
       if (r && (k === 'quick' || k === 'ranked')) cards.push(`<div class="contc srch"><span class="pulse"></span><span><small>Looking for a player</small><b>${esc(r.name)}</b></span><a class="go" href="#/room/${esc(r.code)}">Open</a><button class="x" type="button" data-cancel="${esc(r.id)}" aria-label="Cancel the search">×</button></div>`);
@@ -904,7 +906,8 @@ function renderSettings() {
       <div class="actions">${isGuest() ? `<a class="btn gold" href="#/save">Save your progress</a>` : ''}<button class="sec" type="button" id="sname">${PEN}<span>Change your name</span></button><button class="danger" id="out" type="button">Sign out</button></div></section>
     ${settingsHtml()}
     <section class="card"><h3>Fair play</h3><p class="small muted" style="margin:0 0 10px">Every online roll is made on the server. See how often each face has come up.</p>
-      <div class="actions"><a class="btn soft" href="#/fair">🎲 Fair dice check</a></div></section></div>`;
+      <div class="actions"><a class="btn soft" href="#/fair">🎲 Fair dice check</a></div></section>
+    <p class="credit">Game Night by Fawad Iqbal<small>${esc(window.GN_CRASH?.version || '')}</small></p></div>`;
   bindSettings($('.setc'));
   $('#sname').onclick = nameSheet;
   $('#out').onclick = () => isGuest() ? guestSignOut(signOut) : signOut();
@@ -2533,6 +2536,50 @@ function markSeen(id) {
   sb.rpc('invite_dismiss', {p_id: id}).then(() => {}, () => {});
 }
 
+/* ---------- rejoin a running game ---------- */
+// When the app opens, or comes back after the phone was locked or another app was used, look for a game you're still in.
+// Just opened on the home screen: go straight back to it (once per room per visit). Anywhere else: a banner from the top.
+const REJOIN = {at: 0, seen: new Map()};
+const gaveUp = async id => { const {data} = await sb.from('room_players').select('forfeit').eq('room_id', id).eq('user_id', user.id).maybeSingle(); return !data || !!data.forfeit; };
+async function rejoinCheck(launch) {
+  if (!sb || !user || document.hidden || Date.now() - REJOIN.at < 8000) return;
+  REJOIN.at = Date.now();
+  const busyHere = () => document.body.classList.contains('ingame') || ['room', 'watch', 'cpu', 'replay', 'reset', 'save', 'login'].includes(parse().a) || !!$('.overlay');
+  if (busyHere()) return;
+  const {data, error} = await myRooms(['playing'], 3);
+  if (error || !data) return;
+  for (const r of data) {
+    if (r.match_id) continue;                 // tournament matches have their own card on the home screen
+    if (await gaveUp(r.id)) continue;
+    if (busyHere() || !user) return;
+    let opened = false; try { opened = sessionStorage.getItem('gn_rejoin') === r.id; } catch (e) {}
+    if (launch && !opened && parse().a === '') {
+      try { sessionStorage.setItem('gn_rejoin', r.id); } catch (e) {}
+      toast('Back to your game');
+      return go('#/room/' + r.code);
+    }
+    if (Date.now() - (REJOIN.seen.get(r.id) || 0) < 120000) return;
+    REJOIN.seen.set(r.id, Date.now());
+    return rejoinBanner(r);
+  }
+}
+function rejoinBanner(r) {
+  let box = $('#invt');
+  if (!box) { box = document.createElement('div'); box.id = 'invt'; box.className = 'invt'; box.setAttribute('aria-live', 'polite'); document.body.append(box); }
+  box.querySelector('.inv.rej')?.remove();
+  const c = document.createElement('div');
+  c.className = 'inv rej'; c.setAttribute('role', 'alert');
+  c.innerHTML = `<span class="rejd" aria-hidden="true">${ICONS.play}</span><span class="it"><small>Your game is still on</small><b>${esc(r.name)}</b></span>
+    <button class="go" type="button">Go back</button><button class="x" type="button" aria-label="Dismiss">×</button>`;
+  const close = () => { if (!c.isConnected || c.classList.contains('out')) return; clearTimeout(c.h); c.classList.add('out'); setTimeout(() => c.remove(), 260); };
+  c.querySelector('.go').onclick = () => { close(); go('#/room/' + r.code); };
+  c.querySelector('.x').onclick = close;
+  c.h = setTimeout(close, 15000);
+  box.prepend(c); beep('turn'); buzz([60, 40, 60]);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => rejoinCheck(false), 700); });
+window.addEventListener('online', () => setTimeout(() => rejoinCheck(false), 1500));
+
 // New invites slide down from the top of the screen, on any page, with Join and dismiss.
 // Each one shows once; after that it's listed on the Tournaments or Rooms page until it's answered.
 const INVT = {on: [], q: []};
@@ -3747,6 +3794,7 @@ async function boot() {
   if (isGuest()) googleOn();
   route();
   if (user) PUSH.sync();
+  if (user) setTimeout(() => rejoinCheck(true), 400);
 }
 boot();
 }

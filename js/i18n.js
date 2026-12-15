@@ -6,8 +6,9 @@
   const UR = {
     // home, menus and pages
     // fair dice and crash reports (2026-12-15)
+    'Your game is still on': 'آپ کی گیم ابھی جاری ہے', 'Go back': 'واپس جائیں', 'Back to your game': 'اپنی گیم پر واپس', 'Game Night by Fawad Iqbal': 'گیم نائٹ، از فواد اقبال',
     'Fair dice': 'منصفانہ ڈائس', 'Fair play': 'منصفانہ کھیل', '🎲 Fair dice check': '🎲 ڈائس کی جانچ', 'How online rolls are made': 'آن لائن رول کیسے ہوتے ہیں',
-    'All games': 'تمام گیمز', '1 year': '1 سال', 'Your rolls, all time': 'آپ کے رول، شروع سے', 'Counting the dice…': 'ڈائس گنے جا رہے ہیں…',
+    '1 year': '1 سال', 'Your rolls, all time': 'آپ کے رول، شروع سے', 'Counting the dice…': 'ڈائس گنے جا رہے ہیں…',
     'No online rolls here yet.': 'یہاں ابھی کوئی آن لائن رول نہیں۔',
     'Every online roll is made on the server. See how often each face has come up.': 'ہر آن لائن رول سرور پر ہوتا ہے۔ دیکھیں ہر نمبر کتنی بار آیا۔',
     "The dice counts aren't ready yet. They'll show here soon.": 'ڈائس کی گنتی ابھی تیار نہیں۔ جلد یہاں نظر آئے گی۔',
