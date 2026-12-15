@@ -15,6 +15,9 @@ const DT = 1 / 240, FR = 520, EW = .72, ED = .92, MS = 1.6, STEPS = 240 * 14;
 const PTS = {q: 50, w: 20, b: 10};
 const COLORS = ['#2ec4b6', '#ffc94d', '#ff8fa3', '#8ecae6', '#b9e769', '#f4a261', '#cdb4db', '#ffd6a5'];
 const $ = (s, r = document) => r.querySelector(s);
+// Writes a part of the screen only when it changed. Rewriting it on every update (every few seconds, and on every
+// move) restarted its animations, reloaded photos and could swallow a tap that landed at that moment.
+const H = e => ({set innerHTML(v) { if (e && e.__h !== v) { e.__h = v; e.innerHTML = v; } }});
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const fast = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -582,15 +585,15 @@ function update(ctx) {
   view.ctx = ctx;
   const {room, players} = ctx, cur = players.find(p => p.seat === room.turn_seat), el = view.el, n = room.rules.turns || 8;
   if (!view.anim) { view.board = boardOf(ctx); drawBoard(view.board); }
-  $('#strip', el).innerHTML = strip(ctx);
-  $('#sb', el).innerHTML = scoreboard(ctx);
-  const ss = document.getElementById('ssb'); if (ss) ss.innerHTML = scoreboard(ctx);
+  H($('#strip', el)).innerHTML = strip(ctx);
+  H($('#sb', el)).innerHTML = scoreboard(ctx);
+  const ss = document.getElementById('ssb'); if (ss) H(ss).innerHTML = scoreboard(ctx);
   if (!cur) return;
   const mine = cur.user_id === ctx.me;
   if (view.turnSeat !== room.turn_seat) { view.turnSeat = room.turn_seat; view.peer = null; if (mine) view.t = .5; banner(mine ? 'Your turn!' : esc(cur.name) + "'s turn", `Turn ${Math.min(n, turnsOf(cur) + 1)} of ${n}`, mine); }
   $('#strip .sp.on', el)?.scrollIntoView({block: 'nearest', inline: 'center', behavior: 'smooth'});
   const show = ctx.mine || cur;
-  $('#cmme', el).innerHTML = `<span>${ctx.mine ? 'Points' : esc(cur.name)}</span><b>${show.score}</b><span>Turn ${Math.min(n, turnsOf(show) + (show.seat === room.turn_seat ? 1 : 0))}/${n}</span><span class="sktime" id="cmtime" hidden></span>`;
+  H($('#cmme', el)).innerHTML = `<span>${ctx.mine ? 'Points' : esc(cur.name)}</span><b>${show.score}</b><span>Turn ${Math.min(n, turnsOf(show) + (show.seat === room.turn_seat ? 1 : 0))}/${n}</span><span class="sktime" id="cmtime" hidden></span>`;
   $('.cmicon', el).style.setProperty('--cmp', COLORS[show.seat % COLORS.length]);
   $('#cmst', el).style.setProperty('--cmp', COLORS[cur.seat % COLORS.length]);
   $('#cmboard', el).classList.toggle('myturn', mine);

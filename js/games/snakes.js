@@ -21,6 +21,10 @@ const SKINS = [
   ['#6b4b7d', '#261530', '#cdb0dc', '#ffd34d']    // purple
 ];
 const $ = (s, r = document) => r.querySelector(s);
+const CQ = window.CSS && CSS.supports('width', '1cqw');
+// Writes a part of the screen only when it changed. Rewriting it on every update (every few seconds, and on every
+// move) restarted its animations, reloaded photos and could swallow a tap that landed at that moment.
+const H = e => ({set innerHTML(v) { if (e && e.__h !== v) { e.__h = v; e.innerHTML = v; } }});
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const fast = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const f1 = n => Math.round(n * 10) / 10;
@@ -224,7 +228,9 @@ function placeAll(skip) {
 }
 function setPawn(id, x, y, lift, tilt = 0) {
   const el = view && view.pawns[id]; if (!el) return;
-  el.style.left = x / 10 + '%'; el.style.top = y / 10 + '%';
+  // With container units the pawn moves by transform (smooth on phones); older browsers use left/top.
+  if (CQ) { el.style.setProperty('--px', x / 10); el.style.setProperty('--py', y / 10); }
+  else { el.style.left = x / 10 + '%'; el.style.top = y / 10 + '%'; }
   el.style.setProperty('--lift', -lift + '%'); el.style.setProperty('--tilt', tilt + 'deg'); el.style.setProperty('--sh', String(1 - Math.min(.55, lift / 120)));
   el.style.zIndex = String(10 + Math.round(y / 10));
 }
@@ -409,6 +415,14 @@ function mount(el, ctx) {
   addEventListener('resize', fit);
   fit();
   view.timer = setInterval(clock, 250);
+  // Now and then one snake flicks its tongue. A short one-off animation instead of every snake, every frame.
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) view.flick = setInterval(() => {
+    if (document.hidden || !view) return;
+    const ts = view.el.querySelectorAll('.bsvg .tongue'); if (!ts.length) return;
+    const t = ts[Math.floor(Math.random() * ts.length)];
+    t.classList.remove('flick'); void t.getBBox?.(); t.classList.add('flick');
+    t.addEventListener('animationend', () => t.classList.remove('flick'), {once: true});
+  }, 4000);
   update(ctx);
   const anyPlayed = ctx.players.some(p => moves(p).length);
   const cur = ctx.players.find(p => p.seat === room.turn_seat);
@@ -443,22 +457,22 @@ function update(ctx) {
   const mine = cur.user_id === ctx.me;
   if (view.turnSeat !== room.turn_seat) { view.turnSeat = room.turn_seat; banner(mine ? 'Your turn!' : esc(cur.name) + "'s turn", `On square ${posOf(cur) || 'start'}`, mine); }
   Object.entries(view.pawns).forEach(([id, d]) => d.classList.toggle('on', id === cur.user_id));
-  $('#strip', el).innerHTML = strip(ctx);
+  H($('#strip', el)).innerHTML = strip(ctx);
   $('#strip .sp.on', el)?.scrollIntoView({block: 'nearest', inline: 'center', behavior: 'smooth'});
   const me = ctx.mine, at = me ? (view.shown[me.user_id] ?? posOf(me)) : null;
   const meAt = me ? at : posOf(cur);
-  $('#skme', el).innerHTML = `<span>${me ? 'Square' : esc(cur.name)}</span><b>${meAt || 'Start'}</b><span class="sktime" id="sktime" hidden></span>`;
+  H($('#skme', el)).innerHTML = `<span>${me ? 'Square' : esc(cur.name)}</span><b>${meAt || 'Start'}</b><span class="sktime" id="sktime" hidden></span>`;
   const hit = $('#hit', el);
   // The die only glows (and only answers a tap) when it's truly your turn and the last roll has landed.
   const live = mine && ctx.myTurn && !view.anim;
   hit.setAttribute('aria-disabled', !live); hit.classList.toggle('go', live); hit.classList.toggle('dead', mine && !live);
   hit.setAttribute('aria-label', mine ? 'Roll the die' : esc(cur.name) + "'s turn");
   $('#skboard', el).classList.toggle('myturn', mine);
-  $('#sklbl', el).innerHTML = mine ? (live ? 'Tap to roll' : 'Rolling…') : `${esc(cur.name)}'s turn`;
+  H($('#sklbl', el)).innerHTML = mine ? (live ? 'Tap to roll' : 'Rolling…') : `${esc(cur.name)}'s turn`;
   $('#sklbl', el).classList.toggle('mine', mine);
   $('#hr', el).innerHTML = (ctx.isHost && !mine && !ctx.room.match_id ? `<button class="gb wide" id="skip" type="button">Skip</button>` : '') + `<button class="gb wide sco" id="gsc2" type="button">${SVG.trophy}<span>Scores</span></button>`;
-  $('#sb', el).innerHTML = scoreboard(ctx);
-  const ss = document.getElementById('ssb'); if (ss) ss.innerHTML = scoreboard(ctx);
+  H($('#sb', el)).innerHTML = scoreboard(ctx);
+  const ss = document.getElementById('ssb'); if (ss) H(ss).innerHTML = scoreboard(ctx);
   if (!view.anim && !$('#skmsg', el).dataset.keep) say(mine ? (room.state && room.state.sixes ? '<b>Six!</b> Roll again' : 'Your turn · tap the die to roll') : '', mine ? 'mine' : '');
   clock();
 }
@@ -469,7 +483,7 @@ function startTumble(remote) {
   $('#skc', view.el)?.classList.add('tumble');
   if (remote) return;
   const h = $('#hit', view.el); if (h) { h.classList.remove('go'); h.classList.add('dead'); h.setAttribute('aria-disabled', 'true'); }
-  const l = $('#sklbl', view.el); if (l) l.textContent = 'Rolling…';
+  const l = $('#sklbl', view.el); if (l) H(l).innerHTML = 'Rolling…';
 }
 function stopTumble() { if (view) $('#skc', view.el)?.classList.remove('tumble'); }
 
@@ -522,12 +536,12 @@ async function animate(ev, ctx) {
   view.anim = false;
   view.pawns[id]?.classList.remove('lift');
   placeAll();
-  $('#strip', el).innerHTML = strip(view.ctx);
+  H($('#strip', el)).innerHTML = strip(view.ctx);
   await sleep(fast() ? 50 : 450);
 }
 
 function unmount() {
-  if (view) { clearInterval(view.timer); view.ro?.disconnect(); }
+  if (view) { clearInterval(view.timer); clearInterval(view.flick); view.ro?.disconnect(); }
   removeEventListener('resize', fit);
   view = null; document.body.classList.remove('ingame');
 }
