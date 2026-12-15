@@ -1,0 +1,51 @@
+/* Carrom: the board, striker rail and HUD. Shares .gs, .gbar, .strip, .hud and .skmsg with the other games. */
+.gs.cmg{background-color:#10241f;
+  background-image:radial-gradient(ellipse 70% 50% at 50% 46%,rgba(255,226,170,.2),transparent 72%),radial-gradient(ellipse 120% 90% at 50% 50%,transparent 50%,rgba(0,0,0,.6)),
+  repeating-linear-gradient(45deg,rgba(255,255,255,.018) 0 2px,transparent 2px 6px),linear-gradient(180deg,#183a31,#10271f 60%,#0b1b16)}
+.cmg .ring{background:conic-gradient(var(--gold) calc(var(--p) * 1%),rgba(255,255,255,.16) 0)}
+.cmg .ring .av{box-shadow:0 0 0 2px #10241f}
+.cmg .ring .pc{position:absolute;left:-2px;bottom:-2px;width:16px;height:16px;border-radius:50%;box-shadow:0 0 0 2px #10241f,inset 0 -3px 4px rgba(0,0,0,.35),inset 0 2px 3px rgba(255,255,255,.6)}
+.cmarea{gap:8px}
+.cmboard{position:relative;width:300px;height:300px;flex:none;border-radius:clamp(14px,3vmin,22px);
+  box-shadow:0 2px 0 #1a0a04,0 26px 44px rgba(0,0,0,.65),0 8px 14px rgba(0,0,0,.45);transition:box-shadow .3s;touch-action:none;-webkit-user-select:none;user-select:none}
+.cmboard.myturn{box-shadow:0 0 0 3px rgba(46,196,182,.65),0 26px 44px rgba(0,0,0,.65),0 8px 14px rgba(0,0,0,.45)}
+.cmin{position:absolute;inset:0}
+.cmsvg{display:block;width:100%;height:100%;touch-action:none}
+.cmboard.myturn .cmsvg{cursor:crosshair}
+.cmsvg .cmd{transition:opacity .22s ease-in}
+.cmsvg .cmd.sunk,.cmsvg .cmst.sunk{opacity:0}
+.cmsvg .cmst.bad{filter:drop-shadow(0 0 8px #ff3b30)}
+.cmboard .wct{position:absolute;right:10px;bottom:10px;z-index:61}
+.cmboard .fx{z-index:70;transform:none}
+.cmrail{position:relative;flex:none;width:220px;height:40px;display:grid;place-items:center;transition:opacity .3s}
+.cmrail.off{opacity:0;pointer-events:none}
+.cmrail input{-webkit-appearance:none;appearance:none;width:100%;height:16px;margin:0;border-radius:99px;cursor:pointer;
+  background:linear-gradient(180deg,#8a4a24,#5a2a10);box-shadow:inset 0 2px 3px rgba(0,0,0,.55),0 1px 0 rgba(255,220,180,.25)}
+.cmrail input::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:34px;height:34px;border-radius:50%;
+  background:radial-gradient(circle at 38% 32%,#fff,#e4eef4 60%,#9fb2c0);box-shadow:0 0 0 4px var(--accent) inset,0 4px 8px rgba(0,0,0,.5)}
+.cmrail input::-moz-range-thumb{width:34px;height:34px;border:0;border-radius:50%;background:radial-gradient(circle at 38% 32%,#fff,#e4eef4 60%,#9fb2c0);box-shadow:0 0 0 4px var(--accent) inset,0 4px 8px rgba(0,0,0,.5)}
+.cmrail input:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+.cmlbl{position:absolute;top:100%;font-size:11px;font-weight:800;opacity:.6;white-space:nowrap;margin-top:-4px}
+.cmmsg.good{background:#2f6b3a}.cmmsg.bad{background:#8a1f24}
+.cmhud{min-height:96px}
+.cmicon{flex:none;width:52px;height:52px;filter:drop-shadow(0 3px 4px rgba(0,0,0,.4))}
+.cmicon svg{width:100%;height:100%;display:block}
+.cmhint{display:grid;text-align:center;line-height:1.1;background:var(--accent);color:var(--accent-ink);border-radius:18px;padding:9px 16px;box-shadow:0 6px 16px rgba(0,0,0,.3)}
+.cmhint b{font-family:"Lilita One";font-weight:400;font-size:20px;letter-spacing:.02em}
+.cmhint span{font-size:12px;font-weight:800}
+/* Little discs for chips, the rules and the scorecard */
+.cmc{display:inline-block;width:.95em;height:.95em;border-radius:50%;vertical-align:-.12em;margin:0 1px;box-shadow:inset 0 -2px 2px rgba(0,0,0,.3),0 1px 1px rgba(0,0,0,.3)}
+.cmc.w{background:radial-gradient(circle at 38% 32%,#fffdf6,#efe3c8 65%,#b9a47c)}
+.cmc.b{background:radial-gradient(circle at 38% 32%,#6a6060,#2a2424 65%,#0c0909)}
+.cmc.q{background:radial-gradient(circle at 38% 32%,#ff7a6a,#c81e24 65%,#6e0a0c)}
+.rules em .cmc{width:1.1em;height:1.1em}
+.cmrs span{font-size:13px;display:inline-flex;align-items:center;gap:3px}
+.pop.cmq{box-shadow:0 0 0 3px #ff6b5b,0 10px 30px rgba(0,0,0,.4);color:#ffd2c8;text-shadow:0 4px 0 #7a1010}
+.pop small .cmc{width:1.3em;height:1.3em;margin:0 2px}
+.rlist.cml .rr .cmc{width:1.15em;height:1.15em}
+@media(max-width:420px){.cmicon{width:44px;height:44px}.cmhint{padding:8px 12px}.cmhint b{font-size:18px}}
+@media(max-height:700px){.cmhud{min-height:84px;padding-top:6px}.cmg .strip{padding-bottom:4px}.cmg .sp{width:58px}.cmg .ring{width:44px;height:44px}.cmrail{height:34px}}
+@media(min-width:900px){.cmarea{padding:0 12px 8px}}
+@media(prefers-reduced-motion:reduce){.cmsvg .cmd{transition:none}}
+.beta{display:inline-block;vertical-align:middle;margin-left:6px;padding:2px 8px;border-radius:99px;background:#ff8a3d;color:#2a1006;font:900 11px/1.4 Nunito,sans-serif;letter-spacing:.06em;text-transform:uppercase;box-shadow:0 1px 0 rgba(0,0,0,.25)}
+h3 .beta{font-size:12px;vertical-align:4px}
