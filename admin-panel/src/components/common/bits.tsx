@@ -66,23 +66,25 @@ export function Time({ iso, mode = "ago", className }: { iso: string | null | un
 }
 
 export function Coins({ value, signed, className }: { value: number; signed?: boolean; className?: string }) {
-  return (
+  const el = (
     <span className={cn("inline-flex items-center gap-1 whitespace-nowrap tabular", signed && value < 0 && "text-bad", signed && value > 0 && "text-ok", className)}>
       <span className="size-2.5 rounded-full bg-money" aria-hidden />
-      {signed ? format.signed(value) : format.number(value)}
+      {signed ? format.signedShort(value) : format.short(value)}
       <span className="sr-only"> coins</span>
     </span>
   );
+  return Math.abs(value) >= 1_000_000 ? <Tooltip content={`${signed ? format.signed(value) : format.number(value)} coins`}>{el}</Tooltip> : el;
 }
 
 export function Gems({ value, signed, className }: { value: number; signed?: boolean; className?: string }) {
-  return (
+  const el = (
     <span className={cn("inline-flex items-center gap-1 whitespace-nowrap tabular", signed && value < 0 && "text-bad", signed && value > 0 && "text-ok", className)}>
       <Gem className="size-3 text-trust" aria-hidden />
-      {signed ? format.signed(value) : format.number(value)}
+      {signed ? format.signedShort(value) : format.short(value)}
       <span className="sr-only"> gems</span>
     </span>
   );
+  return Math.abs(value) >= 1_000_000 ? <Tooltip content={`${signed ? format.signed(value) : format.number(value)} gems`}>{el}</Tooltip> : el;
 }
 
 /** Monospace id that copies on click. */

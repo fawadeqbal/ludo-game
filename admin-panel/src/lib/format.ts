@@ -10,6 +10,20 @@ const pct = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDi
 /** Formatting in one place so every screen shows numbers, money and time the same way. */
 export const format = {
   number: (n: number | null | undefined) => (n == null ? "—" : nf.format(n)),
+  /**
+   * Big balances the way games show them: exact up to 999,999, then 1.2M, 34.5M, 106M, 1.2B, 5T.
+   * Rounds down, so a player at 1,999,999 never reads as 2M.
+   */
+  short: (n: number | null | undefined) => {
+    if (n == null) return "—";
+    const v = Math.trunc(n), a = Math.abs(v);
+    if (a < 1_000_000) return nf.format(v);
+    const [d, u] = a >= 1e12 ? [1e12, "T"] : a >= 1e9 ? [1e9, "B"] : [1e6, "M"];
+    const x = a / d, t = x >= 100 ? Math.floor(x) : Math.floor(x * 10) / 10;
+    return `${v < 0 ? "-" : ""}${t}${u}`;
+  },
+  /** Like short, with a + on gains. */
+  signedShort: (n: number) => (n > 0 ? `+${format.short(n)}` : format.short(n)),
   compact: (n: number | null | undefined) => (n == null ? "—" : n >= 10_000 ? compact.format(n) : nf.format(n)),
   usd: (n: number | null | undefined) => (n == null ? "—" : usd.format(n)),
   usdRound: (n: number | null | undefined) => (n == null ? "—" : n >= 1000 ? usd0.format(n) : usd.format(n)),
