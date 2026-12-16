@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Ban, Coins as CoinsIcon, ImageOff, LogOut, MessageSquareOff, MoreHorizontal, Package, Pencil, ShieldCheck, Undo2, Users, VolumeX } from "lucide-react";
+import { Ban, Bot, Coins as CoinsIcon, ImageOff, LogOut, MessageSquareOff, MoreHorizontal, Package, Pencil, ShieldCheck, Undo2, Users, VolumeX } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 
@@ -86,6 +86,11 @@ function PlayerView({ player: p }: { player: PlayerDetail }) {
             </Badge>
           )}
           {p.guest && <Badge>Guest account</Badge>}
+          {p.bot && (
+            <Badge tone="primary">
+              <Bot /> Game bot
+            </Badge>
+          )}
           {p.isStaff && (
             <Badge tone="primary">
               <ShieldCheck /> Staff
@@ -276,6 +281,13 @@ function PlayerActions({ player: p }: { player: PlayerDetail }) {
     return (
       <Button asChild>
         <Link href={staffHref(p.id)}>This is you</Link>
+      </Button>
+    );
+  }
+  if (p.bot) {
+    return (
+      <Button disabled title="Bots play in friendly rooms. You can't ban, mute or pay them.">
+        <Bot /> Game bot
       </Button>
     );
   }
