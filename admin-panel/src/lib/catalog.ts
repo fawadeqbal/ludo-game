@@ -1,0 +1,76 @@
+/**
+ * Names the game shows for items, looks and wallet entries (from js/app.js).
+ * The database keeps only ids; the panel shows these names next to them.
+ * Anything new or unknown falls back to its id, so a stale copy never breaks a page.
+ */
+export const ITEM_NAMES: Record<string, string> = {
+  boost: "Coin boost",
+  reroll: "Challenge swap",
+  freeze: "Streak freeze",
+  dice_reroll: "Dice re-roll",
+  box_lucky: "Lucky box",
+  box_gold: "Golden box",
+  box_diamond: "Diamond box",
+};
+
+export const KIND_NAMES: Record<string, string> = { dice: "Dice", theme: "Board", frame: "Frame", title: "Title", sound: "Sounds", stickers: "Sticker pack" };
+
+const LOOKS: Record<string, Record<string, string>> = {
+  dice: { classic: "Classic", ruby: "Ruby", ocean: "Ocean", emerald: "Emerald", marble: "Marble", ice: "Ice", midnight: "Midnight", candy: "Candy", neon: "Neon", wood: "Oak", gold: "Gold", galaxy: "Galaxy", lava: "Lava" },
+  theme: { classic: "Red felt", emerald: "Green felt", ocean: "Blue felt", midnight: "Midnight", sunset: "Sunset", royal: "Royal purple", sakura: "Sakura", desert: "Desert", arctic: "Arctic", wood: "Wooden table", galaxy: "Galaxy", arcade: "Arcade" },
+  frame: { none: "No frame", silver: "Silver", ice: "Ice", neon: "Neon", gold: "Gold", rainbow: "Rainbow", fire: "Fire", loyal: "Loyal", champion: "Champion" },
+  title: { none: "No title", rookie: "Rookie", regular: "Regular", veteran: "Veteran", winner: "Winner", royalty: "Dice royalty", loyal: "Loyal", finalist: "Finalist", champion: "Champion", collector: "Collector", roller: "High roller", legend: "Legend" },
+  sound: { classic: "Settings pack", arcade: "Arcade", chimes: "Chimes" },
+  stickers: { party: "Party pack", royal: "Royal pack" },
+};
+
+export const itemName = (id: string) => ITEM_NAMES[id] ?? id;
+export const lookName = (kind: string, id: string) => LOOKS[kind]?.[id] ?? id;
+/** "dice:ruby" → "Ruby dice" */
+export const lookLabel = (key: string) => {
+  const [kind, id] = key.split(":");
+  return `${lookName(kind, id)} ${(KIND_NAMES[kind] ?? kind).toLowerCase()}`;
+};
+
+const WHY: Record<string, string> = {
+  game: "Game",
+  game_boost: "Game (boosted)",
+  challenge: "Daily challenge",
+  all_challenges: "All challenges done",
+  daily: "Daily reward",
+  buy: "Bought a look",
+  item: "Bought an item",
+  swap: "Challenge swap",
+  stake: "Stake",
+  pot: "Won the pot",
+  refund: "Refund",
+  fee: "Tournament fee",
+  prize: "Tournament prize",
+  champion: "Champion prize",
+  season: "Season reward",
+  level: "Level reward",
+  topup: "Free top-up",
+  exchange: "Gems to coins",
+  lucky: "Lucky dice",
+  stash: "From the stash",
+  activity: "Activity",
+  shop: "Shop offer",
+  gift: "Free gift",
+  reroll: "Dice re-roll",
+  referral: "Invite reward",
+  invited: "Invite gift",
+  box: "Opened a box",
+  admin: "From the team",
+  other: "Other",
+};
+
+/** A wallet entry's reason ("game:ABCDEF", "admin:Sorry about the bug") as staff read it. */
+export function whyLabel(why: string): { label: string; detail?: string; kind: string } {
+  const raw = why.startsWith("stash:") ? why.slice(6) : why;
+  const [kind, ...rest] = raw.split(":");
+  const detail = rest.join(":");
+  if (kind === "admin") return { kind, label: WHY.admin, detail: detail || undefined };
+  if (kind === "buy" && rest.length === 2) return { kind, label: WHY.buy, detail: lookLabel(rest.join(":")) };
+  if ((kind === "item" || kind === "box") && rest[0]) return { kind, label: WHY[kind], detail: itemName(rest[0]) };
+  return { kind, label: WHY[kind] ?? why, detail: detail || undefined };
+}

@@ -120,3 +120,106 @@ export interface Dashboard {
   recentGames: { id: string; game: string; roomName: string | null; finishedAt: string; players: number; winners: string[] | null }[];
   newPlayers: { id: string; name: string; avatarPath: string | null; createdAt: string }[];
 }
+
+// ── players ───────────────────────────────────────────────────────────────
+
+export interface PlayerRow {
+  id: string;
+  name: string;
+  friendCode: string | null;
+  avatarPath: string | null;
+  /** Masked ("fa***@gmail.com") without the e-mail permission; null for guests. */
+  email: string | null;
+  guest: boolean;
+  createdAt: string;
+  lastSeenAt: string | null;
+  online: boolean;
+  /** null without the wallet permission. */
+  coins: number | null;
+  gems: number | null;
+  level: number;
+  games: number;
+  wins: number;
+  bannedUntil: string | null;
+  mutedUntil: string | null;
+}
+
+export interface PlayerDetail extends PlayerRow {
+  lastSignInAt: string | null;
+  bannedReason: string | null;
+  mute: { until: string; reason: string | null; at: string; by: string } | null;
+  isStaff: boolean;
+  xp: number;
+  streak: number;
+  bestStreak: number;
+  lastClaim: string | null;
+  watchable: boolean;
+  equipped: { dice: string; theme: string; frame: string; title: string };
+  /** "kind:id" looks bought or given. null without the wallet permission. */
+  owned: string[] | null;
+  items: Record<string, number> | null;
+  boostGames: number | null;
+  stash: { count: number; coins: number; gems: number } | null;
+  season: { season: string; points: number; games: number; wins: number } | null;
+  club: { id: string; name: string; tag: string; role: string; joinedAt: string } | null;
+  invitedBy: { id: string; name: string; avatarPath: string | null } | null;
+  counts: { friends: number; invited: number; tournaments: number; notes: number; chat: number; pushDevices: number; sessions: number };
+}
+
+export interface PlayerGame {
+  id: string;
+  game: string;
+  roomName: string;
+  roomCode: string;
+  finishedAt: string;
+  startedAt: string | null;
+  players: number;
+  rank: number;
+  score: number;
+  forfeit: boolean;
+  others: { id: string; name: string; rank: number }[];
+}
+
+export interface WalletEntry {
+  id: number;
+  at: string;
+  coins: number;
+  gems: number;
+  coinsAfter: number;
+  gemsAfter: number;
+  why: string;
+}
+
+export interface PlayerFriend {
+  id: string;
+  name: string;
+  avatarPath: string | null;
+  status: "accepted" | "pending";
+  direction: "sent" | "received";
+  since: string;
+  lastSeenAt: string | null;
+}
+
+export interface ChatLine {
+  id: number;
+  at: string;
+  kind: "text" | "emote" | "sticker";
+  body: string;
+  roomId: string;
+  roomCode: string | null;
+  roomName: string | null;
+}
+
+export interface PlayerNote {
+  id: number;
+  body: string;
+  authorId: string | null;
+  authorName: string;
+  createdAt: string;
+  mine: boolean;
+}
+
+export interface ItemCatalog {
+  items: string[];
+  looks: { kind: string; id: string; price: number | null; level: number | null; need: string | null }[];
+}

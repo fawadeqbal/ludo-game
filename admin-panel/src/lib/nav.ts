@@ -1,4 +1,4 @@
-import { FileClock, LayoutDashboard, ShieldCheck, UserCog, UserRound, type LucideIcon } from "lucide-react";
+import { FileClock, LayoutDashboard, ShieldCheck, UserCog, UserRound, Users, type LucideIcon } from "lucide-react";
 
 import { P, type Permission } from "./permissions";
 
@@ -27,6 +27,10 @@ export const NAV: NavGroup[] = [
   {
     label: "Overview",
     items: [{ href: "/", label: "Dashboard", icon: LayoutDashboard, permission: P.DashboardView }],
+  },
+  {
+    label: "Players",
+    items: [{ href: "/players", label: "Players", icon: Users, permission: P.PlayersView, match: ["/players/view"] }],
   },
   {
     label: "Team",
