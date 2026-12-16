@@ -25,7 +25,10 @@ for i,(g,opp,me,os_,h) in enumerate(plan):
   pl=[{'user_id':U[n]['id'],'name':n,'seat':k,'score':s,'results':[]} for k,(n,s) in enumerate(ps)]
   for p in pl: p['rank']=1+sum(1 for q in pl if q['score']>p['score'])
   pl.sort(key=lambda p:p['rank'])
-  t=now-datetime.timedelta(hours=h)
+  # Days count from local midnight, so the day headers come out the same whatever the time of day: hours < 24 means
+  # earlier today (squeezed into the time since midnight), more means that many hours before midnight.
+  mid=datetime.datetime.now().astimezone().replace(hour=0,minute=0,second=0,microsecond=0)
+  t=now-(now-mid)*(h/24) if h<24 else mid-datetime.timedelta(hours=h-24)
   results.append({'id':str(uuid.uuid4()),'room_id':None,'room_code':'FRI123','room_name':'Friday night','game':g,'round':i+1,'rules':{},'players':pl,
     'player_ids':[p['user_id'] for p in pl],'winner_names':[p['name'] for p in pl if p['rank']==1],'top_score':pl[0]['score'],'started_at':iso(t-datetime.timedelta(minutes=9)),'finished_at':iso(t)})
 # A friends' room whose game just ended, 3 minutes ago: Ali hosts, Sara played.
