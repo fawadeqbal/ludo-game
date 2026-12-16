@@ -7,8 +7,9 @@ const trim = s => String(s || '').replace(/\/+$/, '');
 // The game itself (GitHub Pages). Every Play now button goes here.
 export const GAME_URL = trim(env.GAME_URL || 'https://gamenight.fawadiqbal.dev') + '/';
 
-// This website's own address: SITE_URL if set, else the address Vercel gives the production deployment.
-export const SITE_URL = trim(env.SITE_URL || (env.VERCEL_PROJECT_PRODUCTION_URL ? 'https://' + env.VERCEL_PROJECT_PRODUCTION_URL : 'http://localhost:3000'));
+// This website's own address: SITE_URL if set; on Vercel, play.fawadiqbal.dev for production and the preview's own address otherwise.
+export const SITE_URL = trim(env.SITE_URL || (env.VERCEL_ENV === 'production' ? 'https://play.fawadiqbal.dev'
+  : env.VERCEL_URL ? 'https://' + env.VERCEL_URL : 'http://localhost:3000'));
 
 // Read-only: the publishable key only lets the site call link_preview() (supabase/migrations/0050_link_previews.sql).
 export const SUPABASE_URL = trim(env.SUPABASE_URL || 'https://idbnrpfrdznyaiggncnx.supabase.co');
