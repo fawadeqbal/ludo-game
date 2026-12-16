@@ -64,6 +64,10 @@ Play dice games with friends online. Sign in with email, create a room, set its 
 |---|---|---|
 | ![](docs/screenshots/p5-badge-which-tournaments-phone.png) | ![](docs/screenshots/p6-tournament-summary-phone.png) | ![](docs/screenshots/p7-badge-which-games-phone.png) |
 
+| Your games: one card a game | Filter by game and result | After a game: the room waits 15 min | Nobody played on: the room closed |
+|---|---|---|---|
+| ![](docs/screenshots/h1-history-phone.png) | ![](docs/screenshots/h3-history-snakes-losses-phone.png) | ![](docs/screenshots/h4-results-room-closes-phone.png) | ![](docs/screenshots/h6-room-closed-after-game-phone.png) |
+
 | Leaderboard | Your games | Scorecard | Scorecard on a phone |
 |---|---|---|---|
 | ![](docs/screenshots/16-leaderboard.png) | ![](docs/screenshots/12-history.png) | ![](docs/screenshots/13-scorecard.png) | ![](docs/screenshots/15-scorecard-phone.png) |
