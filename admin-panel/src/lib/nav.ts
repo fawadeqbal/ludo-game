@@ -1,4 +1,4 @@
-import { FileClock, Gift, HandCoins, LayoutDashboard, Palette, ShieldCheck, Store, Target, UserCog, UserRound, Users, type LucideIcon } from "lucide-react";
+import { FileClock, Gift, HandCoins, LayoutDashboard, Medal, Palette, Shield, ShieldCheck, Store, Swords, Target, UserCog, UserRound, Users, type LucideIcon } from "lucide-react";
 
 import { P, type Permission } from "./permissions";
 
@@ -40,6 +40,14 @@ export const NAV: NavGroup[] = [
       { href: "/economy/store", label: "Store offers", icon: Store, permission: P.EconomyView },
       { href: "/economy/boxes", label: "Lucky boxes", icon: Gift, permission: P.EconomyView },
       { href: "/economy/activities", label: "Activities", icon: Target, permission: P.EconomyView },
+    ],
+  },
+  {
+    label: "Competitive",
+    items: [
+      { href: "/competitive", label: "Seasons", icon: Medal, permission: P.CompetitiveView },
+      { href: "/competitive/tournaments", label: "Tournaments", icon: Swords, permission: P.CompetitiveView, match: ["/competitive/tournaments/view"] },
+      { href: "/competitive/clubs", label: "Clubs", icon: Shield, permission: P.CompetitiveView, match: ["/competitive/clubs/view"] },
     ],
   },
   {

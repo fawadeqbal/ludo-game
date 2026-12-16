@@ -1,0 +1,15 @@
+"use client";
+
+import { RequirePermission } from "@/features/auth/gate";
+import { ClubPage } from "@/features/competitive/club-page";
+import { useIdParam } from "@/hooks/use-id-param";
+import { P } from "@/lib/permissions";
+
+export default function Page() {
+  const id = useIdParam();
+  return (
+    <RequirePermission permission={P.CompetitiveView}>
+      <ClubPage id={id} />
+    </RequirePermission>
+  );
+}
