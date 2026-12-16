@@ -7,5 +7,8 @@ window.GAME_NIGHT_CONFIG = {
   // Digits in the sign-in code: match Supabase > Authentication > Sign In / Providers > Email > Email OTP Length.
   otpLength: 6,
   // Push notifications: paste the PUBLIC VAPID key here (docs/push-notifications.md). Never the private one.
+  // Website for shared links (invites, tournaments, clubs, scorecards). Their previews show who sent them.
+  // Leave empty to share links straight to the game instead.
+  siteUrl: 'https://play.fawadiqbal.dev',
   vapidPublicKey: 'BKRDMOuBifWC5Hk7OTTAvpdMCZ2cBMJ5-YHoIbOJ9iiQ0q4wiCKnRANUawOP4N81exlr5TY3K1MwhDW4f6LMslA'
 };

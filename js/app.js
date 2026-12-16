@@ -102,7 +102,10 @@ document.addEventListener('click', e => {
 // full: the whole element acts as a link. Rows that hold their own buttons get the tap only.
 const profAttr = (uid, full = true) => !uid || isBot(uid) ? '' : full ? ` data-prof="${esc(uid)}" tabindex="0" role="link"` : ` data-prof="${esc(uid)}"`;
 const base = () => location.origin + location.pathname;
-const inviteLink = code => base() + '#/join/' + code;
+// Shared links go through the website, so their previews name the player and game (site/ in this repo).
+const SITE = ((window.GAME_NIGHT_CONFIG || {}).siteUrl || '').replace(/\/+$/, '');
+const shareUrl = (sitePath, hash) => SITE ? `${SITE}/${sitePath}/` : base() + '#/' + hash;
+const inviteLink = code => shareUrl('join/' + code, 'join/' + code);
 // The bar at the top of every screen but home: a back arrow, the screen's title and, where it matters, your coins.
 const backLink = (href = '#/', label = 'Back') => `<header class="sbar"><a class="back" href="${href}" data-hist aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="bl">${label}</span></a><div class="sbt"></div><div class="sba"></div></header>`;
 const crown = `<svg class="crown" viewBox="0 0 84 60" aria-hidden="true"><path d="M8 50 4 14l20 16L42 4l18 26 20-16-4 36z" fill="#ffc94d" stroke="#b8862a" stroke-width="3" stroke-linejoin="round"/><rect x="8" y="48" width="68" height="9" rx="3" fill="#e0a92c"/><circle cx="42" cy="34" r="6" fill="#c42a40"/><circle cx="22" cy="40" r="4" fill="#2ec4b6"/><circle cx="62" cy="40" r="4" fill="#2ec4b6"/></svg>`;
@@ -1143,8 +1146,8 @@ function joinSheet() {
   $('#jop', s.el).onclick = () => { s.close(); go('#/open'); };
   paintLive(); liveLoad(true);
   const inp = $('#jc', s.el); inp.focus();
-  const codeOf = v => { const m = v.match(/#\/(?:join|t|room|cj)\/([A-Za-z0-9]{6})/); return (m ? m[1] : v).toUpperCase().replace(/[^A-Z0-9]/g, ''); };
-  inp.oninput = () => { if (!/#\/(join|t|room|cj)\//.test(inp.value)) inp.value = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); };
+  const codeOf = v => { const m = v.match(/\/(?:join|t|room|cj|club)\/([A-Za-z0-9]{6})/); return (m ? m[1] : v).toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+  inp.oninput = () => { if (!/\/(join|t|room|cj|club)\//.test(inp.value)) inp.value = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); };
   $('#jf', s.el).onsubmit = e => {
     e.preventDefault(); const c = codeOf(inp.value);
     if (c.length !== 6) { $('#jx', s.el).innerHTML = '<div class="err">Codes have 6 letters and numbers.</div>'; return; }
@@ -1707,7 +1710,7 @@ async function renderReplay(id) {
   const back = backLink('#/game/' + id, 'Scorecard');
   if (!g || !window.REPLAY) { app.innerHTML = `${back}<div class="center"><div class="card narrow"><h2>Replay not available</h2><p class="lead">This game can't be played back.</p></div></div>`; return; }
   const game = GAMES[g.game] || {title: g.game};
-  const link = base() + '#/game/' + id;
+  const link = shareUrl('game/' + id, 'game/' + id);
   app.innerHTML = `${back}<div class="page rpage"><div class="rpwrap" id="rpw"></div>
     <div class="row2 rpctl"><button class="btn soft" id="rpp" type="button">Pause</button><button class="btn soft" id="rpr" type="button">From the start</button></div>
     <section class="card"><h3>Share it</h3><p class="small muted" style="margin:0 0 10px">Make a short video of this replay, then send it to WhatsApp or anywhere else from your phone's share menu.</p>
@@ -2059,7 +2062,7 @@ function bindGameSwipes(el) {
   SWIPE.bind(el, '.gitem', row => {
     const id = row.getAttribute('href').split('/').pop();
     const lead = window.REPLAY ? [{label: 'Replay', icon: SWI.replay, tone: 'purple', run: () => go('#/replay/' + id)}] : [];
-    return {lead, trail: [{label: 'Share', icon: SWI.share, tone: 'blue', run: () => shareLink(base() + '#/game/' + id, 'Game Night scorecard', 'See the scorecard on Game Night')}]};
+    return {lead, trail: [{label: 'Share', icon: SWI.share, tone: 'blue', run: () => shareLink(shareUrl('game/' + id, 'game/' + id), 'Game Night scorecard', 'See the scorecard on Game Night')}]};
   });
   swipeHint(el, 'game');
 }
@@ -2846,7 +2849,7 @@ function drawResults(celebrate) {
 }
 
 /* ---------- tournaments: knockout cups with fixtures and stages ---------- */
-const tLink = code => base() + '#/t/' + code;
+const tLink = code => shareUrl('t/' + code, 't/' + code);
 const stageName = (rounds, r, fmt) => fmt && fmt !== 'knockout' ? 'Matchday ' + r : ({0: 'Final', 1: 'Semi-final', 2: 'Quarter-final'})[rounds - r] || 'Round ' + r;
 // Tournament formats (0016). Knockout is the cup; the others are decided by a points table.
 const FMT = {knockout: ['Knockout', 'A cup. Players are drawn in pairs, the higher total goes through, until one champion is left.'],
@@ -3397,7 +3400,7 @@ function drawMatchResults(celebrate) {
 /* ---------- friends: search, requests, presence and invites ---------- */
 let ME = null;            // {uid, channel, online:Set, requests, invites, code}
 const SEEN = new Set();   // invites already popped up on the home screen in this visit
-const addLink = code => base() + '#/add/' + code;
+const addLink = code => shareUrl('add/' + code, 'add/' + code);
 ICONS.friends = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 20c.7-3.6 3.3-5.6 6.5-5.6s5.8 2 6.5 5.6"/><path d="M19 8v6M16 11h6"/></svg>';
 ICONS.globe = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/></svg>';
 ICONS.lock = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>';
@@ -4881,7 +4884,7 @@ function drawStore() {
 // Your friend code is your invite code. A new player uses it once, in their first 14 days, and both of you
 // get rewards in three steps. Everything is checked and paid on the server (0030_referrals_lucky_boxes.sql).
 const REF = {info: null, err: null};
-const refLink = code => base() + '#/r/' + code;
+const refLink = code => shareUrl('invite/' + code, 'r/' + code);
 const REF_STEP = {join: 'joined', play: 'played 3 games', level: 'reached level 5'};
 async function loadRef() {
   const {data, error} = await sb.rpc('referral_info');
@@ -5266,7 +5269,7 @@ function tierEmblem(t) {
 
 /* ---------- clubs (0016) ---------- */
 const EMBLEMS = {shield: '🛡️', crown: '👑', star: '⭐', fire: '🔥', bolt: '⚡', rocket: '🚀', lion: '🦁', eagle: '🦅'};
-const clubLink = code => base() + '#/cj/' + code;
+const clubLink = code => shareUrl('club/' + code, 'cj/' + code);
 const monthName = m => { const [y, n] = m.split('-').map(Number); return new Date(y, n - 1, 1).toLocaleDateString(undefined, {month: 'long', year: 'numeric'}); };
 const needs16 = e => e && (e.code === 'PGRST202' || e.code === '42883');
 const clubMissing = `<div class="card"><p class="lead" style="margin:0">Clubs need the latest database update (0016_clubs_leagues.sql).</p></div>`;
