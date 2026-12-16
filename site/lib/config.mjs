@@ -19,7 +19,7 @@ export const BRAND = {
   name: 'Game Night',
   by: 'Fawad Iqbal',
   // Email shown on the privacy, terms and delete-account pages. Set CONTACT_EMAIL on Vercel or fill it in here.
-  contact: process.env.CONTACT_EMAIL || '',
+  contact: process.env.CONTACT_EMAIL || 'fawadeqbal@gmail.com',
   red: '#9b1b2e',
   redDeep: '#5c0d1a',
   gold: '#ffd35c',
