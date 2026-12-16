@@ -12,7 +12,7 @@ export default async function handler(req, res) {
 
   const d = describe(kind, code, await fetchPreview(kind, code));
   const av = avatarUrl(d.avatar);
-  const path = `/${KINDS[kind].path}/${code}`;
+  const path = `/${KINDS[kind].path}/${code}/`;
   const body = `<section class="sec"><div class="wrap invite">
     <div class="icard">
       ${av ? `<img class="av" src="${esc(av)}" alt="" width="84" height="84">` : `<div class="av" aria-hidden="true">${esc(d.initial || '🎲')}</div>`}

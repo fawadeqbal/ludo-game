@@ -20,7 +20,15 @@
       "destination": "/api/link?kind=room&code=:code"
     },
     {
+      "source": "/join/:code/",
+      "destination": "/api/link?kind=room&code=:code"
+    },
+    {
       "source": "/t/:code",
+      "destination": "/api/link?kind=tournament&code=:code"
+    },
+    {
+      "source": "/t/:code/",
       "destination": "/api/link?kind=tournament&code=:code"
     },
     {
@@ -28,7 +36,15 @@
       "destination": "/api/link?kind=club&code=:code"
     },
     {
+      "source": "/club/:code/",
+      "destination": "/api/link?kind=club&code=:code"
+    },
+    {
       "source": "/add/:code",
+      "destination": "/api/link?kind=friend&code=:code"
+    },
+    {
+      "source": "/add/:code/",
       "destination": "/api/link?kind=friend&code=:code"
     },
     {
@@ -36,7 +52,15 @@
       "destination": "/api/link?kind=invite&code=:code"
     },
     {
+      "source": "/invite/:code/",
+      "destination": "/api/link?kind=invite&code=:code"
+    },
+    {
       "source": "/game/:code",
+      "destination": "/api/link?kind=game&code=:code"
+    },
+    {
+      "source": "/game/:code/",
       "destination": "/api/link?kind=game&code=:code"
     },
     {
@@ -44,7 +68,15 @@
       "destination": "/api/link?kind=profile&code=:code"
     },
     {
+      "source": "/u/:code/",
+      "destination": "/api/link?kind=profile&code=:code"
+    },
+    {
       "source": "/watch/:code",
+      "destination": "/api/link?kind=watch&code=:code"
+    },
+    {
+      "source": "/watch/:code/",
       "destination": "/api/link?kind=watch&code=:code"
     }
   ],
