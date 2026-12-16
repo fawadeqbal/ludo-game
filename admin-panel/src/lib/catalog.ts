@@ -38,6 +38,7 @@ const WHY: Record<string, string> = {
   challenge: "Daily challenge",
   all_challenges: "All challenges done",
   daily: "Daily reward",
+  calendar: "Monthly calendar",
   buy: "Bought a look",
   item: "Bought an item",
   swap: "Challenge swap",
@@ -71,6 +72,7 @@ export function whyLabel(why: string): { label: string; detail?: string; kind: s
   const detail = rest.join(":");
   if (kind === "admin") return { kind, label: WHY.admin, detail: detail || undefined };
   if (kind === "buy" && rest.length === 2) return { kind, label: WHY.buy, detail: lookLabel(rest.join(":")) };
+  if (kind === "calendar" && rest[1]) return { kind, label: WHY.calendar, detail: `Day ${rest[1]}` };
   if ((kind === "item" || kind === "box") && rest[0]) return { kind, label: WHY[kind], detail: itemName(rest[0]) };
   return { kind, label: WHY[kind] ?? why, detail: detail || undefined };
 }

@@ -283,3 +283,34 @@
 .rfl .rff{background:var(--card);color:var(--ink);border-radius:18px;padding:10px 12px;box-shadow:0 6px 14px rgba(0,0,0,.2)}
 .rfl .rff .at{display:grid;gap:2px;min-width:0}
 .rc .bxi{width:18px;height:18px;vertical-align:-4px}
+/* the monthly calendar */
+.calc{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;text-decoration:none;background:linear-gradient(135deg,#0f3d5e,#1f6f8f);color:#fff;border-radius:20px;padding:12px 14px;box-shadow:0 8px 20px rgba(0,0,0,.25);margin:0 0 12px}
+.calc .lki{font-size:34px}
+.calc .lkt{display:grid}
+.calc b{font-family:"Lilita One";font-weight:400;font-size:21px}
+.calc small{font-weight:800;color:#d6f1ff}
+.calc:not(.can) .lkgo{background:rgba(255,255,255,.18);color:#fff}
+.calhero{display:grid;grid-template-columns:1fr auto;gap:10px 14px;align-items:center;background:var(--card);border-radius:22px;padding:16px 18px;box-shadow:0 8px 20px rgba(0,0,0,.18)}
+.calhero.can{box-shadow:0 0 0 3px var(--gold),0 10px 24px rgba(0,0,0,.25)}
+.calhero.rare{background:linear-gradient(135deg,#3d145e,#7a2fb0);color:#fff}
+.calhero.rare small{color:#f3dcff}
+.calhero .cht{display:grid}
+.calhero .cht b{font-family:"Lilita One";font-weight:400;font-size:26px}
+.calhero .cht small{font-weight:800;opacity:.85}
+.calhero .chr{grid-column:1;display:flex;flex-wrap:wrap;gap:6px}
+.calhero #calclaim{grid-row:1/span 2;grid-column:2;min-height:48px;padding:10px 26px}
+.calhero.rare .rc{background:rgba(255,255,255,.2);color:#fff}
+.calnote{margin:10px 2px 12px}
+.calg{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:8px}
+.cday{position:relative;display:grid;justify-items:center;align-content:start;gap:3px;min-height:104px;padding:8px 6px 10px;border-radius:16px;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line);text-align:center}
+.cday .cn{justify-self:start;font-weight:900;font-size:12px;color:var(--muted)}
+.cday .ci{font-size:28px;line-height:1.1;display:grid;place-items:center;min-height:32px}
+.cday .ci svg{width:28px;height:28px}
+.cday .cl{font-weight:800;font-size:12px;line-height:1.2}
+.cday .cown{font-size:10px;font-weight:700;color:var(--muted)}
+.cday.rare{background:linear-gradient(160deg,color-mix(in srgb,var(--gold) 40%,var(--card)),var(--card));box-shadow:inset 0 0 0 2px var(--gold)}
+.cday.rare::after{content:"RARE";position:absolute;top:7px;right:7px;font-size:9px;font-weight:900;letter-spacing:.06em;background:var(--gold);color:var(--gold-ink);border-radius:6px;padding:1px 5px}
+.cday.now{box-shadow:0 0 0 3px var(--accent);animation:pulse 1.2s ease-in-out infinite alternate}
+.cday.done{opacity:.55}
+.cday .cck{position:absolute;inset:auto 6px 6px auto;width:22px;height:22px;border-radius:99px;display:grid;place-items:center;background:var(--good,#2fb36b);color:#fff;font-weight:900;font-size:13px}
+@media(prefers-reduced-motion:reduce){.cday.now{animation:none}}

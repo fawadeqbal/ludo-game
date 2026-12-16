@@ -399,6 +399,7 @@ function route() {
   if (a === 'daily') { history.replaceState(history.state, '', '#/activities/daily'); LASTHASH = location.hash; return renderActivities('daily'); }
   if (a === 'activities') return renderActivities(b);
   if (a === 'stash') return renderStash();
+  if (a === 'calendar') return renderCalendar();
   if (a === 'invite') return renderInvite();
   if (a === 'r') return renderRefLanding(b);
   if (a === 'store') return renderStore();
@@ -3831,7 +3832,7 @@ const KICON = {
 // A small picture for each line of the wallet's history.
 const WHY_ICON = {game: '🎲', game_boost: '🚀', challenge: '✅', all_challenges: '🏅', daily: '🎁', buy: '🛍️', item: '🧰', swap: '🔄', stake: '🪙', pot: '💰',
   refund: '↩️', fee: '🎟️', prize: '🏆', champion: '👑', season: '🏆', level: '⭐', topup: '➕', exchange: '💎', lucky: '🍀', other: '⚙️',
-  stash: '🧰', activity: '🎯', shop: '🛒', gift: '🎁', reroll: '🎲', referral: '💌', invited: '🎉', box: '🎁', admin: '🎁'};
+  stash: '🧰', activity: '🎯', shop: '🛒', gift: '🎁', reroll: '🎲', referral: '💌', invited: '🎉', box: '🎁', admin: '🎁', calendar: '📅'};
 const KIND_NAME = {dice: 'Dice', theme: 'Boards', frame: 'Frames', title: 'Titles', sound: 'Sounds', stickers: 'Sticker packs'};
 const owns = (k, id) => !!PG && (PG.unlocked || []).includes(k + ':' + id);
 const skinFor = uid => uid === user?.id ? (PG?.equipped?.dice || 'classic') : (COS.get(uid)?.dice || 'classic');
@@ -3869,7 +3870,7 @@ async function loadPrices() {
 }
 async function loadProgress() {
   if (!PG_OK || !sb || !user) return null;
-  const [{data, error}] = await Promise.all([sb.rpc('my_progress'), loadPrices()]);
+  const [{data, error}] = await Promise.all([sb.rpc('my_progress'), loadPrices(), loadCal()]);
   if (error) { if (error.code === 'PGRST202' || /my_progress/.test(error.message || '')) PG_OK = false; return null; }
   PG = data; applyLooks(); if (isGuest()) guestLevel(data.level); return data;
 }
@@ -3925,7 +3926,7 @@ function homeExtras() {
   if (!PG) return;
   if ($('#lvl')) { $('#lvl').textContent = $('#lvl').textContent.replace(/Level \d+/, 'Level ' + PG.level); $('#xpb').style.width = PG.into + '%'; }
   const b = $('#dailyb'); if (!b) return;
-  const can = !PG.claimed_today, left = (PG.challenges || []).filter(c => !c.done).length, lk = PG.lucky_left || 0;
+  const can = !PG.claimed_today || calReady(), left = (PG.challenges || []).filter(c => !c.done).length, lk = PG.lucky_left || 0;
   b.querySelector('.dot').hidden = !can && !lk;
   b.classList.toggle('can', can || lk > 0);
   b.setAttribute('aria-label', `Daily reward, challenges and Lucky dice${can ? ', reward waiting' : ''}${lk ? `, ${lk} free play${lk === 1 ? '' : 's'}` : ''}${left ? `, ${left} challenge${left === 1 ? '' : 's'} left` : ''}`);
@@ -3942,6 +3943,7 @@ function drawDaily() {
   const frz = PG.freeze_needed > 0 ? `<p class="small fnote">🧊 You missed ${PG.freeze_needed === 1 ? 'a day' : PG.freeze_needed + ' days'}. ${PG.freeze_needed === 1 ? 'A streak freeze keeps' : `${PG.freeze_needed} streak freezes keep`} your streak when you claim.</p>` : '';
   const lk = PG.lucky_left ?? null;
   el.innerHTML = `<div class="daily${can ? ' can' : ''}"><div class="dh"><b>${can ? `Daily reward · day ${day}` : `${PG.streak}-day streak 🔥`}</b><span class="small">${can ? `${DAILY[day - 1]} coins${day === 7 ? ` and 100 XP${eco && REW.day7Gems ? ` and ${REW.day7Gems} gems` : ''}` : ''}` : 'Come back tomorrow for the next reward'}</span></div><div class="ddots" aria-hidden="true">${dots}</div>${frz}${can ? `<button class="btn gold claim" id="claim" type="button">Claim</button>` : ''}</div>
+    ${calCard()}
     ${lk != null ? `<a class="luckyc" href="#/lucky"><span class="lki">🎲</span><span class="lkt"><b>Lucky dice</b><small>${lk ? `${lk} free play${lk === 1 ? '' : 's'} left today` : PG.lucky ? 'Finish your play' : 'New plays tomorrow'}</small></span><span class="lkgo">${lk || PG.lucky ? 'Play' : 'Open'}</span></a>` : ''}
     <div class="chal"><div class="chh"><b>Today's challenges</b><span class="small">${eco ? (used >= 3 ? 'No swaps left today' : `${3 - used} swap${3 - used === 1 ? '' : 's'} left today`) : 'New ones every day'}</span></div><ul>${ch}</ul>${eco ? '<p class="small muted" style="margin:8px 0 0">Finish all 3 for 5 gems.</p>' : ''}</div>`;
   const b = $('#claim'); if (b) b.onclick = async () => {
@@ -4141,7 +4143,7 @@ function drawInventory() {
 const WHY = {game: 'Game', game_boost: 'Game, boosted', challenge: 'Challenge done', all_challenges: 'All 3 challenges', daily: 'Daily reward', buy: 'Bought', item: 'Bought an item',
   swap: 'Swapped a challenge', stake: 'Table stake', pot: 'Won the pot', refund: 'Stake or fee back', fee: 'Tournament entry', prize: 'Tournament prize', champion: 'Tournament champion',
   season: 'Season reward', level: 'Level up', topup: 'Free top-up', exchange: 'Gems to coins', lucky: 'Lucky dice', other: 'Adjustment',
-  activity: 'Activity reward', shop: 'Shop', gift: 'Free gift', reroll: 'Dice re-roll', gift_box: 'Gift', referral: 'Invite reward', invited: 'Welcome gift', box: 'Lucky box'};
+  activity: 'Activity reward', shop: 'Shop', gift: 'Free gift', reroll: 'Dice re-roll', gift_box: 'Gift', referral: 'Invite reward', invited: 'Welcome gift', box: 'Lucky box', calendar: 'Monthly calendar'};
 const OFFER_NAME = {coins_s: 'Pile of coins', coins_m: 'Bag of coins', coins_l: 'Chest of coins', gems_s: 'Handful of gems', gems_m: 'Pouch of gems', gems_l: 'Crate of gems',
   reroll_1: 'Dice re-roll', reroll_5: '5 dice re-rolls', boost_1: 'Coin boost', swap_1: 'Challenge swap', freeze_1: 'Streak freeze', starter: 'Starter pack', pro: 'Pro pack',
   box_lc: 'Lucky box', box_l1: 'Lucky box', box_l5: '5 Lucky boxes', box_g1: 'Golden box', box_d1: 'Diamond box'};
@@ -4589,6 +4591,66 @@ function drawActs() {
     rewardPop(a ? a.title : 'Reward claimed', data);
     await Promise.all([loadProgress(), loadActs(), loadCounts()]);
     if (parse().a === 'activities') drawActs();
+  };
+}
+
+/* ---------- the monthly calendar: one reward for each day you play this month ---------- */
+let CAL = null, CAL_OK = true;
+async function loadCal() {
+  if (!CAL_OK || !sb || !user) return null;
+  const {data, error} = await sb.rpc('my_calendar');
+  if (error) { if (missing(error)) CAL_OK = false; return null; }
+  CAL = data; return data;
+}
+const calReady = () => !!CAL && !CAL.claimedToday && CAL.claims < CAL.daysInMonth;
+const LOOK_IC = {dice: '🎲', theme: '🎨', frame: '🖼️', title: '🏷️', sound: '🔊', stickers: '💬'};
+const lookTitle = key => { const [k, id] = key.split(':'), x = itemOf(k, id), n = x ? x[1] : id; return k === 'stickers' ? `${n.replace(/ pack$/, '')} sticker pack` : `${n} ${(KIND_NAME[k] || k).toLowerCase().replace(/s$/, '')}`; };
+const calMonth = m => { const [y, mo] = m.split('-').map(Number); return new Date(y, mo - 1, 1).toLocaleString('en-US', {month: 'long'}); };
+// The day's main picture and its short label, for the tiles.
+function calFace(d) {
+  if (d.look) return [LOOK_IC[d.look.split(':')[0]] || '✨', esc(lookTitle(d.look))];
+  if (d.item) return [ITEMS[d.item]?.[0] || '🎁', `${d.qty > 1 ? d.qty + ' × ' : ''}${esc(ITEMS[d.item]?.[1] || d.item)}`];
+  if (d.gems) return [GEM, `${fmtN(d.gems)} gems`];
+  return [COIN, `${fmtN(d.coins)} coins`];
+}
+const calChips = d => rewardChips({coins: d.coins, gems: d.gems, item: d.item, qty: d.qty}) + (d.look ? `<span class="rc i">${LOOK_IC[d.look.split(':')[0]] || '✨'}<b>${esc(lookTitle(d.look))}</b></span>` : '');
+// The card on the Daily tab that leads to the calendar.
+function calCard() {
+  if (!CAL) return '';
+  const next = CAL.days[CAL.claims], ready = calReady(), rare = CAL.days.slice(CAL.claims).find(d => d.rare);
+  const sub = ready && next ? `Day ${next.day} is ready${next.rare ? ' · rare reward!' : ''}` : CAL.claims >= CAL.daysInMonth ? 'You collected every reward this month' : rare ? `Next rare reward on day ${rare.day}` : 'Come back tomorrow';
+  return `<a class="calc${ready ? ' can' : ''}" href="#/calendar"><span class="lki">📅</span><span class="lkt"><b>${esc(calMonth(CAL.month))} calendar</b><small>${sub}</small></span><span class="lkgo">${ready ? 'Claim' : `${CAL.claims}/${CAL.daysInMonth}`}</span></a>`;
+}
+async function renderCalendar() {
+  app.innerHTML = `${backLink()}<div class="page calp"><div class="shoph"><h1 class="sech" style="margin:0">Monthly calendar</h1><a class="wallink" href="#/wallet" id="calw" aria-label="Wallet"></a></div><div id="calb">${SK.rows(4)}</div></div>`;
+  await Promise.all([PG ? null : loadProgress(), loadCal()]);
+  if (parse().a === 'calendar') drawCalendar();
+}
+function drawCalendar() {
+  const el = $('#calb'); if (!el) return;
+  $('#calw') && ($('#calw').innerHTML = PG ? coinsHtml(PG.coins) + (eco() ? gemsHtml(PG.gems) : '') : '');
+  if (!CAL) { el.innerHTML = `<div class="card"><p class="lead" style="margin:0">The monthly calendar needs the latest database update (0046_monthly_calendar.sql).</p></div>`; return; }
+  const ready = calReady(), next = CAL.days[CAL.claims], left = CAL.daysInMonth - CAL.today;
+  const tiles = CAL.days.map((d, i) => {
+    const done = i < CAL.claims, now = ready && i === CAL.claims, [ic, lb] = calFace(d);
+    const own = d.look && d.owned && !done ? `<small class="cown">Owned: +${fmtN(d.dupeGems)} gems instead</small>` : '';
+    return `<li class="cday${done ? ' done' : ''}${now ? ' now' : ''}${d.rare ? ' rare' : ''}" title="Day ${d.day}: ${esc([d.coins ? fmtN(d.coins) + ' coins' : '', d.gems ? fmtN(d.gems) + ' gems' : '', d.item ? itemName(d.item, d.qty) : '', d.look ? lookTitle(d.look) : ''].filter(Boolean).join(', '))}"><span class="cn">${d.day}</span><span class="ci">${ic}</span><span class="cl">${lb}</span>${own}${done ? '<span class="cck" aria-label="Claimed">✓</span>' : ''}</li>`;
+  }).join('');
+  el.innerHTML = `<div class="calhero${ready ? ' can' : ''}${next?.rare ? ' rare' : ''}">
+      <div class="cht"><b>${ready && next ? `Day ${next.day}` : CAL.claims >= CAL.daysInMonth ? 'All done!' : 'See you tomorrow'}</b><small>${ready && next ? (next.rare ? 'A rare reward is waiting' : 'Your reward for today') : `${CAL.claims} of ${CAL.daysInMonth} collected · ${left > 0 ? `${left} day${left === 1 ? '' : 's'} left this month` : 'last day of the month'}`}</small></div>
+      ${ready && next ? `<div class="chr">${calChips(next)}</div><button class="btn gold" id="calclaim" type="button">Claim</button>` : ''}
+    </div>
+    <p class="small muted calnote">Claim one reward each day you play. Missed days aren't lost: you always get the next one. A new calendar starts on the 1st.</p>
+    <ul class="calg">${tiles}</ul>`;
+  const b = $('#calclaim'); if (b) b.onclick = async () => {
+    busy(b, true, '…');
+    const {data, error} = await sb.rpc('calendar_claim');
+    if (error) { if (b.isConnected) busy(b, false); return toast(errMsg(error), 'err'); }
+    rewardPop(data.look ? `${lookTitle(data.look)} unlocked!` : `Day ${data.day} claimed${data.rare ? '!' : ''}`, data);
+    if (data.dupe) setTimeout(() => toast(`You already had that look, so you got ${fmtN(next.dupeGems)} gems instead`), 2200);
+    await Promise.all([loadProgress(), loadCounts()]);
+    homeExtras();
+    if (parse().a === 'calendar') drawCalendar();
   };
 }
 
