@@ -297,6 +297,23 @@ Every finished game is saved, even after you leave the room or the host closes i
 
 Until step 5 is done, the site shows an "Almost ready" page with a link to the offline version.
 
+## Admin panel
+
+The back office lives at [gamenight.fawadiqbal.dev/admin/](https://gamenight.fawadiqbal.dev/admin/). Staff sign in with their own Game Night account (the same e-mail code), and what each person can do comes from their role. Every page and button is checked again in the database, so hiding a button is never the only protection.
+
+**Turn it on (one time):**
+
+1. In Supabase **SQL Editor**, run [`supabase/migrations/0040_admin_core.sql`](supabase/migrations/0040_admin_core.sql) (staff, roles, the audit log, the dashboard and two-factor sign-in).
+2. Sign in to Game Night once with the e-mail you want to use, then run this in SQL Editor with that e-mail:
+   ```sql
+   select private.admin_make_owner('you@example.com');
+   ```
+3. Open `/admin/`, enter the e-mail, and type the code from the e-mail. Add more people under **Team → Staff**; they need a Game Night account first.
+
+**What's in it:** a dashboard (games, active players, new players, who came back the next day, against the period before), Team (staff, built-in and custom roles with a permission list, disable or remove, reset two-factor, sign someone out everywhere), the audit log (every change, who made it and why), and Your account (two-factor with an authenticator app, a backup authenticator, and where you're signed in). Owners can require two-factor for every staff member under Team → Staff.
+
+**Changing it:** the source is in [`admin-panel/`](admin-panel) (Next.js, TypeScript, Tailwind; the same design system as the Vibe admin panel). Run `npm ci` once, `npm run dev` to work on it at localhost:3001/admin/, and `npm run publish-build` to rebuild the plain files in `admin/` that GitHub Pages serves. Commit both folders.
+
 ## How it's built
 
 - Plain HTML, CSS and JavaScript, no build step. Hosted on GitHub Pages.
