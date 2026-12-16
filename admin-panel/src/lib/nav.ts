@@ -1,4 +1,4 @@
-import { Bug, CalendarDays, DoorOpen, FileClock, Flag, Gift, MessagesSquare, HandCoins, LayoutDashboard, Medal, Palette, Shield, ShieldCheck, Store, Swords, Target, UserCog, UserRound, Users, type LucideIcon } from "lucide-react";
+import { BellRing, Bug, CalendarDays, Languages, Megaphone, ToggleRight, DoorOpen, FileClock, Flag, Gift, MessagesSquare, HandCoins, LayoutDashboard, Medal, Palette, Shield, ShieldCheck, Store, Swords, Target, UserCog, UserRound, Users, type LucideIcon } from "lucide-react";
 
 import { P, type Permission } from "./permissions";
 
@@ -56,6 +56,15 @@ export const NAV: NavGroup[] = [
       { href: "/competitive", label: "Seasons", icon: Medal, permission: P.CompetitiveView },
       { href: "/competitive/tournaments", label: "Tournaments", icon: Swords, permission: P.CompetitiveView, match: ["/competitive/tournaments/view"] },
       { href: "/competitive/clubs", label: "Clubs", icon: Shield, permission: P.CompetitiveView, match: ["/competitive/clubs/view"] },
+    ],
+  },
+  {
+    label: "App",
+    items: [
+      { href: "/app", label: "Switches and maintenance", icon: ToggleRight, permission: P.OpsSettings },
+      { href: "/app/announcements", label: "Announcements", icon: Megaphone, permission: P.ContentEdit },
+      { href: "/app/push", label: "Push notifications", icon: BellRing, permission: P.OpsPush },
+      { href: "/app/text", label: "App text", icon: Languages, permission: P.ContentEdit },
     ],
   },
   {

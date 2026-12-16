@@ -337,6 +337,85 @@ const ordinal = n => { n = +n; const s = ['th', 'st', 'nd', 'rd'], v = n % 100; 
 const fmtDate = ts => { try { return new Date(ts).toLocaleString(undefined, {weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'}); } catch (e) { return ''; } };
 window.GN = {av, esc, toast, beep, buzz, confetti, ordinal, sheet, gameOpts, rstrip: rstripHtml};
 
+/* ---------- run from the admin panel (0048): switches, maintenance, announcements, app text ---------- */
+// public.app_config() says what's switched off, whether the game is under maintenance, the home screen's
+// announcements and any words changed in the panel. Kept in localStorage so the next start is right at once.
+const FEAT = {tournaments: ['tournaments', 'tnew', 't'], clubs: ['clubs', 'club', 'cj'], ranked: ['ranked'], quick: ['quick'],
+  open_rooms: ['open'], store: ['store'], lucky: ['lucky'], calendar: ['calendar'], invite: ['invite', 'r']};
+const FEAT_NAME = {tournaments: 'Tournaments', clubs: 'Clubs', ranked: 'Ranked', quick: 'Quick match', open_rooms: 'Open rooms',
+  store: 'The shop', lucky: 'Lucky dice', calendar: 'The monthly calendar', invite: 'Invites'};
+const CTL = {c: (() => { try { return JSON.parse(localStorage.getItem('gn_ctl') || 'null'); } catch (e) { return null; } })(), at: 0, busy: false};
+const featOff = k => CTL.c?.features?.[k] === false;
+function featOf(a, b) {
+  if (a === 'quick' && b === 'ranked') return 'ranked';
+  for (const k in FEAT) if (FEAT[k].includes(a)) return k;
+  return '';
+}
+const inMaint = () => !!(CTL.c?.maintenance && !CTL.c.staff && (!CTL.c.maintenance.until || new Date(CTL.c.maintenance.until) > new Date()));
+function ctlApply() {
+  let st = document.getElementById('ctl-off');
+  if (!st) { st = document.createElement('style'); st.id = 'ctl-off'; document.head.appendChild(st); }
+  const off = Object.keys(FEAT).filter(featOff), sel = [];
+  off.forEach(k => FEAT[k].forEach(r => sel.push(`a[href="#/${r}"]`, `a[href^="#/${r}/"]`)));
+  if (featOff('ranked')) sel.push('a[href="#/quick/ranked"]');
+  if (featOff('lucky')) sel.push('a.luckyc');
+  if (featOff('calendar')) sel.push('a.calc');
+  if (featOff('open_rooms')) sel.push('.lopen');
+  st.textContent = sel.length ? sel.join(',') + '{display:none!important}' : '';
+  window.I18N?.patch(CTL.c?.text);
+}
+async function ctlLoad() {
+  if (!sb || CTL.busy) return;
+  CTL.busy = true;
+  try {
+    const {data, error} = await sb.rpc('app_config');
+    if (error || !data) return;   // a database without 0048 yet: everything stays on
+    const key = c => JSON.stringify([c?.maintenance, c?.staff, c?.features]);
+    const changed = key(CTL.c) !== key(data), annChanged = JSON.stringify(CTL.c?.announcements) !== JSON.stringify(data.announcements);
+    CTL.c = data; CTL.at = Date.now();
+    try { localStorage.setItem('gn_ctl', JSON.stringify(data)); } catch (e) {}
+    ctlApply();
+    if (annChanged) paintAnn();
+    // Redraw only when what's on screen is now wrong, and never in the middle of your own game.
+    const {a, b} = parse(), fk = featOf(a, b);
+    if (changed && !inMyGame() && (document.querySelector('.maint') || inMaint() || (fk && featOff(fk)) || document.querySelector('.featoff'))) route();
+  } catch (e) {} finally { CTL.busy = false; }
+}
+function renderMaint() {
+  const m = CTL.c.maintenance;
+  app.innerHTML = `<div class="center"><div class="card narrow maint"><div class="mtart" aria-hidden="true">🛠️</div><h2>${esc(m.title || 'Back soon')}</h2>
+    <p class="lead">${esc(m.message || '')}</p>${m.until ? `<p class="small muted">Expected back ${esc(fmtDate(m.until))}</p>` : ''}
+    <div class="actions"><button class="btn gold" id="mtry" type="button">Try again</button><a class="btn soft" href="local.html">Play offline</a></div>
+    ${user ? '' : '<p class="small muted"><a href="#/login">Staff sign in</a></p>'}</div></div>`;
+  $('#mtry').onclick = () => { CTL.at = 0; ctlLoad().then(() => { if (!inMaint()) route(); else toast('Still working on it. Try again soon.'); }); };
+}
+function renderFeatOff(k) {
+  app.innerHTML = `${backLink('#/', 'Home')}<div class="center"><div class="card narrow featoff"><h2>${esc(FEAT_NAME[k] || 'This')} is switched off for now</h2>
+    <p class="lead">It'll be back soon. Everything else works as usual.</p><a class="btn gold" href="#/">Go home</a></div></div>`;
+}
+const ANN_HID = () => { try { return JSON.parse(localStorage.getItem('gn_ann_hid') || '[]'); } catch (e) { return []; } };
+function annHtml() {
+  const hid = ANN_HID(), list = (CTL.c?.announcements || []).filter(x => !hid.includes(x.id));
+  return list.map(x => `<div class="annc ${x.tone === 'warn' ? 'warn' : x.tone === 'good' ? 'good' : ''}" data-ann="${esc(x.id)}">
+    <span class="anni" aria-hidden="true">${x.tone === 'warn' ? '⚠️' : x.tone === 'good' ? '🎉' : '📣'}</span>
+    <span class="annt"><b>${esc(x.title)}</b>${x.body ? `<small>${esc(x.body)}</small>` : ''}</span>
+    ${x.ctaLabel && /^#\/[A-Za-z0-9/_-]*$/.test(x.ctaHref || '') ? `<a class="anng" href="${esc(x.ctaHref)}">${esc(x.ctaLabel)}</a>` : ''}
+    <button class="annx" type="button" aria-label="Hide this">×</button></div>`).join('');
+}
+function paintAnn() {
+  const box = document.getElementById('anns');
+  if (!box) return;
+  box.innerHTML = annHtml();
+  box.querySelectorAll('.annx').forEach(btn => btn.onclick = () => {
+    const id = btn.closest('[data-ann]').dataset.ann, hid = ANN_HID().filter(h => (CTL.c?.announcements || []).some(x => x.id === h));
+    try { localStorage.setItem('gn_ann_hid', JSON.stringify([...hid, id])); } catch (e) {}
+    paintAnn();
+  });
+}
+ctlApply();
+setInterval(() => { if (!document.hidden) ctlLoad(); }, 5 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - CTL.at > 60 * 1000) ctlLoad(); });
+
 /* ---------- routing ---------- */
 const parse = () => { const [a, b] = location.hash.replace(/^#\/?/, '').split('/'); return {a: a || '', b: b ? decodeURIComponent(b) : ''}; };
 // go(h) opens a screen. how: 'replace' swaps the current entry (a redirect, or a form that's done), 'up' goes to a parent
@@ -368,6 +447,7 @@ function route() {
   if (a !== 'cpu' || b !== 'play') window.CPU?.stop();
   if (a !== 'replay' && RP) { RP.stop(); RP = null; }
   if (!sb) return renderNoBackend();
+  if (inMaint() && a !== 'login' && a !== 'reset' && !inMyGame()) return renderMaint();
   if (a === 'reset') return user ? renderReset() : go('#/login', 'replace');
   if (!user) { if (a !== 'login') { if (a === 'r' && b) PREF.set('ref', b.toUpperCase()); if (a) saveNext(location.hash); return go('#/login', 'replace'); } return renderAuth('in'); }
   if (a === 'login') return go(takeNext() || '#/', 'replace');
@@ -375,6 +455,7 @@ function route() {
   if (upgradePending() && a !== 'reset') return finishUpgrade();
   if (needsName() && a !== 'reset') return renderNameStep();
   if (isGuest()) { const g = GUEST_GATES[a] || (a === 'quick' && b === 'ranked' ? GUEST_GATES.ranked : ''); if (g) return renderGuestGate(g); }
+  { const fk = featOf(a, b); if (fk && featOff(fk)) return renderFeatOff(fk); }
   if (a === 'new') return renderNew(b);
   if (a === 'join') return renderJoin(b.toUpperCase());
   if (a === 'room') return renderRoom(b.toUpperCase());
@@ -883,6 +964,7 @@ function renderHome() {
   const nm = nameOf(user);
   // Once a season ends, the first visit home shows what the player got (needs 0026).
   setTimeout(() => { if (parse().a === '' || parse().a === 'home') seasonNews(); }, 2500);
+  setTimeout(paintAnn, 0);
   app.innerHTML = `<div class="menu home">
     <div class="hrow">
       <a class="pbar" href="#/profile" aria-label="Your profile">${av(0, nm, user.id)}<span class="pinfo"><b>${esc(nm)}</b><span class="lvl" id="lvl">Level 1</span><span class="xp"><i id="xpb" style="width:0%"></i></span></span><span class="trophies" title="Wins">${ICONS.trophy}<b id="wins">0</b></span></a>
@@ -903,6 +985,7 @@ function renderHome() {
       <span class="lst lopen" data-lopen><b data-live="open">–</b><small>open rooms</small></span>
       <span class="lgo">${ICONS.doors}<small>Rooms</small></span>
     </a>
+    <div class="anns" id="anns">${annHtml()}</div>
     <div class="cont" id="cont" hidden></div>
     <nav class="mbtns" aria-label="Main menu">
       <a class="mbtn play" href="#/play">${ICONS.play}<span><b>Play</b><small>Create a room and invite friends</small></span></a>
@@ -5530,6 +5613,9 @@ async function boot() {
     sb.auth.onAuthStateChange(() => setTimeout(CRASH.flush, 0));
   }
   updateMe();
+  // Fresh switches before the first screen when the saved copy is missing; otherwise in the background.
+  if (!CTL.c) await Promise.race([ctlLoad(), new Promise(r => setTimeout(r, 2500))]); else ctlLoad();
+  sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') setTimeout(() => { CTL.at = 0; ctlLoad(); }, 0); });
   window.addEventListener('hashchange', onNav);
   if (fromLink) {
     if (linkErr) { ['error', 'error_code', 'error_description'].forEach(k => qp.delete(k)); }
