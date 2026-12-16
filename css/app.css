@@ -2176,3 +2176,14 @@ button,a,label,summary,[role=button],input[type=range]{touch-action:manipulation
 .rclose svg{width:16px;height:16px;flex:none}
 .rclose a{color:inherit;text-decoration:underline}
 .rclose.soon{color:#e0504a}
+/* admin panel controls (0048) */
+.anns{display:grid;gap:8px;width:100%}.anns:empty{display:none}
+.annc{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:8px 6px 8px 12px;color:var(--ink)}
+.annc.good{border-color:var(--gold)}.annc.warn{border-color:#ff9f6b}
+.anni{font-size:22px;flex:none}
+.annt{flex:1;display:grid;min-width:0}.annt b{font-size:15px}.annt small{color:var(--muted);font-weight:700;font-size:13px}
+.anng{flex:none;background:var(--gold);color:var(--gold-ink);border-radius:10px;padding:7px 12px;font-weight:900;text-decoration:none}
+.annx{background:transparent;min-height:40px;min-width:40px;padding:0;font-size:22px;color:var(--muted);border-radius:12px;flex:none}
+.annx:focus-visible,.anng:focus-visible{outline:3px solid var(--accent)}
+.maint{text-align:center}.mtart{font-size:54px;line-height:1;margin-bottom:8px}
+.maint .actions a.btn,.featoff a.btn{display:grid;place-items:center;text-decoration:none;border-radius:14px}

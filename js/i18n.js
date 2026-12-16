@@ -230,11 +230,17 @@
   const orig = new WeakMap();           // the English, to put back
   const ATTR = ['placeholder', 'aria-label', 'title'];
   let lang = 'en', obs = null, font = false;
+  // Changes made in the admin panel (App text): EN swaps English lines, URX adds to or replaces UR.
+  let EN = {}, URX = {};
+  const live = l => l === 'ur' || Object.keys(EN).length > 0;
 
-  const tr = en => {
+  const tr = (en, l = lang) => {
     const k = en.trim(); if (!k) return null;
-    let u = UR[k];
-    if (!u) for (const [re, to] of PAT) if (re.test(k)) { const m = k.replace(re, to); if (m !== k) { u = m; break; } }
+    let u;
+    if (l === 'ur') {
+      u = URX[k] || UR[k];
+      if (!u) for (const [re, to] of PAT) if (re.test(k)) { const m = k.replace(re, to); if (m !== k) { u = m; break; } }
+    } else u = EN[k];
     return u ? en.replace(k, u) : null;
   };
   const skip = el => !el || el.closest('script,style,textarea,input,canvas,code,[data-notr],.nm,.codebig');
@@ -262,10 +268,11 @@
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
     for (let n = w.nextNode(); n; n = w.nextNode()) n.nodeType === 3 ? textNode(n) : attrs(n);
   }
-  function restore() {
+  function restore(l) {
+    if (!document.body) return;
     const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
     for (let n = w.nextNode(); n; n = w.nextNode()) {
-      if (n.nodeType === 3) { if (orig.has(n)) { const en = orig.get(n); if (n.nodeValue === tr(en)) n.nodeValue = en; } }
+      if (n.nodeType === 3) { if (orig.has(n)) { const en = orig.get(n); if (n.nodeValue === tr(en, l)) n.nodeValue = en; } }
       else for (const a of ATTR) { const en = n.getAttribute('data-en-' + a); if (en !== null) { n.setAttribute(a, en); n.removeAttribute('data-en-' + a); } }
     }
   }
@@ -276,12 +283,13 @@
     document.head.appendChild(l);
   }
   function set(l) {
+    const was = lang;
+    if (obs) { obs.disconnect(); obs = null; restore(was); }
     lang = l === 'ur' ? 'ur' : 'en';
     document.documentElement.lang = lang;
     document.documentElement.classList.toggle('ur', lang === 'ur');
-    if (obs) { obs.disconnect(); obs = null; }
-    if (lang === 'en') return restore();
-    loadFont();
+    if (!live(lang) || !document.body) return;
+    if (lang === 'ur') loadFont();
     walk(document.body);
     obs = new MutationObserver(ms => {
       obs.disconnect();
@@ -295,7 +303,15 @@
     obs.observe(document.body, OPTS);
   }
   const OPTS = {childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTR};
-  window.I18N = {set, get: () => lang, tr, UR};
+  // Takes the admin panel's text changes ({en: {English: new English}, ur: {English: Urdu}}) and redraws.
+  function patch(t) {
+    const en = (t && t.en) || {}, ur = (t && t.ur) || {};
+    if (JSON.stringify(en) === JSON.stringify(EN) && JSON.stringify(ur) === JSON.stringify(URX)) return;
+    if (obs) { obs.disconnect(); obs = null; restore(lang); }
+    EN = en; URX = ur;
+    if (document.body) set(lang); else addEventListener('DOMContentLoaded', () => set(lang));
+  }
+  window.I18N = {set, get: () => lang, tr, UR, patch};
   let saved = 'en'; try { saved = localStorage.getItem('gn_lang') || 'en'; } catch (e) {}
   if (saved === 'ur') { if (document.body) set('ur'); else addEventListener('DOMContentLoaded', () => set('ur')); }
 })();
