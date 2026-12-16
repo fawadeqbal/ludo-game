@@ -11,6 +11,8 @@ export interface PlayerFilter {
   kind: string;
   state: string;
   sort: string;
+  /** "1" to include the game's bots, which are hidden by default. */
+  bots: string;
 }
 
 /** Query keys for players. Invalidate `playerKeys.all` after a write you can't pin down. */
@@ -27,7 +29,7 @@ export const playerHref = (id: string) => `/players/view/?id=${id}`;
 
 export function usePlayers(f: PlayerFilter, limit = 30) {
   return useCursorQuery<PlayerRow>(playerKeys.list(f), (cursor, signal) =>
-    rpc<Page<PlayerRow>>("admin_players_list", { p_cursor: cursor ?? null, p_limit: limit, p_q: f.q, p_kind: f.kind, p_state: f.state, p_sort: f.sort || "newest" }, { signal }),
+    rpc<Page<PlayerRow>>("admin_players_list", { p_cursor: cursor ?? null, p_limit: limit, p_q: f.q, p_kind: f.kind, p_state: f.state, p_sort: f.sort || "newest", ...(f.bots === "1" ? { p_bots: true } : {}) }, { signal }),
   );
 }
 

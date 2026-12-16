@@ -131,6 +131,8 @@ export interface PlayerRow {
   /** Masked ("fa***@gmail.com") without the e-mail permission; null for guests. */
   email: string | null;
   guest: boolean;
+  /** One of the game's bots. Missing until 0042 is run. */
+  bot?: boolean;
   createdAt: string;
   lastSeenAt: string | null;
   online: boolean;

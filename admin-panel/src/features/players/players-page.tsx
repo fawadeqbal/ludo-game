@@ -1,6 +1,6 @@
 "use client";
 
-import { Users } from "lucide-react";
+import { Bot, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { Coins, Gems, Time, UserCell } from "@/components/common/bits";
@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/common/page";
 import { DataTable, type Column } from "@/components/data-table/data-table";
 import { FilterBar, FilterSelect, ResetFilters, SearchInput } from "@/components/data-table/filters";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/controls";
 import { useCan } from "@/features/auth/session";
 import { useUrlState } from "@/hooks/use-url-state";
 import type { PlayerRow } from "@/lib/api/types";
@@ -17,15 +18,20 @@ import { avatarUrl } from "@/lib/supabase";
 
 import { playerHref, usePlayers } from "./api";
 
-const DEFAULTS = { q: "", kind: "", state: "", sort: "newest" };
+const DEFAULTS = { q: "", kind: "", state: "", sort: "newest", bots: "" };
 
-/** Banned, muted, guest: the marks that change how you treat someone. */
-export function playerStateBadges(p: Pick<PlayerRow, "guest" | "bannedUntil" | "mutedUntil">) {
+/** Banned, muted, guest, bot: the marks that change how you treat someone. */
+export function playerStateBadges(p: Pick<PlayerRow, "guest" | "bot" | "bannedUntil" | "mutedUntil">) {
   return (
     <span className="flex flex-wrap gap-1">
       {p.bannedUntil && <Badge tone="bad">Banned</Badge>}
       {p.mutedUntil && <Badge tone="warn">Muted</Badge>}
       {p.guest && <Badge>Guest</Badge>}
+      {p.bot && (
+        <Badge tone="primary">
+          <Bot /> Bot
+        </Badge>
+      )}
     </span>
   );
 }
@@ -102,6 +108,10 @@ export function PlayersPage() {
                 { value: "muted", label: "Muted in chat" },
               ]}
             />
+            <label className="inline-flex h-8 cursor-pointer select-none items-center gap-2 rounded-lg px-2 text-xs font-medium text-text-2 hover:bg-surface-2">
+              <Checkbox checked={f.bots === "1"} onCheckedChange={(on) => setF({ bots: on === true ? "1" : "" })} />
+              Show bots
+            </label>
             <ResetFilters show={filtered} onReset={reset} />
           </FilterBar>
         }
