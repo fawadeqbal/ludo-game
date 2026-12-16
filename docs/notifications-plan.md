@@ -1,7 +1,7 @@
 # Notification center (the bell): plan
 
-Status: planned, paused on 16 Dec 2026. The database file `0049_notifications.sql` is drafted and tested on a local
-copy of the database, but it is not in the repository yet and has not been run on the live database.
+Status: paused on 16 Dec 2026. The database file `supabase/migrations/0049_notifications.sql` is on this branch, tested on a local copy of the database,
+but not run on the live database yet. To carry on, read `docs/notifications-handoff.md`.
 
 ## What players get
 
