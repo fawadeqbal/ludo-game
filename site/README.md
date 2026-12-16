@@ -24,4 +24,21 @@ npx serve dist -l 8080      # or: cd dist && python3 -m http.server 8080
    `GAME_URL` (default `https://gamenight.fawadiqbal.dev`).
 4. Deploy. Then add the site's own domain under **Settings > Domains**, and set `SITE_URL` to it.
 
-Fonts in `fonts/` and `src/assets/fonts/` are under the SIL Open Font License (see the `OFL-*.txt` files).
+Fonts in `og-assets/` and `src/assets/fonts/` are under the SIL Open Font License (see the `OFL-*.txt` files).
+
+## Shared links and previews
+
+Vercel serves these from `api/link.js` and `api/og.js` (routes in `vercel.json`):
+
+| Link | Opens in the game |
+| --- | --- |
+| `/join/CODE/` | a room |
+| `/t/CODE/` | a tournament |
+| `/club/CODE/` | a club |
+| `/add/CODE/` | add a friend |
+| `/invite/CODE/` | an invite with rewards |
+| `/game/ID/` | a scorecard |
+| `/u/ID/` | a profile |
+| `/watch/ID/` | watch a game |
+
+Each page shows who sent it and has one button into the game. Its share picture is `/og/l/<kind>/<code>.png`. The names come from `link_preview()` in `supabase/migrations/0049_link_previews.sql`, which returns only public fields. Run that file once in SQL Editor. Until then, links still work with a plain preview.

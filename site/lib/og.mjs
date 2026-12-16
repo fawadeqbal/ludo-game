@@ -9,15 +9,15 @@ const here = p => new URL(p, import.meta.url);
 let FONTS, MARK;
 async function assets() {
   if (!FONTS) {
-    const [lilita, n7, n8, ar] = await Promise.all(['../fonts/lilita-one-latin-400-normal.woff', '../fonts/nunito-latin-700-normal.woff',
-      '../fonts/nunito-latin-800-normal.woff', '../fonts/noto-naskh-arabic-arabic-700-normal.woff'].map(f => readFile(here(f))));
+    const [lilita, n7, n8, ar] = await Promise.all(['../og-assets/lilita-one-latin-400-normal.woff', '../og-assets/nunito-latin-700-normal.woff',
+      '../og-assets/nunito-latin-800-normal.woff', '../og-assets/noto-naskh-arabic-arabic-700-normal.woff'].map(f => readFile(here(f))));
     FONTS = [
       {name: 'Lilita', data: lilita, weight: 400, style: 'normal'},
       {name: 'Nunito', data: n7, weight: 700, style: 'normal'},
       {name: 'Nunito', data: n8, weight: 800, style: 'normal'},
       {name: 'Naskh', data: ar, weight: 700, style: 'normal'}
     ];
-    MARK = 'data:image/png;base64,' + (await readFile(here('../src/assets/img/icon-512.png'))).toString('base64');
+    MARK = 'data:image/png;base64,' + (await readFile(here('../og-assets/mark.png'))).toString('base64');
   }
   return {fonts: FONTS, mark: MARK};
 }

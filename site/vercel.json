@@ -4,13 +4,85 @@
   "outputDirectory": "dist",
   "cleanUrls": true,
   "trailingSlash": true,
+  "functions": {
+    "api/*.js": {
+      "includeFiles": "og-assets/**",
+      "maxDuration": 10
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/og/l/:kind/:code.png",
+      "destination": "/api/og?kind=:kind&code=:code"
+    },
+    {
+      "source": "/join/:code",
+      "destination": "/api/link?kind=room&code=:code"
+    },
+    {
+      "source": "/t/:code",
+      "destination": "/api/link?kind=tournament&code=:code"
+    },
+    {
+      "source": "/club/:code",
+      "destination": "/api/link?kind=club&code=:code"
+    },
+    {
+      "source": "/add/:code",
+      "destination": "/api/link?kind=friend&code=:code"
+    },
+    {
+      "source": "/invite/:code",
+      "destination": "/api/link?kind=invite&code=:code"
+    },
+    {
+      "source": "/game/:code",
+      "destination": "/api/link?kind=game&code=:code"
+    },
+    {
+      "source": "/u/:code",
+      "destination": "/api/link?kind=profile&code=:code"
+    },
+    {
+      "source": "/watch/:code",
+      "destination": "/api/link?kind=watch&code=:code"
+    }
+  ],
   "headers": [
-    {"source": "/assets/(.*)", "headers": [{"key": "Cache-Control", "value": "public, max-age=31536000, immutable"}]},
-    {"source": "/og/(.*)", "headers": [{"key": "Cache-Control", "value": "public, max-age=86400"}]},
-    {"source": "/(.*)", "headers": [
-      {"key": "X-Content-Type-Options", "value": "nosniff"},
-      {"key": "Referrer-Policy", "value": "strict-origin-when-cross-origin"},
-      {"key": "X-Frame-Options", "value": "SAMEORIGIN"}
-    ]}
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/og/((?!l/).*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400"
+        }
+      ]
+    },
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        }
+      ]
+    }
   ]
 }
