@@ -4,7 +4,7 @@ export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;',
 export const abs = path => SITE_URL + (path.startsWith('/') ? path : '/' + path);
 
 // Bump when site.css or site.js change, so browsers fetch the new file.
-export const ASSET_V = '1';
+export const ASSET_V = '2';
 
 export const NAV = [
   {href: '/games/', label: 'Games', kids: [
@@ -122,7 +122,7 @@ ${bc.html}
 ${p.body}
 </main>
 ${footer()}
-<script src="/assets/site.js?v=${ASSET_V}" defer></script>
+<script src="/assets/site.js?v=${ASSET_V}" data-game="${esc(GAME_URL)}" defer></script>
 </body>
 </html>
 `;

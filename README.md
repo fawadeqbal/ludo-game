@@ -313,6 +313,8 @@ The back office lives at [gamenight.fawadiqbal.dev/admin/](https://gamenight.faw
 
 For the website's link previews (see [site/README.md](site/README.md)), run [`0050_link_previews.sql`](supabase/migrations/0050_link_previews.sql) once. It lets a shared invite, room, tournament, club, scorecard or profile link show the player's name and game, and nothing private.
 
+For the admin panel's Website page (visits to the website, counted without cookies), run [`0051_site_analytics.sql`](supabase/migrations/0051_site_analytics.sql) once, then set `SITE_TRACK_KEY` on the Vercel project to the key it made (`select key from private.site_key;` in SQL Editor) and redeploy.
+
 **What's in it:** Players (search by name, friend code, e-mail or id; a profile with games, wallet history, friends, chat and staff notes; change a name, remove a photo, give or take coins, gems, items and looks, ban, mute in chat, sign out everywhere), a dashboard (games, active players, new players, who came back the next day, against the period before), Team (staff, built-in and custom roles with a permission list, disable or remove, reset two-factor, sign someone out everywhere), the audit log (every change, who made it and why), and Your account (two-factor with an authenticator app, a backup authenticator, and where you're signed in). Owners can require two-factor for every staff member under Team → Staff.
 
 **Changing it:** the source is in [`admin-panel/`](admin-panel) (Next.js, TypeScript, Tailwind; the same design system as the Vibe admin panel). Run `npm ci` once, `npm run dev` to work on it at localhost:3001/admin/, and `npm run publish-build` to rebuild the plain files in `admin/` that GitHub Pages serves. Commit both folders.

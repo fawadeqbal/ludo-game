@@ -5,7 +5,7 @@
   "description": "The Game Night website: pages, share previews and shared game links. Deployed on Vercel.",
   "scripts": {
     "build": "node build.mjs",
-    "check": "node --check build.mjs && node --check api/link.js && node --check api/og.js"
+    "check": "node --check build.mjs && node --check api/link.js && node --check api/og.js && node --check api/e.js"
   },
   "engines": {"node": ">=20"},
   "dependencies": {

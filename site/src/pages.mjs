@@ -295,7 +295,10 @@ const privacy = {
       <li><b>Activity:</b> when you were last online, so friends can see who's around and inactive guest accounts can be cleared.</li>
       <li><b>Notifications:</b> if you turn them on, your browser gives us an address to send them to.</li>
       <li><b>Technical data:</b> like every website, the services that deliver the game see your IP address and browser details when you connect.</li></ul>
-    <p>We don't use advertising, ad tracking or analytics tools, and we don't use cookies to track you. The game stores your sign-in and settings in your browser's local storage so you stay signed in.</p>
+    <h3>Visits to this website</h3>
+    <p>This website (not the game) counts its own visits, so we can see which pages help and where visitors come from. For each visit we keep: the pages you open, whether you press a Play button, roughly how long you stay, the site or link that sent you (such as Google or a shared invite), your country, region and city as worked out from your network, your device type, system, browser and language. Your browser keeps a random visitor number in its local storage so a return visit isn't counted as a new person. We don't use cookies for this, we don't store your IP address, we don't link visits to your game account, and no outside analytics or advertising company is involved. Known bots aren't counted.</p>
+    <p>To stop this browser being counted, open the website once with <code>?notrack=1</code> at the end of the address (for example play.fawadiqbal.dev/?notrack=1). Add <code>?notrack=0</code> to turn it back on. Clearing this site's data in your browser also removes the visitor number.</p>
+    <p>We don't use advertising or ad tracking, and we don't use cookies to track you. The game stores your sign-in and settings in your browser's local storage so you stay signed in.</p>
 
     <h2>Voice chat</h2>
     <p>Voice goes directly between players' devices when it can. When a network blocks that, it passes through a relay server, which forwards it without storing it. We never record voice chat.</p>
@@ -304,8 +307,9 @@ const privacy = {
       <li>To run the game: sign you in, save your progress, match you with players and show results.</li>
       <li>To keep it fair and safe: check every roll on our servers, review reports, and stop cheating and abuse.</li>
       <li>To fix problems, using crash reports.</li>
+      <li>To improve this website, using the visit counts above.</li>
       <li>To send notifications you turned on, such as a friend's invite or a tournament starting.</li></ul>
-    <p>We rely on the agreement between us to provide the game, and on our legitimate interest in keeping it working, fair and safe. For notifications we rely on your consent, which you can withdraw at any time.</p>
+    <p>We rely on the agreement between us to provide the game, and on our legitimate interest in keeping it working, fair and safe. For notifications we rely on your consent, which you can withdraw at any time. For counting website visits we rely on our legitimate interest in knowing how the website is used; you can opt out as described above.</p>
 
     <h2>Who can see it</h2><ul>
       <li><b>Other players</b> see your public profile, your games and results, and messages you send in their rooms.</li>
@@ -313,7 +317,7 @@ const privacy = {
       <li><b>Game staff</b> can see account and game data to answer reports, fix problems and enforce the rules.</li>
       <li><b>Service providers</b> who run parts of the game for us, and only for that:
         <ul><li><b>Supabase</b> hosts the database, sign-in, file storage and sends sign-in emails.</li>
-        <li><b>Vercel</b> hosts this website and its link previews. <b>GitHub</b> hosts the game's files.</li>
+        <li><b>Vercel</b> hosts this website and its link previews, and tells our website which country, region and city a visit comes from. <b>GitHub</b> hosts the game's files.</li>
         <li><b>Google</b> provides Google sign-in, if you use it, and the game's fonts. <b>jsDelivr</b> delivers a code library the game loads.</li>
         <li><b>Your browser's push service</b> (from Google, Apple or Mozilla) delivers notifications you turned on.</li>
         <li>A <b>voice relay</b>, such as Cloudflare's, forwards voice when a direct connection isn't possible.</li></ul></li></ul>
@@ -324,6 +328,7 @@ const privacy = {
       <li>Guest accounts: deleted after 30 days without opening the game.</li>
       <li>Room chat: deleted after about 7 days.</li>
       <li>Crash reports: deleted after 30 days.</li>
+      <li>Website visits: each page view and click is deleted after about 90 days, and visit totals after about 13 months.</li>
       <li>Reports about players: kept while needed to keep the game safe.</li></ul>
 
     <h2>Your choices and rights</h2><ul>
@@ -441,7 +446,7 @@ const about = {
     + sec(feats([
         {i: ICON.shield, t: 'Fair rolls', d: 'In online games every roll is made on the server, so nobody can fake one.', href: '/fair-play/', more: 'How fair play works'},
         {i: ICON.gift, t: 'No real money', d: 'Coins and gems are play money. They can\'t be bought or cashed out.'},
-        {i: '🚫', t: 'No ads or tracking', d: 'There are no adverts, no ad tracking and no analytics tools.', href: '/privacy/', more: 'Privacy policy'},
+        {i: '🚫', t: 'No ads or tracking', d: 'There are no adverts and no ad tracking. The website counts its own visits, without cookies or outside analytics.', href: '/privacy/', more: 'Privacy policy'},
         {i: ICON.friends, t: 'Friendly tables', d: 'Signed-in players can report anyone from their profile, and the team looks at every report.', href: '/terms/', more: 'Community rules'}
       ]))
     + sec(`<div class="center"><p class="lead">Questions or ideas? <a href="/contact/">Contact us</a>.</p>${playBtn('Play Game Night')}</div>`)

@@ -225,3 +225,40 @@ export interface ItemCatalog {
   items: string[];
   looks: { kind: string; id: string; price: number | null; level: number | null; need: string | null }[];
 }
+
+/** Website visits (admin_site_analytics, migration 0051). */
+export interface SiteTotals {
+  /** Different browsers (one person on two devices counts twice). */
+  visitors: number;
+  /** One browser, ending after 30 idle minutes. */
+  visits: number;
+  pageViews: number;
+  /** Read 2+ pages, stayed 10+ seconds or pressed Play. */
+  engaged: number;
+  /** Visits that pressed a Play button into the game. */
+  clicked: number;
+  clicks: number;
+  /** Saw one page and left without pressing Play. */
+  bounced: number;
+  medianSeconds: number;
+}
+type SiteNamed = { name: string; visitors: number };
+export interface SiteAnalytics {
+  days: number;
+  generatedAt: string;
+  totals: SiteTotals;
+  previous: SiteTotals;
+  daily: { day: string; visitors: number; visits: number; clicked: number }[];
+  sources: { source: string; medium: string; visitors: number; visits: number; engaged: number; clicked: number }[];
+  campaigns: { campaign: string; source: string; visits: number; clicked: number }[];
+  landing: { path: string; visits: number; clicked: number; bounced: number }[];
+  pages: { path: string; views: number; visits: number }[];
+  buttons: { button: string; target: string | null; clicks: number; visits: number }[];
+  countries: { country: string; visitors: number; visits: number }[];
+  cities: { city: string; region: string | null; country: string | null; visitors: number }[];
+  devices: { device: SiteNamed[]; os: SiteNamed[]; browser: SiteNamed[]; lang: SiteNamed[] };
+  live: {
+    now: number;
+    recent: { at: string; startedAt: string; country: string | null; region: string | null; city: string | null; source: string; path: string; device: string; os: string; browser: string; pages: number; seconds: number; button: string | null; did: "clicked" | "reading" | "left" }[];
+  };
+}
