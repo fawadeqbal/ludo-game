@@ -10,7 +10,7 @@ export const GAME_URL = trim(env.GAME_URL || 'https://gamenight.fawadiqbal.dev')
 // This website's own address: SITE_URL if set, else the address Vercel gives the production deployment.
 export const SITE_URL = trim(env.SITE_URL || (env.VERCEL_PROJECT_PRODUCTION_URL ? 'https://' + env.VERCEL_PROJECT_PRODUCTION_URL : 'http://localhost:3000'));
 
-// Read-only: the publishable key only lets the site call link_preview() (supabase/migrations/0049_link_previews.sql).
+// Read-only: the publishable key only lets the site call link_preview() (supabase/migrations/0050_link_previews.sql).
 export const SUPABASE_URL = trim(env.SUPABASE_URL || 'https://idbnrpfrdznyaiggncnx.supabase.co');
 export const SUPABASE_KEY = env.SUPABASE_KEY || 'sb_publishable_XWEDOcY4Pe3V3bwyf0hYlA_fxViGRjw';
 

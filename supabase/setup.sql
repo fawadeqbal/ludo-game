@@ -1,6 +1,6 @@
 -- Game Night: full database setup in one file.
 -- Paste all of this into Supabase > SQL Editor > New query, and press Run.
--- It is the 43 files in supabase/migrations, in order. Already set up? Run only the newer files you haven't run (latest: 0049_link_previews.sql).
+-- It is the 43 files in supabase/migrations, in order. Already set up? Run only the newer files you haven't run (latest: 0050_link_previews.sql).
 
 -- ===== 0001_game_rooms.sql =====
 -- Game Night: rooms that work for any game, plus the Double six dice game.
@@ -11245,7 +11245,7 @@ do $$ declare f text; begin
   end loop;
 end $$;
 
--- ===== 0049_link_previews.sql =====
+-- ===== 0050_link_previews.sql =====
 -- Game Night: link previews for the website.
 -- Run this once in the Supabase SQL Editor after 0048. Safe to run again.
 --

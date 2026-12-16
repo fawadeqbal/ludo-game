@@ -1,5 +1,5 @@
 // Shared game links: /join/CODE, /t/CODE, /club/CODE, /add/CODE, /invite/CODE, /game/ID, /u/ID, /watch/ID.
-// Each one gets a preview naming the player, game and room (from link_preview(), migration 0049),
+// Each one gets a preview naming the player, game and room (from link_preview(), migration 0050),
 // a landing page with one button into the game, and its own share picture.
 import {SUPABASE_URL, SUPABASE_KEY, gameLink} from './config.mjs';
 

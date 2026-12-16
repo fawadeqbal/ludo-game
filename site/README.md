@@ -41,4 +41,4 @@ Vercel serves these from `api/link.js` and `api/og.js` (routes in `vercel.json`)
 | `/u/ID/` | a profile |
 | `/watch/ID/` | watch a game |
 
-Each page shows who sent it and has one button into the game. Its share picture is `/og/l/<kind>/<code>.png`. The names come from `link_preview()` in `supabase/migrations/0049_link_previews.sql`, which returns only public fields. Run that file once in SQL Editor. Until then, links still work with a plain preview.
+Each page shows who sent it and has one button into the game. Its share picture is `/og/l/<kind>/<code>.png`. The names come from `link_preview()` in `supabase/migrations/0050_link_previews.sql`, which returns only public fields. Run that file once in SQL Editor. Until then, links still work with a plain preview.
