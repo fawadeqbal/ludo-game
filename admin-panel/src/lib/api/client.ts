@@ -67,6 +67,14 @@ export function toApiError(e: PgError, httpStatus?: number): ApiError {
 
 /** `rpc<Staff[]>("admin_staff_list", { p_q: "ali" })` */
 export async function rpc<T>(fn: string, args?: Record<string, unknown>, opts: { signal?: AbortSignal; noRedirect?: boolean } = {}): Promise<T> {
+  // Not signed in yet: go to the sign-in page. (Without a session the database answers
+  // "permission denied", which would otherwise read as a missing permission.)
+  const { data: auth } = await supabase().auth.getSession();
+  if (!auth.session) {
+    const err = new ApiError(401, "UNAUTHENTICATED", "Please sign in.");
+    if (!opts.noRedirect) redirect("/login");
+    throw err;
+  }
   const clean = args ? Object.fromEntries(Object.entries(args).map(([k, v]) => [k, v === undefined || v === "" ? null : v])) : undefined;
   let q = supabase().rpc(fn, clean);
   if (opts.signal) q = q.abortSignal(opts.signal);
