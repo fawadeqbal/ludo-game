@@ -85,7 +85,7 @@ const walletColumns: Column<WalletEntry>[] = [
   },
   { id: "coins", header: "Coins", cell: (e) => (e.coins ? <Coins value={e.coins} signed /> : <span className="text-muted">—</span>), align: "right" },
   { id: "gems", header: "Gems", cell: (e) => (e.gems ? <Gems value={e.gems} signed /> : <span className="text-muted">—</span>), align: "right" },
-  { id: "balance", header: "Balance after", cell: (e) => <span className="text-xs text-muted tabular">{format.number(e.coinsAfter)} c · {format.number(e.gemsAfter)} g</span>, align: "right", className: "hidden lg:table-cell" },
+  { id: "balance", header: "Balance after", cell: (e) => <span className="text-xs text-muted tabular">{format.short(e.coinsAfter)} c · {format.short(e.gemsAfter)} g</span>, align: "right", className: "hidden lg:table-cell" },
   { id: "at", header: "When", cell: (e) => <Time iso={e.at} className="text-text-2" /> },
 ];
 

@@ -620,7 +620,7 @@ function googleOn() {
   return GOOGLE;
 }
 const keepList = () => PG
-  ? [`${PG.coins} coins${PG.gems ? ` and ${PG.gems} gems` : ''}`, `Level ${PG.level}`, 'Your dice, boards and looks', 'Every game you played']
+  ? [`${fmtShort(PG.coins)} coins${PG.gems ? ` and ${fmtShort(PG.gems)} gems` : ''}`, `Level ${PG.level}`, 'Your dice, boards and looks', 'Every game you played']
   : ['Your coins and level', 'Your dice, boards and looks', 'Every game you played'];
 const perks = (items, cls = '') => `<ul class="gperks ${cls}">${items.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
 const errBox = (el, m) => { if (el) el.innerHTML = `<div class="err">${esc(m)}</div>`; };
@@ -715,7 +715,7 @@ async function sendUpgrade(email, name, btn, out) {
 // The email (or Google account) already belongs to a player. The two can't be joined, so say what happens.
 function existsPanel(out, email, via) {
   if (!out) return;
-  const what = PG ? `${PG.coins} coins and level ${PG.level}` : 'coins and level';
+  const what = PG ? `${fmtShort(PG.coins)} coins and level ${PG.level}` : 'coins and level';
   out.innerHTML = `<div class="exists"><b>${via === 'google' ? 'That Google account' : esc(email)} already has a Game Night account.</b>
     <p>You can sign in to it, but this guest's ${esc(what)} can't be moved into it. Signing in ends this guest for good.</p>
     <div class="row2"><button class="sec" type="button" data-other>${via === 'google' ? 'Use my email instead' : 'Use another email'}</button><button class="danger" type="button" data-signin>Sign in to it</button></div></div>`;
@@ -834,7 +834,7 @@ function welcomeHere() {
 
 // Signing out a guest throws the guest away, so ask properly.
 function guestSignOut(signOut) {
-  const what = PG ? `${PG.coins} coins, level ${PG.level}` : 'coins, level';
+  const what = PG ? `${fmtShort(PG.coins)} coins, level ${PG.level}` : 'coins, level';
   const s = sheet(`<h2>Sign out of the guest?</h2><p class="lead">Your ${esc(what)} and every game you played aren't saved to an account, so signing out loses them for good.</p>
     <div class="actions"><a class="btn gold" href="#/save">Save my progress first</a><button class="danger" type="button" data-out>Sign out and lose it</button></div>`);
   $('[data-out]', s.el).onclick = () => { s.close(); signOut(); };
@@ -1145,7 +1145,7 @@ async function renderProfile() {
   const p = data || {name: nm, user_id: user.id, stats: {games: 0, wins: 0}, all: {games: 0, wins: 0}, tournaments: {titles: [], finals: [], semis: 0, played: 0}, streak: 0, dice: {}, me: true};
   p.name = nm; p.user_id = user.id;
   const short = `<nav class="pshort" aria-label="Your things">
-    <a href="#/wallet"><span class="psi">${COIN}</span><b>${PG ? PG.coins : '—'}</b><small>Wallet</small></a>
+    <a href="#/wallet"><span class="psi">${COIN}</span><b title="${PG ? amtTitle(PG.coins, 'coins') : ''}">${PG ? fmtShort(PG.coins) : '—'}</b><small>Wallet</small></a>
     <a href="#/shop">${KICON.dice}<b>Locker</b><small>Looks to try</small></a>
     <a href="#/inventory">${ICONS.locker}<b>Inventory</b><small>What you own</small></a>
     <a href="#/activities/daily">${ICONS.gift}<b>Daily</b><small>Rewards</small></a></nav>`;
@@ -3836,8 +3836,18 @@ const KIND_NAME = {dice: 'Dice', theme: 'Boards', frame: 'Frames', title: 'Title
 const owns = (k, id) => !!PG && (PG.unlocked || []).includes(k + ':' + id);
 const skinFor = uid => uid === user?.id ? (PG?.equipped?.dice || 'classic') : (COS.get(uid)?.dice || 'classic');
 const itemOf = (k, id) => (SHOP[k] || []).find(x => x[0] === id);
-const coinsHtml = n => `<span class="coins">${COIN}<b>${n}</b></span>`;
-const gemsHtml = n => `<span class="coins gems">${GEM}<b>${n}</b></span>`;
+// Big balances stay short so they fit: 9,999 as it is, then 10.2K, 106K, 1.2M, 12.3M, 1.2B. Rounded down, never up,
+// so it never looks like more than you have. The exact number is in the tooltip.
+const fmtShort = v => {
+  const n = Math.trunc(Number(v) || 0), a = Math.abs(n);
+  if (a < 10000) return n.toLocaleString('en-US');
+  const [d, u] = a >= 1e12 ? [1e12, 'T'] : a >= 1e9 ? [1e9, 'B'] : a >= 1e6 ? [1e6, 'M'] : [1e3, 'K'];
+  const x = a / d, t = x >= 100 ? Math.floor(x) : Math.floor(x * 10) / 10;
+  return (n < 0 ? '-' : '') + t + u;
+};
+const amtTitle = (n, what) => `${(Math.trunc(Number(n) || 0)).toLocaleString('en-US')} ${what}`;
+const coinsHtml = n => `<span class="coins" title="${amtTitle(n, 'coins')}">${COIN}<b>${fmtShort(n)}</b></span>`;
+const gemsHtml = n => `<span class="coins gems" title="${amtTitle(n, 'gems')}">${GEM}<b>${fmtShort(n)}</b></span>`;
 const priceHtml = (c, g) => c ? `${COIN}${c}` : `${GEM}${g}`;
 
 async function loadProgress() {
@@ -3862,7 +3872,7 @@ function paintWallet() {
   w.hidden = !PG || !user;
   if (!PG) return;
   w.innerHTML = `${coinsHtml(PG.coins)}${PG.gems != null ? gemsHtml(PG.gems) : ''}`;
-  w.setAttribute('aria-label', `Wallet: ${PG.coins} coins${PG.gems != null ? `, ${PG.gems} gems` : ''}`);
+  w.setAttribute('aria-label', `Wallet: ${amtTitle(PG.coins, 'coins')}${PG.gems != null ? `, ${amtTitle(PG.gems, 'gems')}` : ''}`);
 }
 // Players' looks, fresh from the server (when someone joins a room, before a replay).
 async function loadCos(ids) {
@@ -4162,7 +4172,7 @@ async function loadWallet(btn) {
 function drawWallet() {
   const g = $('#walg'); if (!g || !PG) return;
   const e = eco();
-  g.innerHTML = `<div class="wbal"><div class="wb">${COIN}<b>${PG.coins}</b><small>Coins</small></div>${e ? `<div class="wb g">${GEM}<b>${PG.gems}</b><small>Gems</small></div>` : ''}</div>
+  g.innerHTML = `<div class="wbal"><div class="wb">${COIN}<b title="${amtTitle(PG.coins, 'coins')}">${fmtShort(PG.coins)}</b><small>Coins</small></div>${e ? `<div class="wb g">${GEM}<b title="${amtTitle(PG.gems, 'gems')}">${fmtShort(PG.gems)}</b><small>Gems</small></div>` : ''}</div>
     <div class="wacts">${e && PG.topup ? `<button class="btn gold" id="wtop" type="button">Free top-up to 200 coins</button>` : ''}
       ${e ? `<button class="btn" id="wex" type="button"${PG.gems < 10 ? ' disabled' : ''}>Swap ${GEM}10 for ${COIN}300</button>` : ''}
       <div class="row2"><a class="sec" href="#/inventory">${ICONS.locker}<span>Inventory</span></a><a class="sec" href="#/shop">${KICON.dice}<span>Locker</span></a></div></div>
