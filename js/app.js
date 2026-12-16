@@ -1411,8 +1411,37 @@ async function renderPlayer(uid) {
   }
   AVS.set(uid, p.avatar_path || null);
   p.user_id = uid;
-  app.innerHTML = `${backLink('#/', 'Back')}<div class="page achp prof">${heroHtml(p, false)}${statsHtml(p, [['With you', p.games_together || 0, p.games_together ? 'data-gl="all"' : '']])}${achievementsHtml(p)}</div>`;
+  app.innerHTML = `${backLink('#/', 'Back')}<div class="page achp prof">${heroHtml(p, false)}${statsHtml(p, [['With you', p.games_together || 0, p.games_together ? 'data-gl="all"' : '']])}${achievementsHtml(p)}
+    ${isGuest() ? '' : `<p class="rptl"><button type="button" class="tlink small" id="rpt">Report ${esc(p.name)}</button></p>`}</div>`;
   paintRel(p); bindProfile($('.achp'), p); loadH2H(uid); paintTags(uid);
+  const rb = $('#rpt'); if (rb) rb.onclick = () => reportSheet(p);
+}
+
+// Report a player to the Game Night team (public.report_player in 0047). One report a day about the same person.
+const REPORT_WHY = [['cheating', 'Cheating'], ['abuse', 'Rude or abusive chat'], ['name', 'Bad name'], ['photo', 'Bad photo'], ['spam', 'Spam'], ['other', 'Something else']];
+function reportSheet(p) {
+  let room = null; try { room = (/^[A-Z0-9]{6}$/.exec(sessionStorage.getItem('gn-last-room') || '') || [null])[0]; } catch (e) {}
+  const s = sheet(`<h2>Report ${esc(p.name)}</h2><p class="lead">The Game Night team looks at every report. ${esc(p.name)} isn't told who sent it.</p>
+    <form id="rpf"><div class="chips" id="rpw" role="group" aria-label="What happened">${REPORT_WHY.map(([k, l]) => `<button type="button" class="chip2" data-r="${k}" aria-pressed="false">${l}</button>`).join('')}</div>
+    <label class="f" style="margin-top:12px">What happened (optional)<input class="in" id="rpn" maxlength="300" enterkeyhint="send" placeholder="A few words help us check"></label>
+    <div class="actions"><button class="btn gold" type="submit" id="rps" disabled>Send report</button></div></form>`);
+  let why = null;
+  s.el.querySelector('#rpw').onclick = e => {
+    const b = e.target.closest('[data-r]'); if (!b) return;
+    why = b.dataset.r; s.el.querySelectorAll('#rpw [data-r]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    s.el.querySelector('#rps').disabled = false;
+  };
+  s.el.querySelector('#rpf').onsubmit = async e => {
+    e.preventDefault(); if (!why) return;
+    const btn = s.el.querySelector('#rps'); busy(btn, true, 'Sending…');
+    const {error} = await sb.rpc('report_player', {p_user: p.user_id, p_reason: why, p_note: s.el.querySelector('#rpn').value.trim() || null, p_room: room});
+    if (error) {
+      busy(btn, false);
+      if (error.code === 'PGRST202' || /report_player/.test(error.message || '')) return toast('Reports need the latest database update (0047_admin_moderation.sql).', 'err');
+      return toast(errMsg(error), 'err');
+    }
+    s.close(); toast(`Thanks. We'll look into it.`);
+  };
 }
 
 function paintRel(p) {
@@ -2072,6 +2101,7 @@ async function rollCall(fn, room) {
 async function renderRoom(code) {
   if (R && R.code === code) return refresh();
   R = {code, alive: true, mode: null, seen: new Set(), q: Promise.resolve(), busy: false, pending: false, live: false, rolling: false};
+  try { sessionStorage.setItem('gn-last-room', code); } catch (e) {}   // a report sent from a profile says which room it was
   loadEmotes(); loadBots();
   const mine = R;
   app.innerHTML = `<div class="loading" role="status"><div class="dload" aria-hidden="true"><i></i><i></i></div><p>Opening room ${esc(code)}…</p></div>`;

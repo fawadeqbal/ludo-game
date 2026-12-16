@@ -1,4 +1,4 @@
-import { CalendarDays, FileClock, Gift, HandCoins, LayoutDashboard, Medal, Palette, Shield, ShieldCheck, Store, Swords, Target, UserCog, UserRound, Users, type LucideIcon } from "lucide-react";
+import { Bug, CalendarDays, DoorOpen, FileClock, Flag, Gift, MessagesSquare, HandCoins, LayoutDashboard, Medal, Palette, Shield, ShieldCheck, Store, Swords, Target, UserCog, UserRound, Users, type LucideIcon } from "lucide-react";
 
 import { P, type Permission } from "./permissions";
 
@@ -9,7 +9,7 @@ export interface NavItem {
   /** Shown only with this permission. */
   permission: Permission;
   /** Key into the sidebar's badge counts. */
-  badge?: "errorsDay";
+  badge?: "errorsDay" | "reportsOpen" | "roomsPlaying";
   /** Also active for these path prefixes. */
   match?: string[];
 }
@@ -33,6 +33,13 @@ export const NAV: NavGroup[] = [
     items: [{ href: "/players", label: "Players", icon: Users, permission: P.PlayersView, match: ["/players/view"] }],
   },
   {
+    label: "Moderation",
+    items: [
+      { href: "/moderation", label: "Reports", icon: Flag, permission: P.ModerationView, badge: "reportsOpen" },
+      { href: "/moderation/chat", label: "Chat", icon: MessagesSquare, permission: P.ModerationView },
+    ],
+  },
+  {
     label: "Economy",
     items: [
       { href: "/economy", label: "Rewards and prices", icon: HandCoins, permission: P.EconomyView },
@@ -49,6 +56,13 @@ export const NAV: NavGroup[] = [
       { href: "/competitive", label: "Seasons", icon: Medal, permission: P.CompetitiveView },
       { href: "/competitive/tournaments", label: "Tournaments", icon: Swords, permission: P.CompetitiveView, match: ["/competitive/tournaments/view"] },
       { href: "/competitive/clubs", label: "Clubs", icon: Shield, permission: P.CompetitiveView, match: ["/competitive/clubs/view"] },
+    ],
+  },
+  {
+    label: "Operations",
+    items: [
+      { href: "/rooms", label: "Live rooms", icon: DoorOpen, permission: P.OpsLive, badge: "roomsPlaying", match: ["/rooms/view"] },
+      { href: "/errors", label: "Crash reports", icon: Bug, permission: P.OpsErrors, badge: "errorsDay", match: ["/errors/view"] },
     ],
   },
   {

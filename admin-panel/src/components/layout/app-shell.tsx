@@ -12,6 +12,7 @@ import { Avatar, Kbd, Skeleton } from "@/components/ui/controls";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { useTheme } from "@/components/theme";
 import { useCan, useMe, useSignOut } from "@/features/auth/session";
+import { opsKeys, type Badges } from "@/features/ops/api";
 import { rpc } from "@/lib/api/client";
 import type { Dashboard } from "@/lib/api/types";
 import { avatarUrl } from "@/lib/supabase";
@@ -104,7 +105,14 @@ function Sidebar() {
     enabled: can(P.DashboardView),
     refetchInterval: 60_000,
   });
-  const counts = { errorsDay: summary?.errorsDay };
+  const { data: badges } = useQuery({
+    queryKey: opsKeys.badges,
+    queryFn: ({ signal }) => rpc<Badges>("admin_badges", undefined, { signal }),
+    enabled: can(P.ModerationView) || can(P.OpsErrors) || can(P.OpsLive),
+    refetchInterval: 60_000,
+    retry: false,
+  });
+  const counts = { errorsDay: badges?.errorsDay ?? summary?.errorsDay, reportsOpen: badges?.reportsOpen ?? undefined, roomsPlaying: badges?.roomsPlaying ?? undefined };
 
   return (
     <>
