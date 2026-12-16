@@ -21,3 +21,10 @@ describe("isActive", () => {
     expect(isActive("/audit/", item("/"))).toBe(false);
   });
 });
+
+describe("players nav", () => {
+  it("lights Players on a player's page", () => {
+    expect(isActive("/players/view/", item("/players"))).toBe(true);
+    expect(isActive("/team/", item("/players"))).toBe(false);
+  });
+});

@@ -309,8 +309,9 @@ The back office lives at [gamenight.fawadiqbal.dev/admin/](https://gamenight.faw
    select private.admin_make_owner('you@example.com');
    ```
 3. Open `/admin/`, enter the e-mail, and type the code from the e-mail. Add more people under **Team → Staff**; they need a Game Night account first.
+4. Then run each newer `supabase/migrations/004x_admin_*.sql` file in order, once: [`0041_admin_players.sql`](supabase/migrations/0041_admin_players.sql) adds Players.
 
-**What's in it:** a dashboard (games, active players, new players, who came back the next day, against the period before), Team (staff, built-in and custom roles with a permission list, disable or remove, reset two-factor, sign someone out everywhere), the audit log (every change, who made it and why), and Your account (two-factor with an authenticator app, a backup authenticator, and where you're signed in). Owners can require two-factor for every staff member under Team → Staff.
+**What's in it:** Players (search by name, friend code, e-mail or id; a profile with games, wallet history, friends, chat and staff notes; change a name, remove a photo, give or take coins, gems, items and looks, ban, mute in chat, sign out everywhere), a dashboard (games, active players, new players, who came back the next day, against the period before), Team (staff, built-in and custom roles with a permission list, disable or remove, reset two-factor, sign someone out everywhere), the audit log (every change, who made it and why), and Your account (two-factor with an authenticator app, a backup authenticator, and where you're signed in). Owners can require two-factor for every staff member under Team → Staff.
 
 **Changing it:** the source is in [`admin-panel/`](admin-panel) (Next.js, TypeScript, Tailwind; the same design system as the Vibe admin panel). Run `npm ci` once, `npm run dev` to work on it at localhost:3001/admin/, and `npm run publish-build` to rebuild the plain files in `admin/` that GitHub Pages serves. Commit both folders.
 

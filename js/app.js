@@ -3831,7 +3831,7 @@ const KICON = {
 // A small picture for each line of the wallet's history.
 const WHY_ICON = {game: '🎲', game_boost: '🚀', challenge: '✅', all_challenges: '🏅', daily: '🎁', buy: '🛍️', item: '🧰', swap: '🔄', stake: '🪙', pot: '💰',
   refund: '↩️', fee: '🎟️', prize: '🏆', champion: '👑', season: '🏆', level: '⭐', topup: '➕', exchange: '💎', lucky: '🍀', other: '⚙️',
-  stash: '🧰', activity: '🎯', shop: '🛒', gift: '🎁', reroll: '🎲', referral: '💌', invited: '🎉', box: '🎁'};
+  stash: '🧰', activity: '🎯', shop: '🛒', gift: '🎁', reroll: '🎲', referral: '💌', invited: '🎉', box: '🎁', admin: '🎁'};
 const KIND_NAME = {dice: 'Dice', theme: 'Boards', frame: 'Frames', title: 'Titles', sound: 'Sounds', stickers: 'Sticker packs'};
 const owns = (k, id) => !!PG && (PG.unlocked || []).includes(k + ':' + id);
 const skinFor = uid => uid === user?.id ? (PG?.equipped?.dice || 'classic') : (COS.get(uid)?.dice || 'classic');
@@ -4129,6 +4129,7 @@ function whyText(w) {
   if (k === 'box') return `Opened a ${(ITEMS[a]?.[1] || 'box').toLowerCase()}`;
   if (k === 'buy' && a) { const it = itemOf(a, b); return `Bought ${it ? it[1] : b}${KIND_NAME[a] ? ` (${KIND_NAME[a].toLowerCase().replace(/s$/, '')})` : ''}`; }
   if (k === 'item' && ITEMS[a]) return `Bought ${ITEMS[a][1].toLowerCase()}`;
+  if (k === 'admin') return String(w).slice(6).trim() || 'From the Game Night team';
   if (k === 'level') return `Reached level ${a}`;
   if (k === 'challenge') return `Challenge: ${CH[a]?.[1] || a}`;
   if (['stake', 'pot', 'refund', 'fee', 'prize', 'game', 'game_boost', 'champion'].includes(k) && a) return `${WHY[k]} · ${a}`;
