@@ -278,10 +278,28 @@ function PlayerActions({ player: p }: { player: PlayerDetail }) {
   const name = p.name || "this player";
 
   if (me?.id === p.id) {
+    // Owners can top up their own wallet (to try the shop, say); it's logged like any other change.
+    const self = me.role.key === "owner" && can(P.WalletAdjust);
     return (
-      <Button asChild>
-        <Link href={staffHref(p.id)}>This is you</Link>
-      </Button>
+      <>
+        <Button asChild>
+          <Link href={staffHref(p.id)}>This is you</Link>
+        </Button>
+        {self && (
+          <>
+            <Button onClick={() => setDialog("wallet")}>
+              <CoinsIcon />
+              Adjust balance
+            </Button>
+            <Button onClick={() => setDialog("items")}>
+              <Package />
+              Give or take items
+            </Button>
+            {dialog === "wallet" && <WalletDialog player={p} open onOpenChange={(o) => !o && setDialog(null)} />}
+            {dialog === "items" && <ItemsDialog player={p} open onOpenChange={(o) => !o && setDialog(null)} />}
+          </>
+        )}
+      </>
     );
   }
   if (p.bot) {
