@@ -1,0 +1,27 @@
+// Addresses the website needs. Set them as environment variables on Vercel to change them;
+// the defaults are the live game and its Supabase project (the same public values as js/config.js).
+const env = (typeof process !== 'undefined' && process.env) || {};
+
+const trim = s => String(s || '').replace(/\/+$/, '');
+
+// The game itself (GitHub Pages). Every Play now button goes here.
+export const GAME_URL = trim(env.GAME_URL || 'https://gamenight.fawadiqbal.dev') + '/';
+
+// This website's own address: SITE_URL if set, else the address Vercel gives the production deployment.
+export const SITE_URL = trim(env.SITE_URL || (env.VERCEL_PROJECT_PRODUCTION_URL ? 'https://' + env.VERCEL_PROJECT_PRODUCTION_URL : 'http://localhost:3000'));
+
+// Read-only: the publishable key only lets the site call link_preview() (supabase/migrations/0050_link_previews.sql).
+export const SUPABASE_URL = trim(env.SUPABASE_URL || 'https://idbnrpfrdznyaiggncnx.supabase.co');
+export const SUPABASE_KEY = env.SUPABASE_KEY || 'sb_publishable_XWEDOcY4Pe3V3bwyf0hYlA_fxViGRjw';
+
+export const BRAND = {
+  name: 'Game Night',
+  by: 'Fawad Iqbal',
+  red: '#9b1b2e',
+  redDeep: '#5c0d1a',
+  gold: '#ffd35c',
+  cream: '#fffaf0'
+};
+
+// Where a link in the game lives, by the kind of thing it opens.
+export const gameLink = (hash = '') => GAME_URL + (hash ? '#/' + hash.replace(/^#?\/?/, '') : '');

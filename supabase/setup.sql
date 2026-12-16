@@ -1,6 +1,6 @@
 -- Game Night: full database setup in one file.
 -- Paste all of this into Supabase > SQL Editor > New query, and press Run.
--- It is the 30 files in supabase/migrations, in order. Already set up? Run only the newer files you haven't run (latest: 0030_referrals_lucky_boxes.sql).
+-- It is the 43 files in supabase/migrations, in order. Already set up? Run only the newer files you haven't run (latest: 0050_link_previews.sql).
 
 -- ===== 0001_game_rooms.sql =====
 -- Game Night: rooms that work for any game, plus the Double six dice game.
@@ -7732,3 +7732,3602 @@ revoke all on function public.room_set_public(uuid, boolean), public.public_room
 grant execute on function public.room_set_public(uuid, boolean), public.public_rooms(text, int), public.live_counts() to authenticated;
 
 notify pgrst, 'reload schema';
+
+-- ===== 0033_rooms_close_after_match.sql =====
+-- 0033: rooms close on their own after a match. Run this once in the Supabase SQL editor, after 0001-0032. Safe to run twice.
+--
+-- Before this, a finished room stayed in everyone's room list for ever. Now, once a game ends, the room waits for
+-- the next one and then closes by itself if nobody plays on:
+--   * Friends' rooms: 15 minutes after the last thing that happened (the game ending, someone asking for a rematch,
+--     someone leaving). Rematch or Back to lobby keeps the room open; Back to lobby falls under the 2-day lobby rule.
+--   * Quick match and ranked rooms: 5 minutes. The players found each other by chance, so the room goes sooner.
+--   * Tournament match rooms: 1 hour after the match is decided. The bracket keeps the result.
+-- Games already played stay in game_results (its room_id becomes null), so history, scorecards, replays,
+-- the leaderboard and badges don't change. The app shows the same countdown on the results screen and in Your rooms.
+
+create or replace function private.tick_rooms()
+returns void language plpgsql security definer set search_path = '' as $$
+declare v_id uuid; i int; v_round int;
+begin
+  for v_id in select id from public.game_rooms where status = 'playing' and turn_deadline < now() - interval '45 seconds'
+              order by turn_deadline limit 100 loop
+    begin
+      select round into v_round from public.game_rooms where id = v_id;
+      for i in 1..12 loop
+        perform private.auto_roll(v_id, true);
+        exit when not exists (select 1 from public.game_rooms where id = v_id and status = 'playing' and round = v_round);
+      end loop;
+    exception when others then raise notice 'tick_rooms %: %', v_id, sqlerrm;
+    end;
+  end loop;
+  -- Lobbies nobody started.
+  delete from public.game_rooms where kind in ('quick', 'ranked') and status = 'lobby' and created_at < now() - interval '10 minutes';
+  delete from public.game_rooms where kind = 'casual' and match_id is null and status = 'lobby' and updated_at < now() - interval '2 days';
+  -- After a match: nobody asked for a rematch or went back to the lobby in time.
+  delete from public.game_rooms where kind = 'casual' and match_id is null and status = 'finished' and updated_at < now() - interval '15 minutes';
+  delete from public.game_rooms where kind in ('quick', 'ranked') and match_id is null and status = 'finished' and updated_at < now() - interval '5 minutes';
+  delete from public.game_rooms r where r.match_id is not null and r.status = 'finished' and r.updated_at < now() - interval '1 hour'
+    and exists (select 1 from public.tournament_matches m where m.id = r.match_id and m.status = 'done');
+end;
+$$;
+
+revoke all on function private.tick_rooms() from public, anon, authenticated;
+
+-- The cron job from 0018 already runs private.tick_rooms() every minute. Schedule it again in case it's missing.
+do $$ begin
+  if not exists (select 1 from cron.job where jobname = 'game-night-rooms') then
+    perform cron.schedule('game-night-rooms', '* * * * *', 'select private.tick_rooms()');
+  end if;
+exception when others then raise notice 'Room clean-up is not scheduled (pg_cron missing): %', sqlerrm;
+end $$;
+
+-- ---------- Your rooms: also say what kind of room it is, so the app can show when a finished one closes ----------
+drop function if exists public.my_rooms(text[], int);
+create function public.my_rooms(p_status text[] default null, p_limit int default 20)
+returns table (id uuid, code text, name text, game text, status text, rules jsonb, updated_at timestamptz,
+  host_id uuid, match_id uuid, players int, kind text)
+language sql stable security definer set search_path = '' as $$
+  select r.id, r.code, r.name, r.game, r.status, r.rules, r.updated_at, r.host_id, r.match_id,
+    (select count(*)::int from public.room_players x where x.room_id = r.id), r.kind
+  from public.game_rooms r
+  where exists (select 1 from public.room_players p where p.room_id = r.id and p.user_id = (select auth.uid()))
+    and (p_status is null or r.status = any (p_status))
+  order by r.updated_at desc
+  limit least(greatest(coalesce(p_limit, 20), 1), 50);
+$$;
+revoke all on function public.my_rooms(text[], int) from public, anon;
+grant execute on function public.my_rooms(text[], int) to authenticated;
+
+notify pgrst, 'reload schema';
+
+-- ===== 0040_admin_core.sql =====
+-- 0040: Admin panel core. Run this once in the Supabase SQL editor, after 0001-0033. It is safe to run again.
+--
+-- The admin panel (admin/ on the site, source in admin-panel/) signs staff in with their normal Game Night account.
+-- Who is staff, and what each person may do, lives here: roles are lists of permissions, staff are players with a role.
+-- Every admin function checks the caller's permission itself, and every change is written to the audit log.
+-- Players can't read or change any of these tables.
+--
+-- After running this file, make yourself the first owner (sign in to Game Night once with that e-mail first):
+--   select private.admin_make_owner('you@example.com');
+
+create schema if not exists private;
+
+-- ---------- tables ----------
+create table if not exists public.admin_roles (
+  id uuid primary key default gen_random_uuid(),
+  key text not null unique check (key ~ '^[a-z0-9_-]{2,40}$'),
+  name text not null check (char_length(name) between 2 and 40),
+  description text not null default '' check (char_length(description) <= 200),
+  permissions text[] not null default '{}',
+  all_permissions boolean not null default false,
+  system boolean not null default false,
+  sort smallint not null default 100,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.admin_staff (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  role_id uuid not null references public.admin_roles(id),
+  status text not null default 'active' check (status in ('active', 'disabled')),
+  added_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  last_seen_at timestamptz
+);
+create index if not exists admin_staff_role on public.admin_staff (role_id);
+
+create table if not exists public.admin_audit (
+  id bigint generated always as identity primary key,
+  at timestamptz not null default now(),
+  actor_id uuid references auth.users(id) on delete set null,
+  actor_name text not null default 'System',
+  action text not null,
+  target_type text,
+  target_id text,
+  summary text not null default '',
+  reason text,
+  details jsonb
+);
+create index if not exists admin_audit_at on public.admin_audit (id desc);
+create index if not exists admin_audit_actor on public.admin_audit (actor_id, id desc);
+create index if not exists admin_audit_target on public.admin_audit (target_type, target_id, id desc);
+
+-- One row: panel-wide security settings.
+create table if not exists public.admin_settings (
+  id boolean primary key default true check (id),
+  require_2fa boolean not null default false,
+  updated_at timestamptz not null default now(),
+  updated_by uuid references auth.users(id) on delete set null
+);
+insert into public.admin_settings (id) values (true) on conflict do nothing;
+
+alter table public.admin_roles enable row level security;
+alter table public.admin_staff enable row level security;
+alter table public.admin_audit enable row level security;
+alter table public.admin_settings enable row level security;
+revoke all on public.admin_roles, public.admin_staff, public.admin_audit, public.admin_settings from public, anon, authenticated;
+
+-- ---------- permissions ----------
+-- The catalog: every permission the panel knows, grouped for the role editor. The panel's lib/permissions.ts copies these keys.
+create or replace function private.admin_catalog()
+returns jsonb language sql immutable set search_path = '' as $$
+  select '[
+    {"key":"overview","label":"Overview","permissions":[
+      {"key":"dashboard.view","label":"See the dashboard","description":"Players, games, coins and live numbers."}]},
+    {"key":"players","label":"Players","permissions":[
+      {"key":"players.view","label":"See players","description":"Search players and open their profiles, games and history."},
+      {"key":"players.pii","label":"See e-mail addresses","description":"Shows players'' sign-in e-mails instead of a masked one.","sensitive":true},
+      {"key":"players.edit","label":"Edit players","description":"Rename, reset a photo, add notes."},
+      {"key":"players.ban","label":"Ban and mute","description":"Ban from the game, mute in chat, sign out everywhere.","sensitive":true}]},
+    {"key":"wallet","label":"Wallet","permissions":[
+      {"key":"wallet.view","label":"See wallets","description":"Coins, gems, items and the wallet history."},
+      {"key":"wallet.adjust","label":"Adjust wallets","description":"Give or take coins, gems and items.","sensitive":true}]},
+    {"key":"moderation","label":"Moderation","permissions":[
+      {"key":"moderation.view","label":"See chat","description":"Read room chat to check reports."},
+      {"key":"moderation.resolve","label":"Remove messages","description":"Delete chat messages."}]},
+    {"key":"economy","label":"Economy","permissions":[
+      {"key":"economy.view","label":"See the economy","description":"Prices, shop, rewards and activities."},
+      {"key":"economy.edit","label":"Edit the economy","description":"Change prices, shop items, rewards and activities.","sensitive":true}]},
+    {"key":"competitive","label":"Competitive","permissions":[
+      {"key":"competitive.view","label":"See seasons, tournaments and clubs","description":"Standings, brackets and club lists."},
+      {"key":"seasons.edit","label":"Manage seasons","description":"Tier rewards, season rules and players'' points.","sensitive":true},
+      {"key":"tournaments.manage","label":"Manage tournaments","description":"Cancel tournaments, award walkovers."},
+      {"key":"clubs.manage","label":"Manage clubs","description":"Rename or close clubs, remove members."}]},
+    {"key":"content","label":"Content","permissions":[
+      {"key":"content.edit","label":"Edit app content","description":"App text, emotes, bots and announcements."}]},
+    {"key":"ops","label":"Operations","permissions":[
+      {"key":"ops.live","label":"Live rooms","description":"See rooms being played and close one."},
+      {"key":"ops.settings","label":"App settings","description":"Feature switches, maintenance and sign-ups.","sensitive":true},
+      {"key":"ops.push","label":"Send notifications","description":"Push notifications to players.","sensitive":true},
+      {"key":"ops.errors","label":"Crash reports","description":"Errors from players'' phones."}]},
+    {"key":"team","label":"Team","permissions":[
+      {"key":"staff.view","label":"See staff","description":"Who can use this panel and their roles."},
+      {"key":"staff.manage","label":"Manage staff","description":"Add people, change roles, disable access.","sensitive":true},
+      {"key":"roles.manage","label":"Manage roles","description":"Create and edit custom roles.","sensitive":true},
+      {"key":"audit.view","label":"See the audit log","description":"Every change made in this panel."}]}
+  ]'::jsonb
+$$;
+
+create or replace function private.admin_all_perms()
+returns text[] language sql immutable set search_path = '' as $$
+  select array_agg(p ->> 'key') from jsonb_array_elements(private.admin_catalog()) g, jsonb_array_elements(g -> 'permissions') p
+$$;
+
+-- Built-in roles. Kept in step with each release (re-running this file updates them); custom roles are left alone.
+insert into public.admin_roles (key, name, description, permissions, all_permissions, system, sort) values
+  ('owner', 'Owner', 'Everything, including other owners.', '{}', true, true, 1),
+  ('admin', 'Admin', 'Everything except managing owners.', '{}', true, true, 2),
+  ('moderator', 'Moderator', 'Players, chat, bans and live rooms.',
+    array['dashboard.view','players.view','players.edit','players.ban','wallet.view','moderation.view','moderation.resolve','ops.live','competitive.view','audit.view'], false, true, 3),
+  ('designer', 'Game designer', 'Economy, seasons, tournaments and app content.',
+    array['dashboard.view','players.view','wallet.view','economy.view','economy.edit','competitive.view','seasons.edit','tournaments.manage','clubs.manage','content.edit','ops.errors'], false, true, 4),
+  ('support', 'Support', 'Help players: profiles, wallets and chat.',
+    array['dashboard.view','players.view','players.pii','players.edit','wallet.view','wallet.adjust','moderation.view','competitive.view'], false, true, 5),
+  ('viewer', 'Viewer', 'Can look at everything, change nothing.',
+    array['dashboard.view','players.view','wallet.view','moderation.view','economy.view','competitive.view','ops.errors','staff.view','audit.view'], false, true, 6)
+on conflict (key) do update set name = excluded.name, description = excluded.description, permissions = excluded.permissions,
+  all_permissions = excluded.all_permissions, system = true, sort = excluded.sort, updated_at = now();
+
+-- ---------- who is calling ----------
+-- The caller's permissions right now: none unless they are active staff, and none until they enter their
+-- authenticator code when they have one set up (or when the panel requires 2FA for everyone).
+create or replace function private.admin_perms(p_user uuid default null)
+returns text[] language sql stable security definer set search_path = '' as $$
+  select coalesce((
+    select case when r.all_permissions then private.admin_all_perms() else r.permissions end
+    from public.admin_staff s join public.admin_roles r on r.id = s.role_id
+    where s.user_id = coalesce(p_user, (select auth.uid())) and s.status = 'active'
+      and (p_user is not null
+           or coalesce((select auth.jwt()) ->> 'aal', 'aal1') = 'aal2'
+           or not ((select a.require_2fa from public.admin_settings a)
+                   or exists (select 1 from auth.mfa_factors f where f.user_id = s.user_id and f.status = 'verified')))
+  ), '{}')
+$$;
+
+create or replace function private.admin_can(p_perm text)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select p_perm = any(private.admin_perms())
+$$;
+
+-- Stops the calling function unless the caller has the permission.
+create or replace function private.admin_require(p_perm text)
+returns void language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not private.admin_can(p_perm) then
+    raise exception 'You don''t have access to this' using errcode = '42501', hint = p_perm;
+  end if;
+end $$;
+
+create or replace function private.admin_is_owner(p_user uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.admin_staff s join public.admin_roles r on r.id = s.role_id
+                 where s.user_id = p_user and s.status = 'active' and r.key = 'owner')
+$$;
+
+create or replace function private.admin_name(p_user uuid)
+returns text language sql stable security definer set search_path = '' as $$
+  select coalesce((select p.name from public.profiles p where p.user_id = p_user),
+                  (select split_part(u.email, '@', 1) from auth.users u where u.id = p_user), 'Unknown')
+$$;
+
+-- Writes one audit entry as the caller.
+create or replace function private.admin_log(p_action text, p_target_type text, p_target_id text, p_summary text,
+  p_reason text default null, p_details jsonb default null)
+returns void language sql security definer set search_path = '' as $$
+  insert into public.admin_audit (actor_id, actor_name, action, target_type, target_id, summary, reason, details)
+  values ((select auth.uid()), private.admin_name((select auth.uid())), p_action, p_target_type, p_target_id,
+          left(coalesce(p_summary, ''), 300), nullif(left(btrim(coalesce(p_reason, '')), 200), ''), p_details)
+$$;
+
+-- "fa***@gmail.com" for people without players.pii.
+create or replace function private.admin_mask(p_email text)
+returns text language sql immutable set search_path = '' as $$
+  select case when p_email is null then null
+              else left(split_part(p_email, '@', 1), 2) || '***@' || split_part(p_email, '@', 2) end
+$$;
+
+-- ---------- you ----------
+create or replace function public.admin_me()
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_uid uuid := (select auth.uid()); s public.admin_staff; r public.admin_roles; v_mfa boolean; v_req boolean; v_aal text;
+begin
+  if v_uid is null then raise exception 'Sign in first' using errcode = '28000'; end if;
+  select * into s from public.admin_staff x where x.user_id = v_uid;
+  if not found or s.status <> 'active' then
+    raise exception 'This account is not on the Game Night staff' using errcode = '42501', hint = 'not_staff';
+  end if;
+  select * into r from public.admin_roles x where x.id = s.role_id;
+  v_mfa := exists (select 1 from auth.mfa_factors f where f.user_id = v_uid and f.status = 'verified');
+  v_req := (select a.require_2fa from public.admin_settings a);
+  v_aal := coalesce((select auth.jwt()) ->> 'aal', 'aal1');
+  update public.admin_staff set last_seen_at = now() where user_id = v_uid and (last_seen_at is null or last_seen_at < now() - interval '5 minutes');
+  return jsonb_build_object(
+    'id', v_uid,
+    'email', (select u.email from auth.users u where u.id = v_uid),
+    'name', private.admin_name(v_uid),
+    'avatarPath', (select p.avatar_path from public.profiles p where p.user_id = v_uid),
+    'role', jsonb_build_object('id', r.id, 'key', r.key, 'name', r.name),
+    'permissions', to_jsonb(private.admin_perms()),
+    'twoFactorEnabled', v_mfa,
+    'twoFactorRequired', v_req,
+    'twoFactorSetupRequired', v_req and not v_mfa,
+    'twoFactorChallengeRequired', v_mfa and v_aal <> 'aal2',
+    'lastLoginAt', s.last_seen_at,
+    'createdAt', s.created_at);
+end $$;
+
+create or replace function public.admin_permissions()
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from public.admin_staff s where s.user_id = (select auth.uid()) and s.status = 'active') then
+    raise exception 'You don''t have access to this' using errcode = '42501';
+  end if;
+  return private.admin_catalog();
+end $$;
+
+-- ---------- roles ----------
+create or replace function public.admin_roles_list()
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not (private.admin_can('staff.view') or private.admin_can('staff.manage')) then perform private.admin_require('staff.view'); end if;
+  return coalesce((select jsonb_agg(jsonb_build_object(
+      'id', r.id, 'key', r.key, 'name', r.name, 'description', r.description,
+      'permissions', to_jsonb(case when r.all_permissions then private.admin_all_perms() else r.permissions end),
+      'allPermissions', r.all_permissions, 'system', r.system,
+      'staffCount', (select count(*) from public.admin_staff s where s.role_id = r.id),
+      'updatedAt', r.updated_at) order by r.sort, r.name)
+    from public.admin_roles r), '[]');
+end $$;
+
+-- New role (p_id null) or edit a custom one. You can't give a role more than you have yourself.
+create or replace function public.admin_role_save(p_id uuid, p_name text, p_description text, p_permissions text[])
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_name text := btrim(coalesce(p_name, '')); v_perms text[]; v_mine text[] := private.admin_perms(); r public.admin_roles; v_key text;
+begin
+  perform private.admin_require('roles.manage');
+  select coalesce(array_agg(distinct x), '{}') into v_perms from unnest(coalesce(p_permissions, '{}')) x where x = any(private.admin_all_perms());
+  if char_length(v_name) not between 2 and 40 then raise exception 'Give the role a name of 2 to 40 characters' using errcode = '22023'; end if;
+  if cardinality(v_perms) = 0 then raise exception 'Pick at least one permission' using errcode = '22023'; end if;
+  if not (v_perms <@ v_mine) then raise exception 'You can only give permissions you have yourself' using errcode = '42501'; end if;
+  if p_id is null then
+    v_key := 'custom-' || substr(md5(gen_random_uuid()::text), 1, 8);
+    insert into public.admin_roles (key, name, description, permissions) values (v_key, v_name, left(btrim(coalesce(p_description, '')), 200), v_perms)
+    returning * into r;
+    perform private.admin_log('role.create', 'role', r.id::text, 'Created role ' || r.name, null, jsonb_build_object('permissions', v_perms));
+  else
+    select * into r from public.admin_roles x where x.id = p_id for update;
+    if not found then raise exception 'That role no longer exists' using errcode = 'P0002'; end if;
+    if r.system then raise exception 'Built-in roles can''t be changed' using errcode = '42501'; end if;
+    update public.admin_roles set name = v_name, description = left(btrim(coalesce(p_description, '')), 200), permissions = v_perms, updated_at = now()
+    where id = p_id;
+    perform private.admin_log('role.update', 'role', p_id::text, 'Edited role ' || v_name, null,
+      jsonb_build_object('before', to_jsonb(r.permissions), 'after', to_jsonb(v_perms)));
+  end if;
+  return jsonb_build_object('id', r.id);
+end $$;
+
+create or replace function public.admin_role_delete(p_id uuid)
+returns boolean language plpgsql security definer set search_path = '' as $$
+declare r public.admin_roles;
+begin
+  perform private.admin_require('roles.manage');
+  select * into r from public.admin_roles x where x.id = p_id for update;
+  if not found then return false; end if;
+  if r.system then raise exception 'Built-in roles can''t be deleted' using errcode = '42501'; end if;
+  if exists (select 1 from public.admin_staff s where s.role_id = p_id) then
+    raise exception 'Move its people to another role first' using errcode = '23503';
+  end if;
+  delete from public.admin_roles where id = p_id;
+  perform private.admin_log('role.delete', 'role', p_id::text, 'Deleted role ' || r.name);
+  return true;
+end $$;
+
+-- ---------- staff ----------
+create or replace function private.admin_staff_json(p_user uuid)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object(
+    'id', s.user_id, 'email', u.email, 'name', private.admin_name(s.user_id),
+    'avatarPath', (select p.avatar_path from public.profiles p where p.user_id = s.user_id),
+    'status', upper(s.status), 'role', jsonb_build_object('id', r.id, 'key', r.key, 'name', r.name),
+    'twoFactorEnabled', exists (select 1 from auth.mfa_factors f where f.user_id = s.user_id and f.status = 'verified'),
+    'lastLoginAt', s.last_seen_at, 'lastSignInAt', u.last_sign_in_at, 'createdAt', s.created_at,
+    'addedBy', case when s.added_by is null then null else jsonb_build_object('id', s.added_by, 'name', private.admin_name(s.added_by)) end)
+  from public.admin_staff s join public.admin_roles r on r.id = s.role_id join auth.users u on u.id = s.user_id
+  where s.user_id = p_user
+$$;
+
+create or replace function public.admin_staff_list(p_q text default '', p_status text default '', p_role uuid default null)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare v_q text := lower(btrim(coalesce(p_q, '')));
+begin
+  perform private.admin_require('staff.view');
+  return coalesce((select jsonb_agg(private.admin_staff_json(s.user_id) order by r.sort, s.created_at)
+    from public.admin_staff s join public.admin_roles r on r.id = s.role_id join auth.users u on u.id = s.user_id
+    where (v_q = '' or lower(u.email) like '%' || v_q || '%' or lower(private.admin_name(s.user_id)) like '%' || v_q || '%')
+      and (coalesce(p_status, '') = '' or upper(s.status) = upper(p_status))
+      and (p_role is null or s.role_id = p_role)), '[]');
+end $$;
+
+create or replace function public.admin_staff_get(p_id uuid)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare v jsonb;
+begin
+  if p_id <> (select auth.uid()) then perform private.admin_require('staff.view'); end if;
+  v := private.admin_staff_json(p_id);
+  if v is null then raise exception 'Not on the staff' using errcode = 'P0002'; end if;
+  return v || jsonb_build_object('sessions', (select coalesce(jsonb_agg(jsonb_build_object(
+      'id', x.id, 'userAgent', x.user_agent, 'ip', host(x.ip), 'aal', x.aal::text, 'signedInAt', x.created_at,
+      'lastUsedAt', coalesce(x.refreshed_at at time zone 'UTC', x.updated_at)) order by x.created_at desc), '[]')
+    from auth.sessions x where x.user_id = p_id));
+end $$;
+
+-- Checks shared by every staff change: who may hand out which role.
+create or replace function private.admin_check_role_grant(p_role uuid)
+returns public.admin_roles language plpgsql stable security definer set search_path = '' as $$
+declare r public.admin_roles; v_perms text[];
+begin
+  select * into r from public.admin_roles x where x.id = p_role;
+  if not found then raise exception 'Pick a role' using errcode = '22023'; end if;
+  if r.key = 'owner' and not private.admin_is_owner((select auth.uid())) then
+    raise exception 'Only owners can make someone an owner' using errcode = '42501';
+  end if;
+  v_perms := case when r.all_permissions then private.admin_all_perms() else r.permissions end;
+  if not (v_perms <@ private.admin_perms()) then
+    raise exception 'You can only give a role with permissions you have yourself' using errcode = '42501';
+  end if;
+  return r;
+end $$;
+
+create or replace function private.admin_check_target(p_user uuid)
+returns public.admin_staff language plpgsql stable security definer set search_path = '' as $$
+declare s public.admin_staff;
+begin
+  select * into s from public.admin_staff x where x.user_id = p_user;
+  if not found then raise exception 'Not on the staff' using errcode = 'P0002'; end if;
+  if p_user = (select auth.uid()) then raise exception 'You can''t change your own access. Ask another owner.' using errcode = '42501'; end if;
+  if private.admin_is_owner(p_user) and not private.admin_is_owner((select auth.uid())) then
+    raise exception 'Only owners can change an owner' using errcode = '42501';
+  end if;
+  return s;
+end $$;
+
+-- Adds a player as staff. They must have signed in to Game Night with that e-mail at least once.
+create or replace function public.admin_staff_add(p_email text, p_role uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_uid uuid; r public.admin_roles; v_email text := lower(btrim(coalesce(p_email, '')));
+begin
+  perform private.admin_require('staff.manage');
+  r := private.admin_check_role_grant(p_role);
+  select u.id into v_uid from auth.users u where lower(u.email) = v_email and not coalesce(u.is_anonymous, false) limit 1;
+  if v_uid is null then
+    raise exception 'No Game Night account uses %. Ask them to sign in to the game once with it, then add them.', v_email using errcode = 'P0002';
+  end if;
+  if exists (select 1 from public.admin_staff s where s.user_id = v_uid) then
+    raise exception '% is already on the staff', v_email using errcode = '23505';
+  end if;
+  insert into public.admin_staff (user_id, role_id, added_by) values (v_uid, r.id, (select auth.uid()));
+  perform private.admin_log('staff.add', 'staff', v_uid::text, 'Added ' || private.admin_name(v_uid) || ' as ' || r.name);
+  return private.admin_staff_json(v_uid);
+end $$;
+
+create or replace function public.admin_staff_set_role(p_id uuid, p_role uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare s public.admin_staff; r public.admin_roles; v_old text;
+begin
+  perform private.admin_require('staff.manage');
+  s := private.admin_check_target(p_id);
+  r := private.admin_check_role_grant(p_role);
+  select x.name into v_old from public.admin_roles x where x.id = s.role_id;
+  update public.admin_staff set role_id = r.id where user_id = p_id;
+  perform private.admin_log('staff.role', 'staff', p_id::text, private.admin_name(p_id) || ': ' || v_old || ' → ' || r.name);
+  return private.admin_staff_json(p_id);
+end $$;
+
+create or replace function public.admin_staff_set_status(p_id uuid, p_active boolean, p_reason text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare s public.admin_staff;
+begin
+  perform private.admin_require('staff.manage');
+  s := private.admin_check_target(p_id);
+  update public.admin_staff set status = case when p_active then 'active' else 'disabled' end where user_id = p_id;
+  perform private.admin_log(case when p_active then 'staff.enable' else 'staff.disable' end, 'staff', p_id::text,
+    case when p_active then 'Gave access back to ' else 'Disabled ' end || private.admin_name(p_id), p_reason);
+  return private.admin_staff_json(p_id);
+end $$;
+
+create or replace function public.admin_staff_remove(p_id uuid, p_reason text default null)
+returns boolean language plpgsql security definer set search_path = '' as $$
+declare s public.admin_staff; v_name text;
+begin
+  perform private.admin_require('staff.manage');
+  s := private.admin_check_target(p_id);
+  v_name := private.admin_name(p_id);
+  delete from public.admin_staff where user_id = p_id;
+  perform private.admin_log('staff.remove', 'staff', p_id::text, 'Removed ' || v_name || ' from the staff', p_reason);
+  return true;
+end $$;
+
+-- Signs a staff member (or, from the Players pages later, a player) out of every device.
+create or replace function public.admin_staff_sign_out(p_id uuid)
+returns boolean language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.admin_require('staff.manage');
+  perform private.admin_check_target(p_id);
+  delete from auth.sessions where user_id = p_id;
+  perform private.admin_log('staff.sign_out', 'staff', p_id::text, 'Signed ' || private.admin_name(p_id) || ' out everywhere');
+  return true;
+end $$;
+
+-- For a lost phone: removes their authenticator apps and signs them out, so they sign in with the e-mail code
+-- and set two-factor up again.
+create or replace function public.admin_staff_reset_2fa(p_id uuid)
+returns boolean language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.admin_require('staff.manage');
+  perform private.admin_check_target(p_id);
+  delete from auth.mfa_factors where user_id = p_id;
+  delete from auth.sessions where user_id = p_id;
+  perform private.admin_log('staff.reset_2fa', 'staff', p_id::text, 'Reset two-factor for ' || private.admin_name(p_id));
+  return true;
+end $$;
+
+-- Your own sign-ins (Your account → Where you're signed in). Only your own sessions, never anyone else's.
+create or replace function public.admin_my_sessions()
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare v_uid uuid := (select auth.uid()); v_cur text := (select auth.jwt()) ->> 'session_id';
+begin
+  if not exists (select 1 from public.admin_staff s where s.user_id = v_uid and s.status = 'active') then
+    raise exception 'You don''t have access to this' using errcode = '42501';
+  end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object(
+      'id', x.id, 'userAgent', x.user_agent, 'ip', host(x.ip), 'aal', x.aal::text,
+      'signedInAt', x.created_at, 'lastUsedAt', coalesce(x.refreshed_at at time zone 'UTC', x.updated_at),
+      'current', x.id::text = v_cur) order by x.created_at desc), '[]')
+    from auth.sessions x where x.user_id = v_uid);
+end $$;
+
+-- Ends one of your own sessions (p_id null = every one except this browser).
+create or replace function public.admin_my_session_end(p_id uuid default null)
+returns integer language plpgsql security definer set search_path = '' as $$
+declare v_uid uuid := (select auth.uid()); v_cur text := (select auth.jwt()) ->> 'session_id'; v_n integer;
+begin
+  if not exists (select 1 from public.admin_staff s where s.user_id = v_uid and s.status = 'active') then
+    raise exception 'You don''t have access to this' using errcode = '42501';
+  end if;
+  delete from auth.sessions x where x.user_id = v_uid
+    and (case when p_id is null then x.id::text is distinct from v_cur else x.id = p_id end);
+  get diagnostics v_n = row_count;
+  return v_n;
+end $$;
+
+-- Panel security: require two-factor sign-in for every staff member.
+create or replace function public.admin_security_get()
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from public.admin_staff s where s.user_id = (select auth.uid()) and s.status = 'active') then
+    raise exception 'You don''t have access to this' using errcode = '42501';
+  end if;
+  return (select jsonb_build_object('require2fa', a.require_2fa, 'updatedAt', a.updated_at) from public.admin_settings a);
+end $$;
+
+create or replace function public.admin_security_set(p_require_2fa boolean)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.admin_require('staff.manage');
+  if p_require_2fa and not exists (select 1 from auth.mfa_factors f where f.user_id = (select auth.uid()) and f.status = 'verified') then
+    raise exception 'Turn on two-factor for your own account first, or you''ll lock yourself out' using errcode = '22023';
+  end if;
+  update public.admin_settings set require_2fa = coalesce(p_require_2fa, false), updated_at = now(), updated_by = (select auth.uid());
+  perform private.admin_log('settings.security', 'settings', 'require_2fa',
+    case when p_require_2fa then 'Required two-factor sign-in for staff' else 'Made two-factor sign-in optional for staff' end);
+  return public.admin_security_get();
+end $$;
+
+-- ---------- audit log ----------
+create or replace function public.admin_audit_list(p_cursor bigint default null, p_limit integer default 50, p_q text default '',
+  p_action text default '', p_actor uuid default null, p_target_type text default '', p_target_id text default '',
+  p_from date default null, p_to date default null)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare v_lim int := least(greatest(coalesce(p_limit, 50), 1), 100); v_q text := lower(btrim(coalesce(p_q, ''))); v_items jsonb; v_n int;
+begin
+  -- Anyone may read the entries about a player they can see (the History tab); the full log needs audit.view.
+  if not (private.admin_can('audit.view') or (coalesce(p_target_type, '') = 'player' and private.admin_can('players.view'))) then
+    perform private.admin_require('audit.view');
+  end if;
+  with rows as (
+    select a.* from public.admin_audit a
+    where (p_cursor is null or a.id < p_cursor)
+      and (v_q = '' or lower(a.summary) like '%' || v_q || '%' or lower(a.actor_name) like '%' || v_q || '%' or a.target_id = v_q)
+      and (coalesce(p_action, '') = '' or a.action like p_action || '%')
+      and (p_actor is null or a.actor_id = p_actor)
+      and (coalesce(p_target_type, '') = '' or a.target_type = p_target_type)
+      and (coalesce(p_target_id, '') = '' or a.target_id = p_target_id)
+      and (p_from is null or a.at >= (p_from::timestamp at time zone 'Asia/Karachi'))
+      and (p_to is null or a.at < ((p_to + 1)::timestamp at time zone 'Asia/Karachi'))
+    order by a.id desc limit v_lim + 1)
+  select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'at', r.at, 'actorId', r.actor_id, 'actorName', r.actor_name,
+           'action', r.action, 'targetType', r.target_type, 'targetId', r.target_id, 'summary', r.summary,
+           'reason', r.reason, 'details', r.details) order by r.id desc) filter (where rn <= v_lim), '[]'), count(*)
+    into v_items, v_n
+  from (select rows.*, row_number() over (order by rows.id desc) rn from rows) r;
+  return jsonb_build_object('items', v_items,
+    'nextCursor', case when v_n > v_lim then (v_items -> (v_lim - 1) ->> 'id') end);
+end $$;
+
+-- The kinds of change in the audit log, most common first (for the filter).
+create or replace function public.admin_audit_actions()
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform private.admin_require('audit.view');
+  return (select coalesce(jsonb_agg(jsonb_build_object('action', z.action, 'count', z.n) order by z.n desc, z.action), '[]')
+    from (select a.action, count(*) n from public.admin_audit a group by a.action) z);
+end $$;
+
+-- ---------- dashboard ----------
+create or replace function public.admin_dashboard(p_days integer default 7)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_days int := least(greatest(coalesce(p_days, 7), 1), 90);
+  v_today date := private.today();
+  v_from date := v_today - (v_days - 1);           -- this window: v_from .. today (Karachi days)
+  v_prev date := v_from - v_days;                  -- the window before: v_prev .. v_from - 1
+  v_t0 timestamptz := v_from::timestamp at time zone 'Asia/Karachi';
+  v_tp timestamptz := v_prev::timestamp at time zone 'Asia/Karachi';
+  v_cur jsonb; v_old jsonb; v_rows jsonb;
+begin
+  perform private.admin_require('dashboard.view');
+
+  -- Per day: games finished, players who finished one, new players, and of those new players how many
+  -- finished a game the next day. Days are Karachi days; both windows at once.
+  select coalesce(jsonb_agg(to_jsonb(d) order by d.day), '[]') into v_rows from (
+    select g.day,
+      (select count(*) from public.game_results r where (r.finished_at at time zone 'Asia/Karachi')::date = g.day) as games,
+      (select count(distinct x) from public.game_results r, unnest(r.player_ids) x where (r.finished_at at time zone 'Asia/Karachi')::date = g.day) as active,
+      (select count(*) from public.profiles p where (p.created_at at time zone 'Asia/Karachi')::date = g.day) as signups,
+      (select count(*) from public.profiles p where (p.created_at at time zone 'Asia/Karachi')::date = g.day and g.day < v_today
+         and exists (select 1 from public.game_results r where p.user_id = any (r.player_ids) and (r.finished_at at time zone 'Asia/Karachi')::date = g.day + 1)) as came_back,
+      (select count(*) from public.profiles p where (p.created_at at time zone 'Asia/Karachi')::date = g.day and g.day < v_today) as eligible
+    from (select (v_prev + i)::date as day from generate_series(0, v_days * 2 - 1) i) g) d;
+
+  select jsonb_build_object('games', coalesce(sum((e ->> 'games')::int), 0), 'active', coalesce(round(avg((e ->> 'active')::int)), 0),
+      'signups', coalesce(sum((e ->> 'signups')::int), 0), 'cameBack', coalesce(sum((e ->> 'came_back')::int), 0),
+      'cameBackEligible', coalesce(sum((e ->> 'eligible')::int), 0),
+      'players', (select count(distinct x) from public.game_results r, unnest(r.player_ids) x where r.finished_at >= v_t0))
+    into v_cur from jsonb_array_elements(v_rows) e where (e ->> 'day')::date >= v_from;
+  select jsonb_build_object('games', coalesce(sum((e ->> 'games')::int), 0), 'active', coalesce(round(avg((e ->> 'active')::int)), 0),
+      'signups', coalesce(sum((e ->> 'signups')::int), 0), 'cameBack', coalesce(sum((e ->> 'came_back')::int), 0),
+      'cameBackEligible', coalesce(sum((e ->> 'eligible')::int), 0),
+      'players', (select count(distinct x) from public.game_results r, unnest(r.player_ids) x where r.finished_at >= v_tp and r.finished_at < v_t0))
+    into v_old from jsonb_array_elements(v_rows) e where (e ->> 'day')::date < v_from;
+
+  return jsonb_build_object(
+    'generatedAt', now(),
+    'days', v_days,
+    'current', v_cur,
+    'previous', v_old,
+    'daily', (select coalesce(jsonb_agg(jsonb_build_object('day', e ->> 'day', 'games', (e ->> 'games')::int, 'active', (e ->> 'active')::int,
+        'signups', (e ->> 'signups')::int) order by e ->> 'day'), '[]')
+      from jsonb_array_elements(v_rows) e where (e ->> 'day')::date >= v_from),
+    'live', jsonb_build_object(
+      'online', (select count(*) from public.player_progress g where g.last_seen >= now() - interval '5 minutes'),
+      'playingNow', (select count(*) from public.game_rooms r where r.status = 'playing' and r.updated_at > now() - interval '10 minutes'),
+      'lobbiesNow', (select count(*) from public.game_rooms r where r.status = 'lobby' and r.updated_at > now() - interval '30 minutes'),
+      'staffOnline', (select count(*) from public.admin_staff s where s.last_seen_at > now() - interval '15 minutes')),
+    'totals', jsonb_build_object(
+      'players', (select count(*) from public.profiles p join auth.users u on u.id = p.user_id where not coalesce(u.is_anonymous, false)),
+      'guests', (select count(*) from auth.users u where coalesce(u.is_anonymous, false)),
+      'coins', (select coalesce(sum(g.coins), 0) from public.player_progress g),
+      'gems', (select coalesce(sum(g.gems), 0) from public.player_progress g),
+      'clubs', (select count(*) from public.clubs),
+      'tournamentsOpen', (select count(*) from public.tournaments t where t.status in ('registration', 'playing'))),
+    'errorsDay', (select count(*) from public.client_errors e where e.at > now() - interval '24 hours'),
+    'byGame', (select coalesce(jsonb_agg(jsonb_build_object('game', z.game, 'games', z.n) order by z.n desc), '[]')
+      from (select r.game, count(*) n from public.game_results r where r.finished_at >= v_t0 group by r.game) z),
+    'recentGames', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'game', r.game, 'roomName', r.room_name, 'finishedAt', r.finished_at,
+        'players', jsonb_array_length(r.players), 'winners', to_jsonb(r.winner_names)) order by r.finished_at desc), '[]')
+      from (select * from public.game_results r order by r.finished_at desc limit 8) r),
+    'newPlayers', (select coalesce(jsonb_agg(jsonb_build_object('id', p.user_id, 'name', p.name, 'avatarPath', p.avatar_path, 'createdAt', p.created_at)
+        order by p.created_at desc), '[]')
+      from (select * from public.profiles p order by p.created_at desc limit 8) p));
+end $$;
+
+-- ---------- first owner ----------
+-- Run from the SQL editor only (no player can call it): select private.admin_make_owner('you@example.com');
+create or replace function private.admin_make_owner(p_email text)
+returns text language plpgsql security definer set search_path = '' as $$
+declare v_uid uuid; v_role uuid;
+begin
+  select u.id into v_uid from auth.users u where lower(u.email) = lower(btrim(p_email)) limit 1;
+  if v_uid is null then return 'No account with that e-mail yet. Sign in to Game Night with it once, then run this again.'; end if;
+  select r.id into v_role from public.admin_roles r where r.key = 'owner';
+  insert into public.admin_staff (user_id, role_id, status) values (v_uid, v_role, 'active')
+  on conflict (user_id) do update set role_id = v_role, status = 'active';
+  insert into public.admin_audit (actor_id, actor_name, action, target_type, target_id, summary)
+  values (null, 'SQL editor', 'staff.owner', 'staff', v_uid::text, 'Made ' || private.admin_name(v_uid) || ' an owner');
+  return 'Done: ' || lower(btrim(p_email)) || ' is an owner. Open the admin panel and sign in.';
+end $$;
+
+-- ---------- access ----------
+revoke all on function private.admin_make_owner(text) from public, anon, authenticated;
+revoke all on function private.admin_catalog(), private.admin_all_perms(), private.admin_perms(uuid), private.admin_can(text),
+  private.admin_require(text), private.admin_is_owner(uuid), private.admin_name(uuid),
+  private.admin_log(text, text, text, text, text, jsonb), private.admin_mask(text), private.admin_staff_json(uuid),
+  private.admin_check_role_grant(uuid), private.admin_check_target(uuid) from public, anon, authenticated;
+
+do $$ declare f text; begin
+  foreach f in array array[
+    'public.admin_me()', 'public.admin_permissions()', 'public.admin_roles_list()',
+    'public.admin_role_save(uuid, text, text, text[])', 'public.admin_role_delete(uuid)',
+    'public.admin_staff_list(text, text, uuid)', 'public.admin_staff_get(uuid)', 'public.admin_staff_add(text, uuid)',
+    'public.admin_staff_set_role(uuid, uuid)', 'public.admin_staff_set_status(uuid, boolean, text)',
+    'public.admin_staff_remove(uuid, text)', 'public.admin_staff_sign_out(uuid)', 'public.admin_staff_reset_2fa(uuid)',
+    'public.admin_security_get()', 'public.admin_security_set(boolean)',
+    'public.admin_my_sessions()', 'public.admin_my_session_end(uuid)',
+    'public.admin_audit_list(bigint, integer, text, text, uuid, text, text, date, date)', 'public.admin_audit_actions()', 'public.admin_dashboard(integer)']
+  loop
+    execute format('revoke all on function %s from public, anon', f);
+    execute format('grant execute on function %s to authenticated', f);
+  end loop;
+end $$;
+
+-- ===== 0041_admin_players.sql =====
+-- Admin panel, part 2: players.
+-- Run after 0040_admin_core.sql. Safe to run again.
+--
+-- Staff with the right permission can find any player and open their profile, games, wallet, friends,
+-- chat and notes; rename them or reset their photo; give or take coins, gems, items and looks;
+-- ban them, mute them in chat or sign them out. Every change is written to the audit log.
+-- Players are never told who did what; the wallet shows "From the Game Night team" or the note you write.
+
+-- ---------- tables ----------
+-- Staff notes about a player. Only staff can read them.
+create table if not exists public.admin_player_notes (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  author_id uuid references auth.users(id) on delete set null,
+  author_name text not null,
+  body text not null check (char_length(body) between 1 and 2000),
+  created_at timestamptz not null default now()
+);
+create index if not exists admin_player_notes_user_idx on public.admin_player_notes (user_id, created_at desc);
+
+-- Chat mutes. A muted player can still play; they just can't send chat, emotes or stickers.
+create table if not exists public.player_mutes (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  until timestamptz not null,
+  reason text,
+  by_id uuid references auth.users(id) on delete set null,
+  at timestamptz not null default now()
+);
+
+alter table public.admin_player_notes enable row level security;
+alter table public.player_mutes enable row level security;
+revoke all on public.admin_player_notes, public.player_mutes from public, anon, authenticated;
+
+-- ---------- chat guard ----------
+-- Muted and banned players can't add chat lines. Works for every way a message is written (room_say today,
+-- anything later), so the game's own functions don't need to change.
+create or replace function private.chat_guard()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare v_until timestamptz;
+begin
+  select m.until into v_until from public.player_mutes m where m.user_id = new.user_id and m.until > now();
+  if v_until is not null then
+    raise exception 'You''re muted in chat until %', to_char(v_until at time zone 'Asia/Karachi', 'DD Mon, HH12:MI AM')
+      using errcode = 'P0001';
+  end if;
+  if exists (select 1 from auth.users u where u.id = new.user_id and u.banned_until > now()) then
+    raise exception 'This account is banned' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+drop trigger if exists chat_guard on public.room_messages;
+create trigger chat_guard before insert on public.room_messages for each row execute function private.chat_guard();
+
+-- ---------- helpers ----------
+-- Items a player can hold in player_items (what the shop's "Items" tab and the boxes use).
+create or replace function private.admin_item_ids()
+returns text[] language sql stable security definer set search_path = '' as $$
+  select array(select c.item from private.consumables() c union select unnest(array['box_lucky', 'box_gold', 'box_diamond']))
+$$;
+
+-- One player, as a list row. Wallet numbers only for wallet.view, the e-mail masked without players.pii.
+create or replace function private.admin_player_json(p_user uuid)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare u auth.users; p public.profiles; g public.player_progress; c record; v_wallet boolean := private.admin_can('wallet.view');
+begin
+  select * into u from auth.users x where x.id = p_user;
+  if not found then return null; end if;
+  select * into p from public.profiles x where x.user_id = p_user;
+  select * into g from public.player_progress x where x.user_id = p_user;
+  select * into c from private.game_counts(p_user);
+  return jsonb_build_object(
+    'id', u.id,
+    'name', coalesce(p.name, case when u.is_anonymous then 'Guest' else 'No name yet' end),
+    'friendCode', p.friend_code,
+    'avatarPath', p.avatar_path,
+    'email', case when private.admin_can('players.pii') then u.email else private.admin_mask(u.email) end,
+    'guest', coalesce(u.is_anonymous, false),
+    'createdAt', coalesce(p.created_at, u.created_at),
+    'lastSeenAt', coalesce(g.last_seen, u.last_sign_in_at),
+    'online', coalesce(g.last_seen > now() - interval '5 minutes', false),
+    'coins', case when v_wallet then coalesce(g.coins, 0) end,
+    'gems', case when v_wallet then coalesce(g.gems, 0) end,
+    'level', 1 + (c.games * 20 + c.wins * 30 + coalesce(g.bonus_xp, 0)) / 100,
+    'games', c.games,
+    'wins', c.wins,
+    'bannedUntil', case when u.banned_until > now() then u.banned_until end,
+    'mutedUntil', (select m.until from public.player_mutes m where m.user_id = p_user and m.until > now()));
+end $$;
+
+-- Stops a write on someone you shouldn't touch: yourself, or a staff member unless you're an owner.
+create or replace function private.admin_check_player(p_user uuid)
+returns void language plpgsql stable security definer set search_path = '' as $$
+begin
+  if p_user is null or not exists (select 1 from auth.users u where u.id = p_user) then
+    raise exception 'Player not found' using errcode = 'P0002';
+  end if;
+  if p_user = (select auth.uid()) then
+    raise exception 'You can''t do this to your own account' using errcode = '42501', hint = 'self';
+  end if;
+  if exists (select 1 from public.admin_staff s where s.user_id = p_user and s.status = 'active')
+     and not private.admin_is_owner((select auth.uid())) then
+    raise exception 'Only an owner can do this to a staff member' using errcode = '42501', hint = 'owner';
+  end if;
+end $$;
+
+create or replace function private.admin_need_reason(p_reason text)
+returns text language plpgsql immutable set search_path = '' as $$
+begin
+  if char_length(btrim(coalesce(p_reason, ''))) < 3 then
+    raise exception 'Write a short reason (it goes in the audit log)' using errcode = '22023';
+  end if;
+  return left(btrim(p_reason), 200);
+end $$;
+
+create or replace function private.admin_hours_text(p_hours int)
+returns text language sql immutable set search_path = '' as $$
+  select case when p_hours >= 87600 then 'for good'
+              when p_hours % 24 = 0 then 'for ' || (p_hours / 24) || case when p_hours = 24 then ' day' else ' days' end
+              else 'for ' || p_hours || case when p_hours = 1 then ' hour' else ' hours' end end
+$$;
+
+-- ---------- lists ----------
+-- p_cursor is the offset of the next page (as text). p_kind: '', 'players', 'guests'.
+-- p_state: '', 'online', 'banned', 'muted'. p_sort: 'newest', 'oldest', 'seen', 'coins', 'games'.
+create or replace function public.admin_players_list(p_cursor text default null, p_limit integer default 30, p_q text default '',
+  p_kind text default '', p_state text default '', p_sort text default 'newest')
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_off int := coalesce(nullif(p_cursor, '')::int, 0);
+  v_lim int := least(greatest(coalesce(p_limit, 30), 1), 100);
+  v_q text := btrim(coalesce(p_q, ''));
+  v_id uuid;
+  v_ids uuid[];
+begin
+  perform private.admin_require('players.view');
+  if p_sort = 'coins' then perform private.admin_require('wallet.view'); end if;
+  if v_q ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then v_id := v_q::uuid; end if;
+
+  v_ids := array(
+    select u.id
+    from auth.users u
+    left join public.profiles p on p.user_id = u.id
+    left join public.player_progress g on g.user_id = u.id
+    where (v_q = ''
+        or u.id = v_id
+        or p.friend_code = upper(v_q)
+        or lower(p.name) like '%' || lower(replace(replace(v_q, '%', ''), '_', '')) || '%'
+        or lower(u.email) = lower(v_q)
+        or (private.admin_can('players.pii') and lower(u.email) like '%' || lower(replace(replace(v_q, '%', ''), '_', '')) || '%'))
+      and (coalesce(p_kind, '') = '' or (p_kind = 'guests') = coalesce(u.is_anonymous, false))
+      and (coalesce(p_state, '') = ''
+        or (p_state = 'online' and g.last_seen > now() - interval '5 minutes')
+        or (p_state = 'banned' and u.banned_until > now())
+        or (p_state = 'muted' and exists (select 1 from public.player_mutes m where m.user_id = u.id and m.until > now())))
+    order by
+      case when p_sort = 'oldest' then coalesce(p.created_at, u.created_at) end asc,
+      case when p_sort = 'seen' then g.last_seen end desc nulls last,
+      case when p_sort = 'coins' then g.coins end desc nulls last,
+      case when p_sort = 'games' then (select count(*) from public.game_results r where u.id = any (r.player_ids)) end desc,
+      coalesce(p.created_at, u.created_at) desc, u.id
+    offset v_off limit v_lim + 1);
+
+  return jsonb_build_object(
+    'items', coalesce((select jsonb_agg(private.admin_player_json(i) order by n) from unnest(v_ids[1:v_lim]) with ordinality t(i, n)), '[]'),
+    'nextCursor', case when coalesce(array_length(v_ids, 1), 0) > v_lim then (v_off + v_lim)::text end);
+end $$;
+
+-- ---------- one player ----------
+create or replace function public.admin_player_get(p_id uuid)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare v jsonb; g public.player_progress; u auth.users; v_wallet boolean := private.admin_can('wallet.view'); v_season text;
+begin
+  perform private.admin_require('players.view');
+  v := private.admin_player_json(p_id);
+  if v is null then raise exception 'Player not found' using errcode = 'P0002'; end if;
+  select * into u from auth.users x where x.id = p_id;
+  select * into g from public.player_progress x where x.user_id = p_id;
+  v_season := to_char(now() at time zone 'Asia/Karachi', 'YYYY-MM');
+
+  return v || jsonb_build_object(
+    'lastSignInAt', u.last_sign_in_at,
+    'bannedReason', (select a.reason from public.admin_audit a where a.target_type = 'player' and a.target_id = p_id::text
+                      and a.action = 'player.ban' order by a.id desc limit 1),
+    'mute', (select jsonb_build_object('until', m.until, 'reason', m.reason, 'at', m.at, 'by', private.admin_name(m.by_id))
+             from public.player_mutes m where m.user_id = p_id and m.until > now()),
+    'isStaff', exists (select 1 from public.admin_staff s where s.user_id = p_id and s.status = 'active'),
+    'xp', (select c.games * 20 + c.wins * 30 + coalesce(g.bonus_xp, 0) from private.game_counts(p_id) c),
+    'streak', coalesce(g.streak, 0),
+    'bestStreak', coalesce(g.best_streak, 0),
+    'lastClaim', g.last_claim,
+    'watchable', coalesce(g.watchable, true),
+    'equipped', jsonb_build_object('dice', coalesce(g.dice, 'classic'), 'theme', coalesce(g.theme, 'classic'),
+                                   'frame', coalesce(g.frame, 'none'), 'title', coalesce(g.title, 'none')),
+    'owned', case when v_wallet then to_jsonb(coalesce(g.owned, '{}')) end,
+    'items', case when v_wallet then (select coalesce(jsonb_object_agg(i.item, i.qty), '{}') from public.player_items i
+                                       where i.user_id = p_id and i.qty > 0) end,
+    'boostGames', case when v_wallet then coalesce(g.boost_games, 0) end,
+    'stash', case when v_wallet then (select jsonb_build_object('count', count(*), 'coins', coalesce(sum(s.coins), 0), 'gems', coalesce(sum(s.gems), 0))
+                                       from public.stash s where s.user_id = p_id and s.claimed_at is null) end,
+    'season', (select jsonb_build_object('season', r.season, 'points', r.points, 'games', r.games, 'wins', r.wins)
+               from public.rank_points r where r.user_id = p_id and r.season = v_season),
+    'club', (select jsonb_build_object('id', c.id, 'name', c.name, 'tag', c.tag, 'role', m.role, 'joinedAt', m.joined_at)
+             from public.club_members m join public.clubs c on c.id = m.club_id where m.user_id = p_id),
+    'invitedBy', (select jsonb_build_object('id', r.inviter_id, 'name', coalesce(p.name, 'Player'), 'avatarPath', p.avatar_path)
+                  from public.referrals r left join public.profiles p on p.user_id = r.inviter_id where r.invitee_id = p_id),
+    'counts', jsonb_build_object(
+      'friends', (select count(*) from public.friendships f where f.status = 'accepted' and p_id in (f.requester_id, f.addressee_id)),
+      'invited', (select count(*) from public.referrals r where r.inviter_id = p_id),
+      'tournaments', (select count(*) from public.tournament_players t where t.user_id = p_id),
+      'notes', (select count(*) from public.admin_player_notes n where n.user_id = p_id),
+      'chat', (select count(*) from public.room_messages m where m.user_id = p_id),
+      'pushDevices', (select count(*) from public.push_subscriptions s where s.user_id = p_id),
+      'sessions', (select count(*) from auth.sessions s where s.user_id = p_id)));
+end $$;
+
+-- Finished games, newest first. Cursor: the offset of the next page.
+create or replace function public.admin_player_games(p_id uuid, p_cursor text default null, p_limit integer default 25)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare v_off int := coalesce(nullif(p_cursor, '')::int, 0); v_lim int := least(greatest(coalesce(p_limit, 25), 1), 100); v jsonb; v_n int;
+begin
+  perform private.admin_require('players.view');
+  select coalesce(jsonb_agg(z.j order by z.finished_at desc), '[]'), count(*) into v, v_n from (
+    select r.finished_at, jsonb_build_object(
+      'id', r.id, 'game', r.game, 'roomName', r.room_name, 'roomCode', r.room_code, 'finishedAt', r.finished_at, 'startedAt', r.started_at,
+      'players', jsonb_array_length(r.players),
+      'rank', (me ->> 'rank')::int, 'score', (me ->> 'score')::int,
+      'forfeit', coalesce((me ->> 'forfeit')::boolean, false),
+      'others', (select coalesce(jsonb_agg(jsonb_build_object('id', e ->> 'user_id', 'name', e ->> 'name', 'rank', (e ->> 'rank')::int)
+                   order by (e ->> 'rank')::int), '[]') from jsonb_array_elements(r.players) e where e ->> 'user_id' <> p_id::text)) j
+    from public.game_results r
+    cross join lateral (select e as me from jsonb_array_elements(r.players) e where e ->> 'user_id' = p_id::text limit 1) m
+    where p_id = any (r.player_ids)
+    order by r.finished_at desc offset v_off limit v_lim + 1) z;
+  if v_n > v_lim then v := v - v_lim; end if;
+  return jsonb_build_object('items', v, 'nextCursor', case when v_n > v_lim then (v_off + v_lim)::text end);
+end $$;
+
+-- Wallet history, newest first. Cursor: the id to continue below.
+create or replace function public.admin_player_wallet(p_id uuid, p_cursor text default null, p_limit integer default 30)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare v_before bigint := nullif(p_cursor, '')::bigint; v_lim int := least(greatest(coalesce(p_limit, 30), 1), 100); v jsonb; v_n int; v_last bigint;
+begin
+  perform private.admin_require('wallet.view');
+  select coalesce(jsonb_agg(jsonb_build_object('id', w.id, 'at', w.at, 'coins', w.coins, 'gems', w.gems,
+           'coinsAfter', w.coins_after, 'gemsAfter', w.gems_after, 'why', w.why) order by w.id desc), '[]'), count(*), min(w.id)
+    into v, v_n, v_last
+  from (select * from public.wallet_log w where w.user_id = p_id and (v_before is null or w.id < v_before)
+        order by w.id desc limit v_lim + 1) w;
+  if v_n > v_lim then
+    v := v - v_lim;
+    return jsonb_build_object('items', v, 'nextCursor', (v -> (v_lim - 1) ->> 'id'));
+  end if;
+  return jsonb_build_object('items', v, 'nextCursor', null);
+end $$;
+
+-- Friends and open friend requests.
+create or replace function public.admin_player_friends(p_id uuid)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform private.admin_require('players.view');
+  return (select coalesce(jsonb_agg(jsonb_build_object(
+      'id', o.id, 'name', coalesce(p.name, 'Player'), 'avatarPath', p.avatar_path, 'status', f.status,
+      'direction', case when f.requester_id = p_id then 'sent' else 'received' end, 'since', f.created_at,
+      'lastSeenAt', g.last_seen) order by f.status, f.created_at desc), '[]')
+    from public.friendships f
+    cross join lateral (select case when f.requester_id = p_id then f.addressee_id else f.requester_id end as id) o
+    left join public.profiles p on p.user_id = o.id
+    left join public.player_progress g on g.user_id = o.id
+    where p_id in (f.requester_id, f.addressee_id));
+end $$;
+
+-- What they wrote in room chat (kept a week by the game). Cursor: the id to continue below.
+create or replace function public.admin_player_chat(p_id uuid, p_cursor text default null, p_limit integer default 30)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare v_before bigint := nullif(p_cursor, '')::bigint; v_lim int := least(greatest(coalesce(p_limit, 30), 1), 100); v jsonb; v_n int;
+begin
+  perform private.admin_require('moderation.view');
+  select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'at', m.created_at, 'kind', m.kind, 'body', m.body,
+           'roomId', m.room_id, 'roomCode', r.code, 'roomName', r.name) order by m.id desc), '[]'), count(*)
+    into v, v_n
+  from (select * from public.room_messages m where m.user_id = p_id and (v_before is null or m.id < v_before)
+        order by m.id desc limit v_lim + 1) m
+  left join public.game_rooms r on r.id = m.room_id;
+  if v_n > v_lim then
+    v := v - v_lim;
+    return jsonb_build_object('items', v, 'nextCursor', (v -> (v_lim - 1) ->> 'id'));
+  end if;
+  return jsonb_build_object('items', v, 'nextCursor', null);
+end $$;
+
+-- ---------- notes ----------
+create or replace function public.admin_player_notes(p_id uuid)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform private.admin_require('players.view');
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', n.id, 'body', n.body, 'authorId', n.author_id, 'authorName', n.author_name,
+            'createdAt', n.created_at, 'mine', n.author_id = (select auth.uid())) order by n.created_at desc), '[]')
+          from public.admin_player_notes n where n.user_id = p_id);
+end $$;
+
+create or replace function public.admin_player_note_add(p_id uuid, p_body text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_body text := btrim(coalesce(p_body, '')); v_id bigint;
+begin
+  perform private.admin_require('players.edit');
+  if not exists (select 1 from auth.users u where u.id = p_id) then raise exception 'Player not found' using errcode = 'P0002'; end if;
+  if v_body = '' then raise exception 'Write the note first' using errcode = '22023'; end if;
+  insert into public.admin_player_notes (user_id, author_id, author_name, body)
+  values (p_id, (select auth.uid()), private.admin_name((select auth.uid())), left(v_body, 2000)) returning id into v_id;
+  perform private.admin_log('player.note', 'player', p_id::text, 'Added a note', null, jsonb_build_object('noteId', v_id));
+  return jsonb_build_object('id', v_id);
+end $$;
+
+-- Your own notes, or anyone's if you're an owner.
+create or replace function public.admin_player_note_delete(p_note bigint)
+returns void language plpgsql security definer set search_path = '' as $$
+declare n public.admin_player_notes;
+begin
+  perform private.admin_require('players.edit');
+  select * into n from public.admin_player_notes x where x.id = p_note;
+  if not found then raise exception 'Note not found' using errcode = 'P0002'; end if;
+  if n.author_id is distinct from (select auth.uid()) and not private.admin_is_owner((select auth.uid())) then
+    raise exception 'Only the person who wrote it, or an owner, can delete this note' using errcode = '42501', hint = 'owner';
+  end if;
+  delete from public.admin_player_notes where id = p_note;
+  perform private.admin_log('player.note_delete', 'player', n.user_id::text, 'Deleted a note', null, jsonb_build_object('body', n.body));
+end $$;
+
+-- ---------- profile ----------
+create or replace function public.admin_player_rename(p_id uuid, p_name text, p_reason text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_name text := btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g')); v_old text; v_reason text;
+begin
+  perform private.admin_require('players.edit');
+  perform private.admin_check_player(p_id);
+  v_reason := private.admin_need_reason(p_reason);
+  if char_length(v_name) not between 1 and 24 then raise exception 'Names are 1 to 24 characters' using errcode = '22023'; end if;
+  select name into v_old from public.profiles where user_id = p_id;
+  if not found then raise exception 'This player has no profile yet' using errcode = 'P0002'; end if;
+  if v_old = v_name then return private.admin_player_json(p_id); end if;
+  update public.profiles set name = v_name, updated_at = now() where user_id = p_id;
+  update public.club_members set name = v_name where user_id = p_id;
+  update public.rank_points set name = v_name where user_id = p_id;
+  update public.tournament_players set name = v_name where user_id = p_id;
+  perform private.admin_log('player.rename', 'player', p_id::text, format('Renamed %s to %s', v_old, v_name), v_reason,
+    jsonb_build_object('from', v_old, 'to', v_name));
+  return private.admin_player_json(p_id);
+end $$;
+
+-- Takes the photo off their profile (the file stays in storage until they upload a new one).
+create or replace function public.admin_player_photo_reset(p_id uuid, p_reason text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_old text; v_reason text;
+begin
+  perform private.admin_require('players.edit');
+  perform private.admin_check_player(p_id);
+  v_reason := private.admin_need_reason(p_reason);
+  select avatar_path into v_old from public.profiles where user_id = p_id;
+  if v_old is null then raise exception 'They have no photo' using errcode = '22023'; end if;
+  update public.profiles set avatar_path = null, updated_at = now() where user_id = p_id;
+  perform private.admin_log('player.photo_reset', 'player', p_id::text, 'Removed their photo', v_reason, jsonb_build_object('path', v_old));
+  return private.admin_player_json(p_id);
+end $$;
+
+-- ---------- wallet ----------
+-- Gives (positive) or takes (negative) coins and gems. p_note is what the player sees in their wallet history.
+-- p_key makes a retry or double click count once.
+create or replace function public.admin_player_wallet_adjust(p_id uuid, p_coins integer, p_gems integer, p_note text, p_reason text, p_key text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_c int := coalesce(p_coins, 0); v_g int := coalesce(p_gems, 0); v_reason text; v_note text; v_cur record;
+begin
+  perform private.admin_require('wallet.adjust');
+  perform private.admin_check_player(p_id);
+  v_reason := private.admin_need_reason(p_reason);
+  if v_c = 0 and v_g = 0 then raise exception 'Enter some coins or gems' using errcode = '22023'; end if;
+  if abs(v_c) > 1000000 or abs(v_g) > 100000 then raise exception 'That''s more than one change allows (1,000,000 coins, 100,000 gems)' using errcode = '22023'; end if;
+  if nullif(btrim(p_key), '') is not null and exists (select 1 from public.admin_audit a where a.action = 'player.wallet'
+       and a.target_id = p_id::text and a.details ->> 'key' = p_key) then
+    select coins, gems into v_cur from public.player_progress where user_id = p_id;
+    return jsonb_build_object('coins', v_cur.coins, 'gems', v_cur.gems, 'repeated', true);
+  end if;
+  v_note := left(btrim(regexp_replace(coalesce(p_note, ''), '[:\s]+', ' ', 'g')), 80);
+
+  perform private.ensure_progress(p_id);
+  select coins, gems into v_cur from public.player_progress where user_id = p_id for update;
+  if v_cur.coins + v_c < 0 then raise exception 'They only have % coins', v_cur.coins using errcode = '22023'; end if;
+  if v_cur.gems + v_g < 0 then raise exception 'They only have % gems', v_cur.gems using errcode = '22023'; end if;
+  perform private.why('admin:' || v_note);
+  update public.player_progress set coins = coins + v_c, gems = gems + v_g, updated_at = now() where user_id = p_id
+  returning coins, gems into v_cur;
+  perform private.admin_log('player.wallet', 'player', p_id::text,
+    case when v_c >= 0 and v_g >= 0 then 'Gave ' || concat_ws(' and ', nullif(v_c, 0) || ' coins', nullif(v_g, 0) || ' gems')
+         when v_c <= 0 and v_g <= 0 then 'Took ' || concat_ws(' and ', nullif(-v_c, 0) || ' coins', nullif(-v_g, 0) || ' gems')
+         else concat_ws(' and ', case when v_c > 0 then 'Gave ' else 'Took ' end || abs(v_c) || ' coins',
+                                 case when v_g > 0 then 'gave ' else 'took ' end || abs(v_g) || ' gems') end,
+    v_reason, jsonb_build_object('coins', v_c, 'gems', v_g, 'note', v_note, 'key', nullif(btrim(p_key), ''),
+                                 'coinsAfter', v_cur.coins, 'gemsAfter', v_cur.gems));
+  return jsonb_build_object('coins', v_cur.coins, 'gems', v_cur.gems);
+end $$;
+
+-- Items (p_item = 'reroll', 'box_gold', ...) or looks (p_item = 'dice:ruby', 'frame:gold', ...).
+-- p_qty > 0 gives, < 0 takes. Looks are owned or not, so their quantity is just the direction.
+create or replace function public.admin_player_item(p_id uuid, p_item text, p_qty integer, p_reason text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_reason text; v_kind text; v_look text; v_have int; v_new int; v_owned text[];
+begin
+  perform private.admin_require('wallet.adjust');
+  perform private.admin_check_player(p_id);
+  v_reason := private.admin_need_reason(p_reason);
+  if coalesce(p_qty, 0) = 0 then raise exception 'Choose how many' using errcode = '22023'; end if;
+  perform private.ensure_progress(p_id);
+
+  if position(':' in coalesce(p_item, '')) > 0 then
+    v_kind := split_part(p_item, ':', 1); v_look := split_part(p_item, ':', 2);
+    if not exists (select 1 from private.shop_items() s where s.kind = v_kind and s.id = v_look and s.price is distinct from 0) then
+      raise exception 'Unknown look' using errcode = '22023';
+    end if;
+    select owned into v_owned from public.player_progress where user_id = p_id for update;
+    if p_qty > 0 then
+      if p_item = any (v_owned) then raise exception 'They already own this look' using errcode = '22023'; end if;
+      update public.player_progress set owned = array_append(owned, p_item), updated_at = now() where user_id = p_id;
+    else
+      if not (p_item = any (v_owned)) then raise exception 'They don''t own this look (it may be unlocked by level or a badge)' using errcode = '22023'; end if;
+      update public.player_progress set owned = array_remove(owned, p_item), updated_at = now(),
+        dice = case when v_kind = 'dice' and dice = v_look then 'classic' else dice end,
+        theme = case when v_kind = 'theme' and theme = v_look then 'classic' else theme end,
+        frame = case when v_kind = 'frame' and frame = v_look then 'none' else frame end,
+        title = case when v_kind = 'title' and title = v_look then 'none' else title end
+      where user_id = p_id;
+    end if;
+    perform private.admin_log('player.look', 'player', p_id::text,
+      (case when p_qty > 0 then 'Gave the look ' else 'Took the look ' end) || p_item, v_reason, jsonb_build_object('look', p_item, 'give', p_qty > 0));
+    return jsonb_build_object('item', p_item, 'owned', p_qty > 0);
+  end if;
+
+  if not (p_item = any (private.admin_item_ids())) then raise exception 'Unknown item' using errcode = '22023'; end if;
+  select qty into v_have from public.player_items where user_id = p_id and item = p_item for update;
+  v_have := coalesce(v_have, 0);
+  v_new := v_have + p_qty;
+  if v_new < 0 then raise exception 'They only have %', v_have using errcode = '22023'; end if;
+  if v_new > 99 then raise exception 'A player can hold up to 99 (they have %)', v_have using errcode = '22023'; end if;
+  insert into public.player_items as i (user_id, item, qty) values (p_id, p_item, v_new)
+  on conflict (user_id, item) do update set qty = v_new;
+  perform private.admin_log('player.item', 'player', p_id::text,
+    (case when p_qty > 0 then 'Gave ' else 'Took ' end) || abs(p_qty) || ' × ' || p_item, v_reason,
+    jsonb_build_object('item', p_item, 'qty', p_qty, 'after', v_new));
+  return jsonb_build_object('item', p_item, 'qty', v_new);
+end $$;
+
+-- The looks and items the panel can give, with what this player already has.
+create or replace function public.admin_item_catalog()
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform private.admin_require('wallet.view');
+  return jsonb_build_object(
+    'items', to_jsonb(private.admin_item_ids()),
+    'looks', (select coalesce(jsonb_agg(jsonb_build_object('kind', s.kind, 'id', s.id, 'price', s.price, 'level', s.lvl, 'need', s.need)
+               order by s.kind, s.price nulls last, s.id), '[]') from private.shop_items() s where s.price is distinct from 0));
+end $$;
+
+-- ---------- bans, mutes, sign-out ----------
+-- Bans for p_hours (87600 = for good). They're signed out everywhere and can't sign in, chat or play until it ends.
+create or replace function public.admin_player_ban(p_id uuid, p_hours integer, p_reason text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_reason text; v_until timestamptz;
+begin
+  perform private.admin_require('players.ban');
+  perform private.admin_check_player(p_id);
+  v_reason := private.admin_need_reason(p_reason);
+  if coalesce(p_hours, 0) not between 1 and 87600 then raise exception 'Choose how long' using errcode = '22023'; end if;
+  v_until := now() + make_interval(hours => p_hours);
+  update auth.users set banned_until = v_until where id = p_id;
+  delete from auth.sessions where user_id = p_id;
+  perform private.admin_log('player.ban', 'player', p_id::text,
+    'Banned ' || private.admin_hours_text(p_hours),
+    v_reason, jsonb_build_object('hours', p_hours, 'until', v_until));
+  return private.admin_player_json(p_id);
+end $$;
+
+create or replace function public.admin_player_unban(p_id uuid, p_reason text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.admin_require('players.ban');
+  perform private.admin_check_player(p_id);
+  update auth.users set banned_until = null where id = p_id and banned_until is not null;
+  if not found then raise exception 'They aren''t banned' using errcode = '22023'; end if;
+  perform private.admin_log('player.unban', 'player', p_id::text, 'Lifted the ban', p_reason);
+  return private.admin_player_json(p_id);
+end $$;
+
+create or replace function public.admin_player_mute(p_id uuid, p_hours integer, p_reason text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_reason text; v_until timestamptz;
+begin
+  perform private.admin_require('players.ban');
+  perform private.admin_check_player(p_id);
+  v_reason := private.admin_need_reason(p_reason);
+  if coalesce(p_hours, 0) not between 1 and 87600 then raise exception 'Choose how long' using errcode = '22023'; end if;
+  v_until := now() + make_interval(hours => p_hours);
+  insert into public.player_mutes as m (user_id, until, reason, by_id, at) values (p_id, v_until, v_reason, (select auth.uid()), now())
+  on conflict (user_id) do update set until = excluded.until, reason = excluded.reason, by_id = excluded.by_id, at = excluded.at;
+  perform private.admin_log('player.mute', 'player', p_id::text,
+    'Muted in chat ' || private.admin_hours_text(p_hours),
+    v_reason, jsonb_build_object('hours', p_hours, 'until', v_until));
+  return private.admin_player_json(p_id);
+end $$;
+
+create or replace function public.admin_player_unmute(p_id uuid, p_reason text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.admin_require('players.ban');
+  perform private.admin_check_player(p_id);
+  delete from public.player_mutes where user_id = p_id and until > now();
+  if not found then raise exception 'They aren''t muted' using errcode = '22023'; end if;
+  perform private.admin_log('player.unmute', 'player', p_id::text, 'Unmuted in chat', p_reason);
+  return private.admin_player_json(p_id);
+end $$;
+
+-- Ends every sign-in. They can sign in again (unless banned).
+create or replace function public.admin_player_sign_out(p_id uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_n int;
+begin
+  perform private.admin_require('players.ban');
+  perform private.admin_check_player(p_id);
+  delete from auth.sessions where user_id = p_id;
+  get diagnostics v_n = row_count;
+  perform private.admin_log('player.sign_out', 'player', p_id::text, format('Signed out of %s session%s', v_n, case when v_n = 1 then '' else 's' end));
+  return jsonb_build_object('sessions', v_n);
+end $$;
+
+-- ---------- access ----------
+revoke all on function private.chat_guard(), private.admin_item_ids(), private.admin_player_json(uuid), private.admin_check_player(uuid),
+  private.admin_need_reason(text), private.admin_hours_text(int) from public, anon, authenticated;
+
+do $$ declare f text; begin
+  foreach f in array array[
+    'public.admin_players_list(text, integer, text, text, text, text)', 'public.admin_player_get(uuid)',
+    'public.admin_player_games(uuid, text, integer)', 'public.admin_player_wallet(uuid, text, integer)',
+    'public.admin_player_friends(uuid)', 'public.admin_player_chat(uuid, text, integer)',
+    'public.admin_player_notes(uuid)', 'public.admin_player_note_add(uuid, text)', 'public.admin_player_note_delete(bigint)',
+    'public.admin_player_rename(uuid, text, text)', 'public.admin_player_photo_reset(uuid, text)',
+    'public.admin_player_wallet_adjust(uuid, integer, integer, text, text, text)', 'public.admin_player_item(uuid, text, integer, text)',
+    'public.admin_item_catalog()',
+    'public.admin_player_ban(uuid, integer, text)', 'public.admin_player_unban(uuid, text)',
+    'public.admin_player_mute(uuid, integer, text)', 'public.admin_player_unmute(uuid, text)', 'public.admin_player_sign_out(uuid)']
+  loop
+    execute format('revoke all on function %s from public, anon', f);
+    execute format('grant execute on function %s to authenticated', f);
+  end loop;
+end $$;
+
+-- ===== 0042_admin_hide_bots.sql =====
+-- Admin panel: keep the game's bots out of the players list and the dashboard.
+-- Run after 0041_admin_players.sql. Safe to run again.
+--
+-- Bots (see 0024_room_bots.sql) are real accounts, so they showed up as players. Now the players list hides them
+-- unless you tick "Show bots", the dashboard leaves them out of its numbers, and staff can't ban, mute or pay one.
+
+-- A bot is an account in bot_settings, or one made with "bot": true in its sign-in details.
+create or replace function private.admin_is_bot(p_user uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.bot_settings b where b.user_id = p_user)
+      or exists (select 1 from auth.users u where u.id = p_user and coalesce(u.raw_user_meta_data ->> 'bot', '') = 'true')
+$$;
+
+create or replace function private.admin_player_json(p_user uuid)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare u auth.users; p public.profiles; g public.player_progress; c record; v_wallet boolean := private.admin_can('wallet.view');
+begin
+  select * into u from auth.users x where x.id = p_user;
+  if not found then return null; end if;
+  select * into p from public.profiles x where x.user_id = p_user;
+  select * into g from public.player_progress x where x.user_id = p_user;
+  select * into c from private.game_counts(p_user);
+  return jsonb_build_object(
+    'id', u.id,
+    'name', coalesce(p.name, case when u.is_anonymous then 'Guest' else 'No name yet' end),
+    'friendCode', p.friend_code,
+    'avatarPath', p.avatar_path,
+    'email', case when private.admin_can('players.pii') then u.email else private.admin_mask(u.email) end,
+    'guest', coalesce(u.is_anonymous, false),
+    'bot', private.admin_is_bot(u.id),
+    'createdAt', coalesce(p.created_at, u.created_at),
+    'lastSeenAt', coalesce(g.last_seen, u.last_sign_in_at),
+    'online', coalesce(g.last_seen > now() - interval '5 minutes', false),
+    'coins', case when v_wallet then coalesce(g.coins, 0) end,
+    'gems', case when v_wallet then coalesce(g.gems, 0) end,
+    'level', 1 + (c.games * 20 + c.wins * 30 + coalesce(g.bonus_xp, 0)) / 100,
+    'games', c.games,
+    'wins', c.wins,
+    'bannedUntil', case when u.banned_until > now() then u.banned_until end,
+    'mutedUntil', (select m.until from public.player_mutes m where m.user_id = p_user and m.until > now()));
+end $$;
+
+create or replace function private.admin_check_player(p_user uuid)
+returns void language plpgsql stable security definer set search_path = '' as $$
+begin
+  if p_user is null or not exists (select 1 from auth.users u where u.id = p_user) then
+    raise exception 'Player not found' using errcode = 'P0002';
+  end if;
+  if private.admin_is_bot(p_user) then
+    raise exception 'That''s one of the game''s bots, not a player' using errcode = '42501', hint = 'bot';
+  end if;
+  if p_user = (select auth.uid()) then
+    raise exception 'You can''t do this to your own account' using errcode = '42501', hint = 'self';
+  end if;
+  if exists (select 1 from public.admin_staff s where s.user_id = p_user and s.status = 'active')
+     and not private.admin_is_owner((select auth.uid())) then
+    raise exception 'Only an owner can do this to a staff member' using errcode = '42501', hint = 'owner';
+  end if;
+end $$;
+
+-- The list gains p_bots (off unless asked for). The old version without it is replaced.
+drop function if exists public.admin_players_list(text, integer, text, text, text, text);
+create or replace function public.admin_players_list(p_cursor text default null, p_limit integer default 30, p_q text default '',
+  p_kind text default '', p_state text default '', p_sort text default 'newest', p_bots boolean default false)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_off int := coalesce(nullif(p_cursor, '')::int, 0);
+  v_lim int := least(greatest(coalesce(p_limit, 30), 1), 100);
+  v_q text := btrim(coalesce(p_q, ''));
+  v_id uuid;
+  v_ids uuid[];
+begin
+  perform private.admin_require('players.view');
+  if p_sort = 'coins' then perform private.admin_require('wallet.view'); end if;
+  if v_q ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then v_id := v_q::uuid; end if;
+
+  v_ids := array(
+    select u.id
+    from auth.users u
+    left join public.profiles p on p.user_id = u.id
+    left join public.player_progress g on g.user_id = u.id
+    where (v_q = ''
+        or u.id = v_id
+        or p.friend_code = upper(v_q)
+        or lower(p.name) like '%' || lower(replace(replace(v_q, '%', ''), '_', '')) || '%'
+        or lower(u.email) = lower(v_q)
+        or (private.admin_can('players.pii') and lower(u.email) like '%' || lower(replace(replace(v_q, '%', ''), '_', '')) || '%'))
+      and (coalesce(p_bots, false) or not private.admin_is_bot(u.id))
+      and (coalesce(p_kind, '') = '' or (p_kind = 'guests') = coalesce(u.is_anonymous, false))
+      and (coalesce(p_state, '') = ''
+        or (p_state = 'online' and g.last_seen > now() - interval '5 minutes')
+        or (p_state = 'banned' and u.banned_until > now())
+        or (p_state = 'muted' and exists (select 1 from public.player_mutes m where m.user_id = u.id and m.until > now())))
+    order by
+      case when p_sort = 'oldest' then coalesce(p.created_at, u.created_at) end asc,
+      case when p_sort = 'seen' then g.last_seen end desc nulls last,
+      case when p_sort = 'coins' then g.coins end desc nulls last,
+      case when p_sort = 'games' then (select count(*) from public.game_results r where u.id = any (r.player_ids)) end desc,
+      coalesce(p.created_at, u.created_at) desc, u.id
+    offset v_off limit v_lim + 1);
+
+  return jsonb_build_object(
+    'items', coalesce((select jsonb_agg(private.admin_player_json(i) order by n) from unnest(v_ids[1:v_lim]) with ordinality t(i, n)), '[]'),
+    'nextCursor', case when coalesce(array_length(v_ids, 1), 0) > v_lim then (v_off + v_lim)::text end);
+end $$;
+
+create or replace function public.admin_dashboard(p_days integer default 7)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_days int := least(greatest(coalesce(p_days, 7), 1), 90);
+  v_today date := private.today();
+  v_from date := v_today - (v_days - 1);           -- this window: v_from .. today (Karachi days)
+  v_prev date := v_from - v_days;                  -- the window before: v_prev .. v_from - 1
+  v_t0 timestamptz := v_from::timestamp at time zone 'Asia/Karachi';
+  v_tp timestamptz := v_prev::timestamp at time zone 'Asia/Karachi';
+  v_cur jsonb; v_old jsonb; v_rows jsonb;
+begin
+  perform private.admin_require('dashboard.view');
+
+  -- Per day: games finished, players who finished one, new players, and of those new players how many
+  -- finished a game the next day. Days are Karachi days; both windows at once.
+  select coalesce(jsonb_agg(to_jsonb(d) order by d.day), '[]') into v_rows from (
+    select g.day,
+      (select count(*) from public.game_results r where (r.finished_at at time zone 'Asia/Karachi')::date = g.day) as games,
+      (select count(distinct x) from public.game_results r, unnest(r.player_ids) x where (r.finished_at at time zone 'Asia/Karachi')::date = g.day) as active,
+      (select count(*) from public.profiles p where (p.created_at at time zone 'Asia/Karachi')::date = g.day and not private.admin_is_bot(p.user_id)) as signups,
+      (select count(*) from public.profiles p where (p.created_at at time zone 'Asia/Karachi')::date = g.day and g.day < v_today and not private.admin_is_bot(p.user_id)
+         and exists (select 1 from public.game_results r where p.user_id = any (r.player_ids) and (r.finished_at at time zone 'Asia/Karachi')::date = g.day + 1)) as came_back,
+      (select count(*) from public.profiles p where (p.created_at at time zone 'Asia/Karachi')::date = g.day and g.day < v_today and not private.admin_is_bot(p.user_id)) as eligible
+    from (select (v_prev + i)::date as day from generate_series(0, v_days * 2 - 1) i) g) d;
+
+  select jsonb_build_object('games', coalesce(sum((e ->> 'games')::int), 0), 'active', coalesce(round(avg((e ->> 'active')::int)), 0),
+      'signups', coalesce(sum((e ->> 'signups')::int), 0), 'cameBack', coalesce(sum((e ->> 'came_back')::int), 0),
+      'cameBackEligible', coalesce(sum((e ->> 'eligible')::int), 0),
+      'players', (select count(distinct x) from public.game_results r, unnest(r.player_ids) x where r.finished_at >= v_t0))
+    into v_cur from jsonb_array_elements(v_rows) e where (e ->> 'day')::date >= v_from;
+  select jsonb_build_object('games', coalesce(sum((e ->> 'games')::int), 0), 'active', coalesce(round(avg((e ->> 'active')::int)), 0),
+      'signups', coalesce(sum((e ->> 'signups')::int), 0), 'cameBack', coalesce(sum((e ->> 'came_back')::int), 0),
+      'cameBackEligible', coalesce(sum((e ->> 'eligible')::int), 0),
+      'players', (select count(distinct x) from public.game_results r, unnest(r.player_ids) x where r.finished_at >= v_tp and r.finished_at < v_t0))
+    into v_old from jsonb_array_elements(v_rows) e where (e ->> 'day')::date < v_from;
+
+  return jsonb_build_object(
+    'generatedAt', now(),
+    'days', v_days,
+    'current', v_cur,
+    'previous', v_old,
+    'daily', (select coalesce(jsonb_agg(jsonb_build_object('day', e ->> 'day', 'games', (e ->> 'games')::int, 'active', (e ->> 'active')::int,
+        'signups', (e ->> 'signups')::int) order by e ->> 'day'), '[]')
+      from jsonb_array_elements(v_rows) e where (e ->> 'day')::date >= v_from),
+    'live', jsonb_build_object(
+      'online', (select count(*) from public.player_progress g where g.last_seen >= now() - interval '5 minutes' and not private.admin_is_bot(g.user_id)),
+      'playingNow', (select count(*) from public.game_rooms r where r.status = 'playing' and r.updated_at > now() - interval '10 minutes'),
+      'lobbiesNow', (select count(*) from public.game_rooms r where r.status = 'lobby' and r.updated_at > now() - interval '30 minutes'),
+      'staffOnline', (select count(*) from public.admin_staff s where s.last_seen_at > now() - interval '15 minutes')),
+    'totals', jsonb_build_object(
+      'players', (select count(*) from public.profiles p join auth.users u on u.id = p.user_id where not coalesce(u.is_anonymous, false) and not private.admin_is_bot(p.user_id)),
+      'guests', (select count(*) from auth.users u where coalesce(u.is_anonymous, false)),
+      'coins', (select coalesce(sum(g.coins), 0) from public.player_progress g where not private.admin_is_bot(g.user_id)),
+      'gems', (select coalesce(sum(g.gems), 0) from public.player_progress g where not private.admin_is_bot(g.user_id)),
+      'clubs', (select count(*) from public.clubs),
+      'tournamentsOpen', (select count(*) from public.tournaments t where t.status in ('registration', 'playing'))),
+    'errorsDay', (select count(*) from public.client_errors e where e.at > now() - interval '24 hours'),
+    'byGame', (select coalesce(jsonb_agg(jsonb_build_object('game', z.game, 'games', z.n) order by z.n desc), '[]')
+      from (select r.game, count(*) n from public.game_results r where r.finished_at >= v_t0 group by r.game) z),
+    'recentGames', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'game', r.game, 'roomName', r.room_name, 'finishedAt', r.finished_at,
+        'players', jsonb_array_length(r.players), 'winners', to_jsonb(r.winner_names)) order by r.finished_at desc), '[]')
+      from (select * from public.game_results r order by r.finished_at desc limit 8) r),
+    'newPlayers', (select coalesce(jsonb_agg(jsonb_build_object('id', p.user_id, 'name', p.name, 'avatarPath', p.avatar_path, 'createdAt', p.created_at)
+        order by p.created_at desc), '[]')
+      from (select * from public.profiles p where not private.admin_is_bot(p.user_id) order by p.created_at desc limit 8) p));
+end $$;
+
+revoke all on function private.admin_is_bot(uuid) from public, anon, authenticated;
+revoke all on function public.admin_players_list(text, integer, text, text, text, text, boolean) from public, anon;
+grant execute on function public.admin_players_list(text, integer, text, text, text, text, boolean) to authenticated;
+revoke all on function public.admin_dashboard(integer) from public, anon;
+grant execute on function public.admin_dashboard(integer) to authenticated;
+
+-- ===== 0043_admin_owner_wallet.sql =====
+-- Admin panel: owners can adjust their own wallet.
+-- Run after 0042_admin_hide_bots.sql. Safe to run again.
+--
+-- Staff can't change their own account, so nobody can quietly pay themselves. An owner is the exception for
+-- coins, gems, items and looks: the change is still written to the audit log like any other. Bans, mutes,
+-- renames and sign-outs on your own account are still refused.
+
+create or replace function private.admin_check_wallet_target(p_user uuid)
+returns void language plpgsql stable security definer set search_path = '' as $$
+begin
+  if p_user is not null and p_user = (select auth.uid()) and private.admin_is_owner(p_user)
+     and exists (select 1 from auth.users u where u.id = p_user) then
+    return;
+  end if;
+  perform private.admin_check_player(p_user);
+end $$;
+
+create or replace function public.admin_player_wallet_adjust(p_id uuid, p_coins integer, p_gems integer, p_note text, p_reason text, p_key text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_c int := coalesce(p_coins, 0); v_g int := coalesce(p_gems, 0); v_reason text; v_note text; v_cur record;
+begin
+  perform private.admin_require('wallet.adjust');
+  perform private.admin_check_wallet_target(p_id);
+  v_reason := private.admin_need_reason(p_reason);
+  if v_c = 0 and v_g = 0 then raise exception 'Enter some coins or gems' using errcode = '22023'; end if;
+  if abs(v_c) > 1000000 or abs(v_g) > 100000 then raise exception 'That''s more than one change allows (1,000,000 coins, 100,000 gems)' using errcode = '22023'; end if;
+  if nullif(btrim(p_key), '') is not null and exists (select 1 from public.admin_audit a where a.action = 'player.wallet'
+       and a.target_id = p_id::text and a.details ->> 'key' = p_key) then
+    select coins, gems into v_cur from public.player_progress where user_id = p_id;
+    return jsonb_build_object('coins', v_cur.coins, 'gems', v_cur.gems, 'repeated', true);
+  end if;
+  v_note := left(btrim(regexp_replace(coalesce(p_note, ''), '[:\s]+', ' ', 'g')), 80);
+
+  perform private.ensure_progress(p_id);
+  select coins, gems into v_cur from public.player_progress where user_id = p_id for update;
+  if v_cur.coins + v_c < 0 then raise exception 'They only have % coins', v_cur.coins using errcode = '22023'; end if;
+  if v_cur.gems + v_g < 0 then raise exception 'They only have % gems', v_cur.gems using errcode = '22023'; end if;
+  perform private.why('admin:' || v_note);
+  update public.player_progress set coins = coins + v_c, gems = gems + v_g, updated_at = now() where user_id = p_id
+  returning coins, gems into v_cur;
+  perform private.admin_log('player.wallet', 'player', p_id::text,
+    case when v_c >= 0 and v_g >= 0 then 'Gave ' || concat_ws(' and ', nullif(v_c, 0) || ' coins', nullif(v_g, 0) || ' gems')
+         when v_c <= 0 and v_g <= 0 then 'Took ' || concat_ws(' and ', nullif(-v_c, 0) || ' coins', nullif(-v_g, 0) || ' gems')
+         else concat_ws(' and ', case when v_c > 0 then 'Gave ' else 'Took ' end || abs(v_c) || ' coins',
+                                 case when v_g > 0 then 'gave ' else 'took ' end || abs(v_g) || ' gems') end,
+    v_reason, jsonb_build_object('coins', v_c, 'gems', v_g, 'note', v_note, 'key', nullif(btrim(p_key), ''),
+                                 'coinsAfter', v_cur.coins, 'gemsAfter', v_cur.gems));
+  return jsonb_build_object('coins', v_cur.coins, 'gems', v_cur.gems);
+end $$;
+
+create or replace function public.admin_player_item(p_id uuid, p_item text, p_qty integer, p_reason text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_reason text; v_kind text; v_look text; v_have int; v_new int; v_owned text[];
+begin
+  perform private.admin_require('wallet.adjust');
+  perform private.admin_check_wallet_target(p_id);
+  v_reason := private.admin_need_reason(p_reason);
+  if coalesce(p_qty, 0) = 0 then raise exception 'Choose how many' using errcode = '22023'; end if;
+  perform private.ensure_progress(p_id);
+
+  if position(':' in coalesce(p_item, '')) > 0 then
+    v_kind := split_part(p_item, ':', 1); v_look := split_part(p_item, ':', 2);
+    if not exists (select 1 from private.shop_items() s where s.kind = v_kind and s.id = v_look and s.price is distinct from 0) then
+      raise exception 'Unknown look' using errcode = '22023';
+    end if;
+    select owned into v_owned from public.player_progress where user_id = p_id for update;
+    if p_qty > 0 then
+      if p_item = any (v_owned) then raise exception 'They already own this look' using errcode = '22023'; end if;
+      update public.player_progress set owned = array_append(owned, p_item), updated_at = now() where user_id = p_id;
+    else
+      if not (p_item = any (v_owned)) then raise exception 'They don''t own this look (it may be unlocked by level or a badge)' using errcode = '22023'; end if;
+      update public.player_progress set owned = array_remove(owned, p_item), updated_at = now(),
+        dice = case when v_kind = 'dice' and dice = v_look then 'classic' else dice end,
+        theme = case when v_kind = 'theme' and theme = v_look then 'classic' else theme end,
+        frame = case when v_kind = 'frame' and frame = v_look then 'none' else frame end,
+        title = case when v_kind = 'title' and title = v_look then 'none' else title end
+      where user_id = p_id;
+    end if;
+    perform private.admin_log('player.look', 'player', p_id::text,
+      (case when p_qty > 0 then 'Gave the look ' else 'Took the look ' end) || p_item, v_reason, jsonb_build_object('look', p_item, 'give', p_qty > 0));
+    return jsonb_build_object('item', p_item, 'owned', p_qty > 0);
+  end if;
+
+  if not (p_item = any (private.admin_item_ids())) then raise exception 'Unknown item' using errcode = '22023'; end if;
+  select qty into v_have from public.player_items where user_id = p_id and item = p_item for update;
+  v_have := coalesce(v_have, 0);
+  v_new := v_have + p_qty;
+  if v_new < 0 then raise exception 'They only have %', v_have using errcode = '22023'; end if;
+  if v_new > 99 then raise exception 'A player can hold up to 99 (they have %)', v_have using errcode = '22023'; end if;
+  insert into public.player_items as i (user_id, item, qty) values (p_id, p_item, v_new)
+  on conflict (user_id, item) do update set qty = v_new;
+  perform private.admin_log('player.item', 'player', p_id::text,
+    (case when p_qty > 0 then 'Gave ' else 'Took ' end) || abs(p_qty) || ' × ' || p_item, v_reason,
+    jsonb_build_object('item', p_item, 'qty', p_qty, 'after', v_new));
+  return jsonb_build_object('item', p_item, 'qty', v_new);
+end $$;
+
+revoke all on function private.admin_check_wallet_target(uuid) from public, anon, authenticated;
+revoke all on function public.admin_player_wallet_adjust(uuid, integer, integer, text, text, text), public.admin_player_item(uuid, text, integer, text) from public, anon;
+grant execute on function public.admin_player_wallet_adjust(uuid, integer, integer, text, text, text), public.admin_player_item(uuid, text, integer, text) to authenticated;
+
+-- ===== 0044_admin_economy.sql =====
+-- Admin panel, part 3: the economy.
+-- Run after 0043_admin_owner_wallet.sql. Safe to run again.
+--
+-- Prices, the shop, lucky boxes, daily challenges, activities and the main rewards used to be written into the
+-- database functions. This moves them into tables, seeded with today's values, so the admin panel can change
+-- them. Nothing changes for players until someone edits a value. Every change is written to the audit log.
+--
+-- * shop_looks: what each dice, board, frame, title, sound and sticker pack costs, and whether it's on sale.
+-- * item_prices: what the items you use up cost (coin boost, streak freeze, ...).
+-- * shop_offers: everything on the Shop page (coins, gems, boxes, items, bundles).
+-- * box_prizes: what each lucky box can give, and how often.
+-- * challenge_defs: the daily challenges' rewards, and which are in use.
+-- * economy_config gains coins per game and per win, the daily reward calendar and the all-challenges bonus.
+-- The game reads prices from public.game_prices(), so the app shows what the server charges.
+
+-- ---------- settings ----------
+alter table public.economy_config
+  add column if not exists game_coins integer not null default 10 check (game_coins between 0 and 1000),
+  add column if not exists win_coins integer not null default 15 check (win_coins between 0 and 1000),
+  add column if not exists all_challenges_gems integer not null default 5 check (all_challenges_gems between 0 and 100),
+  add column if not exists daily_coins integer[] not null default array[20, 25, 30, 35, 40, 50, 150]
+    check (cardinality(daily_coins) = 7 and 0 <= all (daily_coins) and 100000 >= all (daily_coins)),
+  add column if not exists day7_gems integer not null default 10 check (day7_gems between 0 and 1000);
+
+-- ---------- tables, seeded from the values the game uses today ----------
+create table if not exists public.shop_looks (
+  kind text not null check (kind in ('dice', 'theme', 'frame', 'title', 'sound', 'stickers')),
+  id text not null,
+  price integer check (price between 0 and 1000000),       -- coins; null = not sold for coins
+  lvl integer check (lvl between 1 and 1000),              -- free from this level
+  need text,                                               -- how it's earned ('w10', 'champ', ...); 'gems' for gem looks
+  gems integer check (gems between 1 and 100000),          -- null = not sold for gems
+  on_sale boolean not null default true,                   -- off: can't be bought; people who own it keep it
+  locked boolean not null default false,                   -- the free starter looks, which can't be changed
+  sort integer not null default 0,
+  primary key (kind, id)
+);
+insert into public.shop_looks (kind, id, price, lvl, need, gems, locked, sort)
+select s.kind, s.id, s.price, s.lvl, s.need, private.gem_price(s.kind, s.id), coalesce(s.price = 0, false), (s.n * 10)::int
+from private.shop_items() with ordinality s(id, kind, price, lvl, need, n)
+on conflict (kind, id) do nothing;
+
+create table if not exists public.item_prices (
+  item text primary key,
+  coins integer check (coins between 1 and 100000),
+  gems integer check (gems between 1 and 10000),
+  sort integer not null default 0
+);
+insert into public.item_prices (item, coins, gems, sort)
+select c.item, c.coins, c.gems, (c.n * 10)::int from private.consumables() with ordinality c(item, coins, gems, n)
+on conflict (item) do nothing;
+
+create table if not exists public.shop_offers (
+  id text primary key check (id ~ '^[a-z0-9_]{2,24}$'),
+  sect text not null check (sect in ('boxes', 'coins', 'gems', 'bundles', 'items')),
+  title text not null check (char_length(title) between 1 and 40),
+  icon text not null default '🎁' check (char_length(icon) between 1 and 8),
+  cost_coins integer not null default 0 check (cost_coins between 0 and 1000000),
+  cost_gems integer not null default 0 check (cost_gems between 0 and 100000),
+  coins integer not null default 0 check (coins between 0 and 1000000),
+  gems integer not null default 0 check (gems between 0 and 100000),
+  item text,
+  qty integer not null default 0 check (qty between 0 and 20),
+  items jsonb,
+  per_day integer check (per_day between 1 and 100),
+  once boolean not null default false,
+  tag text check (char_length(tag) <= 20),
+  sort integer not null default 0,
+  active boolean not null default true
+);
+insert into public.shop_offers (id, sect, title, icon, cost_coins, cost_gems, coins, gems, item, qty, items, per_day, once, tag, sort)
+select o.id, o.sect, o.title, o.icon, o.cost_coins, o.cost_gems, o.coins, o.gems, o.item, o.qty, o.items, o.per_day, o.once, o.tag, o.sort
+from private.store_offers() o
+on conflict (id) do nothing;
+
+create table if not exists public.box_prizes (
+  box text not null check (box in ('box_lucky', 'box_gold', 'box_diamond')),
+  prize text not null check (prize ~ '^[a-z0-9_]{1,20}$'),
+  weight integer not null check (weight between 1 and 1000),
+  coins integer not null default 0 check (coins between 0 and 1000000),   -- for 'look', what you get if you own every look
+  gems integer not null default 0 check (gems between 0 and 100000),
+  item text,
+  qty integer not null default 0 check (qty between 0 and 20),
+  sort integer not null default 0,
+  primary key (box, prize)
+);
+insert into public.box_prizes (box, prize, weight, coins, gems, item, qty, sort)
+select b, l.prize, l.weight, l.coins, l.gems, l.item, l.qty, (l.n * 10)::int
+from unnest(array['box_lucky', 'box_gold', 'box_diamond']) b, private.box_loot(b) with ordinality l(prize, weight, coins, gems, item, qty, n)
+on conflict (box, prize) do nothing;
+
+create table if not exists public.challenge_defs (
+  cid text primary key,
+  goal integer not null check (goal between 1 and 100),    -- fixed: the app's text says the number
+  xp integer not null check (xp between 0 and 10000),
+  coins integer not null check (coins between 0 and 100000),
+  active boolean not null default true,
+  sort integer not null default 0
+);
+insert into public.challenge_defs (cid, goal, xp, coins, sort)
+select c.cid, c.goal, c.xp, c.coins, (c.n * 10)::int from private.challenge_pool() with ordinality c(cid, goal, xp, coins, n)
+on conflict (cid) do nothing;
+
+do $$ declare t text; begin
+  foreach t in array array['shop_looks', 'item_prices', 'shop_offers', 'box_prizes', 'challenge_defs'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('revoke all on public.%I from anon, authenticated', t);
+  end loop;
+end $$;
+
+-- ---------- the game's functions now read the tables ----------
+-- An off-sale look keeps its row, so people who own it can still use it; it just has no price.
+create or replace function private.shop_items()
+returns table (id text, kind text, price int, lvl int, need text)
+language sql stable security definer set search_path = '' as $$
+  select l.id, l.kind,
+    case when l.on_sale or l.price = 0 then l.price end,
+    l.lvl,
+    case when not l.on_sale and l.need = 'gems' then 'off' else l.need end
+  from public.shop_looks l
+  order by l.kind, l.sort, l.id;
+$$;
+
+create or replace function private.gem_price(p_kind text, p_id text)
+returns int language sql stable security definer set search_path = '' as $$
+  select l.gems from public.shop_looks l where l.kind = p_kind and l.id = p_id and l.on_sale;
+$$;
+
+create or replace function private.consumables()
+returns table (item text, coins int, gems int)
+language sql stable security definer set search_path = '' as $$
+  select i.item, i.coins, i.gems from public.item_prices i order by i.sort, i.item;
+$$;
+
+create or replace function private.store_offers()
+returns table (id text, sect text, title text, icon text, cost_coins int, cost_gems int, coins int, gems int,
+  item text, qty int, items jsonb, per_day int, once boolean, tag text, sort int)
+language sql stable security definer set search_path = '' as $$
+  select o.id, o.sect, o.title, o.icon, o.cost_coins, o.cost_gems, o.coins, o.gems, o.item, o.qty, o.items, o.per_day, o.once, o.tag, o.sort
+  from public.shop_offers o where o.active order by o.sect, o.sort, o.id;
+$$;
+
+create or replace function private.box_loot(p_box text)
+returns table (prize text, weight int, coins int, gems int, item text, qty int)
+language sql stable security definer set search_path = '' as $$
+  select b.prize, b.weight, b.coins, b.gems, b.item, b.qty from public.box_prizes b where b.box = p_box order by b.sort, b.prize;
+$$;
+
+-- Only challenges in use are handed out; ones already handed out today still show until tomorrow.
+create or replace function private.challenge_pool()
+returns table (cid text, goal int, xp int, coins int)
+language sql stable security definer set search_path = '' as $$
+  select c.cid, c.goal, c.xp, c.coins from public.challenge_defs c where c.active order by c.sort, c.cid;
+$$;
+
+create or replace function private.challenges_for(p_day date)
+returns table (cid text, goal int, xp int, coins int)
+language sql stable set search_path = '' as $$
+  select c.cid, c.goal, c.xp, c.coins from private.challenge_pool() c order by md5(p_day::text || c.cid) limit 3;
+$$;
+
+create or replace function private.challenges_of(p_user uuid, p_day date)
+returns table (slot int, cid text, goal int, xp int, coins int)
+language sql stable security definer set search_path = '' as $$
+  with base as (select row_number() over () as slot, b.cid from private.challenges_for(p_day) b)
+  select b.slot::int, p.cid, p.goal, p.xp, p.coins
+  from base b
+  left join public.daily_swaps s on s.user_id = p_user and s.day = p_day and s.slot = b.slot
+  join public.challenge_defs p on p.cid = coalesce(s.cid, b.cid)
+  order by b.slot;
+$$;
+
+-- Coins per game and per win, and the all-challenges bonus, now come from economy_config. Otherwise as in 0029.
+create or replace function private.reward_game()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare x jsonb; v_uid uuid; c record; v_step int; v_prog int; v_done timestamptz; v_day date; v_pay int; v_boost int;
+  cfg public.economy_config;
+begin
+  select * into cfg from public.economy_config limit 1;
+  if jsonb_array_length(new.players) < 2 then return new; end if;
+  v_day := (new.finished_at at time zone 'Asia/Karachi')::date;
+  for x in select * from jsonb_array_elements(new.players) loop
+    v_uid := (x ->> 'user_id')::uuid;
+    perform private.ensure_progress(v_uid);
+    select boost_games into v_boost from public.player_progress where user_id = v_uid for update;
+    v_pay := cfg.game_coins + case when (x ->> 'rank')::int = 1 and not coalesce((x ->> 'forfeit')::boolean, false) then cfg.win_coins else 0 end;
+    perform private.why(case when v_boost > 0 then 'game_boost:' else 'game:' end || new.room_code);
+    update public.player_progress
+    set coins = coins + v_pay * case when v_boost > 0 then 2 else 1 end, boost_games = greatest(0, boost_games - 1), updated_at = now()
+    where user_id = v_uid;
+    for c in select * from private.challenges_of(v_uid, v_day) loop
+      v_step := private.challenge_step(c.cid, new, x);
+      if v_step > 0 then
+        insert into public.daily_challenges as d (user_id, day, cid, progress, goal)
+        values (v_uid, v_day, c.cid, least(v_step, c.goal), c.goal)
+        on conflict (user_id, day, cid) do update set progress = least(d.goal, d.progress + v_step)
+        returning progress, done_at into v_prog, v_done;
+        if v_prog >= c.goal and v_done is null then
+          update public.daily_challenges set done_at = now() where user_id = v_uid and day = v_day and cid = c.cid;
+          update public.player_progress set bonus_xp = bonus_xp + c.xp, updated_at = now() where user_id = v_uid;
+          perform private.to_stash(v_uid, 'challenge:' || c.cid, c.coins, 0);
+          if (select count(*) from private.challenges_of(v_uid, v_day) a
+              join public.daily_challenges d on d.user_id = v_uid and d.day = v_day and d.cid = a.cid and d.done_at is not null) = 3 then
+            if cfg.all_challenges_gems > 0 then perform private.pay(v_uid, 0, cfg.all_challenges_gems, 'all_challenges'); end if;
+          end if;
+        end if;
+      end if;
+    end loop;
+  end loop;
+  return new;
+end;
+$$;
+
+
+-- The daily reward calendar and the day-7 gems now come from economy_config. Otherwise as in 0019.
+create or replace function public.claim_daily()
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_uid uuid := (select auth.uid()); p public.player_progress; v_today date := private.today();
+  v_streak int; v_day int; v_coins int; v_xp int; v_miss int; v_frz int; v_used int := 0; v_gems int := 0;
+  cfg public.economy_config;
+begin
+  select * into cfg from public.economy_config limit 1;
+  if v_uid is null then raise exception 'Sign in first'; end if;
+  perform private.ensure_progress(v_uid);
+  select * into p from public.player_progress where user_id = v_uid for update;
+  if p.last_claim = v_today then raise exception 'You already claimed today''s reward. Come back tomorrow!'; end if;
+  v_miss := private.missed_days(p);
+  v_frz := coalesce((select qty from public.player_items where user_id = v_uid and item = 'freeze'), 0);
+  if p.last_claim is null then v_streak := 1;
+  elsif v_miss = 0 then v_streak := p.streak + 1;
+  elsif v_miss <= 3 and v_frz >= v_miss and p.streak > 0 then
+    v_used := v_miss; v_streak := p.streak + 1;
+    update public.player_items set qty = qty - v_miss where user_id = v_uid and item = 'freeze';
+  else v_streak := 1; end if;
+  v_day := ((v_streak - 1) % 7) + 1;
+  v_coins := coalesce(cfg.daily_coins[v_day], 0);
+  v_xp := case when v_day = 7 then 100 else 10 end;
+  if v_day = 7 then v_gems := cfg.day7_gems; end if;
+  perform private.why('daily');
+  update public.player_progress
+  set coins = coins + v_coins, gems = gems + v_gems, bonus_xp = bonus_xp + v_xp, streak = v_streak, best_streak = greatest(best_streak, v_streak),
+      last_claim = v_today, updated_at = now()
+  where user_id = v_uid;
+  return jsonb_build_object('day', v_day, 'coins', v_coins, 'gems', v_gems, 'xp', v_xp, 'streak', v_streak, 'freezes_used', v_used);
+end;
+$$;
+
+-- What the app needs to show the same prices the server charges. Safe for anyone: it's the price list.
+create or replace function public.game_prices()
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object(
+    'looks', (select coalesce(jsonb_agg(jsonb_build_object('kind', l.kind, 'id', l.id,
+        'price', case when l.on_sale or l.price = 0 then l.price end, 'lvl', l.lvl,
+        'gems', case when l.on_sale then l.gems end, 'off', not l.on_sale and coalesce(l.price, 1) <> 0)), '[]') from public.shop_looks l),
+    'items', (select coalesce(jsonb_object_agg(i.item, jsonb_build_object('coins', i.coins, 'gems', i.gems)), '{}') from public.item_prices i),
+    'daily', (select to_jsonb(c.daily_coins) from public.economy_config c limit 1),
+    'day7Gems', (select c.day7_gems from public.economy_config c limit 1),
+    'gameCoins', (select c.game_coins from public.economy_config c limit 1),
+    'winCoins', (select c.win_coins from public.economy_config c limit 1),
+    'allChallengesGems', (select c.all_challenges_gems from public.economy_config c limit 1));
+$$;
+
+-- ---------- admin helpers ----------
+-- A whole number from a JSON object, checked against a range. Missing key = null (keep the old value).
+create or replace function private.admin_num(p jsonb, p_key text, p_min int, p_max int, p_label text, p_nullable boolean default false)
+returns int language plpgsql immutable set search_path = '' as $$
+declare v jsonb := p -> p_key; n numeric;
+begin
+  if v is null then return null; end if;
+  if jsonb_typeof(v) = 'null' then
+    if p_nullable then return null; end if;
+    raise exception '% is needed', p_label using errcode = '22023';
+  end if;
+  begin n := (v #>> '{}')::numeric; exception when others then raise exception '% must be a number', p_label using errcode = '22023'; end;
+  if n <> trunc(n) or n < p_min or n > p_max then
+    raise exception '% must be a whole number from % to %', p_label, p_min, p_max using errcode = '22023';
+  end if;
+  return n::int;
+end $$;
+
+-- "price 150 → 200, gems none → 40" for the audit log.
+create or replace function private.admin_diff(p_old jsonb, p_new jsonb)
+returns text language sql immutable set search_path = '' as $$
+  select coalesce(string_agg(format('%s %s → %s', k, coalesce(p_old ->> k, 'none'), coalesce(p_new ->> k, 'none')), ', ' order by k), 'nothing')
+  from jsonb_object_keys(coalesce(p_new, '{}')) k where (p_old -> k) is distinct from (p_new -> k);
+$$;
+
+create or replace function private.admin_econ_log(p_action text, p_target text, p_what text, p_reason text, p_old jsonb, p_new jsonb)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.admin_log(p_action, 'economy', p_target,
+    left(p_what || case when p_old is null then '' else ': ' || private.admin_diff(p_old, p_new) end, 300),
+    nullif(btrim(coalesce(p_reason, '')), ''), jsonb_build_object('before', p_old, 'after', p_new));
+end $$;
+
+create or replace function private.admin_settings_json()
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('gameCoins', c.game_coins, 'winCoins', c.win_coins, 'dailyCoins', to_jsonb(c.daily_coins),
+    'day7Gems', c.day7_gems, 'allChallengesGems', c.all_challenges_gems, 'giftCoins', c.gift_coins, 'giftHours', c.gift_hours,
+    'dealOff', c.deal_off, 'rerollGems', c.reroll_gems)
+  from public.economy_config c limit 1;
+$$;
+
+create or replace function private.admin_look_json(p_kind text, p_id text)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('kind', l.kind, 'id', l.id, 'price', l.price, 'gems', l.gems, 'lvl', l.lvl, 'need', l.need,
+    'onSale', l.on_sale, 'locked', l.locked, 'sort', l.sort)
+  from public.shop_looks l where l.kind = p_kind and l.id = p_id;
+$$;
+
+create or replace function private.admin_offer_json(p_id text)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('id', o.id, 'sect', o.sect, 'title', o.title, 'icon', o.icon, 'costCoins', o.cost_coins, 'costGems', o.cost_gems,
+    'coins', o.coins, 'gems', o.gems, 'item', o.item, 'qty', o.qty, 'items', o.items, 'perDay', o.per_day, 'once', o.once,
+    'tag', o.tag, 'sort', o.sort, 'active', o.active)
+  from public.shop_offers o where o.id = p_id;
+$$;
+
+create or replace function private.admin_activity_json(p_id text)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('id', a.id, 'kind', a.kind, 'metric', a.metric, 'goal', a.goal, 'tier', a.tier, 'title', a.title, 'icon', a.icon,
+    'coins', a.coins, 'gems', a.gems, 'item', a.item, 'qty', a.qty, 'sort', a.sort, 'active', a.active)
+  from public.activity_defs a where a.id = p_id;
+$$;
+
+create or replace function private.admin_metrics()
+returns text[] language sql immutable set search_path = '' as $$
+  select array['games', 'wins', 'dsix', 'snakes', 'carrom', 'dice', 'stakes', 'pots', 'daily', 'lucky', 'level', 'friends',
+    'titles', 'streak', 'referrals'];
+$$;
+
+-- ---------- read everything ----------
+create or replace function public.admin_economy()
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare v_from timestamptz := private.today()::timestamp at time zone 'Asia/Karachi';
+begin
+  perform private.admin_require('economy.view');
+  return jsonb_build_object(
+    'settings', private.admin_settings_json(),
+    'looks', (select coalesce(jsonb_agg(private.admin_look_json(l.kind, l.id) || jsonb_build_object('owners', coalesce(o.n, 0))
+        order by l.kind, l.sort, l.id), '[]')
+      from public.shop_looks l
+      left join (select x, count(*) n from public.player_progress g, unnest(g.owned) x group by x) o on o.x = l.kind || ':' || l.id),
+    'items', (select coalesce(jsonb_agg(jsonb_build_object('item', i.item, 'coins', i.coins, 'gems', i.gems,
+        'held', (select coalesce(sum(p.qty), 0) from public.player_items p where p.item = i.item)) order by i.sort, i.item), '[]')
+      from public.item_prices i),
+    'offers', (select coalesce(jsonb_agg(private.admin_offer_json(o.id) || jsonb_build_object(
+        'sold', (select count(*) from public.store_buys b where b.offer = o.id),
+        'soldToday', (select count(*) from public.store_buys b where b.offer = o.id and b.at >= v_from)) order by o.sect, o.sort, o.id), '[]')
+      from public.shop_offers o),
+    'boxes', (select jsonb_agg(jsonb_build_object('box', b,
+        'opened', (select count(*) from public.box_opens x where x.box = b),
+        'held', (select coalesce(sum(p.qty), 0) from public.player_items p where p.item = b),
+        'prizes', (select coalesce(jsonb_agg(jsonb_build_object('prize', z.prize, 'weight', z.weight, 'coins', z.coins, 'gems', z.gems,
+            'item', z.item, 'qty', z.qty) order by z.sort, z.prize), '[]') from public.box_prizes z where z.box = b))
+      order by n) from unnest(array['box_lucky', 'box_gold', 'box_diamond']) with ordinality u(b, n)),
+    'challenges', (select coalesce(jsonb_agg(jsonb_build_object('cid', c.cid, 'goal', c.goal, 'xp', c.xp, 'coins', c.coins, 'active', c.active)
+        order by c.sort, c.cid), '[]') from public.challenge_defs c),
+    'activities', (select coalesce(jsonb_agg(private.admin_activity_json(a.id) || jsonb_build_object(
+        'claims', (select count(*) from public.activity_claims c where c.activity_id = a.id)) order by a.kind, a.sort, a.tier, a.id), '[]')
+      from public.activity_defs a),
+    'metrics', to_jsonb(private.admin_metrics()),
+    'itemIds', to_jsonb(private.admin_item_ids()));
+end $$;
+
+-- ---------- settings ----------
+create or replace function public.admin_economy_settings_save(p jsonb, p_reason text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_old jsonb; v_days int[]; e jsonb;
+begin
+  perform private.admin_require('economy.edit');
+  v_old := private.admin_settings_json();
+  if p ? 'dailyCoins' then
+    if jsonb_typeof(p -> 'dailyCoins') <> 'array' or jsonb_array_length(p -> 'dailyCoins') <> 7 then
+      raise exception 'The daily calendar needs 7 days' using errcode = '22023';
+    end if;
+    v_days := '{}';
+    for e in select * from jsonb_array_elements(p -> 'dailyCoins') loop
+      v_days := v_days || private.admin_num(jsonb_build_object('v', e), 'v', 0, 100000, 'Each day''s coins');
+    end loop;
+  end if;
+  update public.economy_config set
+    game_coins = coalesce(private.admin_num(p, 'gameCoins', 0, 1000, 'Coins per game'), game_coins),
+    win_coins = coalesce(private.admin_num(p, 'winCoins', 0, 1000, 'Extra coins for a win'), win_coins),
+    daily_coins = coalesce(v_days, daily_coins),
+    day7_gems = coalesce(private.admin_num(p, 'day7Gems', 0, 1000, 'Day 7 gems'), day7_gems),
+    all_challenges_gems = coalesce(private.admin_num(p, 'allChallengesGems', 0, 100, 'All-challenges gems'), all_challenges_gems),
+    gift_coins = coalesce(private.admin_num(p, 'giftCoins', 0, 1000, 'Free gift coins'), gift_coins),
+    gift_hours = coalesce(private.admin_num(p, 'giftHours', 1, 48, 'Hours between gifts'), gift_hours),
+    deal_off = coalesce(private.admin_num(p, 'dealOff', 0, 90, 'Deal discount'), deal_off),
+    reroll_gems = coalesce(private.admin_num(p, 'rerollGems', 0, 100, 'Re-roll gems'), reroll_gems)
+  where id;
+  perform private.admin_econ_log('economy.settings', 'settings', 'Changed rewards', p_reason, v_old, private.admin_settings_json());
+  return private.admin_settings_json();
+end $$;
+
+-- ---------- looks ----------
+create or replace function public.admin_look_save(p_kind text, p_id text, p jsonb, p_reason text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare l public.shop_looks; v_old jsonb; v_new jsonb;
+begin
+  perform private.admin_require('economy.edit');
+  select * into l from public.shop_looks x where x.kind = p_kind and x.id = p_id for update;
+  if not found then raise exception 'That look isn''t in the shop' using errcode = 'P0002'; end if;
+  if l.locked then raise exception 'Starter looks are free for everyone and can''t be changed' using errcode = '22023'; end if;
+  v_old := private.admin_look_json(p_kind, p_id);
+  update public.shop_looks set
+    price = case when p ? 'price' then private.admin_num(p, 'price', 0, 1000000, 'Price in coins', true) else price end,
+    gems = case when p ? 'gems' then private.admin_num(p, 'gems', 1, 100000, 'Price in gems', true) else gems end,
+    lvl = case when p ? 'lvl' then private.admin_num(p, 'lvl', 1, 1000, 'Free from level', true) else lvl end,
+    on_sale = coalesce((p ->> 'onSale')::boolean, on_sale)
+  where kind = p_kind and id = p_id;
+  v_new := private.admin_look_json(p_kind, p_id);
+  perform private.admin_econ_log('economy.look', p_kind || ':' || p_id, 'Changed ' || p_kind || ' ' || p_id, p_reason, v_old, v_new);
+  return v_new;
+end $$;
+
+-- ---------- items ----------
+create or replace function public.admin_item_price_save(p_item text, p jsonb, p_reason text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_old jsonb; v_new jsonb;
+begin
+  perform private.admin_require('economy.edit');
+  select jsonb_build_object('coins', i.coins, 'gems', i.gems) into v_old from public.item_prices i where i.item = p_item for update;
+  if v_old is null then raise exception 'That item isn''t sold' using errcode = 'P0002'; end if;
+  update public.item_prices set
+    coins = case when p ? 'coins' then private.admin_num(p, 'coins', 1, 100000, 'Price in coins', true) else coins end,
+    gems = case when p ? 'gems' then private.admin_num(p, 'gems', 1, 10000, 'Price in gems', true) else gems end
+  where item = p_item
+  returning jsonb_build_object('coins', coins, 'gems', gems) into v_new;
+  perform private.admin_econ_log('economy.item', p_item, 'Changed the price of ' || p_item, p_reason, v_old, v_new);
+  return v_new || jsonb_build_object('item', p_item);
+end $$;
+
+-- ---------- shop offers ----------
+create or replace function public.admin_offer_save(p jsonb, p_reason text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_id text := lower(btrim(coalesce(p ->> 'id', '')));
+  v_old jsonb := private.admin_offer_json(v_id);
+  o public.shop_offers;
+  k text;
+begin
+  perform private.admin_require('economy.edit');
+  if v_id !~ '^[a-z0-9_]{2,24}$' then
+    raise exception 'The id needs 2 to 24 lowercase letters, numbers or _' using errcode = '22023';
+  end if;
+  o.id := v_id;
+  o.sect := coalesce(p ->> 'sect', v_old ->> 'sect');
+  if o.sect is null or o.sect not in ('boxes', 'coins', 'gems', 'bundles', 'items') then raise exception 'Choose a section' using errcode = '22023'; end if;
+  o.title := btrim(coalesce(p ->> 'title', v_old ->> 'title', ''));
+  if char_length(o.title) not between 1 and 40 then raise exception 'The name needs 1 to 40 characters' using errcode = '22023'; end if;
+  o.icon := btrim(coalesce(p ->> 'icon', v_old ->> 'icon', '🎁'));
+  if char_length(o.icon) not between 1 and 8 then raise exception 'The icon needs 1 emoji' using errcode = '22023'; end if;
+  o.cost_coins := coalesce(private.admin_num(p, 'costCoins', 0, 1000000, 'Price in coins'), (v_old ->> 'costCoins')::int, 0);
+  o.cost_gems := coalesce(private.admin_num(p, 'costGems', 0, 100000, 'Price in gems'), (v_old ->> 'costGems')::int, 0);
+  if (o.cost_coins > 0) = (o.cost_gems > 0) then raise exception 'Give it a price in coins or in gems, not both' using errcode = '22023'; end if;
+  o.coins := coalesce(private.admin_num(p, 'coins', 0, 1000000, 'Coins given'), (v_old ->> 'coins')::int, 0);
+  o.gems := coalesce(private.admin_num(p, 'gems', 0, 100000, 'Gems given'), (v_old ->> 'gems')::int, 0);
+  o.item := case when p ? 'item' then nullif(p ->> 'item', '') else v_old ->> 'item' end;
+  o.qty := coalesce(private.admin_num(p, 'qty', 0, 20, 'How many'), (v_old ->> 'qty')::int, 0);
+  if o.item is not null and not (o.item = any (private.admin_item_ids())) then raise exception 'Unknown item: %', o.item using errcode = '22023'; end if;
+  if o.item is null then o.qty := 0; elsif o.qty = 0 then raise exception 'Choose how many to give' using errcode = '22023'; end if;
+  o.items := nullif(case when p ? 'items' then p -> 'items' else v_old -> 'items' end, 'null'::jsonb);
+  if o.items is not null then
+    if jsonb_typeof(o.items) <> 'object' then raise exception 'The bundle''s items are not a list' using errcode = '22023'; end if;
+    if o.items = '{}'::jsonb then o.items := null; end if;
+    for k in select jsonb_object_keys(coalesce(o.items, '{}')) loop
+      if not (k = any (private.admin_item_ids())) then raise exception 'Unknown item: %', k using errcode = '22023'; end if;
+      perform private.admin_num(o.items, k, 1, 20, 'How many of each item');
+    end loop;
+  end if;
+  if o.coins = 0 and o.gems = 0 and o.item is null and o.items is null then raise exception 'It needs to give something' using errcode = '22023'; end if;
+  if o.cost_gems > 0 and o.gems > 0 then raise exception 'An offer paid in gems can''t give gems' using errcode = '22023'; end if;
+  if o.cost_coins > 0 and o.coins > 0 then raise exception 'An offer paid in coins can''t give coins' using errcode = '22023'; end if;
+  o.per_day := case when p ? 'perDay' then private.admin_num(p, 'perDay', 1, 100, 'A day', true) else (v_old ->> 'perDay')::int end;
+  o.once := coalesce((p ->> 'once')::boolean, (v_old ->> 'once')::boolean, false);
+  if o.once then o.per_day := null; end if;
+  o.tag := case when p ? 'tag' then nullif(btrim(coalesce(p ->> 'tag', '')), '') else v_old ->> 'tag' end;
+  if char_length(o.tag) > 20 then raise exception 'The label can have up to 20 characters' using errcode = '22023'; end if;
+  o.sort := coalesce(private.admin_num(p, 'sort', 0, 10000, 'Order'), (v_old ->> 'sort')::int, 100);
+  o.active := coalesce((p ->> 'active')::boolean, (v_old ->> 'active')::boolean, true);
+
+  insert into public.shop_offers values (o.*)
+  on conflict (id) do update set sect = excluded.sect, title = excluded.title, icon = excluded.icon, cost_coins = excluded.cost_coins,
+    cost_gems = excluded.cost_gems, coins = excluded.coins, gems = excluded.gems, item = excluded.item, qty = excluded.qty,
+    items = excluded.items, per_day = excluded.per_day, once = excluded.once, tag = excluded.tag, sort = excluded.sort, active = excluded.active;
+  perform private.admin_econ_log(case when v_old is null then 'economy.offer_add' else 'economy.offer' end, v_id,
+    case when v_old is null then 'Added ' else 'Changed ' end || o.title, p_reason, v_old, private.admin_offer_json(v_id));
+  return private.admin_offer_json(v_id);
+end $$;
+
+create or replace function public.admin_offer_delete(p_id text, p_reason text default null)
+returns void language plpgsql security definer set search_path = '' as $$
+declare v_old jsonb := private.admin_offer_json(p_id);
+begin
+  perform private.admin_require('economy.edit');
+  if v_old is null then raise exception 'That offer isn''t in the shop' using errcode = 'P0002'; end if;
+  if exists (select 1 from public.store_buys b where b.offer = p_id) then
+    raise exception 'People have bought this one, so turn it off instead' using errcode = '22023';
+  end if;
+  delete from public.shop_offers where id = p_id;
+  perform private.admin_log('economy.offer_delete', 'economy', p_id, 'Deleted ' || (v_old ->> 'title'), nullif(btrim(coalesce(p_reason, '')), ''),
+    jsonb_build_object('before', v_old));
+end $$;
+
+-- ---------- lucky boxes ----------
+-- Replaces the whole prize list of one box.
+create or replace function public.admin_box_save(p_box text, p_prizes jsonb, p_reason text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_old jsonb; e jsonb; n int := 0; v_prize text; v_item text; v_qty int; v_coins int; v_gems int;
+begin
+  perform private.admin_require('economy.edit');
+  if p_box not in ('box_lucky', 'box_gold', 'box_diamond') then raise exception 'That isn''t a box' using errcode = 'P0002'; end if;
+  if jsonb_typeof(p_prizes) <> 'array' or jsonb_array_length(p_prizes) not between 1 and 20 then
+    raise exception 'A box needs 1 to 20 prizes' using errcode = '22023';
+  end if;
+  select jsonb_agg(jsonb_build_object('prize', prize, 'weight', weight, 'coins', coins, 'gems', gems, 'item', item, 'qty', qty) order by sort, prize)
+    into v_old from public.box_prizes where box = p_box;
+  delete from public.box_prizes where box = p_box;
+  for e in select * from jsonb_array_elements(p_prizes) loop
+    n := n + 1;
+    v_prize := lower(btrim(coalesce(e ->> 'prize', '')));
+    if v_prize !~ '^[a-z0-9_]{1,20}$' then raise exception 'Prize % needs a short name (letters, numbers, _)', n using errcode = '22023'; end if;
+    v_item := nullif(e ->> 'item', '');
+    v_qty := coalesce(private.admin_num(e, 'qty', 0, 20, 'How many'), 0);
+    v_coins := coalesce(private.admin_num(e, 'coins', 0, 1000000, 'Coins'), 0);
+    v_gems := coalesce(private.admin_num(e, 'gems', 0, 100000, 'Gems'), 0);
+    if v_prize = 'look' then
+      v_item := null; v_qty := 0; v_gems := 0;
+      if v_coins = 0 then raise exception 'A look prize needs coins to give to people who own every look' using errcode = '22023'; end if;
+    elsif v_item is not null then
+      if not (v_item = any (private.admin_item_ids())) then raise exception 'Unknown item: %', v_item using errcode = '22023'; end if;
+      if v_qty = 0 then raise exception 'Choose how many % to give', v_item using errcode = '22023'; end if;
+      v_coins := 0; v_gems := 0;
+    else
+      v_qty := 0;
+      if v_coins = 0 and v_gems = 0 then raise exception 'Prize % needs to give something', v_prize using errcode = '22023'; end if;
+    end if;
+    begin
+      insert into public.box_prizes (box, prize, weight, coins, gems, item, qty, sort)
+      values (p_box, v_prize, private.admin_num(e, 'weight', 1, 1000, 'Chance weight'), v_coins, v_gems, v_item, v_qty, n * 10);
+    exception when unique_violation then raise exception 'Two prizes are called %', v_prize using errcode = '22023';
+    end;
+  end loop;
+  perform private.admin_log('economy.box', 'economy', p_box, 'Changed the prizes in ' || replace(p_box, '_', ' '),
+    nullif(btrim(coalesce(p_reason, '')), ''), jsonb_build_object('before', v_old, 'after', p_prizes));
+  return (select jsonb_agg(jsonb_build_object('prize', prize, 'weight', weight, 'coins', coins, 'gems', gems, 'item', item, 'qty', qty) order by sort)
+    from public.box_prizes where box = p_box);
+end $$;
+
+-- ---------- daily challenges ----------
+create or replace function public.admin_challenge_save(p_cid text, p jsonb, p_reason text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare c public.challenge_defs; v_old jsonb; v_new jsonb;
+begin
+  perform private.admin_require('economy.edit');
+  select * into c from public.challenge_defs where cid = p_cid for update;
+  if not found then raise exception 'That challenge doesn''t exist' using errcode = 'P0002'; end if;
+  v_old := jsonb_build_object('xp', c.xp, 'coins', c.coins, 'active', c.active);
+  update public.challenge_defs set
+    xp = coalesce(private.admin_num(p, 'xp', 0, 10000, 'XP'), xp),
+    coins = coalesce(private.admin_num(p, 'coins', 0, 100000, 'Coins'), coins),
+    active = coalesce((p ->> 'active')::boolean, active)
+  where cid = p_cid
+  returning jsonb_build_object('xp', xp, 'coins', coins, 'active', active) into v_new;
+  if (select count(*) from public.challenge_defs where active) < 3 then
+    raise exception 'Keep at least 3 challenges on: everyone gets 3 a day' using errcode = '22023';
+  end if;
+  perform private.admin_econ_log('economy.challenge', p_cid, 'Changed challenge ' || p_cid, p_reason, v_old, v_new);
+  return v_new || jsonb_build_object('cid', p_cid, 'goal', c.goal);
+end $$;
+
+-- ---------- activities (missions and milestones) ----------
+create or replace function public.admin_activity_save(p jsonb, p_reason text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_id text := lower(btrim(coalesce(p ->> 'id', '')));
+  v_old jsonb := private.admin_activity_json(v_id);
+  a public.activity_defs;
+begin
+  perform private.admin_require('economy.edit');
+  if v_id !~ '^[a-z0-9_]{2,30}$' then raise exception 'The id needs 2 to 30 lowercase letters, numbers or _' using errcode = '22023'; end if;
+  a.id := v_id;
+  a.kind := coalesce(p ->> 'kind', v_old ->> 'kind');
+  if a.kind is null or a.kind not in ('daily', 'weekly', 'milestone') then raise exception 'Choose daily, weekly or milestone' using errcode = '22023'; end if;
+  a.metric := coalesce(p ->> 'metric', v_old ->> 'metric');
+  if a.metric is null or not (a.metric = any (private.admin_metrics())) then raise exception 'Choose what it counts' using errcode = '22023'; end if;
+  a.goal := coalesce(private.admin_num(p, 'goal', 1, 10000000, 'Goal'), (v_old ->> 'goal')::int);
+  if a.goal is null then raise exception 'Goal is needed' using errcode = '22023'; end if;
+  a.tier := coalesce(private.admin_num(p, 'tier', 1, 20, 'Tier'), (v_old ->> 'tier')::int, 1);
+  a.title := btrim(coalesce(p ->> 'title', v_old ->> 'title', ''));
+  if char_length(a.title) not between 1 and 60 then raise exception 'The name needs 1 to 60 characters' using errcode = '22023'; end if;
+  a.icon := btrim(coalesce(p ->> 'icon', v_old ->> 'icon', '🎯'));
+  if char_length(a.icon) not between 1 and 8 then raise exception 'The icon needs 1 emoji' using errcode = '22023'; end if;
+  a.coins := coalesce(private.admin_num(p, 'coins', 0, 1000000, 'Coins'), (v_old ->> 'coins')::int, 0);
+  a.gems := coalesce(private.admin_num(p, 'gems', 0, 100000, 'Gems'), (v_old ->> 'gems')::int, 0);
+  a.item := case when p ? 'item' then nullif(p ->> 'item', '') else v_old ->> 'item' end;
+  a.qty := coalesce(private.admin_num(p, 'qty', 0, 20, 'How many'), (v_old ->> 'qty')::int, 0);
+  if a.item is not null and not (a.item = any (private.admin_item_ids())) then raise exception 'Unknown item: %', a.item using errcode = '22023'; end if;
+  if a.item is null then a.qty := 0; elsif a.qty = 0 then raise exception 'Choose how many to give' using errcode = '22023'; end if;
+  if a.coins = 0 and a.gems = 0 and a.item is null then raise exception 'It needs to give something' using errcode = '22023'; end if;
+  a.sort := coalesce(private.admin_num(p, 'sort', 0, 10000, 'Order'), (v_old ->> 'sort')::int, 100);
+  a.active := coalesce((p ->> 'active')::boolean, (v_old ->> 'active')::boolean, true);
+  insert into public.activity_defs (id, kind, metric, goal, tier, title, icon, coins, gems, item, qty, sort, active)
+  values (a.id, a.kind, a.metric, a.goal, a.tier, a.title, a.icon, a.coins, a.gems, a.item, a.qty, a.sort, a.active)
+  on conflict (id) do update set kind = excluded.kind, metric = excluded.metric, goal = excluded.goal, tier = excluded.tier,
+    title = excluded.title, icon = excluded.icon, coins = excluded.coins, gems = excluded.gems, item = excluded.item,
+    qty = excluded.qty, sort = excluded.sort, active = excluded.active;
+  perform private.admin_econ_log(case when v_old is null then 'economy.activity_add' else 'economy.activity' end, v_id,
+    case when v_old is null then 'Added ' else 'Changed ' end || a.title, p_reason, v_old, private.admin_activity_json(v_id));
+  return private.admin_activity_json(v_id);
+end $$;
+
+create or replace function public.admin_activity_delete(p_id text, p_reason text default null)
+returns void language plpgsql security definer set search_path = '' as $$
+declare v_old jsonb := private.admin_activity_json(p_id);
+begin
+  perform private.admin_require('economy.edit');
+  if v_old is null then raise exception 'That activity doesn''t exist' using errcode = 'P0002'; end if;
+  if exists (select 1 from public.activity_claims c where c.activity_id = p_id) then
+    raise exception 'People have claimed this one, so turn it off instead' using errcode = '22023';
+  end if;
+  delete from public.activity_defs where id = p_id;
+  perform private.admin_log('economy.activity_delete', 'economy', p_id, 'Deleted ' || (v_old ->> 'title'), nullif(btrim(coalesce(p_reason, '')), ''),
+    jsonb_build_object('before', v_old));
+end $$;
+
+-- ---------- access ----------
+revoke all on function private.shop_items(), private.gem_price(text, text), private.consumables(), private.store_offers(),
+  private.box_loot(text), private.challenge_pool(), private.challenges_for(date), private.challenges_of(uuid, date),
+  private.reward_game(), private.admin_num(jsonb, text, int, int, text, boolean), private.admin_diff(jsonb, jsonb),
+  private.admin_econ_log(text, text, text, text, jsonb, jsonb), private.admin_settings_json(), private.admin_look_json(text, text),
+  private.admin_offer_json(text), private.admin_activity_json(text), private.admin_metrics() from public, anon, authenticated;
+
+revoke all on function public.game_prices() from public;
+grant execute on function public.game_prices() to anon, authenticated;
+
+do $$ declare f text; begin
+  foreach f in array array[
+    'public.admin_economy()', 'public.admin_economy_settings_save(jsonb, text)', 'public.admin_look_save(text, text, jsonb, text)',
+    'public.admin_item_price_save(text, jsonb, text)', 'public.admin_offer_save(jsonb, text)', 'public.admin_offer_delete(text, text)',
+    'public.admin_box_save(text, jsonb, text)', 'public.admin_challenge_save(text, jsonb, text)',
+    'public.admin_activity_save(jsonb, text)', 'public.admin_activity_delete(text, text)']
+  loop
+    execute format('revoke all on function %s from public, anon', f);
+    execute format('grant execute on function %s to authenticated', f);
+  end loop;
+end $$;
+
+-- ===== 0045_admin_competitive.sql =====
+-- Game Night admin panel, part 4: seasons, tournaments and clubs.
+-- Run this once in the Supabase SQL Editor after 0044. Safe to run again.
+--
+-- Seasons: the tier rewards and season settings from 0026 become editable, and so do the gems for a
+-- season's top 3 (50, 30, 20) and a tournament champion's gems (25) and prize split (70/30), which
+-- were written into the code until now. Their defaults are today's numbers, so nothing changes
+-- until someone edits them.
+-- Tournaments: staff can look at any tournament, rename it, take a player out during registration
+-- (their fee is refunded) and cancel one that hasn't finished (every fee is refunded).
+-- Clubs: staff can look at any club, rename it or change its tag, take a member out and disband it.
+-- Every change is checked on the server and written to the audit log. Bots are left out of counts.
+
+-- ---------- settings that were in the code ----------
+alter table public.season_config
+  add column if not exists top_gems integer[] not null default array[50, 30, 20]
+    check (array_length(top_gems, 1) = 3 and 0 <= all (top_gems) and 10000 >= all (top_gems));
+
+alter table public.economy_config
+  add column if not exists champion_gems integer not null default 25 check (champion_gems between 0 and 1000),
+  add column if not exists prize_first_pct integer not null default 70 check (prize_first_pct between 50 and 100);
+
+-- Same as 0019, with the gems from season_config.
+create or replace function private.season_gems()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare v_gems int;
+begin
+  select coalesce((c.top_gems)[new.place], 0) into v_gems from public.season_config c where c.id = 1;
+  if coalesce(v_gems, 0) > 0 then perform private.pay(new.user_id, 0, v_gems, 'season:' || new.season); end if;
+  return new;
+end;
+$$;
+
+-- Same as 0019, with the champion's gems and the prize split from economy_config.
+create or replace function private.tournament_prize()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare v_ru uuid; v_first int; cfg public.economy_config;
+begin
+  if new.status <> 'finished' or old.status = 'finished' then return new; end if;
+  select * into cfg from public.economy_config limit 1;
+  if new.champion_id is not null and coalesce(cfg.champion_gems, 25) > 0 then
+    perform private.pay(new.champion_id, 0, coalesce(cfg.champion_gems, 25), 'champion:' || new.code);
+  end if;
+  if new.pot > 0 and new.champion_id is not null then
+    if coalesce(new.format, 'knockout') = 'knockout' then
+      select user_id into v_ru from public.tournament_players
+      where tournament_id = new.id and user_id <> new.champion_id and out_round = new.rounds limit 1;
+    end if;
+    v_first := case when v_ru is null then new.pot else (new.pot * coalesce(cfg.prize_first_pct, 70)) / 100 end;
+    perform private.pay(new.champion_id, v_first, 0, 'prize:' || new.code);
+    if v_ru is not null and new.pot - v_first > 0 then perform private.pay(v_ru, new.pot - v_first, 0, 'prize:' || new.code); end if;
+    update public.tournaments set pot = 0 where id = new.id;
+    update public.tournament_players set paid = 0 where tournament_id = new.id;
+  end if;
+  return new;
+end;
+$$;
+
+-- ---------- seasons ----------
+create or replace function private.admin_season_settings_json()
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object(
+    'minGames', c.min_games, 'carryPct', c.carry_pct, 'carryMax', c.carry_max, 'topGems', to_jsonb(c.top_gems),
+    'championGems', (select e.champion_gems from public.economy_config e limit 1),
+    'prizeFirstPct', (select e.prize_first_pct from public.economy_config e limit 1),
+    'rewards', (select coalesce(jsonb_object_agg(w.tier, jsonb_build_object('coins', w.coins, 'gems', w.gems)), '{}') from public.season_rewards w))
+  from public.season_config c where c.id = 1;
+$$;
+
+create or replace function public.admin_seasons()
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare v_now text := private.season_now(); v_end date := (date_trunc('month', private.today()) + interval '1 month')::date;
+begin
+  perform private.admin_require('competitive.view');
+  return jsonb_build_object(
+    'season', v_now,
+    'endsOn', v_end,
+    'daysLeft', v_end - private.today(),
+    'players', (select count(*) from public.rank_points r where r.season = v_now and r.games > 0 and not private.admin_is_bot(r.user_id)),
+    'games', (select coalesce(sum(r.games), 0) from public.rank_points r where r.season = v_now and not private.admin_is_bot(r.user_id)),
+    'tiers', (select coalesce(jsonb_object_agg(t.tier, t.n), '{}') from (
+        select private.tier_of(r.points) as tier, count(*) as n from public.rank_points r
+        where r.season = v_now and r.games > 0 and not private.admin_is_bot(r.user_id) group by 1) t),
+    'standings', (select coalesce(jsonb_agg(x order by x.place), '[]') from (
+        select (row_number() over (order by r.points desc, r.wins desc, r.games desc, r.updated_at))::int as place,
+          r.user_id as "userId", r.name, r.points, r.games, r.wins, r.best, private.tier_of(r.points) as tier
+        from public.rank_points r
+        where r.season = v_now and r.games > 0 and not private.admin_is_bot(r.user_id)
+        order by r.points desc, r.wins desc, r.games desc, r.updated_at limit 50) x),
+    'settings', private.admin_season_settings_json(),
+    'history', (select coalesce(jsonb_agg(h order by h.season desc), '[]') from (
+        select s.season,
+          (select count(*) from public.season_results x where x.season = s.season) as players,
+          (select coalesce(sum(x.coins), 0) from public.season_results x where x.season = s.season) as coins,
+          (select coalesce(sum(x.gems), 0) from public.season_results x where x.season = s.season) as gems,
+          (select coalesce(jsonb_agg(jsonb_build_object('place', a.place, 'userId', a.user_id, 'name', a.name, 'points', a.points) order by a.place), '[]')
+             from public.season_awards a where a.season = s.season) as top
+        from (select distinct season from public.season_awards union select season from public.season_closed) s
+        order by s.season desc limit 12) h));
+end;
+$$;
+
+create or replace function public.admin_season_settings_save(p jsonb, p_reason text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_old jsonb; v_new jsonb; v_top int[]; e jsonb; t text;
+begin
+  perform private.admin_require('seasons.edit');
+  v_old := private.admin_season_settings_json();
+  if p ? 'topGems' then
+    if jsonb_typeof(p -> 'topGems') <> 'array' or jsonb_array_length(p -> 'topGems') <> 3 then
+      raise exception 'Give gems for places 1, 2 and 3' using errcode = '22023';
+    end if;
+    v_top := array[]::int[];
+    for e in select value from jsonb_array_elements(p -> 'topGems') loop
+      v_top := v_top || private.admin_num(jsonb_build_object('v', e), 'v', 0, 10000, 'Top 3 gems');
+    end loop;
+  end if;
+  update public.season_config set
+    min_games = coalesce(private.admin_num(p, 'minGames', 0, 1000, 'Ranked games needed'), min_games),
+    carry_pct = coalesce(private.admin_num(p, 'carryPct', 0, 100, 'Points carried over'), carry_pct),
+    carry_max = coalesce(private.admin_num(p, 'carryMax', 0, 100000, 'Most points carried over'), carry_max),
+    top_gems = coalesce(v_top, top_gems)
+  where id = 1;
+  update public.economy_config set
+    champion_gems = coalesce(private.admin_num(p, 'championGems', 0, 1000, 'Champion gems'), champion_gems),
+    prize_first_pct = coalesce(private.admin_num(p, 'prizeFirstPct', 50, 100, 'Champion''s share of the prize'), prize_first_pct)
+  where id;
+  if p ? 'rewards' then
+    if jsonb_typeof(p -> 'rewards') <> 'object' then raise exception 'Rewards must be per tier' using errcode = '22023'; end if;
+    for t in select jsonb_object_keys(p -> 'rewards') loop
+      if t not in ('bronze', 'silver', 'gold', 'diamond') then raise exception 'Unknown tier: %', t using errcode = '22023'; end if;
+      update public.season_rewards set
+        coins = coalesce(private.admin_num(p -> 'rewards' -> t, 'coins', 0, 1000000, initcap(t) || ' coins'), coins),
+        gems = coalesce(private.admin_num(p -> 'rewards' -> t, 'gems', 0, 100000, initcap(t) || ' gems'), gems)
+      where tier = t;
+    end loop;
+  end if;
+  v_new := private.admin_season_settings_json();
+  if v_new is distinct from v_old then
+    perform private.admin_log('seasons.settings', 'seasons', 'settings', left('Changed season rewards: ' || private.admin_diff(v_old - 'rewards', v_new - 'rewards')
+      || case when v_old -> 'rewards' is distinct from v_new -> 'rewards' then ', tier rewards' else '' end, 300), nullif(btrim(coalesce(p_reason, '')), ''),
+      jsonb_build_object('before', v_old, 'after', v_new));
+  end if;
+  return v_new;
+end;
+$$;
+
+-- ---------- tournaments ----------
+create or replace function private.admin_tournament_row(t public.tournaments)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('id', t.id, 'code', t.code, 'name', t.name, 'game', t.game, 'format', t.format, 'status', t.status,
+    'players', (select count(*) from public.tournament_players x where x.tournament_id = t.id),
+    'maxPlayers', t.max_players, 'fee', t.entry_fee, 'pot', t.pot, 'rounds', t.rounds,
+    'hostId', t.host_id, 'hostName', coalesce((select x.name from public.tournament_players x where x.tournament_id = t.id and x.user_id = t.host_id), (select p.name from public.profiles p where p.user_id = t.host_id)),
+    'championId', t.champion_id, 'championName', t.champion_name,
+    'clubA', t.club_a_name, 'clubB', t.club_b_name,
+    'createdAt', t.created_at, 'startsAt', t.starts_at, 'startedAt', t.started_at, 'finishedAt', t.finished_at);
+$$;
+
+create or replace function public.admin_tournaments_list(p_q text default null, p_status text default null, p_format text default null, p_limit int default 100)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare v_q text := nullif(btrim(coalesce(p_q, '')), '');
+begin
+  perform private.admin_require('competitive.view');
+  return (select coalesce(jsonb_agg(private.admin_tournament_row(t) order by t.created_at desc), '[]')
+    from (select * from public.tournaments t
+          where (p_status is null or p_status = '' or t.status = p_status)
+            and (p_format is null or p_format = '' or t.format = p_format)
+            and (v_q is null or t.name ilike '%' || v_q || '%' or t.code = upper(v_q))
+          order by t.created_at desc limit least(greatest(coalesce(p_limit, 100), 1), 500)) t);
+end;
+$$;
+
+create or replace function public.admin_tournament_get(p_id uuid)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare t public.tournaments;
+begin
+  perform private.admin_require('competitive.view');
+  select * into t from public.tournaments where id = p_id;
+  if not found then raise exception 'Tournament not found' using errcode = 'P0002'; end if;
+  return private.admin_tournament_row(t) || jsonb_build_object(
+    'rules', t.rules,
+    'entrants', (select coalesce(jsonb_agg(jsonb_build_object('userId', x.user_id, 'name', x.name, 'outRound', x.out_round, 'paid', x.paid,
+        'club', (select c.tag from public.clubs c where c.id = x.club_id), 'joinedAt', x.joined_at) order by x.joined_at), '[]')
+      from public.tournament_players x where x.tournament_id = t.id),
+    'matches', (select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'round', m.round, 'slot', m.slot,
+        'p1Id', m.p1_id, 'p1Name', m.p1_name, 'p2Id', m.p2_id, 'p2Name', m.p2_name, 'p1Score', m.p1_score, 'p2Score', m.p2_score,
+        'winnerName', m.winner_name, 'status', m.status, 'walkover', m.walkover, 'updatedAt', m.updated_at) order by m.round, m.slot), '[]')
+      from public.tournament_matches m where m.tournament_id = t.id));
+end;
+$$;
+
+create or replace function public.admin_tournament_rename(p_id uuid, p_name text, p_reason text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare t public.tournaments; v_name text := btrim(coalesce(p_name, ''));
+begin
+  perform private.admin_require('tournaments.manage');
+  select * into t from public.tournaments where id = p_id for update;
+  if not found then raise exception 'Tournament not found' using errcode = 'P0002'; end if;
+  if char_length(v_name) not between 1 and 40 then raise exception 'The name needs 1 to 40 characters' using errcode = '22023'; end if;
+  if v_name = t.name then return private.admin_tournament_row(t); end if;
+  perform private.admin_log('tournament.rename', 'tournament', p_id::text, format('Renamed tournament %s from "%s" to "%s"', t.code, t.name, v_name), p_reason);
+  update public.tournaments set name = v_name where id = p_id returning * into t;
+  return private.admin_tournament_row(t);
+end;
+$$;
+
+-- Only while people can still join: their fee comes back (0019's refund trigger).
+create or replace function public.admin_tournament_remove_player(p_id uuid, p_user uuid, p_reason text default null)
+returns void language plpgsql security definer set search_path = '' as $$
+declare t public.tournaments; x public.tournament_players;
+begin
+  perform private.admin_require('tournaments.manage');
+  select * into t from public.tournaments where id = p_id for update;
+  if not found then raise exception 'Tournament not found' using errcode = 'P0002'; end if;
+  if t.status <> 'registration' then raise exception 'Players can only be taken out before the tournament starts' using errcode = '22023'; end if;
+  if p_user = t.host_id then raise exception 'That''s the organiser. Cancel the tournament instead' using errcode = '22023'; end if;
+  select * into x from public.tournament_players where tournament_id = p_id and user_id = p_user;
+  if not found then raise exception 'They aren''t in this tournament' using errcode = 'P0002'; end if;
+  delete from public.tournament_players where tournament_id = p_id and user_id = p_user;
+  perform private.admin_log('tournament.remove_player', 'tournament', p_id::text,
+    format('Took %s out of tournament %s%s', x.name, t.code, case when x.paid > 0 then format(' (refunded %s coins)', x.paid) else '' end), p_reason,
+    jsonb_build_object('userId', p_user, 'refunded', x.paid));
+end;
+$$;
+
+-- Deleting a tournament that hasn't finished refunds every fee (0019's trigger). Finished ones stay as history.
+create or replace function public.admin_tournament_cancel(p_id uuid, p_reason text default null)
+returns void language plpgsql security definer set search_path = '' as $$
+declare t public.tournaments; v_n int; v_paid int;
+begin
+  perform private.admin_require('tournaments.manage');
+  if char_length(btrim(coalesce(p_reason, ''))) < 3 then raise exception 'Give a reason for the audit log' using errcode = '22023'; end if;
+  select * into t from public.tournaments where id = p_id for update;
+  if not found then raise exception 'Tournament not found' using errcode = 'P0002'; end if;
+  if t.status = 'finished' then raise exception 'A finished tournament stays in the records' using errcode = '22023'; end if;
+  select count(*), coalesce(sum(paid), 0) into v_n, v_paid from public.tournament_players where tournament_id = p_id;
+  delete from public.tournaments where id = p_id;
+  perform private.admin_log('tournament.cancel', 'tournament', p_id::text,
+    format('Cancelled tournament %s "%s" with %s player%s%s', t.code, t.name, v_n, case when v_n = 1 then '' else 's' end,
+      case when v_paid > 0 then format(', refunded %s coins', v_paid) else '' end), p_reason,
+    jsonb_build_object('code', t.code, 'name', t.name, 'status', t.status, 'players', v_n, 'refunded', v_paid));
+end;
+$$;
+
+-- ---------- clubs ----------
+create or replace function private.admin_club_row(c public.clubs)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('id', c.id, 'code', c.code, 'name', c.name, 'tag', c.tag, 'emblem', c.emblem,
+    'ownerId', c.owner_id, 'ownerName', (select m.name from public.club_members m where m.club_id = c.id and m.user_id = c.owner_id),
+    'members', (select count(*) from public.club_members m where m.club_id = c.id),
+    'monthPoints', (select coalesce(sum(p.points), 0) from public.club_points p where p.club_id = c.id and p.month = to_char(private.today(), 'YYYY-MM')),
+    'totalPoints', (select coalesce(sum(p.points), 0) from public.club_points p where p.club_id = c.id),
+    'createdAt', c.created_at);
+$$;
+
+create or replace function public.admin_clubs_list(p_q text default null, p_sort text default null, p_limit int default 100)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare v_q text := nullif(btrim(coalesce(p_q, '')), '');
+begin
+  perform private.admin_require('competitive.view');
+  return (select coalesce(jsonb_agg(r), '[]') from (
+    select r from (select private.admin_club_row(c) as r from public.clubs c
+                   where v_q is null or c.name ilike '%' || v_q || '%' or c.tag = upper(v_q) or c.code = upper(v_q)) x
+    order by case when p_sort = 'members' then (r ->> 'members')::int when p_sort = 'newest' then null else (r ->> 'monthPoints')::int end desc nulls last,
+      r ->> 'createdAt' desc
+    limit least(greatest(coalesce(p_limit, 100), 1), 500)) y);
+end;
+$$;
+
+create or replace function public.admin_club_get(p_id uuid)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare c public.clubs; v_month text := to_char(private.today(), 'YYYY-MM');
+begin
+  perform private.admin_require('competitive.view');
+  select * into c from public.clubs where id = p_id;
+  if not found then raise exception 'Club not found' using errcode = 'P0002'; end if;
+  return private.admin_club_row(c) || jsonb_build_object(
+    'members_list', (select coalesce(jsonb_agg(jsonb_build_object('userId', m.user_id, 'name', m.name, 'role', m.role, 'joinedAt', m.joined_at,
+        'monthPoints', coalesce((select p.points from public.club_points p where p.club_id = c.id and p.user_id = m.user_id and p.month = v_month), 0),
+        'bot', private.admin_is_bot(m.user_id)) order by m.role = 'owner' desc, m.joined_at), '[]')
+      from public.club_members m where m.club_id = c.id),
+    'months', (select coalesce(jsonb_agg(jsonb_build_object('month', x.month, 'points', x.points, 'games', x.games) order by x.month desc), '[]')
+      from (select p.month, sum(p.points) as points, sum(p.games) as games from public.club_points p where p.club_id = c.id group by p.month order by p.month desc limit 6) x),
+    'events', (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'code', t.code, 'name', t.name, 'status', t.status, 'createdAt', t.created_at) order by t.created_at desc), '[]')
+      from (select * from public.tournaments t where c.id in (t.club_a, t.club_b) order by t.created_at desc limit 10) t));
+end;
+$$;
+
+create or replace function public.admin_club_save(p_id uuid, p_name text, p_tag text, p_reason text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare c public.clubs; v_name text := btrim(coalesce(p_name, '')); v_tag text := upper(btrim(coalesce(p_tag, ''))); v_parts text[] := array[]::text[];
+begin
+  perform private.admin_require('clubs.manage');
+  select * into c from public.clubs where id = p_id for update;
+  if not found then raise exception 'Club not found' using errcode = 'P0002'; end if;
+  if char_length(v_name) not between 2 and 24 then raise exception 'The name needs 2 to 24 characters' using errcode = '22023'; end if;
+  if v_tag !~ '^[A-Z0-9]{2,4}$' then raise exception 'The tag needs 2 to 4 letters or numbers' using errcode = '22023'; end if;
+  if v_tag <> c.tag and exists (select 1 from public.clubs x where x.tag = v_tag) then raise exception 'Another club already uses the tag %', v_tag using errcode = '23505'; end if;
+  if v_name <> c.name then v_parts := v_parts || format('name "%s" → "%s"', c.name, v_name); end if;
+  if v_tag <> c.tag then v_parts := v_parts || format('tag %s → %s', c.tag, v_tag); end if;
+  if cardinality(v_parts) = 0 then return private.admin_club_row(c); end if;
+  update public.clubs set name = v_name, tag = v_tag where id = p_id returning * into c;
+  perform private.admin_log('club.edit', 'club', p_id::text, 'Changed club ' || array_to_string(v_parts, ', '), p_reason);
+  return private.admin_club_row(c);
+end;
+$$;
+
+-- Like a member leaving (0016): if it's the owner, the longest-standing member takes over; an empty club is removed.
+create or replace function public.admin_club_remove_member(p_id uuid, p_user uuid, p_reason text default null)
+returns void language plpgsql security definer set search_path = '' as $$
+declare c public.clubs; m public.club_members; v_next uuid; v_next_name text;
+begin
+  perform private.admin_require('clubs.manage');
+  if char_length(btrim(coalesce(p_reason, ''))) < 3 then raise exception 'Give a reason for the audit log' using errcode = '22023'; end if;
+  select * into c from public.clubs where id = p_id for update;
+  if not found then raise exception 'Club not found' using errcode = 'P0002'; end if;
+  select * into m from public.club_members where club_id = p_id and user_id = p_user;
+  if not found then raise exception 'They aren''t in this club' using errcode = 'P0002'; end if;
+  delete from public.club_members where club_id = p_id and user_id = p_user;
+  if m.role = 'owner' then
+    select user_id, name into v_next, v_next_name from public.club_members where club_id = p_id order by joined_at limit 1;
+    if v_next is null then
+      delete from public.clubs where id = p_id;
+    else
+      update public.club_members set role = 'owner' where club_id = p_id and user_id = v_next;
+      update public.clubs set owner_id = v_next where id = p_id;
+    end if;
+  end if;
+  perform private.admin_log('club.remove_member', 'club', p_id::text,
+    format('Took %s out of club %s [%s]%s', m.name, c.name, c.tag,
+      case when m.role <> 'owner' then '' when v_next is null then '; the club was empty and is gone' else format('; %s is the new owner', v_next_name) end),
+    p_reason, jsonb_build_object('userId', p_user, 'newOwner', v_next));
+end;
+$$;
+
+create or replace function public.admin_club_disband(p_id uuid, p_reason text default null)
+returns void language plpgsql security definer set search_path = '' as $$
+declare c public.clubs; v_n int;
+begin
+  perform private.admin_require('clubs.manage');
+  if char_length(btrim(coalesce(p_reason, ''))) < 3 then raise exception 'Give a reason for the audit log' using errcode = '22023'; end if;
+  select * into c from public.clubs where id = p_id for update;
+  if not found then raise exception 'Club not found' using errcode = 'P0002'; end if;
+  select count(*) into v_n from public.club_members where club_id = p_id;
+  delete from public.clubs where id = p_id;
+  perform private.admin_log('club.disband', 'club', p_id::text, format('Disbanded club %s [%s] with %s member%s', c.name, c.tag, v_n, case when v_n = 1 then '' else 's' end),
+    p_reason, jsonb_build_object('name', c.name, 'tag', c.tag, 'members', v_n));
+end;
+$$;
+
+-- ---------- grants ----------
+revoke all on function private.season_gems(), private.tournament_prize(), private.admin_season_settings_json(),
+  private.admin_tournament_row(public.tournaments), private.admin_club_row(public.clubs) from public, anon, authenticated;
+
+do $$ declare f text; begin
+  foreach f in array array[
+    'public.admin_seasons()', 'public.admin_season_settings_save(jsonb, text)',
+    'public.admin_tournaments_list(text, text, text, integer)', 'public.admin_tournament_get(uuid)',
+    'public.admin_tournament_rename(uuid, text, text)', 'public.admin_tournament_remove_player(uuid, uuid, text)', 'public.admin_tournament_cancel(uuid, text)',
+    'public.admin_clubs_list(text, text, integer)', 'public.admin_club_get(uuid)', 'public.admin_club_save(uuid, text, text, text)',
+    'public.admin_club_remove_member(uuid, uuid, text)', 'public.admin_club_disband(uuid, text)'
+  ] loop
+    execute format('revoke all on function %s from public, anon', f);
+    execute format('grant execute on function %s to authenticated', f);
+  end loop;
+end $$;
+
+-- ===== 0046_monthly_calendar.sql =====
+-- Game Night: the monthly rewards calendar.
+-- Run this once in the Supabase SQL Editor after 0045. Safe to run again.
+--
+-- Every month has a calendar of rewards, one for each day of the month. Each day a player opens the
+-- game they can claim the next reward on it. Missed days aren't lost: the next claim is simply the
+-- next reward, so someone who plays 20 days this month gets the first 20. The calendar starts over on
+-- the 1st. Days 7, 14, 21 and 28 (and the last day) are rare rewards: a look from the shop, gems and
+-- boxes. If a player already owns the look, they get gems instead.
+-- Staff edit every day's reward in the admin panel (Economy > Monthly calendar).
+
+create table if not exists public.calendar_days (
+  day smallint primary key check (day between 1 and 31),
+  coins integer not null default 0 check (coins between 0 and 1000000),
+  gems integer not null default 0 check (gems between 0 and 100000),
+  item text,
+  qty integer not null default 0 check (qty between 0 and 20),
+  look text check (look ~ '^[a-z]+:[a-z0-9_]+$'),
+  dupe_gems integer not null default 0 check (dupe_gems between 0 and 100000),   -- given instead of a look they already own
+  rare boolean not null default false,
+  check ((item is null) = (qty = 0)),
+  check (coins > 0 or gems > 0 or item is not null or look is not null)
+);
+alter table public.calendar_days enable row level security;
+
+create table if not exists public.calendar_claims (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  month text not null check (month ~ '^\d{4}-\d{2}$'),
+  claims smallint not null default 0,
+  last_claim date,
+  primary key (user_id, month)
+);
+alter table public.calendar_claims enable row level security;
+drop policy if exists "players read their calendar" on public.calendar_claims;
+create policy "players read their calendar" on public.calendar_claims for select to authenticated using (user_id = (select auth.uid()));
+
+insert into public.calendar_days (day, coins, gems, item, qty, look, dupe_gems, rare) values
+  ( 1, 100,  0, null,          0, null,              0,  false),
+  ( 2,   0,  0, 'reroll',      1, null,              0,  false),
+  ( 3, 150,  0, null,          0, null,              0,  false),
+  ( 4,   0,  5, null,          0, null,              0,  false),
+  ( 5,   0,  0, 'freeze',      1, null,              0,  false),
+  ( 6, 200,  0, null,          0, null,              0,  false),
+  ( 7,   0, 10, null,          0, 'stickers:royal',  25, true),
+  ( 8, 150,  0, null,          0, null,              0,  false),
+  ( 9,   0,  0, 'dice_reroll', 2, null,              0,  false),
+  (10,   0, 10, null,          0, null,              0,  false),
+  (11, 250,  0, null,          0, null,              0,  false),
+  (12,   0,  0, 'box_lucky',   1, null,              0,  false),
+  (13, 300,  0, null,          0, null,              0,  false),
+  (14, 300,  0, null,          0, 'dice:galaxy',     40, true),
+  (15,   0, 15, null,          0, null,              0,  false),
+  (16,   0,  0, 'boost',       1, null,              0,  false),
+  (17, 350,  0, null,          0, null,              0,  false),
+  (18,   0,  0, 'freeze',      2, null,              0,  false),
+  (19, 400,  0, null,          0, null,              0,  false),
+  (20,   0, 20, null,          0, null,              0,  false),
+  (21,   0,  0, 'box_gold',    1, 'frame:rainbow',   50, true),
+  (22, 400,  0, null,          0, null,              0,  false),
+  (23,   0,  0, 'reroll',      2, null,              0,  false),
+  (24,   0, 25, null,          0, null,              0,  false),
+  (25, 500,  0, null,          0, null,              0,  false),
+  (26,   0,  0, 'box_gold',    1, null,              0,  false),
+  (27,   0, 30, null,          0, null,              0,  false),
+  (28,   0, 50, 'box_diamond', 1, 'title:legend',    80, true),
+  (29, 500,  0, null,          0, null,              0,  false),
+  (30,   0, 30, null,          0, null,              0,  false),
+  (31,   0, 50, 'box_diamond', 1, null,              0,  true)
+on conflict (day) do nothing;
+
+-- This month in the player's calendar, as "2026-12", and how many days it has.
+create or replace function private.cal_month()
+returns text language sql stable set search_path = '' as $$ select to_char(private.today(), 'YYYY-MM') $$;
+
+create or replace function private.cal_days_in_month()
+returns int language sql stable set search_path = '' as $$
+  select extract(day from (date_trunc('month', private.today()) + interval '1 month - 1 day'))::int
+$$;
+
+-- One day's reward, as the game and the panel show it.
+create or replace function private.cal_day_json(d public.calendar_days)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('day', d.day, 'coins', d.coins, 'gems', d.gems, 'item', d.item, 'qty', d.qty,
+    'look', d.look, 'dupeGems', d.dupe_gems, 'rare', d.rare);
+$$;
+
+create or replace function public.my_calendar()
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare v_uid uuid := (select auth.uid()); c public.calendar_claims; v_n int := private.cal_days_in_month();
+begin
+  if v_uid is null then raise exception 'Sign in first'; end if;
+  select * into c from public.calendar_claims where user_id = v_uid and month = private.cal_month();
+  return jsonb_build_object(
+    'month', private.cal_month(),
+    'daysInMonth', v_n,
+    'today', extract(day from private.today())::int,
+    'claims', coalesce(c.claims, 0),
+    'claimedToday', c.last_claim is not distinct from private.today() and c.last_claim is not null,
+    'days', (select coalesce(jsonb_agg(private.cal_day_json(d) || jsonb_build_object('owned',
+        d.look is not null and private.item_unlocked(v_uid, split_part(d.look, ':', 1), split_part(d.look, ':', 2))) order by d.day), '[]')
+      from public.calendar_days d where d.day <= v_n));
+end;
+$$;
+
+create or replace function public.calendar_claim()
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_uid uuid := (select auth.uid()); v_month text := private.cal_month(); v_today date := private.today();
+  c public.calendar_claims; d public.calendar_days; v_n int; v_gems int; v_look boolean := false;
+begin
+  if v_uid is null then raise exception 'Sign in first'; end if;
+  perform private.ensure_progress(v_uid);
+  insert into public.calendar_claims (user_id, month) values (v_uid, v_month) on conflict do nothing;
+  select * into c from public.calendar_claims where user_id = v_uid and month = v_month for update;
+  if c.last_claim = v_today then raise exception 'You already claimed today''s calendar reward. Come back tomorrow!'; end if;
+  v_n := c.claims + 1;
+  if v_n > private.cal_days_in_month() then raise exception 'You''ve collected every reward this month. A new calendar starts on the 1st.'; end if;
+  select * into d from public.calendar_days where day = v_n;
+  if not found then raise exception 'This day has no reward yet'; end if;
+
+  v_gems := d.gems;
+  if d.look is not null then
+    if private.item_unlocked(v_uid, split_part(d.look, ':', 1), split_part(d.look, ':', 2)) then
+      v_gems := v_gems + d.dupe_gems;
+    else
+      update public.player_progress set owned = array_append(owned, d.look), updated_at = now() where user_id = v_uid;
+      v_look := true;
+    end if;
+  end if;
+  if d.coins > 0 or v_gems > 0 then perform private.pay(v_uid, d.coins, v_gems, 'calendar:' || v_month || ':' || v_n); end if;
+  if d.item is not null and d.qty > 0 then perform private.give_item(v_uid, d.item, d.qty); end if;
+  update public.calendar_claims set claims = v_n, last_claim = v_today where user_id = v_uid and month = v_month;
+  return jsonb_build_object('day', v_n, 'coins', d.coins, 'gems', v_gems, 'item', d.item, 'qty', d.qty,
+    'look', case when v_look then d.look end, 'dupe', d.look is not null and not v_look, 'rare', d.rare);
+end;
+$$;
+
+-- ---------- admin ----------
+create or replace function public.admin_calendar()
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare v_month text := private.cal_month();
+begin
+  perform private.admin_require('economy.view');
+  return jsonb_build_object(
+    'month', v_month,
+    'daysInMonth', private.cal_days_in_month(),
+    'today', extract(day from private.today())::int,
+    'players', (select count(*) from public.calendar_claims c where c.month = v_month and c.claims > 0 and not private.admin_is_bot(c.user_id)),
+    'claimedToday', (select count(*) from public.calendar_claims c where c.month = v_month and c.last_claim = private.today() and not private.admin_is_bot(c.user_id)),
+    'days', (select coalesce(jsonb_agg(private.cal_day_json(d) || jsonb_build_object('reached',
+        (select count(*) from public.calendar_claims c where c.month = v_month and c.claims >= d.day and not private.admin_is_bot(c.user_id))) order by d.day), '[]')
+      from public.calendar_days d),
+    'items', to_jsonb(private.admin_item_ids()),
+    'looks', (select coalesce(jsonb_agg(l.kind || ':' || l.id order by l.kind, l.sort), '[]') from public.shop_looks l where not l.locked));
+end;
+$$;
+
+create or replace function public.admin_calendar_day_save(p_day int, p jsonb, p_reason text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare d public.calendar_days; v_old jsonb; v_new jsonb; v_item text; v_look text;
+begin
+  perform private.admin_require('economy.edit');
+  select * into d from public.calendar_days where day = p_day for update;
+  if not found then raise exception 'Calendar days go from 1 to 31' using errcode = '22023'; end if;
+  v_old := private.cal_day_json(d);
+
+  if p ? 'item' then
+    v_item := nullif(btrim(coalesce(p ->> 'item', '')), '');
+    if v_item is not null and not (v_item = any (private.admin_item_ids())) then raise exception 'Unknown item: %', v_item using errcode = '22023'; end if;
+    d.item := v_item;
+    if v_item is null then d.qty := 0; end if;
+  end if;
+  if d.item is not null then d.qty := coalesce(private.admin_num(p, 'qty', 1, 20, 'How many'), nullif(d.qty, 0), 1); end if;
+  if p ? 'look' then
+    v_look := nullif(btrim(coalesce(p ->> 'look', '')), '');
+    if v_look is not null and not exists (select 1 from public.shop_looks l where l.kind || ':' || l.id = v_look and not l.locked) then
+      raise exception 'Unknown look: %', v_look using errcode = '22023';
+    end if;
+    d.look := v_look;
+  end if;
+  d.coins := coalesce(private.admin_num(p, 'coins', 0, 1000000, 'Coins'), d.coins);
+  d.gems := coalesce(private.admin_num(p, 'gems', 0, 100000, 'Gems'), d.gems);
+  d.dupe_gems := coalesce(private.admin_num(p, 'dupeGems', 0, 100000, 'Gems if they own the look'), d.dupe_gems);
+  if d.look is null then d.dupe_gems := 0; end if;
+  if p ? 'rare' then d.rare := coalesce((p ->> 'rare')::boolean, false); end if;
+  if d.coins = 0 and d.gems = 0 and d.item is null and d.look is null then
+    raise exception 'Each day needs a reward: coins, gems, an item or a look' using errcode = '22023';
+  end if;
+
+  update public.calendar_days set coins = d.coins, gems = d.gems, item = d.item, qty = d.qty, look = d.look, dupe_gems = d.dupe_gems, rare = d.rare
+  where day = p_day returning * into d;
+  v_new := private.cal_day_json(d);
+  if v_new is distinct from v_old then
+    perform private.admin_econ_log('calendar.day', 'calendar:' || p_day, 'Changed calendar day ' || p_day, p_reason, v_old - 'day', v_new - 'day');
+  end if;
+  return v_new;
+end;
+$$;
+
+-- ---------- grants ----------
+revoke all on function private.cal_month(), private.cal_days_in_month(), private.cal_day_json(public.calendar_days) from public, anon, authenticated;
+revoke all on function public.my_calendar(), public.calendar_claim(), public.admin_calendar(), public.admin_calendar_day_save(int, jsonb, text) from public, anon;
+grant execute on function public.my_calendar(), public.calendar_claim(), public.admin_calendar(), public.admin_calendar_day_save(int, jsonb, text) to authenticated;
+
+-- ===== 0047_admin_moderation.sql =====
+-- 0047: player reports, chat moderation, live rooms and crash reports for the admin panel.
+-- Run this once in the Supabase SQL editor, after 0001-0046. Safe to run twice.
+--
+-- Players: a Report button on another player's profile (cheating, abusive chat, bad name or photo, spam, other).
+--   One report per player about the same person a day, at most 10 a day.
+-- Staff (admin panel):
+--   * Reports: the queue of open reports, resolve or dismiss them (moderation.view / moderation.resolve).
+--   * Chat: every room's chat, newest first, search it and delete lines (moderation.view / moderation.resolve).
+--   * Live rooms: rooms open now, who is in them, and close one; stakes go back through the existing refund trigger (ops.live).
+--   * Crash reports: errors from players' phones grouped by message, with every occurrence (ops.errors).
+-- Bots never count as players here and can't be reported. Every change is written to the audit log.
+
+-- ---------- player reports ----------
+create table if not exists public.player_reports (
+  id bigint generated always as identity primary key,
+  reporter_id uuid references auth.users(id) on delete set null,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  reason text not null check (reason in ('cheating', 'abuse', 'name', 'photo', 'spam', 'other')),
+  note text check (char_length(note) <= 300),
+  room_code text check (room_code ~ '^[A-Z0-9]{6}$'),
+  status text not null default 'open' check (status in ('open', 'resolved', 'dismissed')),
+  handled_by uuid references auth.users(id) on delete set null,
+  handled_at timestamptz,
+  handled_note text check (char_length(handled_note) <= 200),
+  created_at timestamptz not null default now()
+);
+create index if not exists player_reports_status_idx on public.player_reports (status, created_at desc);
+create index if not exists player_reports_user_idx on public.player_reports (user_id, created_at desc);
+create index if not exists player_reports_reporter_idx on public.player_reports (reporter_id, created_at desc);
+alter table public.player_reports enable row level security;
+revoke all on public.player_reports from public, anon, authenticated;
+
+-- What the app calls. Returns true when the report was saved, false when it was a repeat (the app says thanks either way).
+create or replace function public.report_player(p_user uuid, p_reason text, p_note text default null, p_room text default null)
+returns boolean language plpgsql security definer set search_path = '' as $$
+declare v_uid uuid := (select auth.uid()); v_note text := nullif(left(btrim(coalesce(p_note, '')), 300), '');
+  v_room text := upper(nullif(btrim(coalesce(p_room, '')), ''));
+begin
+  if v_uid is null then raise exception 'Sign in first'; end if;
+  if p_user is null or p_user = v_uid then raise exception 'You can''t report yourself'; end if;
+  if p_reason is null or p_reason not in ('cheating', 'abuse', 'name', 'photo', 'spam', 'other') then raise exception 'Pick a reason'; end if;
+  if not exists (select 1 from auth.users u where u.id = p_user) then raise exception 'Player not found'; end if;
+  if private.admin_is_bot(p_user) then return false; end if;
+  if v_room is not null and v_room !~ '^[A-Z0-9]{6}$' then v_room := null; end if;
+  if exists (select 1 from public.player_reports r where r.reporter_id = v_uid and r.user_id = p_user and r.created_at > now() - interval '1 day') then
+    return false;
+  end if;
+  if (select count(*) from public.player_reports r where r.reporter_id = v_uid and r.created_at > now() - interval '1 day') >= 10 then
+    raise exception 'You''ve sent a lot of reports today. Try again tomorrow.';
+  end if;
+  insert into public.player_reports (reporter_id, user_id, reason, note, room_code) values (v_uid, p_user, p_reason, v_note, v_room);
+  return true;
+end;
+$$;
+
+-- ---------- reports in the panel ----------
+create or replace function private.admin_report_row(r public.player_reports)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('id', r.id, 'userId', r.user_id, 'name', private.admin_name(r.user_id),
+    'reporterId', r.reporter_id, 'reporterName', case when r.reporter_id is null then null else private.admin_name(r.reporter_id) end,
+    'reason', r.reason, 'note', r.note, 'roomCode', r.room_code, 'status', r.status, 'createdAt', r.created_at,
+    'handledBy', case when r.handled_by is null then null else private.admin_name(r.handled_by) end,
+    'handledAt', r.handled_at, 'handledNote', r.handled_note,
+    'openOnPlayer', (select count(*) from public.player_reports x where x.user_id = r.user_id and x.status = 'open'),
+    'mutedUntil', (select m.until from public.player_mutes m where m.user_id = r.user_id and m.until > now()),
+    'bannedUntil', (select u.banned_until from auth.users u where u.id = r.user_id and u.banned_until > now()))
+$$;
+
+-- p_status: 'open' (default), 'resolved', 'dismissed', 'all'. p_q: a player's name (reported or reporter).
+create or replace function public.admin_reports_list(p_status text default 'open', p_reason text default null, p_q text default null, p_limit int default 200)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare v_q text := nullif(btrim(coalesce(p_q, '')), ''); v_status text := coalesce(nullif(p_status, ''), 'open');
+begin
+  perform private.admin_require('moderation.view');
+  return jsonb_build_object(
+    'counts', (select jsonb_build_object(
+        'open', count(*) filter (where status = 'open'),
+        'resolved', count(*) filter (where status = 'resolved'),
+        'dismissed', count(*) filter (where status = 'dismissed'),
+        'today', count(*) filter (where created_at > now() - interval '1 day')) from public.player_reports),
+    'rows', (select coalesce(jsonb_agg(private.admin_report_row(r) order by r.created_at desc), '[]')
+      from (select r.* from public.player_reports r
+            where (v_status = 'all' or r.status = v_status)
+              and (p_reason is null or p_reason = '' or r.reason = p_reason)
+              and (v_q is null or private.admin_name(r.user_id) ilike '%' || v_q || '%'
+                   or (r.reporter_id is not null and private.admin_name(r.reporter_id) ilike '%' || v_q || '%'))
+            order by r.created_at desc limit least(greatest(coalesce(p_limit, 200), 1), 500)) r));
+end;
+$$;
+
+-- Marks reports resolved or dismissed (or opens them again).
+create or replace function public.admin_reports_handle(p_ids bigint[], p_status text, p_note text default null)
+returns integer language plpgsql security definer set search_path = '' as $$
+declare v_n int; v_note text := nullif(left(btrim(coalesce(p_note, '')), 200), ''); v_names text;
+begin
+  perform private.admin_require('moderation.resolve');
+  if p_status not in ('open', 'resolved', 'dismissed') then raise exception 'Unknown status' using errcode = '22023'; end if;
+  if p_ids is null or cardinality(p_ids) = 0 then raise exception 'Pick at least one report' using errcode = '22023'; end if;
+  select string_agg(distinct private.admin_name(r.user_id), ', ') into v_names from public.player_reports r where r.id = any (p_ids) and r.status <> p_status;
+  update public.player_reports r set status = p_status,
+    handled_by = case when p_status = 'open' then null else (select auth.uid()) end,
+    handled_at = case when p_status = 'open' then null else now() end,
+    handled_note = case when p_status = 'open' then null else v_note end
+  where r.id = any (p_ids) and r.status <> p_status;
+  get diagnostics v_n = row_count;
+  if v_n = 0 then return 0; end if;
+  perform private.admin_log('report.' || case p_status when 'open' then 'reopen' when 'resolved' then 'resolve' else 'dismiss' end, 'report',
+    array_to_string(p_ids, ','),
+    case p_status when 'open' then 'Opened ' when 'resolved' then 'Resolved ' else 'Dismissed ' end
+      || v_n || case when v_n = 1 then ' report' else ' reports' end || coalesce(' about ' || v_names, ''),
+    v_note, jsonb_build_object('ids', to_jsonb(p_ids)));
+  return v_n;
+end;
+$$;
+
+-- ---------- chat ----------
+-- Every room's chat, newest first. p_cursor: the id to continue below. The game keeps chat for 7 days.
+create or replace function public.admin_chat_list(p_q text default null, p_room text default null, p_user uuid default null,
+  p_cursor bigint default null, p_limit int default 100)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare v_q text := nullif(btrim(coalesce(p_q, '')), ''); v_room text := upper(nullif(btrim(coalesce(p_room, '')), ''));
+  v_lim int := least(greatest(coalesce(p_limit, 100), 1), 300); v_rows jsonb; v_n int;
+begin
+  perform private.admin_require('moderation.view');
+  select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'roomId', m.room_id, 'roomCode', g.code, 'roomName', g.name, 'game', g.game,
+      'userId', m.user_id, 'name', m.name, 'bot', private.admin_is_bot(m.user_id), 'kind', m.kind, 'body', m.body, 'createdAt', m.created_at,
+      'mutedUntil', (select x.until from public.player_mutes x where x.user_id = m.user_id and x.until > now())) order by m.id desc), '[]'),
+    count(*)
+  into v_rows, v_n
+  from (select m.* from public.room_messages m
+        where (p_cursor is null or m.id < p_cursor)
+          and (p_user is null or m.user_id = p_user)
+          and (v_room is null or exists (select 1 from public.game_rooms g where g.id = m.room_id and g.code = v_room))
+          and (v_q is null or m.body ilike '%' || v_q || '%' or m.name ilike '%' || v_q || '%')
+        order by m.id desc limit v_lim) m
+  left join public.game_rooms g on g.id = m.room_id;
+  return jsonb_build_object('items', v_rows,
+    'nextCursor', case when v_n = v_lim then (select min((r ->> 'id')::bigint) from jsonb_array_elements(v_rows) r)::text end);
+end;
+$$;
+
+create or replace function public.admin_chat_delete(p_ids bigint[], p_reason text default null)
+returns integer language plpgsql security definer set search_path = '' as $$
+declare v_n int; v_gone jsonb;
+begin
+  perform private.admin_require('moderation.resolve');
+  if p_ids is null or cardinality(p_ids) = 0 then raise exception 'Pick at least one message' using errcode = '22023'; end if;
+  if cardinality(p_ids) > 200 then raise exception 'Delete at most 200 at a time' using errcode = '22023'; end if;
+  with d as (delete from public.room_messages m where m.id = any (p_ids) returning m.id, m.user_id, m.name, m.body)
+  select count(*), coalesce(jsonb_agg(jsonb_build_object('id', id, 'userId', user_id, 'name', name, 'body', body)), '[]') into v_n, v_gone from d;
+  if v_n = 0 then raise exception 'Those messages are already gone' using errcode = 'P0002'; end if;
+  perform private.admin_log('chat.delete', 'chat', array_to_string(p_ids, ','),
+    'Deleted ' || v_n || case when v_n = 1 then ' chat message' else ' chat messages' end
+      || coalesce(' from ' || (select string_agg(distinct x ->> 'name', ', ') from jsonb_array_elements(v_gone) x), ''),
+    p_reason, jsonb_build_object('messages', v_gone));
+  return v_n;
+end;
+$$;
+
+-- ---------- live rooms ----------
+create or replace function private.admin_room_row(r public.game_rooms)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('id', r.id, 'code', r.code, 'name', r.name, 'game', r.game, 'kind', r.kind, 'status', r.status,
+    'isPublic', r.is_public, 'stake', r.stake, 'pot', r.pot, 'round', r.round, 'maxPlayers', r.max_players,
+    'players', (select count(*) from public.room_players p where p.room_id = r.id),
+    'bots', (select count(*) from public.room_players p where p.room_id = r.id and private.admin_is_bot(p.user_id)),
+    'hostId', r.host_id, 'hostName', private.admin_name(r.host_id), 'tournament', r.match_id is not null,
+    'createdAt', r.created_at, 'updatedAt', r.updated_at, 'turnDeadline', r.turn_deadline)
+$$;
+
+-- p_status: 'lobby', 'playing', 'finished' or '' for all. p_kind: 'casual', 'quick', 'ranked', 'tournament'.
+create or replace function public.admin_rooms_list(p_status text default null, p_game text default null, p_kind text default null,
+  p_q text default null, p_limit int default 200)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare v_q text := nullif(btrim(coalesce(p_q, '')), '');
+begin
+  perform private.admin_require('ops.live');
+  return jsonb_build_object(
+    'counts', (select jsonb_build_object(
+        'lobby', count(*) filter (where status = 'lobby'),
+        'playing', count(*) filter (where status = 'playing'),
+        'finished', count(*) filter (where status = 'finished'),
+        'staked', coalesce(sum(pot), 0),
+        'playersInGames', (select count(distinct p.user_id) from public.room_players p join public.game_rooms g on g.id = p.room_id
+                           where g.status = 'playing' and not private.admin_is_bot(p.user_id)))
+      from public.game_rooms),
+    'rows', (select coalesce(jsonb_agg(private.admin_room_row(r) order by case r.status when 'playing' then 0 when 'lobby' then 1 else 2 end, r.updated_at desc), '[]')
+      from (select r.* from public.game_rooms r
+            where (p_status is null or p_status = '' or r.status = p_status)
+              and (p_game is null or p_game = '' or r.game = p_game)
+              and (p_kind is null or p_kind = '' or (p_kind = 'tournament' and r.match_id is not null) or (r.match_id is null and r.kind = p_kind))
+              and (v_q is null or r.code = upper(v_q) or r.name ilike '%' || v_q || '%'
+                   or exists (select 1 from public.room_players p where p.room_id = r.id and p.name ilike '%' || v_q || '%'))
+            order by case r.status when 'playing' then 0 when 'lobby' then 1 else 2 end, r.updated_at desc
+            limit least(greatest(coalesce(p_limit, 200), 1), 500)) r));
+end;
+$$;
+
+create or replace function public.admin_room_get(p_id uuid)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare r public.game_rooms;
+begin
+  perform private.admin_require('ops.live');
+  select * into r from public.game_rooms where id = p_id;
+  if not found then raise exception 'This room has closed' using errcode = 'P0002'; end if;
+  return private.admin_room_row(r) || jsonb_build_object(
+    'rules', r.rules,
+    'turnSeat', r.turn_seat,
+    'players_list', (select coalesce(jsonb_agg(jsonb_build_object('userId', p.user_id, 'name', p.name, 'seat', p.seat, 'score', p.score,
+        'staked', p.staked, 'bot', private.admin_is_bot(p.user_id), 'joinedAt', p.joined_at) order by p.seat), '[]')
+      from public.room_players p where p.room_id = r.id),
+    'chat', (select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'userId', m.user_id, 'name', m.name, 'kind', m.kind, 'body', m.body,
+        'createdAt', m.created_at) order by m.id desc), '[]')
+      from (select * from public.room_messages m where m.room_id = r.id order by m.id desc limit 50) m),
+    'events', (select coalesce(jsonb_agg(jsonb_build_object('id', e.id, 'kind', e.kind, 'round', e.round,
+        'name', case when e.user_id is null then null else private.admin_name(e.user_id) end, 'at', e.created_at) order by e.id desc), '[]')
+      from (select * from public.room_events e where e.room_id = r.id order by e.id desc limit 30) e),
+    'eventCount', (select count(*) from public.room_events e where e.room_id = r.id));
+end;
+$$;
+
+-- Closes a room for everyone. A game in play gives every stake back (private.refund_room in 0019).
+create or replace function public.admin_room_close(p_id uuid, p_reason text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare r public.game_rooms; v_reason text := nullif(btrim(coalesce(p_reason, '')), '');
+begin
+  perform private.admin_require('ops.live');
+  if v_reason is null or char_length(v_reason) < 3 then raise exception 'Say why you''re closing it' using errcode = '22023'; end if;
+  select * into r from public.game_rooms where id = p_id for update;
+  if not found then raise exception 'This room has already closed' using errcode = 'P0002'; end if;
+  perform private.admin_log('room.close', 'room', r.id::text, 'Closed room ' || r.code || ' (' || r.name || ')', v_reason,
+    jsonb_build_object('code', r.code, 'status', r.status, 'pot', r.pot,
+      'players', (select coalesce(jsonb_agg(p.name order by p.seat), '[]') from public.room_players p where p.room_id = r.id)));
+  delete from public.game_rooms where id = r.id;
+end;
+$$;
+
+-- ---------- crash reports ----------
+create or replace function private.admin_error_key(p_message text, p_source text, p_line int)
+returns text language sql immutable set search_path = '' as $$
+  select md5(coalesce(p_message, '') || '|' || coalesce(p_source, '') || '|' || coalesce(p_line::text, ''))
+$$;
+
+-- Grouped by message, file and line. p_days: 1-30 (the game keeps reports for 30 days).
+create or replace function public.admin_errors(p_days int default 7, p_q text default null, p_version text default null)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare v_days int := least(greatest(coalesce(p_days, 7), 1), 30); v_q text := nullif(btrim(coalesce(p_q, '')), '');
+  v_ver text := nullif(btrim(coalesce(p_version, '')), '');
+begin
+  perform private.admin_require('ops.errors');
+  return (with e as (
+      select * from public.client_errors e
+      where e.at > now() - make_interval(days => v_days)
+        and (v_ver is null or e.app_version = v_ver)
+        and (v_q is null or e.message ilike '%' || v_q || '%' or e.source ilike '%' || v_q || '%'))
+    select jsonb_build_object(
+      'days', v_days,
+      'total', (select count(*) from e),
+      'players', (select count(distinct user_id) from e),
+      'byDay', (select coalesce(jsonb_agg(jsonb_build_object('day', d.day, 'count', d.n) order by d.day), '[]')
+        from (select (gs at time zone 'Asia/Karachi')::date as day,
+                (select count(*) from e where (e.at at time zone 'Asia/Karachi')::date = (gs at time zone 'Asia/Karachi')::date) as n
+              from generate_series(now() - make_interval(days => v_days - 1), now(), interval '1 day') gs) d),
+      'versions', (select coalesce(jsonb_agg(jsonb_build_object('version', v.version, 'count', v.n) order by v.n desc), '[]')
+        from (select coalesce(e.app_version, '') as version, count(*) as n from e group by 1) v),
+      'groups', (select coalesce(jsonb_agg(jsonb_build_object('key', g.key, 'message', g.message, 'source', g.source, 'line', g.line,
+          'count', g.n, 'players', g.players, 'first', g.first, 'last', g.last, 'versions', g.versions) order by g.last desc), '[]')
+        from (select private.admin_error_key(e.message, e.source, e.line) as key, e.message, e.source, e.line,
+                count(*) as n, count(distinct e.user_id) as players, min(e.at) as first, max(e.at) as last,
+                array_agg(distinct e.app_version) filter (where e.app_version is not null) as versions
+              from e group by e.message, e.source, e.line order by max(e.at) desc limit 200) g)));
+end;
+$$;
+
+create or replace function public.admin_error_group(p_key text, p_limit int default 50)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare v jsonb;
+begin
+  perform private.admin_require('ops.errors');
+  select jsonb_build_object('key', p_key, 'message', min(e.message), 'source', min(e.source), 'line', min(e.line),
+      'count', count(*), 'players', count(distinct e.user_id), 'first', min(e.at), 'last', max(e.at))
+    into v from public.client_errors e where private.admin_error_key(e.message, e.source, e.line) = p_key;
+  if v is null or (v ->> 'count')::int = 0 then raise exception 'These reports are gone (they''re kept for 30 days)' using errcode = 'P0002'; end if;
+  return v || jsonb_build_object('occurrences', (select coalesce(jsonb_agg(jsonb_build_object('id', e.id, 'at', e.at, 'userId', e.user_id,
+        'name', case when e.user_id is null then null else private.admin_name(e.user_id) end,
+        'url', e.url, 'agent', e.agent, 'version', e.app_version, 'col', e.col, 'stack', e.stack) order by e.at desc), '[]')
+      from (select * from public.client_errors e where private.admin_error_key(e.message, e.source, e.line) = p_key
+            order by e.at desc limit least(greatest(coalesce(p_limit, 50), 1), 200)) e));
+end;
+$$;
+
+-- Clears one group once it's fixed, so a new report shows it came back.
+create or replace function public.admin_errors_clear(p_key text, p_reason text default null)
+returns integer language plpgsql security definer set search_path = '' as $$
+declare v_n int; v_msg text;
+begin
+  perform private.admin_require('ops.errors');
+  select min(e.message) into v_msg from public.client_errors e where private.admin_error_key(e.message, e.source, e.line) = p_key;
+  with d as (delete from public.client_errors e where private.admin_error_key(e.message, e.source, e.line) = p_key returning 1)
+  select count(*) into v_n from d;
+  if v_n = 0 then raise exception 'These reports are already gone' using errcode = 'P0002'; end if;
+  perform private.admin_log('errors.clear', 'error', p_key, 'Cleared ' || v_n || case when v_n = 1 then ' crash report: ' else ' crash reports: ' end || left(v_msg, 120), p_reason);
+  return v_n;
+end;
+$$;
+
+-- ---------- sidebar counts ----------
+-- Only what the caller may see; anything else is null.
+create or replace function public.admin_badges()
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not private.admin_can('dashboard.view') and not private.admin_can('moderation.view') and not private.admin_can('ops.errors') and not private.admin_can('ops.live') then
+    perform private.admin_require('dashboard.view');
+  end if;
+  return jsonb_build_object(
+    'reportsOpen', case when private.admin_can('moderation.view') then (select count(*) from public.player_reports where status = 'open') end,
+    'errorsDay', case when private.admin_can('ops.errors') or private.admin_can('dashboard.view') then (select count(*) from public.client_errors where at > now() - interval '24 hours') end,
+    'roomsPlaying', case when private.admin_can('ops.live') then (select count(*) from public.game_rooms where status = 'playing') end);
+end;
+$$;
+
+-- ---------- access ----------
+revoke all on function private.admin_report_row(public.player_reports) from public, anon, authenticated;
+revoke all on function private.admin_room_row(public.game_rooms) from public, anon, authenticated;
+revoke all on function private.admin_error_key(text, text, integer) from public, anon, authenticated;
+
+revoke all on function public.report_player(uuid, text, text, text) from public, anon;
+grant execute on function public.report_player(uuid, text, text, text) to authenticated;
+
+do $$ declare f text; begin
+  foreach f in array array[
+    'public.admin_reports_list(text, text, text, integer)', 'public.admin_reports_handle(bigint[], text, text)',
+    'public.admin_chat_list(text, text, uuid, bigint, integer)', 'public.admin_chat_delete(bigint[], text)',
+    'public.admin_rooms_list(text, text, text, text, integer)', 'public.admin_room_get(uuid)', 'public.admin_room_close(uuid, text)',
+    'public.admin_errors(integer, text, text)', 'public.admin_error_group(text, integer)', 'public.admin_errors_clear(text, text)',
+    'public.admin_badges()'
+  ] loop
+    execute format('revoke all on function %s from public, anon', f);
+    execute format('grant execute on function %s to authenticated', f);
+  end loop;
+end $$;
+
+-- ===== 0048_app_control.sql =====
+-- 0048: run the app from the admin panel: feature switches, maintenance mode, announcements, push messages and app text.
+-- Run this once in the Supabase SQL editor, after 0001-0047. Safe to run twice.
+--
+-- * Feature switches: turn tournaments, clubs, ranked, quick match, open rooms, chat, the store, lucky dice, lucky boxes,
+--   the monthly calendar or invites off and on. The game hides the way in, and the database refuses anything new
+--   (a new tournament, club, ranked or quick room, chat line, store buy, lucky dice play, box opening, calendar claim
+--   or invite). What's already going on (a tournament in play, a game in a room) carries on.
+-- * Maintenance mode: the game shows a "back soon" screen with your message. Staff still get in, to check things.
+-- * Announcements: cards on the game's home screen, with a start and end time and an optional button to a screen.
+-- * Push messages: send a notification to every player with notifications on, players active lately, or one player.
+-- * App text: change any English line on screen, or its Urdu translation, without an app update.
+-- The game reads all of this from public.app_config() when it opens and every few minutes.
+
+-- ---------- settings ----------
+create table if not exists public.app_control (
+  id boolean primary key default true check (id),
+  maintenance boolean not null default false,
+  maintenance_title text not null default 'Back soon' check (char_length(maintenance_title) between 1 and 60),
+  maintenance_message text not null default 'We''re making Game Night better. Try again in a few minutes.' check (char_length(maintenance_message) between 1 and 300),
+  maintenance_until timestamptz,
+  features jsonb not null default '{}'::jsonb,   -- {"tournaments": false} switches tournaments off; anything missing is on
+  updated_at timestamptz not null default now(),
+  updated_by uuid references auth.users(id) on delete set null
+);
+insert into public.app_control (id) values (true) on conflict do nothing;
+
+create table if not exists public.app_announcements (
+  id uuid primary key default gen_random_uuid(),
+  title text not null check (char_length(title) between 1 and 80),
+  body text not null default '' check (char_length(body) <= 400),
+  tone text not null default 'info' check (tone in ('info', 'good', 'warn')),
+  cta_label text check (char_length(cta_label) between 1 and 30),
+  cta_href text check (cta_href ~ '^#/[A-Za-z0-9/_-]*$'),
+  starts_at timestamptz not null default now(),
+  ends_at timestamptz,
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  created_by uuid references auth.users(id) on delete set null,
+  updated_at timestamptz not null default now(),
+  check (ends_at is null or ends_at > starts_at)
+);
+create index if not exists app_announcements_live_idx on public.app_announcements (active, starts_at desc);
+
+-- One line of the app. key: the English words exactly as they show on screen.
+create table if not exists public.app_text (
+  key text primary key check (char_length(key) between 1 and 300),
+  en text check (char_length(en) between 1 and 300),
+  ur text check (char_length(ur) between 1 and 300),
+  updated_at timestamptz not null default now(),
+  updated_by uuid references auth.users(id) on delete set null,
+  check (en is not null or ur is not null)
+);
+
+create table if not exists public.admin_push_log (
+  id bigint generated always as identity primary key,
+  at timestamptz not null default now(),
+  by_id uuid references auth.users(id) on delete set null,
+  audience text not null,
+  title text not null,
+  body text not null,
+  url text,
+  players int not null,
+  devices int not null
+);
+
+alter table public.app_control enable row level security;
+alter table public.app_announcements enable row level security;
+alter table public.app_text enable row level security;
+alter table public.admin_push_log enable row level security;
+revoke all on public.app_control, public.app_announcements, public.app_text, public.admin_push_log from public, anon, authenticated;
+
+-- ---------- feature switches ----------
+create or replace function private.feature_names()
+returns jsonb language sql immutable set search_path = '' as $$
+  select '{"tournaments": "Tournaments", "clubs": "Clubs", "ranked": "Ranked", "quick": "Quick match", "open_rooms": "Open rooms",
+    "chat": "Room chat", "store": "Store", "lucky": "Lucky dice", "boxes": "Lucky boxes", "calendar": "Monthly calendar", "invite": "Invite friends"}'::jsonb
+$$;
+
+create or replace function private.feature_on(p_key text)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select coalesce((select (c.features ->> p_key)::boolean from public.app_control c where c.id), true)
+$$;
+
+-- Refuses new things for a feature that's off. TG_ARGV[0]: the feature.
+create or replace function private.feature_guard()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare v_key text := tg_argv[0];
+begin
+  if tg_table_name = 'game_rooms' then
+    v_key := case when new.match_id is not null then null when new.kind = 'ranked' then 'ranked' when new.kind = 'quick' then 'quick' end;
+    if v_key is null and new.is_public and (tg_op = 'INSERT' or not coalesce(old.is_public, false)) then v_key := 'open_rooms'; end if;
+  end if;
+  if v_key is not null and not private.feature_on(v_key) then
+    raise exception '% is switched off for now. Try again later.', coalesce(private.feature_names() ->> v_key, v_key) using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+
+do $$ declare t text[]; begin
+  foreach t slice 1 in array array[
+    array['tournaments', 'tournaments', 'insert'], array['clubs', 'clubs', 'insert'], array['club_members', 'clubs', 'insert'],
+    array['game_rooms', 'rooms', 'insert or update of is_public'], array['store_buys', 'store', 'insert'], array['lucky_plays', 'lucky', 'insert'],
+    array['box_opens', 'boxes', 'insert'], array['calendar_claims', 'calendar', 'insert or update'], array['referrals', 'invite', 'insert']]
+  loop
+    execute format('drop trigger if exists feature_guard on public.%I', t[1]);
+    execute format('create trigger feature_guard before %s on public.%I for each row execute function private.feature_guard(%L)', t[3], t[1], t[2]);
+  end loop;
+end $$;
+
+-- Chat: muted, banned, or chat switched off.
+create or replace function private.chat_guard()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare v_until timestamptz;
+begin
+  if not private.feature_on('chat') then
+    raise exception 'Room chat is switched off for now' using errcode = 'P0001';
+  end if;
+  select m.until into v_until from public.player_mutes m where m.user_id = new.user_id and m.until > now();
+  if v_until is not null then
+    raise exception 'You''re muted in chat until %', to_char(v_until at time zone 'Asia/Karachi', 'DD Mon, HH12:MI AM')
+      using errcode = 'P0001';
+  end if;
+  if exists (select 1 from auth.users u where u.id = new.user_id and u.banned_until > now()) then
+    raise exception 'This account is banned' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+
+-- ---------- what the game reads ----------
+-- Anyone may call it, signed in or not: it holds nothing private. staff: the caller can use the admin panel,
+-- so maintenance mode lets them in.
+create or replace function public.app_config()
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare c public.app_control;
+begin
+  select * into c from public.app_control where id;
+  return jsonb_build_object(
+    'maintenance', case when coalesce(c.maintenance, false) and (c.maintenance_until is null or c.maintenance_until > now())
+      then jsonb_build_object('title', c.maintenance_title, 'message', c.maintenance_message, 'until', c.maintenance_until) end,
+    'features', (select coalesce(jsonb_object_agg(k, private.feature_on(k)), '{}') from jsonb_object_keys(private.feature_names()) k),
+    'announcements', (select coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'title', a.title, 'body', a.body, 'tone', a.tone,
+        'ctaLabel', a.cta_label, 'ctaHref', a.cta_href) order by a.starts_at desc), '[]')
+      from (select * from public.app_announcements a where a.active and a.starts_at <= now() and (a.ends_at is null or a.ends_at > now())
+            order by a.starts_at desc limit 3) a),
+    'text', jsonb_build_object(
+      'en', (select coalesce(jsonb_object_agg(t.key, t.en), '{}') from public.app_text t where t.en is not null),
+      'ur', (select coalesce(jsonb_object_agg(t.key, t.ur), '{}') from public.app_text t where t.ur is not null)),
+    'staff', (select auth.uid()) is not null and private.admin_can('dashboard.view'),
+    'at', now());
+end;
+$$;
+
+-- ---------- admin: settings ----------
+create or replace function private.admin_control_json()
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('maintenance', c.maintenance, 'maintenanceTitle', c.maintenance_title, 'maintenanceMessage', c.maintenance_message,
+    'maintenanceUntil', c.maintenance_until,
+    'features', (select jsonb_agg(jsonb_build_object('key', k, 'name', private.feature_names() ->> k, 'on', private.feature_on(k))
+                 order by private.feature_names() ->> k) from jsonb_object_keys(private.feature_names()) k),
+    'updatedAt', c.updated_at, 'updatedBy', case when c.updated_by is null then null else private.admin_name(c.updated_by) end)
+  from public.app_control c where c.id
+$$;
+
+create or replace function public.admin_app_control()
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not private.admin_can('ops.settings') then perform private.admin_require('dashboard.view'); end if;
+  return private.admin_control_json();
+end;
+$$;
+
+-- p: {maintenance, maintenanceTitle, maintenanceMessage, maintenanceUntil, features: {key: bool}}. Only the keys given change.
+create or replace function public.admin_app_control_save(p jsonb, p_reason text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare c public.app_control; v_old jsonb; v_feat jsonb; k text; v_changes text[] := '{}'; v_title text; v_msg text; v_until timestamptz;
+begin
+  perform private.admin_require('ops.settings');
+  if p is null or jsonb_typeof(p) <> 'object' then raise exception 'Nothing to save' using errcode = '22023'; end if;
+  select * into c from public.app_control where id for update;
+  v_old := private.admin_control_json();
+  v_feat := c.features;
+  if p ? 'features' then
+    if jsonb_typeof(p -> 'features') <> 'object' then raise exception 'Features must be a list of switches' using errcode = '22023'; end if;
+    for k in select jsonb_object_keys(p -> 'features') loop
+      if not private.feature_names() ? k then raise exception 'Unknown feature: %', k using errcode = '22023'; end if;
+      if jsonb_typeof(p -> 'features' -> k) <> 'boolean' then raise exception 'Switch % on or off', k using errcode = '22023'; end if;
+      if private.feature_on(k) is distinct from (p -> 'features' ->> k)::boolean then
+        v_changes := v_changes || ((private.feature_names() ->> k) || case when (p -> 'features' ->> k)::boolean then ' on' else ' off' end);
+      end if;
+      v_feat := case when (p -> 'features' ->> k)::boolean then v_feat - k else v_feat || jsonb_build_object(k, false) end;
+    end loop;
+  end if;
+  v_title := case when p ? 'maintenanceTitle' then nullif(btrim(p ->> 'maintenanceTitle'), '') else c.maintenance_title end;
+  v_msg := case when p ? 'maintenanceMessage' then nullif(btrim(p ->> 'maintenanceMessage'), '') else c.maintenance_message end;
+  if v_title is null or char_length(v_title) > 60 then raise exception 'The heading needs 1 to 60 characters' using errcode = '22023'; end if;
+  if v_msg is null or char_length(v_msg) > 300 then raise exception 'The message needs 1 to 300 characters' using errcode = '22023'; end if;
+  v_until := case when p ? 'maintenanceUntil' then nullif(p ->> 'maintenanceUntil', '')::timestamptz else c.maintenance_until end;
+  if p ? 'maintenance' and jsonb_typeof(p -> 'maintenance') = 'boolean' and (p ->> 'maintenance')::boolean <> c.maintenance then
+    v_changes := v_changes || case when (p ->> 'maintenance')::boolean then 'Maintenance mode on' else 'Maintenance mode off' end;
+  end if;
+  update public.app_control set
+    maintenance = case when p ? 'maintenance' and jsonb_typeof(p -> 'maintenance') = 'boolean' then (p ->> 'maintenance')::boolean else maintenance end,
+    maintenance_title = v_title, maintenance_message = v_msg, maintenance_until = v_until,
+    features = v_feat, updated_at = now(), updated_by = (select auth.uid())
+  where id;
+  if v_title is distinct from c.maintenance_title or v_msg is distinct from c.maintenance_message or v_until is distinct from c.maintenance_until then
+    v_changes := v_changes || 'Maintenance message'::text;
+  end if;
+  if cardinality(v_changes) > 0 then
+    perform private.admin_log('app.control', 'settings', 'app', left(array_to_string(v_changes, ', '), 300), p_reason,
+      jsonb_build_object('old', v_old, 'new', private.admin_control_json()));
+  end if;
+  return private.admin_control_json();
+end;
+$$;
+
+-- ---------- admin: announcements ----------
+create or replace function private.admin_announcement_json(a public.app_announcements)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('id', a.id, 'title', a.title, 'body', a.body, 'tone', a.tone, 'ctaLabel', a.cta_label, 'ctaHref', a.cta_href,
+    'startsAt', a.starts_at, 'endsAt', a.ends_at, 'active', a.active,
+    'state', case when not a.active then 'off' when a.starts_at > now() then 'scheduled' when a.ends_at is not null and a.ends_at <= now() then 'ended' else 'live' end,
+    'createdAt', a.created_at, 'createdBy', case when a.created_by is null then null else private.admin_name(a.created_by) end, 'updatedAt', a.updated_at)
+$$;
+
+create or replace function public.admin_announcements()
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not private.admin_can('content.edit') then perform private.admin_require('dashboard.view'); end if;
+  return (select coalesce(jsonb_agg(private.admin_announcement_json(a) order by a.starts_at desc), '[]') from public.app_announcements a);
+end;
+$$;
+
+-- p_id null: a new one. p: {title, body, tone, ctaLabel, ctaHref, startsAt, endsAt, active}.
+create or replace function public.admin_announcement_save(p_id uuid, p jsonb, p_reason text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare a public.app_announcements; v_old jsonb; v_title text := nullif(btrim(p ->> 'title'), ''); v_body text := btrim(coalesce(p ->> 'body', ''));
+  v_tone text := coalesce(nullif(p ->> 'tone', ''), 'info'); v_label text := nullif(btrim(coalesce(p ->> 'ctaLabel', '')), '');
+  v_href text := nullif(btrim(coalesce(p ->> 'ctaHref', '')), ''); v_start timestamptz; v_end timestamptz;
+begin
+  perform private.admin_require('content.edit');
+  if v_title is null or char_length(v_title) > 80 then raise exception 'The title needs 1 to 80 characters' using errcode = '22023'; end if;
+  if char_length(v_body) > 400 then raise exception 'Keep the text to 400 characters' using errcode = '22023'; end if;
+  if v_tone not in ('info', 'good', 'warn') then raise exception 'Unknown style' using errcode = '22023'; end if;
+  if (v_label is null) <> (v_href is null) then raise exception 'A button needs both its words and the screen it opens' using errcode = '22023'; end if;
+  if v_label is not null and char_length(v_label) > 30 then raise exception 'Keep the button to 30 characters' using errcode = '22023'; end if;
+  if v_href is not null and v_href !~ '^#/[A-Za-z0-9/_-]*$' then raise exception 'The button can only open a screen of the game, like #/tournaments' using errcode = '22023'; end if;
+  begin
+    v_start := coalesce(nullif(p ->> 'startsAt', '')::timestamptz, now());
+    v_end := nullif(p ->> 'endsAt', '')::timestamptz;
+  exception when others then raise exception 'Check the start and end times' using errcode = '22023';
+  end;
+  if v_end is not null and v_end <= v_start then raise exception 'It has to end after it starts' using errcode = '22023'; end if;
+  if p_id is null then
+    insert into public.app_announcements (title, body, tone, cta_label, cta_href, starts_at, ends_at, active, created_by)
+    values (v_title, v_body, v_tone, v_label, v_href, v_start, v_end, coalesce((p ->> 'active')::boolean, true), (select auth.uid()))
+    returning * into a;
+    perform private.admin_log('announcement.create', 'announcement', a.id::text, 'Posted announcement "' || a.title || '"', p_reason, private.admin_announcement_json(a));
+  else
+    select * into a from public.app_announcements where id = p_id for update;
+    if not found then raise exception 'Announcement not found' using errcode = 'P0002'; end if;
+    v_old := private.admin_announcement_json(a);
+    update public.app_announcements set title = v_title, body = v_body, tone = v_tone, cta_label = v_label, cta_href = v_href,
+      starts_at = v_start, ends_at = v_end, active = coalesce((p ->> 'active')::boolean, active), updated_at = now()
+    where id = p_id returning * into a;
+    perform private.admin_log('announcement.update', 'announcement', a.id::text, 'Edited announcement "' || a.title || '"', p_reason,
+      jsonb_build_object('old', v_old, 'new', private.admin_announcement_json(a)));
+  end if;
+  return private.admin_announcement_json(a);
+end;
+$$;
+
+create or replace function public.admin_announcement_delete(p_id uuid, p_reason text default null)
+returns void language plpgsql security definer set search_path = '' as $$
+declare a public.app_announcements;
+begin
+  perform private.admin_require('content.edit');
+  delete from public.app_announcements where id = p_id returning * into a;
+  if not found then raise exception 'Announcement not found' using errcode = 'P0002'; end if;
+  perform private.admin_log('announcement.delete', 'announcement', a.id::text, 'Deleted announcement "' || a.title || '"', p_reason, private.admin_announcement_json(a));
+end;
+$$;
+
+-- ---------- admin: app text ----------
+create or replace function public.admin_app_text()
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not private.admin_can('content.edit') then perform private.admin_require('dashboard.view'); end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('key', t.key, 'en', t.en, 'ur', t.ur, 'updatedAt', t.updated_at,
+      'updatedBy', case when t.updated_by is null then null else private.admin_name(t.updated_by) end) order by t.key), '[]') from public.app_text t);
+end;
+$$;
+
+-- Saves one line. Empty en and ur: back to the app's own words.
+create or replace function public.admin_app_text_save(p_key text, p_en text, p_ur text, p_reason text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_key text := btrim(coalesce(p_key, '')); v_en text := nullif(btrim(coalesce(p_en, '')), ''); v_ur text := nullif(btrim(coalesce(p_ur, '')), '');
+  t public.app_text; v_old public.app_text;
+begin
+  perform private.admin_require('content.edit');
+  if v_key = '' or char_length(v_key) > 300 then raise exception 'Type the English words as they show in the app' using errcode = '22023'; end if;
+  if char_length(coalesce(v_en, '')) > 300 or char_length(coalesce(v_ur, '')) > 300 then raise exception 'Keep each line to 300 characters' using errcode = '22023'; end if;
+  if v_en = v_key then v_en := null; end if;
+  select * into v_old from public.app_text where key = v_key;
+  if v_en is null and v_ur is null then
+    delete from public.app_text where key = v_key;
+    if v_old.key is not null then
+      perform private.admin_log('text.reset', 'text', left(v_key, 100), 'Put back the app''s own words for "' || left(v_key, 80) || '"', p_reason,
+        jsonb_build_object('old', jsonb_build_object('en', v_old.en, 'ur', v_old.ur)));
+    end if;
+    return null;
+  end if;
+  insert into public.app_text as x (key, en, ur, updated_at, updated_by) values (v_key, v_en, v_ur, now(), (select auth.uid()))
+  on conflict (key) do update set en = excluded.en, ur = excluded.ur, updated_at = now(), updated_by = excluded.updated_by
+  returning * into t;
+  if v_old.key is null or v_old.en is distinct from t.en or v_old.ur is distinct from t.ur then
+    perform private.admin_log('text.save', 'text', left(v_key, 100), 'Changed the words for "' || left(v_key, 80) || '"', p_reason,
+      jsonb_build_object('old', jsonb_build_object('en', v_old.en, 'ur', v_old.ur), 'new', jsonb_build_object('en', t.en, 'ur', t.ur)));
+  end if;
+  return jsonb_build_object('key', t.key, 'en', t.en, 'ur', t.ur, 'updatedAt', t.updated_at);
+end;
+$$;
+
+-- ---------- admin: push messages ----------
+-- p_audience: 'all' (everyone with notifications on), 'active7' (played or opened the game in the last 7 days), 'player'.
+create or replace function private.admin_push_users(p_audience text, p_user uuid)
+returns uuid[] language sql stable security definer set search_path = '' as $$
+  select coalesce(array_agg(distinct s.user_id), '{}') from public.push_subscriptions s
+  where not private.admin_is_bot(s.user_id)
+    and case p_audience
+      when 'player' then s.user_id = p_user
+      when 'active7' then exists (select 1 from public.player_progress g where g.user_id = s.user_id and g.last_seen > now() - interval '7 days')
+      else true end
+$$;
+
+create or replace function public.admin_push_info()
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not private.admin_can('ops.push') then perform private.admin_require('dashboard.view'); end if;
+  return jsonb_build_object(
+    'ready', exists (select 1 from private.push_config),
+    'all', cardinality(private.admin_push_users('all', null)),
+    'active7', cardinality(private.admin_push_users('active7', null)),
+    'devices', (select count(*) from public.push_subscriptions s where not private.admin_is_bot(s.user_id)),
+    'history', (select coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'at', l.at, 'by', case when l.by_id is null then null else private.admin_name(l.by_id) end,
+        'audience', l.audience, 'title', l.title, 'body', l.body, 'url', l.url, 'players', l.players, 'devices', l.devices) order by l.at desc), '[]')
+      from (select * from public.admin_push_log order by at desc limit 50) l));
+end;
+$$;
+
+create or replace function public.admin_push_send(p_audience text, p_title text, p_body text, p_url text default null, p_user uuid default null, p_reason text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_users uuid[]; v_title text := nullif(btrim(coalesce(p_title, '')), ''); v_body text := nullif(btrim(coalesce(p_body, '')), '');
+  v_url text := coalesce(nullif(btrim(coalesce(p_url, '')), ''), '#/'); v_devices int; v_id bigint; v_who text;
+  v_me uuid := (select auth.uid()); v_claims text; v_sub text;
+begin
+  perform private.admin_require('ops.push');
+  if p_audience not in ('all', 'active7', 'player') then raise exception 'Pick who gets it' using errcode = '22023'; end if;
+  if p_audience = 'player' and p_user is null then raise exception 'Pick the player' using errcode = '22023'; end if;
+  if v_title is null or char_length(v_title) > 60 then raise exception 'The title needs 1 to 60 characters' using errcode = '22023'; end if;
+  if v_body is null or char_length(v_body) > 180 then raise exception 'The message needs 1 to 180 characters' using errcode = '22023'; end if;
+  if v_url !~ '^#/[A-Za-z0-9/_-]*$' then raise exception 'It can only open a screen of the game, like #/tournaments' using errcode = '22023'; end if;
+  if not exists (select 1 from private.push_config) then raise exception 'Push notifications aren''t set up yet (see docs/push-notifications.md)' using errcode = '22023'; end if;
+  if p_audience <> 'player' and exists (select 1 from public.admin_push_log l where l.audience <> 'player' and l.at > now() - interval '10 minutes') then
+    raise exception 'A message went to many players in the last 10 minutes. Wait a little before sending another.' using errcode = '22023';
+  end if;
+  v_users := private.admin_push_users(p_audience, p_user);
+  if cardinality(v_users) = 0 then
+    raise exception '%', case when p_audience = 'player' then 'This player hasn''t turned notifications on' else 'Nobody in this group has notifications on' end using errcode = '22023';
+  end if;
+  select count(*) into v_devices from public.push_subscriptions s where s.user_id = any (v_users);
+  insert into public.admin_push_log (by_id, audience, title, body, url, players, devices)
+  values ((select auth.uid()), p_audience, v_title, v_body, v_url, cardinality(v_users), v_devices) returning id into v_id;
+  -- private.push sends to everyone but the caller; a test message to yourself goes too.
+  perform private.push(v_users, v_title, v_body, v_url, 'news:' || v_id);
+  if v_me = any (v_users) then
+    v_claims := current_setting('request.jwt.claims', true);
+    v_sub := current_setting('request.jwt.claim.sub', true);
+    perform set_config('request.jwt.claims', '', true);
+    perform set_config('request.jwt.claim.sub', '', true);
+    perform private.push(array[v_me], v_title, v_body, v_url, 'news:' || v_id);
+    perform set_config('request.jwt.claims', coalesce(v_claims, ''), true);
+    perform set_config('request.jwt.claim.sub', coalesce(v_sub, ''), true);
+  end if;
+  v_who := case p_audience when 'player' then private.admin_name(p_user) when 'active7' then 'players active in the last 7 days' else 'every player with notifications on' end;
+  perform private.admin_log('push.send', case when p_audience = 'player' then 'player' else 'push' end, coalesce(p_user::text, v_id::text),
+    'Sent "' || v_title || '" to ' || v_who || ' (' || cardinality(v_users) || case when cardinality(v_users) = 1 then ' player)' else ' players)' end,
+    p_reason, jsonb_build_object('body', v_body, 'url', v_url, 'devices', v_devices));
+  return jsonb_build_object('id', v_id, 'players', cardinality(v_users), 'devices', v_devices);
+end;
+$$;
+
+-- ---------- access ----------
+revoke all on function private.feature_names() from public, anon, authenticated;
+revoke all on function private.feature_on(text) from public, anon, authenticated;
+revoke all on function private.admin_control_json() from public, anon, authenticated;
+revoke all on function private.admin_announcement_json(public.app_announcements) from public, anon, authenticated;
+revoke all on function private.admin_push_users(text, uuid) from public, anon, authenticated;
+
+revoke all on function public.app_config() from public;
+grant execute on function public.app_config() to anon, authenticated;
+
+do $$ declare f text; begin
+  foreach f in array array[
+    'public.admin_app_control()', 'public.admin_app_control_save(jsonb, text)',
+    'public.admin_announcements()', 'public.admin_announcement_save(uuid, jsonb, text)', 'public.admin_announcement_delete(uuid, text)',
+    'public.admin_app_text()', 'public.admin_app_text_save(text, text, text, text)',
+    'public.admin_push_info()', 'public.admin_push_send(text, text, text, text, uuid, text)'
+  ] loop
+    execute format('revoke all on function %s from public, anon', f);
+    execute format('grant execute on function %s to authenticated', f);
+  end loop;
+end $$;
+
+-- ===== 0050_link_previews.sql =====
+-- Game Night: link previews for the website.
+-- Run this once in the Supabase SQL Editor after 0048. Safe to run again.
+--
+-- When someone shares a Game Night link (a room invite, a tournament, a club, a friend or invite code,
+-- a scorecard or a profile), WhatsApp, Facebook and the rest fetch the website's page for it before
+-- anyone taps it. The website (site/ in this repo) calls link_preview() to put the room's name, the
+-- host, the game and the players into that preview.
+--
+-- What it shows is only what the person who shared the link would want a friend to see: names,
+-- the game, counts and scores. Never an email, a user id of anyone but a profile's owner, a friend
+-- code that wasn't in the link, chat or coins. Banned players get no preview. Anyone can call it,
+-- signed in or not, because link previews are fetched by other companies' servers.
+
+create or replace function public.link_preview(p_kind text, p_code text)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_code text := upper(btrim(coalesce(p_code, '')));
+  v_id uuid;
+  v jsonb;
+begin
+  if p_kind in ('game', 'profile') then
+    begin v_id := btrim(coalesce(p_code, ''))::uuid; exception when others then return null; end;
+  elsif v_code !~ '^[A-Z0-9]{6}$' then
+    return null;
+  end if;
+
+  if p_kind = 'room' then
+    select jsonb_build_object('kind', 'room', 'game', r.game, 'name', r.name, 'status', r.status,
+             'public', r.is_public, 'max', r.max_players,
+             'host', coalesce((select p.name from public.profiles p where p.user_id = r.host_id), 'A player'),
+             'avatar', (select p.avatar_path from public.profiles p where p.user_id = r.host_id),
+             'players', (select count(*) from public.room_players rp where rp.room_id = r.id))
+      into v from public.game_rooms r
+     where r.code = v_code and r.match_id is null and r.kind = 'casual'
+       and not exists (select 1 from auth.users u where u.id = r.host_id and u.banned_until > now());
+
+  elsif p_kind = 'tournament' then
+    select jsonb_build_object('kind', 'tournament', 'game', t.game, 'name', t.name, 'status', t.status,
+             'format', t.format, 'max', t.max_players, 'champion', t.champion_name, 'starts_at', t.starts_at,
+             'host', coalesce((select p.name from public.profiles p where p.user_id = t.host_id), 'A player'),
+             'players', (select count(*) from public.tournament_players tp where tp.tournament_id = t.id))
+      into v from public.tournaments t
+     where t.code = v_code
+       and not exists (select 1 from auth.users u where u.id = t.host_id and u.banned_until > now());
+
+  elsif p_kind = 'club' then
+    select jsonb_build_object('kind', 'club', 'name', c.name, 'tag', c.tag, 'emblem', c.emblem,
+             'members', (select count(*) from public.club_members m where m.club_id = c.id),
+             'owner', coalesce((select p.name from public.profiles p where p.user_id = c.owner_id), 'A player'))
+      into v from public.clubs c
+     where c.code = v_code;
+
+  elsif p_kind in ('friend', 'invite') then
+    -- The code in the link is the player's own friend code, so it is the one thing that may be echoed.
+    select jsonb_build_object('kind', p_kind, 'name', p.name, 'avatar', p.avatar_path,
+             'games', (select count(*) from public.game_results g where p.user_id = any (g.player_ids) and cardinality(g.player_ids) > 1))
+      into v from public.profiles p
+     where p.friend_code = v_code
+       and not exists (select 1 from auth.users u where u.id = p.user_id and u.banned_until > now());
+
+  elsif p_kind = 'profile' then
+    select jsonb_build_object('kind', 'profile', 'name', p.name, 'avatar', p.avatar_path,
+             'games', (select count(*) from public.game_results g where p.user_id = any (g.player_ids) and cardinality(g.player_ids) > 1),
+             'wins', (select count(*) from public.game_results g where p.user_id = any (g.player_ids) and cardinality(g.player_ids) > 1
+                        and exists (select 1 from jsonb_array_elements(g.players) x where x->>'user_id' = p.user_id::text and (x->>'rank')::int = 1)))
+      into v from public.profiles p
+     where p.user_id = v_id
+       and not exists (select 1 from auth.users u where u.id = p.user_id and u.banned_until > now());
+
+  elsif p_kind = 'game' then
+    -- Same rule as the app: anyone can open a scorecard of a game with 2 or more players. No room code.
+    select jsonb_build_object('kind', 'game', 'game', g.game, 'name', g.room_name, 'winners', to_jsonb(g.winner_names),
+             'top', g.top_score, 'finished_at', g.finished_at,
+             'players', (select coalesce(jsonb_agg(jsonb_build_object('name', x->>'name', 'score', (x->>'score')::int, 'rank', (x->>'rank')::int)
+                                                   order by (x->>'rank')::int), '[]'::jsonb)
+                           from (select x from jsonb_array_elements(g.players) x order by (x->>'rank')::int limit 6) s))
+      into v from public.game_results g
+     where g.id = v_id and cardinality(g.player_ids) > 1;
+  end if;
+
+  return v;
+end $$;
+
+revoke all on function public.link_preview(text, text) from public;
+grant execute on function public.link_preview(text, text) to anon, authenticated;
