@@ -264,44 +264,164 @@ const faq = {
   body: () => sec(`<h1>Questions and answers</h1>${faqBlock(FAQ)}<div class="center">${playBtn('Play now')}</div>`, 'pagehead')
 };
 
-// Plain drafts written from what the app does today. Fawad should check them before relying on them.
+// Legal pages, written from what the game and its servers actually do (see the repo's js/ and supabase/).
+// CONTACT is the address players write to for privacy questions and account deletion.
 const updated = 'December 16, 2026';
+const CONTACT = BRAND.contact;
+const contactLink = CONTACT ? `<a href="mailto:${CONTACT}">${CONTACT}</a>` : `${BRAND.by}`;
+
 const privacy = {
   path: '/privacy/', title: 'Privacy policy',
-  description: 'What Game Night collects, why, and how long it keeps it: your email for sign-in, your player name and photo, your games, chat and crash reports.',
+  description: 'What Game Night collects, why, who helps run it, how long it is kept, and how to see or delete your data.',
   crumbs: [{name: 'Privacy', path: '/privacy/'}],
   og: {title: 'Privacy policy', sub: 'What Game Night keeps, and why'},
   body: () => sec(`<article class="prose"><h1>Privacy policy</h1><p class="small">Last updated ${updated}</p>
-    <p>Game Night is made by ${BRAND.by}. This page explains what the game keeps about you and why. It collects only what it needs to run the game.</p>
-    <h2>What we keep</h2><ul>
-      <li><b>Your email address</b>, if you sign in with email or Google, so we can send your sign-in code. It is never shown to other players.</li>
-      <li><b>Guest play:</b> a guest account has no email. Guests who stay away for 30 days are removed.</li>
-      <li><b>Your player name, profile photo and friend code</b>, which other players see in lobbies, games, profiles and the leaderboard.</li>
-      <li><b>Your games and progress:</b> results, scorecards, levels, coins, gems, looks, friends, clubs and tournaments.</li>
-      <li><b>Room chat</b> messages, which are cleared after about 7 days. Staff can remove messages that break the rules.</li>
-      <li><b>Reports</b> you make about other players, so staff can review them.</li>
-      <li><b>Crash reports</b> from the app: the error, the page and your browser name, kept for 30 days.</li>
-      <li><b>Notifications</b>, if you turn them on: the address your browser gives us to send them.</li></ul>
-    <h2>Voice chat</h2><p>Voice goes directly between players' phones. Game Night does not record it.</p>
-    <h2>Where it's stored</h2><p>The game's data is stored with Supabase, which hosts the database and sign-in. Sign-in emails are sent through Supabase too.</p>
-    <h2>What we don't do</h2><p>We don't sell your data, and the game has no real-money purchases.</p>
-    <h2>Shared links</h2><p>When you share a Game Night link, the preview shows things like your player name, the game and the room or tournament name, so your friends know what they are opening.</p>
-    <h2>Your choices</h2><p>You can change your name and photo, turn notifications off, and stop friends from watching your games in Settings. To ask for your data or for your account to be deleted, contact ${BRAND.by}.</p>
+    <p>Game Night is a free game made and run by ${BRAND.by} ("we"). This policy explains what we collect when you use the game at gamenight.fawadiqbal.dev and this website, why we collect it, who helps us run the game, and the choices you have. We collect only what the game needs to work.</p>
+
+    <h2>What we collect</h2>
+    <h3>When you create an account</h3><ul>
+      <li><b>Email address</b>, if you sign in with an email code or with Google. We use it to sign you in and to keep your account safe. Other players never see it.</li>
+      <li><b>Google sign-in:</b> if you choose it, Google tells us your email address and confirms it's yours. We don't get your Google password or contacts.</li>
+      <li><b>Guest play:</b> a guest account has no email. It lives on your device until you save it to an email.</li></ul>
+    <h3>What you add or do in the game</h3><ul>
+      <li><b>Your profile:</b> player name, profile photo (if you upload one), friend code, level, titles and looks. Other players can see these.</li>
+      <li><b>Your games:</b> rooms you join, every roll and score, results, scorecards, rankings, tournaments, clubs and friends.</li>
+      <li><b>Play money:</b> your coins, gems, items and their history.</li>
+      <li><b>Room chat:</b> messages, emotes and stickers you send in a room. Players in that room can see them.</li>
+      <li><b>Reports:</b> if you report a player, we keep your report and who it is about so staff can review it.</li>
+      <li><b>Settings:</b> such as language, sound and whether friends may watch your games.</li></ul>
+    <h3>Collected automatically</h3><ul>
+      <li><b>Crash reports:</b> if the game hits an error, it sends the error message, the page and your browser's name and version.</li>
+      <li><b>Activity:</b> when you were last online, so friends can see who's around and inactive guest accounts can be cleared.</li>
+      <li><b>Notifications:</b> if you turn them on, your browser gives us an address to send them to.</li>
+      <li><b>Technical data:</b> like every website, the services that deliver the game see your IP address and browser details when you connect.</li></ul>
+    <p>We don't use advertising, ad tracking or analytics tools, and we don't use cookies to track you. The game stores your sign-in and settings in your browser's local storage so you stay signed in.</p>
+
+    <h2>Voice chat</h2>
+    <p>Voice goes directly between players' devices when it can. When a network blocks that, it passes through a relay server, which forwards it without storing it. We never record voice chat.</p>
+
+    <h2>Why we use it</h2><ul>
+      <li>To run the game: sign you in, save your progress, match you with players and show results.</li>
+      <li>To keep it fair and safe: check every roll on our servers, review reports, and stop cheating and abuse.</li>
+      <li>To fix problems, using crash reports.</li>
+      <li>To send notifications you turned on, such as a friend's invite or a tournament starting.</li></ul>
+    <p>We rely on the agreement between us to provide the game, and on our legitimate interest in keeping it working, fair and safe. For notifications we rely on your consent, which you can withdraw at any time.</p>
+
+    <h2>Who can see it</h2><ul>
+      <li><b>Other players</b> see your public profile, your games and results, and messages you send in their rooms.</li>
+      <li><b>Shared links:</b> when you share an invite, room, tournament, club, profile or scorecard link, its preview shows your player name, photo and the game, so friends know what they are opening.</li>
+      <li><b>Game staff</b> can see account and game data to answer reports, fix problems and enforce the rules.</li>
+      <li><b>Service providers</b> who run parts of the game for us, and only for that:
+        <ul><li><b>Supabase</b> hosts the database, sign-in, file storage and sends sign-in emails.</li>
+        <li><b>Vercel</b> hosts this website and its link previews. <b>GitHub</b> hosts the game's files.</li>
+        <li><b>Google</b> provides Google sign-in, if you use it, and the game's fonts. <b>jsDelivr</b> delivers a code library the game loads.</li>
+        <li><b>Your browser's push service</b> (from Google, Apple or Mozilla) delivers notifications you turned on.</li>
+        <li>A <b>voice relay</b>, such as Cloudflare's, forwards voice when a direct connection isn't possible.</li></ul></li></ul>
+    <p>We don't sell or rent your personal data, and we don't share it for advertising. We may share data if the law requires it, or to protect players and the game from harm. Some of these providers process data outside your country, under their own safeguards.</p>
+
+    <h2>How long we keep it</h2><ul>
+      <li>Your account and game history: until you delete your account.</li>
+      <li>Guest accounts: deleted after 30 days without opening the game.</li>
+      <li>Room chat: deleted after about 7 days.</li>
+      <li>Crash reports: deleted after 30 days.</li>
+      <li>Reports about players: kept while needed to keep the game safe.</li></ul>
+
+    <h2>Your choices and rights</h2><ul>
+      <li>Change your name and photo, turn notifications off, and stop friends watching your games, in the game's Settings.</li>
+      <li>Ask for a copy of your data, ask us to correct it, or ask us to delete your account. See <a href="/delete-account/">Delete your account</a>.</li>
+      <li>Depending on where you live, you may also have the right to object to or limit how we use your data, and to complain to your data protection authority.</li></ul>
+    <p>Write to ${contactLink} for any of these. We'll reply within 30 days.</p>
+
+    <h2>Children</h2>
+    <p>Game Night is for players aged 13 and over. We don't knowingly collect data from children under 13. If you think a child under 13 has an account, contact us and we'll delete it.</p>
+
+    <h2>Security</h2>
+    <p>Data travels over encrypted connections. The database only lets each player read and change what the game allows, and every move is checked on our servers. No system is perfectly secure, so keep the email you sign in with safe.</p>
+
+    <h2>Changes</h2>
+    <p>If we change this policy, we'll update the date at the top, and tell you in the game when a change matters.</p>
+
+    <h2>Contact</h2>
+    <p>Game Night is run by ${BRAND.by}. Questions about privacy: ${contactLink}.</p>
   </article>`)
 };
+
 const terms = {
   path: '/terms/', title: 'Terms of use',
-  description: 'The rules for playing Game Night: play fair, be kind in chat, and know that coins and gems are play money.',
+  description: 'The terms for playing Game Night: your account, fair play, community rules, play money, moderation and the limits of the service.',
   crumbs: [{name: 'Terms', path: '/terms/'}],
   og: {title: 'Terms of use', sub: 'Play fair, be kind, have fun'},
   body: () => sec(`<article class="prose"><h1>Terms of use</h1><p class="small">Last updated ${updated}</p>
-    <p>By playing Game Night you agree to these simple rules.</p>
-    <h2>Play fair</h2><p>Don't cheat, use bugs on purpose, or try to get into other players' accounts or the game's systems.</p>
-    <h2>Be kind</h2><p>No abuse, hate or spam in names, chat or voice. Staff can remove messages, mute or ban players who break these rules.</p>
-    <h2>Play money</h2><p>Coins, gems, boxes and looks are play money. They can't be bought with real money, sold, traded for money or cashed out, and their amounts and prices can change.</p>
-    <h2>Your account</h2><p>Keep your email account safe, because your sign-in codes go there. Guest accounts that stay unused for 30 days are removed.</p>
-    <h2>The game can change</h2><p>Game Night is offered as it is. Features, rules and rewards can change, and the game may sometimes be down for maintenance.</p>
-    <h2>Questions</h2><p>Game Night is made by ${BRAND.by}.</p>
+    <p>These terms are an agreement between you and ${BRAND.by}, who makes and runs Game Night ("we"). By playing Game Night or using this website, you agree to them. If you don't agree, please don't use the game.</p>
+
+    <h2>Who can play</h2>
+    <p>You must be at least 13 years old to play. If you are under the age of adulthood where you live, a parent or guardian must agree to these terms for you.</p>
+
+    <h2>Your account</h2><ul>
+      <li>Give an email address that is yours, and keep it safe, because your sign-in codes go there. You are responsible for what happens on your account.</li>
+      <li>One person, one account. Don't share, sell or transfer accounts, or use someone else's.</li>
+      <li>Guest accounts live on your device. If you clear your browser or don't open the game for 30 days, a guest account and its progress are lost. Save it to an email to keep it.</li></ul>
+
+    <h2>Community rules</h2>
+    <p>Names, photos, chat, voice and everything else you share must not:</p><ul>
+      <li>harass, threaten, bully or hate on anyone, or be sexual, violent or shocking;</li>
+      <li>share anyone's personal information, including your own, such as phone numbers or addresses;</li>
+      <li>spam, advertise, scam, or pretend to be staff or another player;</li>
+      <li>break the law or someone else's rights, including copyright.</li></ul>
+
+    <h2>Fair play</h2><p>Don't cheat. That includes using bots, scripts or modified apps, working with others to fix results, using bugs on purpose, or trying to get into other accounts or the game's servers. Report bugs instead of using them.</p>
+
+    <h2>Play money and items</h2><ul>
+      <li>Coins, gems, boxes, items and looks are play money for use inside the game only. They have no real-money value.</li>
+      <li>They can't be bought with real money, sold, traded for money or anything outside the game, or cashed out.</li>
+      <li>We license them to you to use in the game; you don't own them. We can change their amounts, prices, odds and rewards, and we can remove play money or items gained by cheating or by mistake.</li>
+      <li>Lucky boxes and other random rewards only ever give play money and items.</li></ul>
+
+    <h2>Moderation</h2>
+    <p>We may remove content, mute chat, take back play money, or suspend or ban accounts that break these terms, with or without warning, depending on how serious it is. If you think we got it wrong, contact us.</p>
+
+    <h2>Your content</h2>
+    <p>You keep ownership of what you post, such as your name, photo and messages. You give us permission to store it and show it in the game and in link previews, as needed to run the game. We can remove it at any time.</p>
+
+    <h2>Our content</h2>
+    <p>The game, its name, art, sounds and code belong to ${BRAND.by}. You may use the game for your own play, but not copy, sell or build on it without permission.</p>
+
+    <h2>The game can change</h2>
+    <p>Game Night is free and offered "as is" and "as available". We work to keep it running and fair, but we can't promise it will always be available or free of bugs. We may change, pause or end features, or the whole game, at any time.</p>
+
+    <h2>Limits on our responsibility</h2>
+    <p>As far as the law allows, we aren't responsible for indirect losses, or for loss of play money, items or progress. Nothing in these terms limits rights you have by law that can't be limited.</p>
+
+    <h2>Ending your account</h2>
+    <p>You can stop playing and ask us to delete your account at any time; see <a href="/delete-account/">Delete your account</a>. We may close accounts that break these terms.</p>
+
+    <h2>Changes to these terms</h2>
+    <p>We may update these terms. We'll change the date at the top and tell you in the game when a change matters. If you keep playing after that, the new terms apply.</p>
+
+    <h2>Governing law</h2>
+    <p>These terms are governed by the laws of Pakistan, without stopping you from relying on the laws of the country you live in where they protect you.</p>
+
+    <h2>Contact</h2>
+    <p>Game Night is run by ${BRAND.by}. Questions about these terms: ${contactLink}. See also the <a href="/privacy/">Privacy policy</a>.</p>
+  </article>`)
+};
+
+const deleteAccount = {
+  path: '/delete-account/', title: 'Delete your Game Night account',
+  description: 'How to delete your Game Night account and what happens to your data.',
+  crumbs: [{name: 'Delete your account', path: '/delete-account/'}],
+  og: {title: 'Delete your account', sub: 'How it works and what is removed'},
+  body: () => sec(`<article class="prose"><h1>Delete your Game Night account</h1><p class="small">Last updated ${updated}</p>
+    <h2>How to ask</h2><ol>
+      <li>Write to ${contactLink} from the email address you sign in with.</li>
+      <li>Say "Delete my Game Night account" and include your player name or friend code.</li>
+      <li>We'll confirm it's your account, delete it within 30 days, and reply when it's done.</li></ol>
+    <p><b>Guest accounts</b> have no email, so you can't ask from one. A guest account is deleted on its own after 30 days without opening the game, or you can clear the game from your browser.</p>
+    <h2>What is deleted</h2>
+    <p>Your sign-in, email, profile, photo, friends, play money, items, chat messages and settings.</p>
+    <h2>What may stay</h2>
+    <p>Results of games you played with others stay on their scorecards and leaderboards, without your name. Reports made about you may be kept while needed for safety. Crash reports are deleted after 30 days anyway.</p>
+    <p>Deleting an account can't be undone, and its play money and items can't be restored.</p>
   </article>`)
 };
 
@@ -311,5 +431,5 @@ const notFound = {
   body: () => sec(`<div class="center pad"><h1>That page isn't here</h1><p class="lead">The link may be old. The game is one tap away.</p><div class="ctas center">${playBtn('Play now')}<a class="btn soft" href="/">Home</a></div></div>`)
 };
 
-export const PAGES = [home, gamesIndex, doubleSix, snakes, carrom, friends, rewards, ranked, tournaments, clubs, fair, faq, privacy, terms, notFound];
+export const PAGES = [home, gamesIndex, doubleSix, snakes, carrom, friends, rewards, ranked, tournaments, clubs, fair, faq, privacy, terms, deleteAccount, notFound];
 export {GAME_URL};

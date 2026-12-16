@@ -23,7 +23,7 @@ export const NAV = [
 const FOOT = [
   ['Games', [['/games/double-six/', 'Double six'], ['/games/snakes-and-ladders/', 'Snakes and ladders'], ['/games/carrom/', 'Carrom (beta)'], ['/play-with-friends/', 'Play with friends']]],
   ['Compete', [['/ranked/', 'Ranked and seasons'], ['/tournaments/', 'Tournaments'], ['/clubs/', 'Clubs and leagues'], ['/rewards/', 'Rewards and calendar']]],
-  ['Help', [['/faq/', 'FAQ'], ['/fair-play/', 'Fair play'], ['/privacy/', 'Privacy'], ['/terms/', 'Terms']]]
+  ['Help', [['/faq/', 'FAQ'], ['/fair-play/', 'Fair play'], ['/privacy/', 'Privacy'], ['/terms/', 'Terms'], ['/delete-account/', 'Delete account']]]
 ];
 
 const icon = {
