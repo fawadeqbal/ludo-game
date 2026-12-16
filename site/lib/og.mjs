@@ -1,0 +1,59 @@
+// Share-preview pictures (1200 x 630 PNG), drawn with satori and resvg.
+// Used at build time for the site's pages and by api/og.js for shared game links.
+import {readFile} from 'node:fs/promises';
+import satori from 'satori';
+import {Resvg} from '@resvg/resvg-js';
+import {BRAND} from './config.mjs';
+
+const here = p => new URL(p, import.meta.url);
+let FONTS, MARK;
+async function assets() {
+  if (!FONTS) {
+    const [lilita, n7, n8, ar] = await Promise.all(['../fonts/lilita-one-latin-400-normal.woff', '../fonts/nunito-latin-700-normal.woff',
+      '../fonts/nunito-latin-800-normal.woff', '../fonts/noto-naskh-arabic-arabic-700-normal.woff'].map(f => readFile(here(f))));
+    FONTS = [
+      {name: 'Lilita', data: lilita, weight: 400, style: 'normal'},
+      {name: 'Nunito', data: n7, weight: 700, style: 'normal'},
+      {name: 'Nunito', data: n8, weight: 800, style: 'normal'},
+      {name: 'Naskh', data: ar, weight: 700, style: 'normal'}
+    ];
+    MARK = 'data:image/png;base64,' + (await readFile(here('../src/assets/img/icon-512.png'))).toString('base64');
+  }
+  return {fonts: FONTS, mark: MARK};
+}
+
+// Tiny element helper so no JSX build is needed.
+const h = (style, ...children) => ({type: 'div', props: {style: {display: 'flex', ...style}, children: children.flat().filter(c => c !== null && c !== undefined && c !== false)}});
+const img = (src, style) => ({type: 'img', props: {src, style}});
+
+/**
+ * card: {kicker, title, sub, chips: [], avatar (url or null), initial, rows: [[left, right]]}
+ */
+export async function renderCard(card) {
+  const {fonts, mark} = await assets();
+  const title = String(card.title || BRAND.name).slice(0, 60);
+  const size = title.length > 34 ? 64 : title.length > 22 ? 78 : 92;
+  const left = h({flexDirection: 'column', width: 760, justifyContent: 'center', paddingRight: 30},
+    card.kicker ? h({fontFamily: 'Nunito', fontWeight: 800, fontSize: 30, color: BRAND.gold, marginBottom: 14}, card.kicker) : null,
+    h({fontFamily: 'Lilita, Naskh', fontSize: size, lineHeight: 1.05, color: '#fff'}, title),
+    card.sub ? h({fontFamily: 'Nunito, Naskh', fontWeight: 700, fontSize: 32, color: '#ffe9c9', marginTop: 18, lineHeight: 1.3}, String(card.sub).slice(0, 110)) : null,
+    card.chips && card.chips.length ? h({flexWrap: 'wrap', marginTop: 26},
+      card.chips.slice(0, 4).map(c => h({fontFamily: 'Nunito, Naskh', fontWeight: 800, fontSize: 24, color: '#4a1d00', background: BRAND.gold, borderRadius: 999, padding: '8px 20px', marginRight: 12, marginBottom: 10}, String(c)))) : null,
+    card.rows && card.rows.length ? h({flexDirection: 'column', marginTop: 18, width: 560},
+      card.rows.slice(0, 4).map(([a, b], i) => h({justifyContent: 'space-between', fontFamily: 'Nunito, Naskh', fontWeight: 800, fontSize: 28, color: i === 0 ? BRAND.gold : '#fff', padding: '6px 0', borderBottom: '2px solid rgba(255,255,255,.15)'}, h({}, String(a)), h({}, String(b))))) : null
+  );
+  const right = h({width: 300, alignItems: 'center', justifyContent: 'center', flexDirection: 'column'},
+    card.avatar ? img(card.avatar, {width: 220, height: 220, borderRadius: 999, border: `8px solid ${BRAND.gold}`, objectFit: 'cover'})
+      : card.initial ? h({width: 220, height: 220, borderRadius: 999, background: BRAND.gold, color: '#4a1d00', alignItems: 'center', justifyContent: 'center', fontFamily: 'Lilita, Naskh', fontSize: 120}, card.initial)
+      : img(mark, {width: 260, height: 260, borderRadius: 56})
+  );
+  const tree = h({width: 1200, height: 630, flexDirection: 'column', background: `linear-gradient(150deg, ${BRAND.red2 || '#c42a40'} 0%, ${BRAND.red} 45%, ${BRAND.redDeep} 100%)`, padding: '54px 64px'},
+    h({width: 1072, height: 452}, left, right),
+    h({alignItems: 'center', width: 1072, height: 60, marginTop: 10},
+      img(mark, {width: 52, height: 52, borderRadius: 12}),
+      h({fontFamily: 'Lilita', fontSize: 34, color: '#fff', marginLeft: 14}, BRAND.name),
+      h({fontFamily: 'Nunito', fontWeight: 700, fontSize: 24, color: '#ffe9c9', marginLeft: 'auto'}, card.footer || 'Free to play · No download'))
+  );
+  const svg = await satori(tree, {width: 1200, height: 630, fonts});
+  return new Resvg(svg, {fitTo: {mode: 'width', value: 1200}}).render().asPng();
+}
