@@ -1,0 +1,122 @@
+import type { Permission } from "@/lib/permissions";
+
+/**
+ * Shapes returned by the database's admin_* functions, one section per area.
+ * Keep in step with supabase/migrations/004x_admin_*.sql.
+ */
+
+export interface Page<T> {
+  items: T[];
+  nextCursor: string | null;
+}
+
+// ── auth & team ───────────────────────────────────────────────────────────
+
+export interface RoleRef {
+  id: string;
+  key: string;
+  name: string;
+}
+
+export interface Me {
+  id: string;
+  email: string;
+  name: string;
+  avatarPath: string | null;
+  role: RoleRef;
+  permissions: Permission[];
+  twoFactorEnabled: boolean;
+  /** The panel requires 2FA for every staff member. */
+  twoFactorRequired: boolean;
+  /** Required, but this account has no authenticator yet. */
+  twoFactorSetupRequired: boolean;
+  /** This account has an authenticator; this sign-in hasn't used it yet. */
+  twoFactorChallengeRequired: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+}
+
+export type StaffStatus = "ACTIVE" | "DISABLED";
+
+export interface Staff {
+  id: string;
+  email: string;
+  name: string;
+  avatarPath: string | null;
+  status: StaffStatus;
+  role: RoleRef;
+  twoFactorEnabled: boolean;
+  /** Last time they opened the panel. */
+  lastLoginAt: string | null;
+  /** Last sign-in to their account (game or panel). */
+  lastSignInAt: string | null;
+  createdAt: string;
+  addedBy: { id: string; name: string } | null;
+}
+
+export interface Role {
+  id: string;
+  key: string;
+  name: string;
+  description: string;
+  permissions: Permission[];
+  allPermissions: boolean;
+  system: boolean;
+  staffCount: number;
+  updatedAt: string;
+}
+
+export interface PermissionGroup {
+  key: string;
+  label: string;
+  permissions: { key: Permission; label: string; description: string; sensitive?: boolean }[];
+}
+
+export interface AuditEntry {
+  id: string;
+  at: string;
+  actorId: string | null;
+  actorName: string;
+  action: string;
+  targetType: string | null;
+  targetId: string | null;
+  summary: string;
+  reason: string | null;
+  details: unknown;
+}
+
+export interface SecuritySettings {
+  require2fa: boolean;
+  updatedAt: string;
+}
+
+// ── dashboard ─────────────────────────────────────────────────────────────
+
+export interface DashboardKpis {
+  /** Games finished. */
+  games: number;
+  /** Players who finished a game, per day on average. */
+  active: number;
+  /** Different players who finished a game in the window. */
+  players: number;
+  /** New Game Night accounts. */
+  signups: number;
+  /** New players who finished a game the day after they joined… */
+  cameBack: number;
+  /** …out of the new players whose next day has started. */
+  cameBackEligible: number;
+}
+
+export interface Dashboard {
+  generatedAt: string;
+  days: number;
+  current: DashboardKpis;
+  previous: DashboardKpis;
+  daily: { day: string; games: number; active: number; signups: number }[];
+  live: { online: number; playingNow: number; lobbiesNow: number; staffOnline: number };
+  totals: { players: number; guests: number; coins: number; gems: number; clubs: number; tournamentsOpen: number };
+  errorsDay: number;
+  byGame: { game: string; games: number }[];
+  recentGames: { id: string; game: string; roomName: string | null; finishedAt: string; players: number; winners: string[] | null }[];
+  newPlayers: { id: string; name: string; avatarPath: string | null; createdAt: string }[];
+}
