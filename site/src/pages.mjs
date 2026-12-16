@@ -425,11 +425,55 @@ const deleteAccount = {
   </article>`)
 };
 
+const about = {
+  path: '/about/', title: 'About Game Night',
+  description: 'Game Night is a free set of dice and board games you play live with friends in your browser. Made by Fawad Iqbal, with no ads, no real money and fair rolls.',
+  crumbs: [{name: 'About us', path: '/about/'}],
+  og: {title: 'About Game Night', sub: 'Dice and board games with friends, made by ' + BRAND.by},
+  ld: [{'@context': 'https://schema.org', '@type': 'AboutPage', name: 'About Game Night', url: abs('/about/')}],
+  body: () => sec(`<h1>About Game Night</h1><p class="lead">Game Night brings the board games you play at home to every phone, so friends and family can play together wherever they are.</p>`, 'pagehead')
+    + sec(`<article class="prose">
+    <h2>What it is</h2>
+    <p>Game Night is a free set of dice and board games: Double six, Snakes and ladders, and Carrom, which is in beta. One person makes a room, shares the link, and everyone plays live on their own phone, with chat and voice.</p>
+    <h2>Who makes it</h2>
+    <p>Game Night is made and run by ${BRAND.by}, an independent developer in Pakistan. It is built to be quick to open on any phone, with no download needed, and it works in English and Urdu.</p>
+    <h2>What we care about</h2></article>`)
+    + sec(feats([
+        {i: ICON.shield, t: 'Fair rolls', d: 'In online games every roll is made on the server, so nobody can fake one.', href: '/fair-play/', more: 'How fair play works'},
+        {i: ICON.gift, t: 'No real money', d: 'Coins and gems are play money. They can\'t be bought or cashed out.'},
+        {i: '🚫', t: 'No ads or tracking', d: 'There are no adverts, no ad tracking and no analytics tools.', href: '/privacy/', more: 'Privacy policy'},
+        {i: ICON.friends, t: 'Friendly tables', d: 'Signed-in players can report anyone from their profile, and the team looks at every report.', href: '/terms/', more: 'Community rules'}
+      ]))
+    + sec(`<div class="center"><p class="lead">Questions or ideas? <a href="/contact/">Contact us</a>.</p>${playBtn('Play Game Night')}</div>`)
+};
+
+const contact = {
+  path: '/contact/', title: 'Contact Game Night',
+  description: 'How to reach the Game Night team: email for help, feedback, bug reports, account and privacy questions.',
+  crumbs: [{name: 'Contact us', path: '/contact/'}],
+  og: {title: 'Contact us', sub: 'Help, feedback and account questions'},
+  ld: [{'@context': 'https://schema.org', '@type': 'ContactPage', name: 'Contact Game Night', url: abs('/contact/')}],
+  body: () => sec(`<article class="prose"><h1>Contact us</h1>
+    <p class="lead">Write to ${contactLink}. We read every message and reply as soon as we can.</p>
+    <p class="ctas">${CONTACT ? `<a class="btn gold" href="mailto:${CONTACT}?subject=${encodeURIComponent('Game Night')}">Email us</a>` : ''}<a class="btn soft" href="/faq/">Read the FAQ</a></p>
+    <h2>What to include</h2>
+    <ul class="ticks"><li>Your player name or friend code (in your profile).</li><li>The game and room code, if it's about a game.</li><li>Your phone and browser, and a screenshot, if something went wrong.</li></ul>
+    <h2>Quick answers</h2>
+    <ul>
+      <li><b>A player broke the rules:</b> open their profile in the game and tap Report. The team looks at every report, and the player isn't told who sent it.</li>
+      <li><b>Delete your account:</b> see <a href="/delete-account/">Delete your account</a>.</li>
+      <li><b>Your data and privacy:</b> see the <a href="/privacy/">Privacy policy</a>.</li>
+      <li><b>Lost coins or a game that froze:</b> email us with the room code and the time it happened.</li>
+    </ul>
+    <p class="small">Please don't send passwords or sign-in codes. We will never ask for them.</p>
+  </article>`)
+};
+
 const notFound = {
   path: '/404', title: 'Page not found', noindex: true, out: '404.html',
   description: 'This page doesn\'t exist.',
   body: () => sec(`<div class="center pad"><h1>That page isn't here</h1><p class="lead">The link may be old. The game is one tap away.</p><div class="ctas center">${playBtn('Play now')}<a class="btn soft" href="/">Home</a></div></div>`)
 };
 
-export const PAGES = [home, gamesIndex, doubleSix, snakes, carrom, friends, rewards, ranked, tournaments, clubs, fair, faq, privacy, terms, deleteAccount, notFound];
+export const PAGES = [home, gamesIndex, doubleSix, snakes, carrom, friends, rewards, ranked, tournaments, clubs, fair, faq, about, contact, privacy, terms, deleteAccount, notFound];
 export {GAME_URL};
