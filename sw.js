@@ -1,9 +1,11 @@
 // Game Night service worker: lets the app be installed and opens offline.
 // Network first, so players always get the newest version when online;
 // the cache is only a fallback when there is no connection.
-const CACHE = 'gn-v31';
+const CACHE = 'gn-v32';
 const CORE = ['./', './index.html', './css/theme.css', './css/app.css', './js/app.js', './js/cpu.js', './js/voice.js', './js/replay.js', './js/i18n.js', './js/swipe.js', './js/config.js', './js/crash.js', './js/games/double-six.js', './js/games/snakes.js', './css/snakes.css', './js/games/carrom.js', './css/carrom.css', './css/economy.css',
   './manifest.webmanifest', './img/brand/icon-192.png', './img/brand/mark.svg', './img/brand/favicon.svg'];
+
+const ADMIN = new URL('./admin/', self.location).pathname;
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).catch(() => {}).then(() => self.skipWaiting()));
@@ -15,6 +17,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
   if (r.method !== 'GET' || u.origin !== location.origin) return;
+  if (u.pathname.startsWith(ADMIN)) return; // the admin panel (/admin/) has its own pages: never answer it with the game
   // no-cache: always ask the server (a cheap 304 when nothing changed), so a new version shows on the next open
   // instead of up to 10 minutes later from GitHub Pages' browser cache.
   e.respondWith(fetch(r, {cache: 'no-cache'}).then(res => {

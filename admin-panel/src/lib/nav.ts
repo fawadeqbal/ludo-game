@@ -1,0 +1,54 @@
+import { FileClock, LayoutDashboard, ShieldCheck, UserCog, UserRound, type LucideIcon } from "lucide-react";
+
+import { P, type Permission } from "./permissions";
+
+export interface NavItem {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  /** Shown only with this permission. */
+  permission: Permission;
+  /** Key into the sidebar's badge counts. */
+  badge?: "errorsDay";
+  /** Also active for these path prefixes. */
+  match?: string[];
+}
+
+export interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
+/**
+ * The menu, as data. A new screen = one entry here + its route; the sidebar,
+ * command palette and permission filtering pick it up automatically.
+ */
+export const NAV: NavGroup[] = [
+  {
+    label: "Overview",
+    items: [{ href: "/", label: "Dashboard", icon: LayoutDashboard, permission: P.DashboardView }],
+  },
+  {
+    label: "Team",
+    items: [
+      { href: "/team", label: "Staff", icon: UserCog, permission: P.StaffView, match: ["/team/member"] },
+      { href: "/team/roles", label: "Roles", icon: ShieldCheck, permission: P.StaffView },
+      { href: "/audit", label: "Audit log", icon: FileClock, permission: P.AuditView },
+    ],
+  },
+];
+
+export const ACCOUNT_ITEM = { href: "/account", label: "Your account", icon: UserRound };
+
+/** Paths are compared without the trailing slash that the static build adds. */
+export const normalize = (pathname: string) => (pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname);
+
+export function isActive(rawPath: string, item: NavItem): boolean {
+  const pathname = normalize(rawPath);
+  if (item.href === "/") return pathname === "/";
+  if (pathname === item.href) return true;
+  // Most specific match wins: /team shouldn't light up on /team/roles.
+  const deeper = NAV.flatMap((g) => g.items).some((o) => o.href !== item.href && o.href.startsWith(item.href) && pathname.startsWith(o.href));
+  if (deeper && !(item.match ?? []).some((m) => pathname.startsWith(m))) return false;
+  return pathname.startsWith(`${item.href}/`) || (item.match ?? []).some((m) => pathname.startsWith(m));
+}
