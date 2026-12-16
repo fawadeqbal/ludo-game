@@ -74,3 +74,49 @@ export function whyLabel(why: string): { label: string; detail?: string; kind: s
   if ((kind === "item" || kind === "box") && rest[0]) return { kind, label: WHY[kind], detail: itemName(rest[0]) };
   return { kind, label: WHY[kind] ?? why, detail: detail || undefined };
 }
+
+/** Daily challenges, as the game words them (CH in js/app.js). The goal is part of the text, so it can't change. */
+export const CHALLENGE_NAMES: Record<string, string> = {
+  play3: "Play 3 games",
+  win2: "Win 2 games",
+  dsix2: "Hit 2 double sixes",
+  lastroll: "Win a chase on your last roll",
+  chain1: "Roll a double six and keep the chain",
+  score20: "Score 20 or more in one roll",
+  ladders3: "Climb 3 ladders in Snakes and ladders",
+  snakewin: "Win a game of Snakes and ladders",
+};
+export const challengeName = (id: string) => CHALLENGE_NAMES[id] ?? id;
+
+/** How a look is earned instead of bought. */
+const NEEDS: Record<string, string> = {
+  w10: "Win 10 games",
+  w50: "Win 50 games",
+  g25: "Play 25 games",
+  g100: "Play 100 games",
+  loyal: "7-day daily streak",
+  final: "Reach a tournament final",
+  champ: "Win a tournament",
+  own12: "Own 12 bought looks",
+};
+export const needName = (need: string | null) => (need && need !== "gems" ? (NEEDS[need] ?? need) : null);
+
+/** What an activity counts, in the time it runs (a day, a week, or all time for milestones). */
+export const METRIC_NAMES: Record<string, string> = {
+  games: "Games played",
+  wins: "Games won",
+  dice: "Double six games",
+  snakes: "Snakes and ladders games",
+  carrom: "Carrom games",
+  dsix: "Double sixes rolled",
+  stakes: "Games with a stake",
+  pots: "Pots won",
+  daily: "Daily rewards claimed",
+  lucky: "Lucky dice plays",
+  level: "Level reached",
+  friends: "Friends",
+  titles: "Tournaments won",
+  streak: "Best daily streak",
+  referrals: "Friends invited who played",
+};
+export const metricName = (m: string) => METRIC_NAMES[m] ?? m;

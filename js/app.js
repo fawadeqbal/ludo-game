@@ -3850,9 +3850,26 @@ const coinsHtml = n => `<span class="coins" title="${amtTitle(n, 'coins')}">${CO
 const gemsHtml = n => `<span class="coins gems" title="${amtTitle(n, 'gems')}">${GEM}<b>${fmtShort(n)}</b></span>`;
 const priceHtml = (c, g) => c ? `${COIN}${c}` : `${GEM}${g}`;
 
+// Prices and rewards come from the server, so the admin panel can change them without an app update.
+// The numbers in SHOP, ITEMS and DAILY above are only the fallback for a database without 0044.
+const REW = {gameCoins: 10, winCoins: 15, allGems: 5, day7Gems: 10};
+let PRICES_AT = 0;
+async function loadPrices() {
+  if (!sb || Date.now() - PRICES_AT < 300000) return;
+  PRICES_AT = Date.now();
+  const {data, error} = await sb.rpc('game_prices').then(r => r, () => ({error: true}));
+  if (error || !data) return;
+  for (const l of data.looks || []) {
+    const x = itemOf(l.kind, l.id); if (!x) continue;
+    x[2] = l.price || null; x[3] = l.lvl || null; x[5] = l.gems || null; x[6] = !!l.off;
+  }
+  for (const [id, v] of Object.entries(data.items || {})) if (ITEMS[id]) { ITEMS[id][3] = v.coins || null; ITEMS[id][4] = v.gems || null; }
+  if (Array.isArray(data.daily) && data.daily.length === 7) DAILY.splice(0, 7, ...data.daily);
+  for (const [k, v] of [['gameCoins', data.gameCoins], ['winCoins', data.winCoins], ['allGems', data.allChallengesGems], ['day7Gems', data.day7Gems]]) if (Number.isFinite(v)) REW[k] = v;
+}
 async function loadProgress() {
   if (!PG_OK || !sb || !user) return null;
-  const {data, error} = await sb.rpc('my_progress');
+  const [{data, error}] = await Promise.all([sb.rpc('my_progress'), loadPrices()]);
   if (error) { if (error.code === 'PGRST202' || /my_progress/.test(error.message || '')) PG_OK = false; return null; }
   PG = data; applyLooks(); if (isGuest()) guestLevel(data.level); return data;
 }
@@ -3919,12 +3936,12 @@ function drawDaily() {
   const el = $('#progc'); if (!el || !PG) return;
   $('#dcoins') && ($('#dcoins').innerHTML = coinsHtml(PG.coins) + (PG.gems != null ? gemsHtml(PG.gems) : ''));
   const can = !PG.claimed_today, day = PG.next_day || ((PG.streak % 7) || 7), eco = PG.gems != null;
-  const dots = DAILY.map((c, i) => { const n = i + 1, done = can ? n < day : n <= (((PG.streak - 1) % 7) + 1); return `<i class="${done ? 'd' : ''}${can && n === day ? ' c' : ''}${n === 7 ? ' big' : ''}" title="Day ${n}: ${c} coins${n === 7 && eco ? ' and 10 gems' : ''}">${n === 7 ? '🎁' : ''}</i>`; }).join('');
+  const dots = DAILY.map((c, i) => { const n = i + 1, done = can ? n < day : n <= (((PG.streak - 1) % 7) + 1); return `<i class="${done ? 'd' : ''}${can && n === day ? ' c' : ''}${n === 7 ? ' big' : ''}" title="Day ${n}: ${c} coins${n === 7 && eco && REW.day7Gems ? ` and ${REW.day7Gems} gems` : ''}">${n === 7 ? '🎁' : ''}</i>`; }).join('');
   const used = PG.swaps_used || 0, cost = PG.swap_cost === 'free' ? 'Free swap' : PG.swap_cost === 'item' ? 'Swap (uses 🔄)' : `Swap · ${GEM}5`;
   const ch = (PG.challenges || []).map(c => { const [ic, t] = CH[c.id] || ['🎲', c.id]; return `<li class="${c.done ? 'done' : ''}"><span class="ci">${c.done ? '✅' : ic}</span><span class="ct"><b>${esc(t)}</b><span class="cbar"><i style="width:${Math.round(c.progress / c.goal * 100)}%"></i></span>${eco && !c.done && used < 3 ? `<button class="swapb" type="button" data-swap="${esc(c.id)}">${cost}</button>` : ''}</span><span class="cr">${c.done ? 'Done' : `${c.progress}/${c.goal}`}<small>+${c.xp} XP</small></span></li>`; }).join('');
   const frz = PG.freeze_needed > 0 ? `<p class="small fnote">🧊 You missed ${PG.freeze_needed === 1 ? 'a day' : PG.freeze_needed + ' days'}. ${PG.freeze_needed === 1 ? 'A streak freeze keeps' : `${PG.freeze_needed} streak freezes keep`} your streak when you claim.</p>` : '';
   const lk = PG.lucky_left ?? null;
-  el.innerHTML = `<div class="daily${can ? ' can' : ''}"><div class="dh"><b>${can ? `Daily reward · day ${day}` : `${PG.streak}-day streak 🔥`}</b><span class="small">${can ? `${DAILY[day - 1]} coins${day === 7 ? ` and 100 XP${eco ? ' and 10 gems' : ''}` : ''}` : 'Come back tomorrow for the next reward'}</span></div><div class="ddots" aria-hidden="true">${dots}</div>${frz}${can ? `<button class="btn gold claim" id="claim" type="button">Claim</button>` : ''}</div>
+  el.innerHTML = `<div class="daily${can ? ' can' : ''}"><div class="dh"><b>${can ? `Daily reward · day ${day}` : `${PG.streak}-day streak 🔥`}</b><span class="small">${can ? `${DAILY[day - 1]} coins${day === 7 ? ` and 100 XP${eco && REW.day7Gems ? ` and ${REW.day7Gems} gems` : ''}` : ''}` : 'Come back tomorrow for the next reward'}</span></div><div class="ddots" aria-hidden="true">${dots}</div>${frz}${can ? `<button class="btn gold claim" id="claim" type="button">Claim</button>` : ''}</div>
     ${lk != null ? `<a class="luckyc" href="#/lucky"><span class="lki">🎲</span><span class="lkt"><b>Lucky dice</b><small>${lk ? `${lk} free play${lk === 1 ? '' : 's'} left today` : PG.lucky ? 'Finish your play' : 'New plays tomorrow'}</small></span><span class="lkgo">${lk || PG.lucky ? 'Play' : 'Open'}</span></a>` : ''}
     <div class="chal"><div class="chh"><b>Today's challenges</b><span class="small">${eco ? (used >= 3 ? 'No swaps left today' : `${3 - used} swap${3 - used === 1 ? '' : 's'} left today`) : 'New ones every day'}</span></div><ul>${ch}</ul>${eco ? '<p class="small muted" style="margin:8px 0 0">Finish all 3 for 5 gems.</p>' : ''}</div>`;
   const b = $('#claim'); if (b) b.onclick = async () => {
@@ -3973,7 +3990,7 @@ async function renderShop() {
     <div class="actions inl"><a class="sec" href="#/inventory">${ICONS.locker}<span>Your inventory</span></a><a class="sec" href="#/activities/daily">${ICONS.gift}<span>Free coins daily</span></a></div>
     <p class="intro small">Tap a look to try it on. Coins and gems come from playing, daily rewards, challenges and Lucky dice. They're play money: nothing here costs real money.</p></div>`;
   $('.shopt').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; SHOP_TAB = b.dataset.k; history.replaceState(history.state, '', '#/shop/' + SHOP_TAB); LASTHASH = location.hash; $('.shopt').querySelectorAll('[data-k]').forEach(x => x.setAttribute('aria-selected', x === b)); drawShop(); };
-  if (!PG) await loadProgress();
+  await (PG ? loadPrices() : loadProgress());
   if (parse().a !== 'shop') return;
   if (!PG) { $('#shopg').innerHTML = `<div class="card"><p class="lead" style="margin:0">The locker needs the latest database update (0013_rewards.sql).</p></div>`; return; }
   drawShop();
@@ -3997,11 +4014,11 @@ function drawShop() {
   $('#scoins').innerHTML = coinsHtml(PG.coins) + (eco() ? gemsHtml(PG.gems) : '');
   const k = SHOP_TAB;
   if (k === 'items') {
-    g.innerHTML = eco() ? Object.entries(ITEMS).filter(([id]) => !id.startsWith('box_')).map(([id, [ic, name, what, c, gm]]) => `<div class="item cons"><span class="tprev ip">${ic}<small>×${PG.items?.[id] || 0}</small></span><b>${esc(name)}</b><small>${esc(what)}</small>
+    g.innerHTML = eco() ? Object.entries(ITEMS).filter(([id, it]) => !id.startsWith('box_') && (it[3] || it[4] || PG.items?.[id])).map(([id, [ic, name, what, c, gm]]) => `<div class="item cons"><span class="tprev ip">${ic}<small>×${PG.items?.[id] || 0}</small></span><b>${esc(name)}</b><small>${esc(what)}</small>
       <span class="bb">${c ? `<button class="btn gold buy" type="button" data-item="${id}" data-with="coins"${PG.coins < c ? ' disabled' : ''}>${COIN}${c}</button>` : ''}${gm ? `<button class="btn buy gemb" type="button" data-item="${id}" data-with="gems"${PG.gems < gm ? ' disabled' : ''}>${GEM}${gm}</button>` : ''}</span></div>`).join('')
       : `<div class="card"><p class="lead" style="margin:0">Items need the latest database update (0019_economy.sql).</p></div>`;
   } else {
-    const list = SHOP[k].filter(x => eco() || !x[5] || x[2] || x[4]).filter(x => eco() || !['sound', 'stickers'].includes(k));
+    const list = SHOP[k].filter(x => !x[6] || x[4] || owns(k, x[0])).filter(x => eco() || !x[5] || x[2] || x[4]).filter(x => eco() || !['sound', 'stickers'].includes(k));
     g.innerHTML = list.length ? list.map(([id, name]) => {
       const has = owns(k, id), on = (PG.equipped || {})[k] === id, how = has ? '' : howTo(k, id);
       return `<div class="item${on ? ' on' : ''}${has ? '' : ' locked'}"><button class="pvb" type="button" data-pv="${id}" aria-label="Try ${esc(name)}">${previewOf(k, id, name)}</button><b>${esc(name)}</b><small>${esc(k === 'sound' && has ? SOUND_NOTE[id] : how || (on ? 'Yours' : 'Unlocked'))}</small><span class="bb">${actHtml(k, id)}</span></div>`;
@@ -4177,10 +4194,10 @@ function drawWallet() {
       ${e ? `<button class="btn" id="wex" type="button"${PG.gems < 10 ? ' disabled' : ''}>Swap ${GEM}10 for ${COIN}300</button>` : ''}
       <div class="row2"><a class="sec" href="#/inventory">${ICONS.locker}<span>Inventory</span></a><a class="sec" href="#/shop">${KICON.dice}<span>Locker</span></a></div></div>
     <details class="whow"><summary>How to earn coins and gems</summary><ul class="small">
-      <li>${COIN} 10 for each game with friends, 15 more for a win. A coin boost doubles it.</li>
+      <li>${COIN} ${REW.gameCoins} for each game with friends, ${REW.winCoins} more for a win. A coin boost doubles it.</li>
       <li>${COIN} The daily reward, today's challenges and Lucky dice.</li>
       <li>${COIN} Win the pot at a table with a stake, or the prize in a tournament with an entry fee.</li>
-      ${e ? `<li>${GEM} 5 for each new level, 5 for finishing all 3 challenges, 10 on day 7 of your streak.</li>
+      ${e ? `<li>${GEM} 5 for each new level${REW.allGems ? `, ${REW.allGems} for finishing all 3 challenges` : ''}${REW.day7Gems ? `, ${REW.day7Gems} on day 7 of your streak` : ''}.</li>
       <li>${GEM} 25 for winning a tournament, and 50, 30 or 20 for the season's top 3 in ranked.</li>
       <li>${GEM} Triples and sixes in Lucky dice.</li>
       <li>Under 100 coins? Take a free top-up to 200, once a day.</li>` : ''}
