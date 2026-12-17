@@ -4,6 +4,17 @@
 // Add a line to UR to translate more of the app.
 (() => {
   const UR = {
+    // home menu (2026-12-17)
+    'Lucky dice': 'لکی ڈائس',
+    'Calendar': 'کیلنڈر',
+    'Open rooms': 'کھلے کمرے',
+    'Inbox': 'ان باکس',
+    'Install app': 'ایپ انسٹال کریں',
+    'Dark mode': 'ڈارک موڈ',
+    'Light mode': 'لائٹ موڈ',
+    'Sound on': 'آواز آن',
+    'Sound off': 'آواز بند',
+    'Invite friends, you both win': 'دوستوں کو بلائیں، دونوں جیتیں',
     // notification center (0052)
     'Notifications': 'اطلاعات',
     'Mark all read': 'سب پڑھا ہوا کریں',

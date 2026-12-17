@@ -113,7 +113,7 @@ async def main():
         r=await p.evaluate(CHECK); report[f'{w} {name}']=r
         await p.screenshot(path=f'{d}{name}.png', full_page=name!='game')
       # sheets
-      for nm, hsh, sel in [('join-sheet','#/','#joinb'),('how-sheet','#/','#howb'),('match-sheet','#/t/'+S['tplay'],'.bm.ready'),('invite-sheet','#/room/'+S['lobby'],'#ivb'),('friend-invite-sheet','#/friends','#ffr [data-act="invite"]')]:
+      for nm, hsh, sel in [('join-sheet','#/','#joinb'),('menu-sheet','#/','#mnu'),('match-sheet','#/t/'+S['tplay'],'.bm.ready'),('invite-sheet','#/room/'+S['lobby'],'#ivb'),('friend-invite-sheet','#/friends','#ffr [data-act="invite"]')]:
         try:
           await p.goto(BASE+'index.html'+hsh); await p.reload(); await p.wait_for_selector(sel, timeout=8000); await p.wait_for_timeout(700); await p.click(sel); await p.wait_for_timeout(900)
           report[f'{w} {nm}']=await p.evaluate(CHECK); await p.screenshot(path=f'{d}{nm}.png')

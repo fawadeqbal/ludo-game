@@ -504,10 +504,10 @@ function route() {
 
 function updateMe() {
   const me = $('#me');
-  $('#lb').hidden = !user;
+  $('#mnu').hidden = !user;
   document.documentElement.classList.toggle('guest', isGuest());
   if (user && SEEN_ID !== user.id) { SEEN_ID = user.id; sb.rpc('seen').then(() => {}, () => {}); }
-  if (user) { me.hidden = false; me.innerHTML = `${av(0, nameOf(user), user.id)}<span>${esc(nameOf(user))}</span>`; me.title = 'Your profile'; me.href = '#/profile'; startSocial(); if (!PG) loadProgress(); }
+  if (user) { me.hidden = false; me.innerHTML = `${av(0, nameOf(user), user.id)}<span class="pci"><b>${esc(nameOf(user))}</b><span class="plv"><em id="lvl">Lv 1</em><span class="xp"><i id="xpb" style="width:0%"></i></span></span></span>`; me.title = 'Your profile'; me.setAttribute('aria-label', 'Your profile'); startSocial(); paintLvl(); if (!PG) loadProgress(); }
   else { me.hidden = true; stopSocial(); PG = null; }
   paintWallet();
 }
@@ -970,51 +970,37 @@ function renderHome() {
   setTimeout(() => { if (parse().a === '' || parse().a === 'home') seasonNews(); }, 2500);
   setTimeout(paintAnn, 0);
   app.innerHTML = `<div class="menu home">
-    <div class="hrow">
-      <a class="pbar" href="#/profile" aria-label="Your profile">${av(0, nm, user.id)}<span class="pinfo"><b>${esc(nm)}</b><span class="lvl" id="lvl">Level 1</span><span class="xp"><i id="xpb" style="width:0%"></i></span></span><span class="trophies" title="Wins">${ICONS.trophy}<b id="wins">0</b></span></a>
-      <a class="hicon" id="seab" href="#/season" aria-label="Season standings" title="Season standings">${ICONS.podium}</a>
-      <a class="hicon" id="stashb" href="#/stash" aria-label="Stash: rewards to claim" title="Stash">${ECO_IC.chest}<i class="dot" hidden></i></a>
-      <a class="hicon" id="dailyb" href="#/activities" aria-label="Activities: daily reward, missions and milestones" title="Activities">${ICONS.gift}<i class="dot" hidden></i></a>
-      <button class="hicon" id="howb" type="button" aria-label="How to play" title="How to play">${ICONS.help}</button>
-    </div>
     <div class="scene" id="scene" role="img" aria-label="Two dice">
       <h1 class="logo"><span>Game</span><span>Night</span></h1>
       <button class="dice2" id="dice2" type="button" aria-label="Roll the dice for fun">${cubeHtml('hc0', 'l')}${cubeHtml('hc1', 'r')}</button>
     </div>
-    ${isGuest() && !NUDGE.bannerHidden() ? `<div class="gsave"><button class="gsv" id="gsv" type="button">${ICONS.star}<span><b>Playing as a guest</b><small>Save your progress to keep it and unlock everything</small></span><i>Save</i></button><button class="gsx" id="gsx" type="button" aria-label="Hide for now">×</button></div>` : ''}
+    ${isGuest() && !NUDGE.bannerHidden() ? `<div class="gsave"><button class="gsv" id="gsv" type="button">${ICONS.star}<span><b>Save your progress</b></span><i>Save</i></button><button class="gsx" id="gsx" type="button" aria-label="Hide for now">×</button></div>` : ''}
     <a class="livebar" href="#/open" aria-label="Players online and open rooms">
       <span class="lst"><b><i class="ldot"></i><span data-live="online">–</span></b><small>online</small></span>
       <span class="lst"><b data-live="play">–</b><small>in games</small></span>
-      <span class="lst"><b data-live="search">–</b><small>searching</small></span>
       <span class="lst lopen" data-lopen><b data-live="open">–</b><small>open rooms</small></span>
       <span class="lgo">${ICONS.doors}<small>Rooms</small></span>
     </a>
     <div class="anns" id="anns">${annHtml()}</div>
     <div class="cont" id="cont" hidden></div>
     <nav class="mbtns" aria-label="Main menu">
-      <a class="mbtn play" href="#/play">${ICONS.play}<span><b>Play</b><small>Create a room and invite friends</small></span></a>
-      <div class="mrow"><a class="mbtn quick" href="#/quick">${ICONS.bolt}<span><b>Quick match</b><small data-lsub="search" data-lzero="Play someone now" data-lsuf=" searching now">Play someone now</small></span></a>
-      <a class="mbtn ranked${isGuest() ? ' lk' : ''}" href="#/ranked">${ICONS.medal}<span><b>Ranked</b><small id="rkh">Climb the tiers</small></span></a></div>
-      <div class="mrow"><button class="mbtn join" id="joinb" type="button">${ICONS.join}<span><b>Join</b><small data-lsub="open" data-lzero="Code or link" data-lsuf=" open rooms">Code or link</small></span></button>
-      <a class="mbtn cup${isGuest() ? ' lk' : ''}" href="#/tournaments">${ICONS.cup}<span><b>Tournament</b><small>Fixtures and stages</small></span><b class="badge" data-badge="tinv" hidden></b></a></div>
-      <div class="mrow"><a class="mbtn cpu" href="#/cpu">${ICONS.bot}<span><b>Vs computer</b><small>Practise any time</small></span></a>
-      <a class="mbtn off" href="local.html">${ICONS.table}<span><b>Offline</b><small>One phone around the table</small></span></a></div>
+      <a class="mbtn play" href="#/play">${ICONS.play}<span><b>Play</b></span></a>
+      <div class="mrow"><a class="mbtn quick" href="#/quick">${ICONS.bolt}<span><b>Quick match</b></span></a>
+      <a class="mbtn ranked${isGuest() ? ' lk' : ''}" href="#/ranked">${ICONS.medal}<span><b>Ranked</b></span></a></div>
+      <div class="mrow"><button class="mbtn join" id="joinb" type="button">${ICONS.join}<span><b>Join</b></span></button>
+      <a class="mbtn cup${isGuest() ? ' lk' : ''}" href="#/tournaments">${ICONS.cup}<span><b>Tournament</b></span><b class="badge" data-badge="tinv" hidden></b></a></div>
+      <div class="mrow"><a class="mbtn cpu" href="#/cpu">${ICONS.bot}<span><b>Vs computer</b></span></a>
+      <a class="mbtn off" href="local.html">${ICONS.table}<span><b>Offline</b></span></a></div>
     </nav>
-    <a class="refban" href="#/invite"><span class="rbi" aria-hidden="true">${boxSvg('box_gold')}</span><span><b>Invite friends, you both win</b><small>Coins, gems and lucky boxes for every friend</small></span><i>Invite</i></a>
-    <nav class="tiles" aria-label="More">
-      <a href="#/leaderboard">${ICONS.trophy}<span>Leaderboard</span></a>
-      <a href="#/friends" class="frt${isGuest() ? ' lk' : ''}">${ICONS.friends}<span>Friends</span><b class="badge" data-badge="friends" hidden></b></a>
-      <a href="#/history">${ICONS.games}<span>My games</span></a>
-      <a href="#/rooms">${ICONS.rooms}<span>Rooms</span><b class="badge" data-badge="rinv" hidden></b></a>
+    <a class="refban" href="#/invite"><span class="rbi" aria-hidden="true">${boxSvg('box_gold')}</span><span><b>Invite friends, you both win</b></span><i>Invite</i></a>
+    <nav class="tiles dock" aria-label="More">
       <a href="#/store" class="shopt">${ECO_IC.cart}<span>Shop</span></a>
       <a href="#/activities" class="actt">${ECO_IC.goals}<span>Activities</span><b class="badge" data-badge="acts" hidden></b></a>
       <a href="#/stash" class="stasht">${ECO_IC.chest}<span>Stash</span><b class="badge" data-badge="stash" hidden></b></a>
-      <a href="#/shop" class="lockt">${ICONS.locker}<span>Locker</span></a>
-      <a href="#/clubs" class="clubt${isGuest() ? ' lk' : ''}">${ICONS.friends}<span>Clubs</span></a>
+      <a href="#/friends" class="frt${isGuest() ? ' lk' : ''}">${ICONS.friends}<span>Friends</span><b class="badge" data-badge="friends" hidden></b></a>
     </nav>
   </div>`;
   $('#joinb').onclick = joinSheet;
-  $('#howb').onclick = howSheet;
   if ($('#gsv')) { $('#gsv').onclick = () => upgradeSheet(); $('#gsx').onclick = () => { NUDGE.hideBanner(); $('.gsave').remove(); toast('Hidden for 3 days. Save any time from your profile.'); }; }
   // Locked for guests: open the Create account sheet right here instead of a page.
   app.querySelectorAll('.home .lk').forEach(x => { x.onclick = e => { e.preventDefault(); upgradeSheet(`Save your progress to ${GUEST_GATES[x.getAttribute('href').replace('#/', '')]}.`); }; });
@@ -1024,18 +1010,13 @@ function renderHome() {
   loadProgress().then(homeExtras);
   paintCounts(); loadCounts(); tryRef();
   paintLive(); liveLoad(true);
-  loadRanked().then(() => { const h = $('#rkh'); if (h && RK && RK.games) h.textContent = `${TIERS[RK.tier][0]} · ${RK.points} pts`; });
+  loadRanked();
   let rot = [0, 0];
   $('#dice2').onclick = () => {
     beep('roll'); buzz(20);
     [0, 1].forEach(i => { const c = $('#hc' + i); if (!c) return; c.classList.remove('idle'); const v = 1 + Math.floor(Math.random() * 6), o = {1:[0,0],2:[-90,0],3:[0,-90],4:[0,90],5:[90,0],6:[0,180]}[v]; rot[i] += 720; c.style.transform = `rotateX(${o[0] + rot[i]}deg) rotateY(${o[1] + rot[i]}deg)`; c.parentElement.classList.remove('hop'); void c.offsetWidth; c.parentElement.classList.add('hop'); });
   };
-  myStats().then(s => {
-    if (!$('#lvl')) return;
-    const L = PG || levelOf(s.games, s.wins);
-    $('#lvl').textContent = `Level ${L.level} · ${s.games} game${s.games === 1 ? '' : 's'}`;
-    $('#xpb').style.width = L.into + '%'; $('#wins').textContent = s.wins;
-  });
+  if (!PG) myStats().then(s => { if (!PG) paintLvl(levelOf(s.games, s.wins)); });
   Promise.all([
     myRooms(['lobby', 'playing'], 1),
     sb.from('tournament_matches').select('id,tournament_id,round,status,p1_id,p2_id,p1_name,p2_name,room_id').in('status', ['ready', 'playing'])
@@ -1279,9 +1260,9 @@ function renderSettings() {
       <div class="actions">${isGuest() ? `<a class="btn gold" href="#/save">Save your progress</a>` : ''}<button class="sec" type="button" id="sname">${PEN}<span>Change your name</span></button><button class="danger" id="out" type="button">Sign out</button></div></section>
     <section class="card" id="sapp"><h3>Appearance</h3>
       <label class="f">Light or dark</label><div class="chips" id="smd" role="group" aria-label="Light or dark">${[['system', 'Same as phone'], ['light', 'Light'], ['dark', 'Dark']].map(([k, l]) => `<button type="button" class="chip2" data-m="${k}" aria-pressed="${k === THEME.mode()}">${l}</button>`).join('')}</div>
-      <p class="small muted" style="margin:6px 0 0">Your board colours the whole app: cards, buttons and the table. <a href="#/shop/theme">Change your board</a></p></section>
+      <p class="small" style="margin:8px 0 0"><a href="#/shop/theme">Change your board</a></p></section>
     ${settingsHtml()}
-    <section class="card"><h3>Fair play</h3><p class="small muted" style="margin:0 0 10px">Every online roll is made on the server. See how often each face has come up.</p>
+    <section class="card"><h3>Fair play</h3>
       <div class="actions"><a class="btn soft" href="#/fair">🎲 Fair dice check</a></div></section>
     <section class="card" id="swat" hidden><h3>Watching</h3><label class="f">Friends can watch my games</label>
       <div class="chips" id="swo" role="group" aria-label="Friends can watch my games">${[['on', 'On'], ['off', 'Off']].map(([k, l]) => `<button type="button" class="chip2" data-w="${k}" aria-pressed="false">${l}</button>`).join('')}</div>
@@ -1469,7 +1450,6 @@ async function tournamentSheet(id) {
       : t.status === 'finished' ? `<div class="podt"><div class="c1" data-prof="${esc(t.champion_id || '')}">${crown}${av(colorIx(t.champion_id), t.champion_name, t.champion_id)}<b>${esc(t.champion_name || '?')}</b><small>Champion</small></div>${runner && runner.id ? `<div class="c2" data-prof="${esc(runner.id)}">${av(colorIx(runner.id), runner.name, runner.id)}<b>${esc(runner.name)}</b><small>Runner-up</small></div>` : ''}</div>`
       : `<p class="lead">In progress${t.rounds ? ` · ${stageName(t.rounds, Math.max(1, ...t.matches.filter(m => m.status !== 'waiting').map(m => m.round)), t.format)}` : ''}</p>`}
     ${rounds.map(r => `<h3 class="sth">${esc(stageName(t.rounds, r, t.format))}</h3><ul class="mlist">${t.matches.filter(m => m.round === r && m.status !== 'waiting').map(m => `<li class="${m.game_id ? 'tap' : ''}"${m.game_id ? ` data-g="${esc(m.game_id)}" role="button" tabindex="0"` : ''}>${pl(m.p1_id, m.p1_name, m.winner_id && m.winner_id === m.p1_id)}<span class="sc">${m.status === 'bye' ? 'bye' : m.walkover ? 'w/o' : m.p1_score != null ? `${m.p1_score} – ${m.p2_score}` : m.status === 'playing' ? 'live' : 'vs'}</span>${pl(m.p2_id, m.p2_name, m.winner_id && m.winner_id === m.p2_id)}${m.game_id ? '<span class="chev" aria-hidden="true">›</span>' : ''}</li>`).join('') || '<li class="muted small">Not played yet</li>'}</ul>`).join('')}
-    <p class="small muted" style="margin:12px 0 0">Tap a player for their profile, or a match for its scorecard.</p>
     ${t.member && t.code ? `<a class="btn soft" href="#/t/${esc(t.code)}" style="display:grid;place-items:center;text-decoration:none;margin-top:12px">Open the tournament page</a>` : ''}`;
   el.onclick = e => { const m = e.target.closest('[data-g]'); if (m && !e.target.closest('[data-prof]')) go('#/game/' + m.dataset.g); };
 }
@@ -3611,6 +3591,7 @@ function paintBadges() {
   const n = ME ? ME.requests : 0, all = (ME && ME.all) || [];
   const set = (k, v) => document.querySelectorAll(`[data-badge=${k}]`).forEach(b => { b.textContent = v; b.hidden = !v; });
   set('friends', n); set('tinv', all.filter(i => i.kind === 'tournament').length); set('rinv', all.filter(i => i.kind === 'room').length);
+  menuDot();
 }
 function onSocial(kind, p) {
   const row = p.new || {};
@@ -3908,7 +3889,7 @@ async function renderFriends(soft) {
       </div><div class="fcol">
         <section class="card mycode"><h3>Your friend code</h3><p class="muted small" style="margin:0">Friends can type it in search, or open your link.</p><div class="codebig" id="fcode">······</div>
           <div class="invite"><button class="sec" id="fcp" type="button">Copy link</button>${navigator.share ? '<button class="sec" id="fsh" type="button">Share</button>' : ''}<a class="wa" id="fwa" href="#" target="_blank" rel="noopener">${waIcon}WhatsApp</a></div></section>
-        <a class="rfpromo" href="#/invite"><span aria-hidden="true">💌</span><span><b>Invite friends, get rewards</b><small>Up to 1,700 coins, 35 gems and 3 boxes for each friend</small></span>${ICONS.chev}</a>
+        <a class="rfpromo" href="#/invite"><span aria-hidden="true">💌</span><span><b>Invite friends, get rewards</b></span>${ICONS.chev}</a>
         <section class="card" id="fsug" hidden><h3>People you've played with</h3><ul class="plist2"></ul></section>
         <section class="card" id="fsent" hidden><h3>Requests you sent</h3><ul class="plist2"></ul></section>
       </div></div>`;
@@ -4154,7 +4135,13 @@ function applyLooks() {
   COS.set(user.id, {...c, frame: e.frame, title: e.title, dice: e.dice, champs: c.champs || 0});
   paintWallet(); paintAvatars();
 }
+// Level and XP on the profile chip at the top of home.
+function paintLvl(L = PG) {
+  const l = $('#lvl'), x = $('#xpb'); if (!l || !L) return;
+  l.textContent = 'Lv ' + L.level; x.style.width = (L.into || 0) + '%';
+}
 function paintWallet() {
+  paintLvl();
   const w = $('#wal'); if (!w) return;
   w.hidden = !PG || !user;
   if (!PG) return;
@@ -4192,14 +4179,71 @@ async function afterGame() {
 
 // Home: level and a dot on the gift icon while today's reward or a free Lucky dice play is waiting.
 function homeExtras() {
-  if (!PG) return;
-  if ($('#lvl')) { $('#lvl').textContent = $('#lvl').textContent.replace(/Level \d+/, 'Level ' + PG.level); $('#xpb').style.width = PG.into + '%'; }
-  const b = $('#dailyb'); if (!b) return;
-  const can = !PG.claimed_today || calReady(), left = (PG.challenges || []).filter(c => !c.done).length, lk = PG.lucky_left || 0;
-  b.querySelector('.dot').hidden = !can && !lk;
-  b.classList.toggle('can', can || lk > 0);
-  b.setAttribute('aria-label', `Daily reward, challenges and Lucky dice${can ? ', reward waiting' : ''}${lk ? `, ${lk} free play${lk === 1 ? '' : 's'}` : ''}${left ? `, ${left} challenge${left === 1 ? '' : 's'} left` : ''}`);
+  paintLvl(); menuDot();
 }
+
+/* ---------- the home menu: every place in the game, in groups, behind one button ---------- */
+const MENU_IC = {
+  cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14h2M14 14h2M8 17h2" /></svg>',
+  wallet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><rect x="4" y="8" width="16.5" height="11.5" rx="2.5"/><path d="M15.5 13.8h2"/></svg>',
+  bag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12.5H6z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>',
+  user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c.8-4 3.8-6.3 7.5-6.3s6.7 2.3 7.5 6.3"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  dice: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/></svg>',
+  luck: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 15.4l-4.8 2.5.9-5.4-3.9-3.8 5.4-.8z"/><path d="M5 20.5h14"/></svg>',
+  club: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5.5c0 4.4-3 7.8-7 9.5-4-1.7-7-5.1-7-9.5V6z"/><path d="M9 12l2 2 4-4"/></svg>',
+  dl: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>'
+};
+// Something to claim or answer somewhere in the menu: a dot on its button.
+function menuDot() {
+  const c = ECO.counts || {}, all = (ME && ME.all) || [];
+  const daily = PG && (!PG.claimed_today || calReady() || (PG.lucky_left || 0) > 0);
+  const on = !!(c.stash || c.activities || daily || (ME && ME.requests) || all.length);
+  const d = $('#mnu .dot'); if (d) d.hidden = !on;
+  const t = $('.home .actt'); if (t) t.classList.toggle('can', !!(daily || c.activities));
+}
+function menuSheet() {
+  const g = isGuest(), lk = k => g && GUEST_GATES[k] ? ' lk' : '';
+  const it = (href, ic, label, badge = '', cls = '') => `<a class="mi${cls}" href="${href}"><span class="mic">${ic}</span><span class="mil">${label}</span>${badge ? `<b class="badge" data-badge="${badge}" hidden></b>` : ''}</a>`;
+  const bt = (id, ic, label, cls = '') => `<button class="mi${cls}" type="button" data-mb="${id}"><span class="mic">${ic}</span><span class="mil">${label}</span></button>`;
+  const grp = (title, items) => `<section class="mgrp"><h3>${title}</h3><div class="mgrid">${items.join('')}</div></section>`;
+  const dark = THEME.dark();
+  const s = sheet(`<div class="gmenu"><h2>Menu</h2>
+    ${grp('Play', [it('#/play', ICONS.play, 'Play'), it('#/quick', ICONS.bolt, 'Quick match'), it('#/ranked', ICONS.medal, 'Ranked', '', lk('ranked')), it('#/season', ICONS.podium, 'Season', '', lk('season')),
+      it('#/tournaments', ICONS.cup, 'Tournaments', 'tinv', lk('tournaments')), it('#/cpu', ICONS.bot, 'Vs computer'), it('local.html', ICONS.table, 'Offline'), bt('join', ICONS.join, 'Join'),
+      it('#/rooms', ICONS.rooms, 'Rooms', 'rinv'), it('#/open', ICONS.globe, 'Open rooms', '', ' lopen')])}
+    ${grp('Rewards', [it('#/activities', ECO_IC.goals, 'Activities', 'acts'), it('#/calendar', MENU_IC.cal, 'Calendar', '', ' calc'), it('#/stash', ECO_IC.chest, 'Stash', 'stash'), it('#/lucky', MENU_IC.luck, 'Lucky dice', '', ' luckyc'), it('#/invite', ICONS.gift, 'Invite')])}
+    ${grp('Shop', [it('#/store', ECO_IC.cart, 'Shop'), it('#/shop', ICONS.locker, 'Locker'), it('#/inventory', MENU_IC.bag, 'Inventory'), it('#/wallet', MENU_IC.wallet, 'Wallet')])}
+    ${grp('Friends', [it('#/friends', ICONS.friends, 'Friends', 'friends', lk('friends')), it('#/clubs', MENU_IC.club, 'Clubs', '', lk('clubs')), it('#/leaderboard', ICONS.trophy, 'Leaderboard'), it('#/history', ICONS.games, 'My games'), it('#/notifications', ICONS.bell, 'Inbox')])}
+    ${grp('You', [it('#/profile', MENU_IC.user, 'Profile'), it('#/settings', MENU_IC.gear, 'Settings'), bt('how', ICONS.help, 'How to play'), it('#/fair', MENU_IC.dice, 'Fair dice')])}
+    <div class="mtog">
+      <button type="button" data-mb="thm" aria-pressed="${dark}">${dark ? 'Light mode' : 'Dark mode'}</button>
+      <button type="button" data-mb="snd" aria-pressed="${sound}">${sound ? 'Sound on' : 'Sound off'}</button>
+      ${window.GN_PWA?.can() ? `<button type="button" data-mb="inst">${MENU_IC.dl}Install app</button>` : ''}
+    </div></div>`);
+  s.el.classList.add('menuov');
+  paintBadges(); paintCounts();
+  // The badge in the bell, copied onto Inbox.
+  const ib = s.el.querySelector('a[href="#/notifications"]'); if (ib && INBOX.n) ib.insertAdjacentHTML('beforeend', `<b class="badge">${noteBadge(INBOX.n)}</b>`);
+  s.el.querySelector('.gmenu').onclick = e => {
+    const a = e.target.closest('a.mi'), b = e.target.closest('[data-mb]');
+    if (a) {
+      const h = a.getAttribute('href'); if (!h.startsWith('#/')) return;
+      e.preventDefault();
+      const k = h.slice(2).split('/')[0];
+      if (a.classList.contains('lk')) { s.close(); return upgradeSheet(`Save your progress to ${GUEST_GATES[k]}.`); }
+      s.close(); go(h); return;
+    }
+    if (!b) return;
+    const m = b.dataset.mb;
+    if (m === 'join') { s.close(); return joinSheet(); }
+    if (m === 'how') { s.close(); return howSheet(); }
+    if (m === 'inst') { window.GN_PWA?.install(); return; }
+    if (m === 'thm') { $('#thm').click(); const k = THEME.dark(); b.textContent = k ? 'Light mode' : 'Dark mode'; b.setAttribute('aria-pressed', k); }
+    if (m === 'snd') { $('#snd').click(); b.textContent = sound ? 'Sound on' : 'Sound off'; b.setAttribute('aria-pressed', sound); }
+  };
+}
+$('#mnu').onclick = () => { beep('tap'); menuSheet(); };
 
 // Its own page: the daily reward with the streak, today's challenges and Lucky dice.
 function drawDaily() {
@@ -4801,8 +4845,7 @@ function paintCounts() {
   const c = ECO.counts || {stash: 0, activities: 0};
   document.querySelectorAll('[data-badge=stash]').forEach(b => { b.textContent = c.stash; b.hidden = !c.stash; });
   document.querySelectorAll('[data-badge=acts]').forEach(b => { b.textContent = c.activities; b.hidden = !c.activities; });
-  const sb_ = $('#stashb'); if (sb_) { sb_.classList.toggle('can', c.stash > 0); sb_.querySelector('.dot').hidden = !c.stash; }
-  const db = $('#dailyb'); if (db && c.activities) { db.classList.add('can'); db.querySelector('.dot').hidden = false; }
+  menuDot();
 }
 const ecoNote = what => `<div class="card"><p class="lead" style="margin:0">${what} needs the latest database update (0029_stash_activities_shop.sql).</p></div>`;
 
@@ -4849,7 +4892,7 @@ function drawActs() {
       const dots = `<span class="tiers" aria-label="Tier ${cur.tier} of ${ts.length}">${ts.map(a => `<i class="${a.claimed ? 'd' : a === cur ? 'c' : ''}"></i>`).join('')}<small>${all ? 'All tiers done' : `Tier ${cur.tier} of ${ts.length}`}</small></span>`;
       return actRow(all ? {...cur, claimed: true} : cur, dots);
     });
-    el.innerHTML = `<section class="actsec">${head('Milestones', 'For good')}<p class="small muted" style="margin:0 0 10px">Each milestone has tiers. Claim one to unlock the next.</p><ul class="acts">${rows.join('')}</ul></section>`;
+    el.innerHTML = `<section class="actsec">${head('Milestones', 'For good')}<ul class="acts">${rows.join('')}</ul></section>`;
   }
   el.onclick = async e => {
     const b = e.target.closest('[data-claim]'); if (!b || b.disabled) return;
@@ -4948,7 +4991,7 @@ function drawStash() {
     ? `<li class="sti"><span class="ai" aria-hidden="true">${SRC_IC[String(r.source).split(':')[0]] || '🎁'}</span><span class="at"><b>${esc(whyText(r.source))}</b><small>${ago(r.at)}</small><span class="arw">${rewardChips(r)}</span></span><button class="btn gold aclaim" type="button" data-s="${r.id}">Claim</button></li>`
     : `<li class="sti"><span class="ai" aria-hidden="true">${esc(r.icon)}</span><span class="at"><b>${esc(r.title)}</b><small>${r.kind === 'milestone' ? `Milestone · tier ${r.tier}` : r.kind === 'weekly' ? 'Weekly mission' : 'Daily mission'} · done</small><span class="arw">${rewardChips(r)}</span></span><button class="btn gold aclaim" type="button" data-a="${esc(r.id)}">Claim</button></li>`;
   el.innerHTML = `<section class="stsum${rows.length ? ' full' : ''}"><span class="chestart" aria-hidden="true">${rows.length ? '🧰' : '📦'}</span>
-      <div><b>${rows.length ? `${rows.length} reward${rows.length === 1 ? '' : 's'} waiting` : 'Nothing waiting'}</b><small>${rows.length ? 'Claim them into your wallet and inventory.' : 'Rewards from seasons, tournaments, levels, challenges and activities land here.'}</small>${rows.length ? `<span class="arw">${rewardChips(tot)}</span>` : ''}</div>
+      <div><b>${rows.length ? `${rows.length} reward${rows.length === 1 ? '' : 's'} waiting` : 'Nothing waiting'}</b>${rows.length ? '' : '<small>Rewards from seasons, tournaments, levels, challenges and activities land here.</small>'}${rows.length ? `<span class="arw">${rewardChips(tot)}</span>` : ''}</div>
       ${rows.length > 1 ? `<button class="btn gold" id="stall" type="button">Claim all</button>` : ''}</section>
     ${rows.length ? `<ul class="acts stl">${rows.map(row).join('')}</ul>` : `<div class="actions inl"><a class="sec" href="#/activities">${ECO_IC.goals}<span>See activities</span></a><a class="sec" href="#/store">${ECO_IC.cart}<span>Open the shop</span></a></div>`}
     ${S.recent.length ? `<details class="strec"><summary>Claimed lately</summary><ul class="whist">${S.recent.map(r => `<li><span class="wi" aria-hidden="true">${SRC_IC[String(r.source).split(':')[0]] || '🎁'}</span><span class="wt"><b>${esc(whyText(r.source))}</b><small>${shortDate(r.claimed_at)}</small></span><span class="wamt">${rewardChips(r)}</span></li>`).join('')}</ul></details>` : ''}`;
@@ -5007,7 +5050,7 @@ function drawStore() {
     <section class="ssec" id="ss-gems"><div class="acth"><h3>Gems</h3><span class="pill">Paid with coins</span></div><div class="packg">${by('gems').map(pack).join('')}</div><p class="small muted" style="margin:8px 0 0">Gems also come from activities, milestones, levels, Lucky dice and ranked seasons.</p></section>
     <section class="ssec" id="ss-bundles"><div class="acth"><h3>Bundles</h3></div><div class="bundg">${by('bundles').map(bundle).join('')}</div></section>
     <section class="ssec" id="ss-items"><div class="acth"><h3>Items</h3><a class="invmore" href="#/inventory">Inventory ›</a></div><div class="sitems">${by('items').map(item).join('')}</div></section>
-    <a class="lockl" href="#/shop">${KICON.dice}<span><b>Looks</b><small>Dice, boards, frames, titles, sounds and stickers</small></span>${ICONS.chev}</a>
+    <a class="lockl" href="#/shop">${KICON.dice}<span><b>Looks</b></span>${ICONS.chev}</a>
     <p class="intro small">Coins and gems are play money. Nothing in the shop costs real money, and nothing can be cashed out.</p>`;
   el.onclick = async e => {
     const pv = e.target.closest('[data-pv]'); if (pv) return previewSheet(pv.dataset.k, pv.dataset.pv);
