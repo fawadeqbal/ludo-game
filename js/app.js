@@ -1495,20 +1495,35 @@ async function playerGames(p) {
   if (p._games) return p._games;
   const {data, error} = await sb.rpc('player_games', {p_user: p.user_id, p_limit: 200});
   if (error) throw error;
-  p._games = data || []; return p._games;
+  const list = data || [];
+  // Who played in each game, for the "vs" part of the card. Your own games come straight from your history;
+  // anyone else's need 0053. Without it the card still shows, just without the opponent.
+  let people = new Map();
+  try {
+    if (p.me) {
+      const r = await sb.from('game_results').select('id,players').order('finished_at', {ascending: false}).limit(200);
+      if (!r.error) (r.data || []).forEach(g => people.set(g.id, g.players));
+    } else {
+      const r = await sb.rpc('player_game_people', {p_user: p.user_id, p_limit: 200});
+      if (!r.error) (r.data || []).forEach(g => people.set(g.id, g.people));
+    }
+  } catch (e) {}
+  p._games = list.map(g => ({...g, winner_names: g.winners || [], _n: g.players,
+    players: people.get(g.id) || [{user_id: p.user_id, name: p.name, score: g.score, rank: g.rank, seat: 0}]}));
+  return p._games;
 }
-function gameRows(list) {
-  return list.length ? `<ul class="pgl">${list.map(g => `<li><a href="#/game/${esc(g.id)}"><span class="gp r${Math.min(g.rank, 3)}">${g.rank === 1 ? 'W' : ordinal(g.rank)}</span><span class="tn"><b>${esc(g.room_name)}</b><small>${esc(GAMES[g.game]?.title || g.game)} · ${esc(shortDate(g.finished_at))} · ${ordinal(g.rank)} of ${g.players}${g.best_result >= 30 ? ' · best roll ' + g.best_result : ''}${g.cancels ? ' · ' + g.cancels + ' cancelled' : ''}</small></span><span class="gs2">${g.score}</span></a></li>`).join('')}</ul>`
-    : '<p class="muted">No games yet.</p>';
+function gameRows(list, uid) {
+  return list.length ? `<div class="glist mhlist">${gameDays(list, uid)}</div>` : '<p class="muted">No games yet.</p>';
 }
 const GL_TITLES = {all: 'Games', wins: 'Wins', streak: 'Longest win streak', high: 'Rolls of 30 or more', chain3: 'Chains of 3 rolls', chains: 'Games with double six chains', bust: 'Rolls lost to three double sixes', snake: 'Snakes and ladders wins'};
 async function gamesSheet(p, kind, s0) {
-  const s = s0 || sheet(`<h2>${esc(GL_TITLES[kind] || 'Games')}</h2><p class="lead">${esc(p.me ? 'Your games' : p.name + "'s games")} with 2 or more players. Tap one for its scorecard.</p><div class="gl"><div class="spinner"></div></div>`);
+  const s = s0 || sheet(`<h2>${esc(GL_TITLES[kind] || 'Games')}</h2><div class="gl"><div class="spinner"></div></div>`);
   let list;
   try { list = await playerGames(p); } catch (e) { const el = $('.gl', s.el); if (el) el.innerHTML = errState(e); return; }
   const el = $('.gl', s.el); if (!el) return;
   const ids = new Set(p.streak_ids || []);
-  el.innerHTML = gameRows(kind === 'streak' ? list.filter(g => ids.has(g.id)) : list.filter(GAME_FILTERS[kind] || GAME_FILTERS.all));
+  el.innerHTML = gameRows(kind === 'streak' ? list.filter(g => ids.has(g.id)) : list.filter(GAME_FILTERS[kind] || GAME_FILTERS.all), p.user_id);
+  paintAvatars(el);
 }
 
 function badgeSheet(p, id) {
@@ -1658,21 +1673,26 @@ async function setPhoto(file) {
 }
 
 /* ---------- history and scorecards ---------- */
-function gameItem(g) {
-  const me = g.players.find(p => p.user_id === user.id) || {};
+// One game result card, used wherever a game is listed: Your games, a profile's games, a badge's games.
+// uid: whose side the card is told from (you, or the player whose profile it is).
+function gameItem(g, uid = user.id) {
+  const me = g.players.find(p => p.user_id === uid) || {};
   const gm = GAMES[g.game] || {title: g.game};
-  const opp = g.players.filter(p => p.user_id !== user.id).sort((a, b) => (a.rank || 9) - (b.rank || 9));
+  const opp = g.players.filter(p => p.user_id !== uid).sort((a, b) => (a.rank || 9) - (b.rank || 9));
+  const n = Math.max(g._n || 0, g.players.length);
   const res = gameRes(g, me), best = opp[0];
-  const names = opp.length ? opp.slice(0, 2).map(p => p.name.split(' ')[0]).join(', ') + (opp.length > 2 ? ` +${opp.length - 2}` : '') : 'Solo game';
+  const first = p => esc((p.name || '?').split(' ')[0]);
+  const names = opp.length ? opp.slice(0, 2).map(first).join(', ') + (opp.length > 2 ? ` +${opp.length - 2}` : '') : n > 1 ? `${n - 1} player${n > 2 ? 's' : ''}` : 'Solo game';
   const tag = res === 'w' ? 'Win' : res === 'd' ? 'Draw' : 'Loss';
   const sq = gm.unit === 'square';
-  const time = (() => { try { return new Date(g.finished_at).toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'}); } catch (e) { return ''; } })();
-  const label = `${tag}${g.players.length > 2 && me.rank ? `, ${ordinal(me.rank)} of ${g.players.length}` : ''}, ${gm.title}, against ${opp.map(p => p.name).join(', ') || 'nobody'}, ${me.score ?? 0} to ${best?.score ?? 0}`;
+  const when = (() => { try { const d = new Date(g.finished_at); return d.toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'}); } catch (e) { return ''; } })();
+  const label = `${tag}${n > 2 && me.rank ? `, ${ordinal(me.rank)} of ${n}` : ''}, ${gm.title}, against ${opp.map(p => p.name).join(', ') || 'nobody'}, ${me.score ?? 0}${best ? ' to ' + best.score : ''}`;
+  const avs = opp.length ? `<span class="mhavs" aria-hidden="true">${opp.slice(0, 3).map(p => av(p.seat, p.name, p.user_id)).join('')}</span>` : '';
   return `<a class="gitem mh ${res}" href="#/game/${esc(g.id)}" aria-label="${esc(label)}">
-    <span class="mhres" aria-hidden="true"><b>${tag}</b>${g.players.length > 2 && me.rank ? `<small>${ordinal(me.rank)} of ${g.players.length}</small>` : ''}</span>
-    <span class="mhmid"><span class="mhg"><span class="mhart" aria-hidden="true">${gm.art || ''}</span><span>${esc(MH_SHORT[g.game] || gm.title)}</span><i>·</i><span>${esc(time)}</span></span>
-      <span class="mhvs"><span class="mhavs" aria-hidden="true">${opp.slice(0, 3).map(p => av(p.seat, p.name, p.user_id)).join('')}</span><span class="mhn"><small>vs</small> ${esc(names)}</span></span></span>
-    <span class="mhsc" aria-hidden="true"><span><b class="me">${me.score ?? '–'}</b><i>–</i><b>${best ? best.score : '–'}</b></span><small>${sq ? 'squares' : esc(gm.unit || 'points')}</small></span></a>`;
+    <span class="mhres" aria-hidden="true"><b>${tag}</b>${n > 2 && me.rank ? `<small>${ordinal(me.rank)} of ${n}</small>` : ''}</span>
+    <span class="mhmid"><span class="mhg"><span class="mhart" aria-hidden="true">${gm.art || ''}</span><span>${esc(MH_SHORT[g.game] || gm.title)}</span><i>·</i><span>${esc(when)}</span></span>
+      <span class="mhvs"><em class="vsx" aria-hidden="true">vs</em>${avs}<span class="mhn">${names}</span></span></span>
+    <span class="mhsc" aria-hidden="true"><span><b class="me">${me.score ?? '–'}</b>${best ? `<i>–</i><b>${best.score}</b>` : ''}</span><small>${sq ? 'squares' : esc(gm.unit || 'points')}</small></span></a>`;
 }
 const MH_SHORT = {double_six: 'Double six', snakes: 'Snakes', carrom: 'Carrom'};
 // w win, d tie at the top, l anything else.
@@ -1686,9 +1706,9 @@ function dayLabel(ts) {
   if (diff === 1) return 'Yesterday';
   try { return d.toLocaleDateString(undefined, diff < 7 ? {weekday: 'long'} : {weekday: 'short', day: 'numeric', month: 'short', ...(d.getFullYear() !== t.getFullYear() ? {year: 'numeric'} : {})}); } catch (e) { return shortDate(ts); }
 }
-function gameDays(list) {
+function gameDays(list, uid) {
   let last = '', out = '';
-  for (const g of list) { const k = dayLabel(g.finished_at); if (k !== last) { out += `<h3 class="mhday">${esc(k)}</h3>`; last = k; } out += gameItem(g); }
+  for (const g of list) { const k = dayLabel(g.finished_at); if (k !== last) { out += `<h3 class="mhday">${esc(k)}</h3>`; last = k; } out += gameItem(g, uid); }
   return out;
 }
 
@@ -1699,7 +1719,7 @@ async function loadGames(el, shape, emptyText) {
   const {data, error} = await q;
   if (!el.isConnected) return [];
   if (error) { el.innerHTML = errState(error); return []; }
-  el.innerHTML = data.length ? data.map(gameItem).join('') : `<div class="empty">${esc(emptyText)}</div>`;
+  el.innerHTML = data.length ? data.map(g => gameItem(g)).join('') : `<div class="empty">${esc(emptyText)}</div>`;
   paintAvatars(el);
   return data;
 }

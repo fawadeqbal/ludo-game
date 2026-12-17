@@ -18,8 +18,6 @@ h1,h2,h3{font-family:"Lilita One",Nunito,sans-serif;font-weight:400;line-height:
 .tbtn{background:rgba(255,255,255,.14);color:#fff;min-height:44px;min-width:44px;padding:6px 12px;border-radius:14px;display:inline-flex;gap:8px;align-items:center;justify-content:center;text-decoration:none;font-weight:800}
 .tbtn svg{width:20px;height:20px}
 #me .av{width:30px;height:30px;font-size:15px}
-#me>span:not(.av){max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media(max-width:520px){#me>span:not(.av){display:none}#me{padding:6px}}
 
 /* layout */
 main{max-width:1240px;margin:0 auto;padding:4px max(16px,4vw) 40px;padding-bottom:max(40px,env(safe-area-inset-bottom))}
@@ -2134,12 +2132,14 @@ button,a,label,summary,[role=button],input[type=range]{touch-action:manipulation
 .mh .mhg i{font-style:normal;opacity:.6}
 .mh .mhart{display:grid;place-items:center;width:30px;height:22px;flex:none;border-radius:6px;background:var(--soft);overflow:hidden}
 .mh .mhart svg{width:30px;height:auto}
-.mh .mhvs{display:flex;align-items:center;gap:8px;min-width:0}
+.mh{--rc:#e0504a}.mh.w{--rc:#2fb866}.mh.d{--rc:var(--gold)}
+.mh .mhvs{display:flex;align-items:center;gap:7px;min-width:0}
+.mh .vsx{flex:none;font:900 10.5px/1 Nunito,sans-serif;font-style:normal;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);
+  background:color-mix(in oklab,var(--rc) 14%,var(--soft));border-radius:99px;padding:4px 6px}
 .mh .mhavs{display:flex;flex:none}
-.mh .mhavs .av{width:28px;height:28px;font-size:14px;box-shadow:0 0 0 2px var(--card)}
-.mh .mhavs .av+.av{margin-left:-9px}
-.mh .mhn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:900;font-size:16px}
-.mh .mhn small{grid-column:auto;font-size:12px;color:var(--muted);font-weight:800;margin-right:2px}
+.mh .mhavs .av{width:30px;height:30px;font-size:14px;box-shadow:0 0 0 2px var(--card),0 0 0 3.5px color-mix(in oklab,var(--rc) 55%,transparent)}
+.mh .mhavs .av+.av{margin-left:-8px}
+.mh .mhn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:900;font-size:16px}
 .mh .mhsc{grid-row:auto;grid-column:auto;display:grid;align-content:center;justify-items:end;gap:2px;font-family:inherit;font-size:inherit}
 .mh .mhsc>span{display:flex;align-items:baseline;gap:4px;font-family:"Lilita One";font-size:21px;line-height:1;color:var(--muted);white-space:nowrap}
 .mh .mhsc>span i{font-style:normal;font-family:Nunito,sans-serif;font-weight:900;font-size:12px}
@@ -2147,7 +2147,11 @@ button,a,label,summary,[role=button],input[type=range]{touch-action:manipulation
 .mh.w .mhsc b.me{color:#1f9a52}
 .mh .mhsc small{grid-column:auto;display:block;font-family:Nunito,sans-serif;font-size:11.5px;font-weight:800;color:var(--muted)}
 .earlier .gitem.mh{background:var(--soft);box-shadow:none}
-.earlier .mh .mhavs .av{box-shadow:0 0 0 2px var(--soft)}
+.earlier .mh .mhavs .av,.gl .mh .mhavs .av{box-shadow:0 0 0 2px var(--soft),0 0 0 3.5px color-mix(in oklab,var(--rc) 55%,transparent)}
+/* The same card inside a sheet (a profile's games): a shade off the sheet so it still reads as a card. */
+.gl .gitem.mh{background:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
+.gl .mhday{color:var(--muted);text-shadow:none;font-size:13px;opacity:1;margin:12px 2px 0}
+.gl .mhday:first-child{margin-top:4px}
 @media(max-width:360px){.gitem.mh{grid-template-columns:54px minmax(0,1fr) auto;gap:0 9px;padding-right:10px}.mh .mhres b{font-size:16px}.mh .mhsc>span{font-size:18px}.mh .mhn{font-size:15px}}
 /* After a game: how long the room waits for a rematch */
 .rclose{display:flex;align-items:center;justify-content:center;gap:6px;margin:10px 0 0;font-weight:800}
@@ -2304,7 +2308,12 @@ body:not([data-screen=home]) #me{display:none}
   box-shadow:inset 0 2px 0 rgba(255,255,255,.35),inset 0 -3px 0 rgba(0,0,0,.16),0 3px 8px color-mix(in oklab,var(--c2) 40%,transparent)}
 .mic::before{content:"";position:absolute;left:8%;right:8%;top:3px;height:45%;border-radius:12px 12px 40% 40%;background:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,0))}
 .mic svg{position:relative;width:24px;height:24px;filter:drop-shadow(0 1px 0 rgba(0,0,0,.22))}
-.mil{font-weight:800;font-size:12px;line-height:1.15;max-width:100%;overflow-wrap:anywhere;hyphens:auto}
+.mil{font-weight:800;font-size:clamp(10.5px,3.1vw,12px);line-height:1.15;letter-spacing:-.01em;white-space:nowrap}
+.mi .mil{max-width:calc(100% + 4px)}
+/* A tile that also carries a daily-card class (calendar, lucky dice) stays a tile. */
+.mi.calc,.mi.luckyc{display:grid;grid-template-columns:none;margin:0;padding:11px 3px 9px;border-radius:18px;color:var(--ink);
+  background:linear-gradient(180deg,color-mix(in oklab,var(--c1) 12%,var(--card)),color-mix(in oklab,var(--c2) 7%,var(--card)));
+  box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--c2) 20%,var(--line)),0 3px 0 color-mix(in oklab,var(--c2) 22%,var(--line))}
 .mi .badge{position:absolute;top:4px;right:4px;z-index:1;min-width:21px;height:21px;border-radius:99px;background:#ff3b4f;color:#fff;font:900 11.5px/21px Nunito,sans-serif;padding:0 6px;
   box-shadow:0 0 0 2.5px var(--card),0 2px 4px rgba(0,0,0,.2)}
 .mi.can::after{content:"";position:absolute;top:7px;right:8px;width:11px;height:11px;border-radius:50%;background:#ff3b4f;box-shadow:0 0 0 2.5px var(--card);animation:mping 1.8s ease-out 3}
@@ -2324,6 +2333,13 @@ body:not([data-screen=home]) #me{display:none}
 /* Daily cards take the board's colour too, each with its own lean. */
 .luckyc{background:linear-gradient(135deg,color-mix(in oklab,#3d145e 70%,var(--b-felt)),color-mix(in oklab,#6a2a9a 70%,var(--b-felt2)))}
 
+/* Home's two-up buttons: the name stays on one line and shrinks to fit ("Tournament", "Vs computer"). */
+.home .mrow .mbtn{min-width:0}
+.home .mrow .mbtn span{min-width:0;overflow:hidden}
+.home .mrow .mbtn b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(15px,min(4.7vw,2.9dvh),24px)}
+.home .mrow .mbtn svg{flex:none}
+@media(max-width:520px){.home .mrow .mbtn{flex-direction:row;align-items:center;gap:8px;padding:6px 10px}.home .mrow .mbtn svg{width:24px;height:24px}}
+
 /* ---------- lighter drawing for slower phones (html.lite, set by LITE in js/app.js) ---------- */
 /* Glows stay lit instead of pulsing, the boards drop wood grain and drop shadows, and bars lose the blur behind them. */
 html.lite .gs .sp.on .ring::after,html.lite .gs .rollb::after,html.lite .skhc .skdie.go::after{animation:none;opacity:.55}
@@ -2333,3 +2349,4 @@ html.lite .bsvg .grain,html.lite .bsvg .grain2,html.lite .cmart .grain{display:n
 html.lite .bsvg [filter*=skShadow]{filter:none}
 html.lite .skboard,html.lite .cmboard{transition:none}
 html.lite .sbar{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--felt)}
+html.lite .menuov .mi,html.lite .mi.can::after{animation:none}
