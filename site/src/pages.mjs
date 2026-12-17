@@ -60,6 +60,12 @@ const home = {
       <li><b>Share the link</b><span>Send it on WhatsApp or anywhere. Friends tap it and they're in.</span></li>
       <li><b>Play live</b><span>Everyone sees every roll as it happens, and chats or talks while they play.</span></li></ol>
       <div class="center">${playBtn('Make a room', gameLink('play'))}</div>`, 'tint')
+  + split('<h2>Feels like a real game</h2>', list([
+        '<b>Big, clear buttons:</b> Play, Quick match, Ranked and Tournament right on the home screen.',
+        '<b>One menu for everything:</b> seasons, rewards, the shop, friends, clubs and settings, in tidy groups.',
+        '<b>Red dots and counts:</b> you see at a glance when a reward is ready or something is new.',
+        '<b>Your board, everywhere:</b> pick a board theme and light or dark mode, and every screen takes its colours.'
+      ]), shot('m1-menu', 'The Game Night menu with every option in groups'), true)
   + sec(`<h2 class="center">Everything a game night needs</h2>${feats([
       {i: ICON.friends, t: 'Rooms with friends', d: 'Public or invite-only rooms, invite links and open rooms anyone can join with one tap.', href: '/play-with-friends/'},
       {i: ICON.bolt, t: 'Quick match and ranked', d: 'Get matched with a player in seconds, or climb Bronze to Diamond in monthly seasons.', href: '/ranked/'},
@@ -67,7 +73,7 @@ const home = {
       {i: ICON.club, t: 'Clubs', d: 'Team up with up to 30 players, earn club points and challenge other clubs.', href: '/clubs/'},
       {i: ICON.chat, t: 'Chat, emotes and voice', d: 'Text chat, stickers, quick emotes and live voice in every room.', href: '/play-with-friends/'},
       {i: ICON.eye, t: 'Watch live', d: 'Watch friends and tournament matches roll by roll, and send cheers.', href: '/tournaments/'},
-      {i: ICON.replay, t: 'Replays and scorecards', d: 'Every game is saved with a full scorecard. Play it back or share a clip.'},
+      {i: ICON.replay, t: 'Results and replays', d: 'Every game ends on a results screen with your place, a podium and every roll. Play it back or share a clip.'},
       {i: ICON.gift, t: 'Daily rewards', d: 'A daily reward, a monthly rewards calendar, missions, lucky boxes and a shop of looks.', href: '/rewards/'},
       {i: ICON.bot, t: 'Vs computer and offline', d: 'Practise against the computer, or pass one phone around the table.'}
     ])}`)
@@ -101,7 +107,7 @@ const doubleSix = {
     + split('<h2>It\'s a chase</h2>', `<p>The first player rolls all their rolls and sets the target. Each next player chases the highest total so far and sees what they need, like "Target 22 · Need 12 from 2 rolls". Pass it and your turn ends there.</p><p>A tie at the top goes to a <b>super over</b>: one more roll each, until one player is ahead. Every game has one winner.</p>`,
       shot('c4-super-over', 'A super over to settle a tie'), true)
     + split('<h2>No waiting on anyone</h2>', `<p>Every roll has its own countdown. When it runs out, the server rolls for that player, so a game never gets stuck. Rolls are made on the server, so nobody can fake one.</p>`,
-      shot('15-scorecard', 'A Double six scorecard, roll by roll'), false, playBtn('Start a game', gameLink('play')))
+      shot('15-scorecard', 'A Double six results screen with the podium and scores'), false, playBtn('Start a game', gameLink('play')))
 };
 
 const snakes = {
@@ -157,7 +163,8 @@ const friends = {
     + split('<h2>Friends, history and replays</h2>', list([
         'Add friends by name or friend code, see who\'s online, and invite them to a game.',
         'Watch a friend\'s game live from their profile (they can turn this off).',
-        'Every finished game is saved with a roll-by-roll scorecard.',
+        'Your games list shows each result at a glance: win or loss, who you played and the score.',
+        'Every finished game opens on a results screen with a podium, then every roll for each player.',
         'Play any game back, or make a short clip to share.'
       ]), shot('f5-friends-list', 'The friends list'), false, playBtn('Play with friends', gameLink('play')))
 };
