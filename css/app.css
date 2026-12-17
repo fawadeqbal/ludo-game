@@ -1606,7 +1606,7 @@ body[data-screen=home] main{padding-bottom:max(10px,env(safe-area-inset-bottom))
 .shopt::-webkit-scrollbar{display:none}
 .shopt button{display:grid;justify-items:center;gap:2px;padding:6px 6px 5px;min-height:56px;font-size:13px;line-height:1.1;scroll-snap-align:start}
 .shopt button .ki{width:22px;height:22px;opacity:.75}
-.shopt button[aria-selected=true] .ki{opacity:1;color:var(--felt2)}
+.shopt button[aria-selected=true] .ki{opacity:1;color:var(--accent-text)}
 .invk h3{align-items:center}
 .invk h3 .ki{width:24px;height:24px}
 .item.more .tprev .ki{width:30px;height:30px}
@@ -1641,7 +1641,7 @@ button:not(:disabled):active,a.sec:active,a.btn:active{filter:brightness(.94)}
 .hid .ptitle{justify-self:start;margin:0}
 .htags{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .lvchip,.ctag{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:99px;font-weight:900;font-size:13px;background:var(--soft);color:var(--ink);white-space:nowrap}
-.lvchip svg{width:14px;height:14px;color:#e0a92c}
+.lvchip svg{width:14px;height:14px;color:light-dark(#a86f00,#e0a92c)}
 .lvchip b{font-weight:900}
 .htags .tier{font-size:12px;padding:3px 10px}
 .htags .medal{box-shadow:none;background:var(--soft);font-size:12px;padding:3px 9px}
@@ -1890,7 +1890,7 @@ button:active:not(:disabled),a.btn:active,a.sec:active{transform:scale(.96);filt
 .rkinfo .rktier{font-size:clamp(26px,8vw,34px)}
 .rkcard .rkem svg{width:clamp(64px,20vw,96px);height:auto}
 .seanav{display:grid;grid-template-columns:auto 1fr auto;gap:0 12px;align-items:center;text-decoration:none;background:var(--card);color:var(--ink);border-radius:16px;padding:12px 14px;box-shadow:0 6px 14px rgba(0,0,0,.2);margin-top:6px}
-.seanav svg{width:30px;height:30px;color:var(--felt)}
+.seanav svg{width:30px;height:30px;color:var(--accent-text)}
 .seanav span:not(.chev){display:grid}
 .seanav b{font-family:"Lilita One";font-weight:400;font-size:20px;line-height:1.1}
 .seanav small{color:var(--muted);font-weight:700;font-size:13px;line-height:1.3}
