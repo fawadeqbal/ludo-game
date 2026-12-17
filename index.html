@@ -27,13 +27,13 @@
 <body>
 <header class="top">
   <a class="brand" href="#/"><img src="img/brand/mark.svg" alt="" width="40" height="40"><span>Game Night</span></a>
+  <a id="me" class="pchip" href="#/profile" hidden></a>
   <div class="topr">
-    <button id="thm" class="tbtn" type="button" aria-pressed="false" title="Switch to dark mode" aria-label="Switch to dark mode"></button>
-    <button id="snd" class="tbtn" type="button" aria-pressed="true" title="Sound on or off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path id="sw" d="M17 9a4 4 0 0 1 0 6M19.5 6.5a8 8 0 0 1 0 11"/></svg></button>
-    <a id="lb" class="tbtn" href="#/leaderboard" title="Leaderboard" aria-label="Leaderboard" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg></a>
-    <a id="bell" class="tbtn bell" href="#/notifications" title="Notifications" aria-label="Notifications" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg><b class="nbadge" data-nbadge hidden></b></a>
     <a id="wal" class="tbtn wal" href="#/wallet" title="Wallet" hidden></a>
-    <a id="me" class="tbtn me" href="#/" hidden></a>
+    <a id="bell" class="tbtn bell" href="#/notifications" title="Notifications" aria-label="Notifications" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg><b class="nbadge" data-nbadge hidden></b></a>
+    <button id="mnu" class="tbtn mnu" type="button" title="Menu" aria-label="Menu" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><i class="dot" hidden></i></button>
+    <button id="thm" class="tbtn" type="button" aria-pressed="false" title="Switch to dark mode" aria-label="Switch to dark mode" hidden></button>
+    <button id="snd" class="tbtn" type="button" aria-pressed="true" title="Sound on or off" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path id="sw" d="M17 9a4 4 0 0 1 0 6M19.5 6.5a8 8 0 0 1 0 11"/></svg></button>
   </div>
 </header>
 <main id="app" aria-live="polite"><div id="splash" role="status"><img src="img/brand/mark.svg" alt="" width="88" height="88"><b>Game Night</b><div class="dload" aria-hidden="true"><i></i><i></i></div><p>Loading…</p><small>by Fawad Iqbal</small></div></main>

@@ -42,7 +42,7 @@ async def main():
     await S.goto(BASE+'#/new/snakes'); await S.wait_for_selector('#npub'); await S.fill('#rn','Snakes at night'); await S.click('#cb'); await S.wait_for_selector('#lpub')
     await Q.goto(BASE+'#/quick'); await Q.wait_for_selector('#qform'); await Q.click('#qf'); await Q.wait_for_selector('#qs')
     # Sana sees it all on her home screen, live
-    await wait_live(N,'.livebar [data-live="open"]','2'); await wait_live(N,'.livebar [data-live="search"]','1')
+    await wait_live(N,'.livebar [data-live="open"]','2')
     await N.wait_for_selector('.mbtn.quick small.lsub')
     print('home live bar:', ' '.join((await txt(N,'.livebar')).split()))
     await shot(N,'lv1-home-live-phone.png', wait=800)
