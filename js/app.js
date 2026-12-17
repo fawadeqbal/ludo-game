@@ -421,8 +421,8 @@ function ctlApply() {
   const off = Object.keys(FEAT).filter(featOff), sel = [];
   off.forEach(k => FEAT[k].forEach(r => sel.push(`a[href="#/${r}"]`, `a[href^="#/${r}/"]`)));
   if (featOff('ranked')) sel.push('a[href="#/quick/ranked"]');
-  if (featOff('lucky')) sel.push('a.luckyc');
-  if (featOff('calendar')) sel.push('a.calc');
+  if (featOff('lucky')) sel.push('a.luckyc', '[data-feat="lucky"]');
+  if (featOff('calendar')) sel.push('a.calc', '[data-feat="calendar"]');
   if (featOff('open_rooms')) sel.push('.lopen');
   st.textContent = sel.length ? sel.join(',') + '{display:none!important}' : '';
   window.I18N?.patch(CTL.c?.text);
@@ -4242,55 +4242,75 @@ const MENU_IC = {
   dice: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/></svg>',
   luck: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 15.4l-4.8 2.5.9-5.4-3.9-3.8 5.4-.8z"/><path d="M5 20.5h14"/></svg>',
   club: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5.5c0 4.4-3 7.8-7 9.5-4-1.7-7-5.1-7-9.5V6z"/><path d="M9 12l2 2 4-4"/></svg>',
+  sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>',
+  moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>',
   dl: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>'
 };
+// Places that change every day (the shop's deals): a red dot until you open them that day.
+const dayKey = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+const seenToday = k => { try { return localStorage.getItem('gn_seen_' + k) === dayKey(); } catch (e) { return true; } };
+const markSeenToday = k => { try { localStorage.setItem('gn_seen_' + k, dayKey()); } catch (e) {} menuDot(); };
+const shopNew = () => !!PG && (!seenToday('store') || !!(ECO.store?.gift && parseTs(ECO.store.gift.ready_at) <= Date.now() - CLOCK.off));
 // Something to claim or answer somewhere in the menu: a dot on its button.
 function menuDot() {
   const c = ECO.counts || {}, all = (ME && ME.all) || [];
   const daily = PG && (!PG.claimed_today || calReady() || (PG.lucky_left || 0) > 0);
-  const on = !!(c.stash || c.activities || daily || (ME && ME.requests) || all.length);
+  const on = !!(c.stash || c.activities || daily || (ME && ME.requests) || all.length || shopNew());
   const d = $('#mnu .dot'); if (d) d.hidden = !on;
   const t = $('.home .actt'); if (t) t.classList.toggle('can', !!(daily || c.activities));
 }
 function menuSheet() {
   const g = isGuest(), lk = k => g && GUEST_GATES[k] ? ' lk' : '';
-  const it = (href, ic, label, badge = '', cls = '') => `<a class="mi${cls}" href="${href}"><span class="mic">${ic}</span><span class="mil">${label}</span>${badge ? `<b class="badge" data-badge="${badge}" hidden></b>` : ''}</a>`;
+  const it = (href, ic, label, badge = '', cls = '', feat = '') => `<a class="mi${cls}" href="${href}"${feat ? ` data-feat="${feat}"` : ''}><span class="mic">${ic}</span><span class="mil">${label}</span>${badge ? `<b class="badge" data-badge="${badge}" hidden></b>` : ''}</a>`;
   const bt = (id, ic, label, cls = '') => `<button class="mi${cls}" type="button" data-mb="${id}"><span class="mic">${ic}</span><span class="mil">${label}</span></button>`;
-  const grp = (title, items) => `<section class="mgrp"><h3>${title}</h3><div class="mgrid">${items.join('')}</div></section>`;
+  const grp = (key, title, items) => `<section class="mgrp g-${key}"><h3>${title}</h3><div class="mgrid">${items.join('')}</div></section>`;
   const dark = THEME.dark();
-  const s = sheet(`<div class="gmenu"><h2>Menu</h2>
-    ${grp('Play', [it('#/play', ICONS.play, 'Play'), it('#/quick', ICONS.bolt, 'Quick match'), it('#/ranked', ICONS.medal, 'Ranked', '', lk('ranked')), it('#/season', ICONS.podium, 'Season', '', lk('season')),
+  const tg = (id, on, ic, label) => `<button type="button" class="mt${on ? ' on' : ''}" data-mb="${id}" aria-pressed="${on}">${ic}<span>${label}</span></button>`;
+  // The player card on top: the chip from the header and the coins, ids dropped so they stay unique.
+  const meH = ($('#me')?.innerHTML || '').replace(/ id="[^"]*"/g, ''), walH = ($('#wal')?.innerHTML || '').replace(/ id="[^"]*"/g, '');
+  const s = sheet(`<div class="gmenu">
+    <div class="mhead"><h2>Menu</h2></div>
+    ${meH ? `<a class="mhero" href="#/profile" data-mh="1"><span class="mhme">${meH}</span>${walH ? `<span class="mhw">${walH}</span>` : ''}</a>` : ''}
+    ${grp('play', 'Play', [it('#/play', ICONS.play, 'Play'), it('#/quick', ICONS.bolt, 'Quick match'), it('#/ranked', ICONS.medal, 'Ranked', '', lk('ranked')), it('#/season', ICONS.podium, 'Season', '', lk('season')),
       it('#/tournaments', ICONS.cup, 'Tournaments', 'tinv', lk('tournaments')), it('#/cpu', ICONS.bot, 'Vs computer'), it('local.html', ICONS.table, 'Offline'), bt('join', ICONS.join, 'Join'),
       it('#/rooms', ICONS.rooms, 'Rooms', 'rinv'), it('#/open', ICONS.globe, 'Open rooms', '', ' lopen')])}
-    ${grp('Rewards', [it('#/activities', ECO_IC.goals, 'Activities', 'acts'), it('#/calendar', MENU_IC.cal, 'Calendar', '', ' calc'), it('#/stash', ECO_IC.chest, 'Stash', 'stash'), it('#/lucky', MENU_IC.luck, 'Lucky dice', '', ' luckyc'), it('#/invite', ICONS.gift, 'Invite')])}
-    ${grp('Shop', [it('#/store', ECO_IC.cart, 'Shop'), it('#/shop', ICONS.locker, 'Locker'), it('#/inventory', MENU_IC.bag, 'Inventory'), it('#/wallet', MENU_IC.wallet, 'Wallet')])}
-    ${grp('Friends', [it('#/friends', ICONS.friends, 'Friends', 'friends', lk('friends')), it('#/clubs', MENU_IC.club, 'Clubs', '', lk('clubs')), it('#/leaderboard', ICONS.trophy, 'Leaderboard'), it('#/history', ICONS.games, 'My games'), it('#/notifications', ICONS.bell, 'Inbox')])}
-    ${grp('You', [it('#/profile', MENU_IC.user, 'Profile'), it('#/settings', MENU_IC.gear, 'Settings'), bt('how', ICONS.help, 'How to play'), it('#/fair', MENU_IC.dice, 'Fair dice')])}
+    ${grp('rew', 'Rewards', [it('#/activities', ECO_IC.goals, 'Activities', 'acts'), it('#/calendar', MENU_IC.cal, 'Calendar', '', '', 'calendar'), it('#/stash', ECO_IC.chest, 'Stash', 'stash'), it('#/lucky', MENU_IC.luck, 'Lucky dice', '', '', 'lucky'), it('#/invite', ICONS.gift, 'Invite')])}
+    ${grp('shop', 'Shop', [it('#/store', ECO_IC.cart, 'Shop'), it('#/shop', ICONS.locker, 'Locker'), it('#/inventory', MENU_IC.bag, 'Inventory'), it('#/wallet', MENU_IC.wallet, 'Wallet')])}
+    ${grp('soc', 'Friends', [it('#/friends', ICONS.friends, 'Friends', 'friends', lk('friends')), it('#/clubs', MENU_IC.club, 'Clubs', '', lk('clubs')), it('#/leaderboard', ICONS.trophy, 'Leaderboard'), it('#/history', ICONS.games, 'My games'), it('#/notifications', ICONS.bell, 'Inbox')])}
+    ${grp('you', 'You', [it('#/profile', MENU_IC.user, 'Profile'), it('#/settings', MENU_IC.gear, 'Settings'), bt('how', ICONS.help, 'How to play'), it('#/fair', MENU_IC.dice, 'Fair dice')])}
     <div class="mtog">
-      <button type="button" data-mb="thm" aria-pressed="${dark}">${dark ? 'Light mode' : 'Dark mode'}</button>
-      <button type="button" data-mb="snd" aria-pressed="${sound}">${sound ? 'Sound on' : 'Sound off'}</button>
-      ${window.GN_PWA?.can() ? `<button type="button" data-mb="inst">${MENU_IC.dl}Install app</button>` : ''}
+      ${tg('thm', dark, dark ? MENU_IC.moon : MENU_IC.sun, dark ? 'Light mode' : 'Dark mode')}
+      ${tg('snd', sound, sound ? ICONS.spk : ICONS.spkoff, sound ? 'Sound on' : 'Sound off')}
+      ${window.GN_PWA?.can() ? `<button type="button" class="mt" data-mb="inst">${MENU_IC.dl}<span>Install app</span></button>` : ''}
     </div></div>`);
   s.el.classList.add('menuov');
   paintBadges(); paintCounts();
   // The badge in the bell, copied onto Inbox.
   const ib = s.el.querySelector('a[href="#/notifications"]'); if (ib && INBOX.n) ib.insertAdjacentHTML('beforeend', `<b class="badge">${noteBadge(INBOX.n)}</b>`);
+  // Counts where there is a number, a red dot where something new waits.
+  const q = sel => s.el.querySelector(sel);
+  const num = (sel, n) => { const a = q(sel); if (a && n > 0) a.insertAdjacentHTML('beforeend', `<b class="badge">${n > 99 ? '99+' : n}</b>`); };
+  const dot = (sel, on) => { const a = q(sel); if (a && on) a.classList.add('can'); };
+  num('[data-feat="lucky"]', PG?.lucky_left || 0);
+  dot('[data-feat="calendar"]', PG && calReady());
+  dot('a[href="#/activities"]', PG && !PG.claimed_today);
+  dot('a[href="#/store"]', shopNew());
   s.el.querySelector('.gmenu').onclick = e => {
-    const a = e.target.closest('a.mi'), b = e.target.closest('[data-mb]');
+    const a = e.target.closest('a.mi, a.mhero'), b = e.target.closest('[data-mb]');
     if (a) {
       const h = a.getAttribute('href'); if (!h.startsWith('#/')) return;
       e.preventDefault();
       const k = h.slice(2).split('/')[0];
       if (a.classList.contains('lk')) { s.close(); return upgradeSheet(`Save your progress to ${GUEST_GATES[k]}.`); }
-      s.close(); go(h); return;
+      beep('tap'); s.close(); go(h); return;
     }
     if (!b) return;
     const m = b.dataset.mb;
     if (m === 'join') { s.close(); return joinSheet(); }
     if (m === 'how') { s.close(); return howSheet(); }
     if (m === 'inst') { window.GN_PWA?.install(); return; }
-    if (m === 'thm') { $('#thm').click(); const k = THEME.dark(); b.textContent = k ? 'Light mode' : 'Dark mode'; b.setAttribute('aria-pressed', k); }
-    if (m === 'snd') { $('#snd').click(); b.textContent = sound ? 'Sound on' : 'Sound off'; b.setAttribute('aria-pressed', sound); }
+    if (m === 'thm') { $('#thm').click(); const k = THEME.dark(); b.outerHTML = tg('thm', k, k ? MENU_IC.moon : MENU_IC.sun, k ? 'Light mode' : 'Dark mode'); }
+    if (m === 'snd') { $('#snd').click(); b.outerHTML = tg('snd', sound, sound ? ICONS.spk : ICONS.spkoff, sound ? 'Sound on' : 'Sound off'); }
   };
 }
 $('#mnu').onclick = () => { beep('tap'); menuSheet(); };
@@ -5124,6 +5144,7 @@ function drawStash() {
 /* ---------- the shop: deals, coins, gems, bundles and items. Paid with coins and gems only. ---------- */
 const STORE_SECT = [['deals', 'Deals'], ['boxes', 'Boxes'], ['coins', 'Coins'], ['gems', 'Gems'], ['bundles', 'Bundles'], ['items', 'Items']];
 async function renderStore() {
+  markSeenToday('store');
   app.innerHTML = `${backLink()}<div class="page storep"><div class="shoph"><h1 class="sech" style="margin:0">Shop</h1><a class="wallink" href="#/wallet" id="stow" aria-label="Wallet"></a></div>
     <nav class="stnav" aria-label="Shop sections">${STORE_SECT.map(([k, l]) => `<a href="#/store" data-go="${k}">${l}</a>`).join('')}<a href="#/shop">Looks</a></nav>
     <div id="storeb">${SK.tiles(6)}</div></div>`;
