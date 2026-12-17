@@ -2251,26 +2251,68 @@ body:not([data-screen=home]) #me{display:none}
 .tiles.dock .actt.can:has(.badge:not([hidden]))::after{display:none}
 @media (orientation:landscape) and (max-height:560px){.home .tiles.dock{grid-template-columns:repeat(4,minmax(0,1fr))}}
 
-/* The menu: every place in the game, grouped, as big icon tiles. */
-.menuov .sheetm{max-width:560px}
-.gmenu h2{margin-bottom:6px}
-.mgrp{margin-top:14px}
-.mgrp h3{font-family:Nunito;font-weight:900;font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 8px 2px}
-.mgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.mi{all:unset;box-sizing:border-box;cursor:pointer;position:relative;display:grid;justify-items:center;align-content:center;gap:6px;min-height:78px;padding:10px 4px;border-radius:16px;
-  background:var(--soft);color:var(--ink);text-align:center;box-shadow:inset 0 0 0 1px var(--line)}
-.mi:hover{background:color-mix(in oklab,var(--accent) 10%,var(--soft))}
-.mi:active{transform:scale(.97)}
+/* The menu: every place in the game, grouped, as glossy game-style icon tiles.
+   Each group has its own colour, mixed with the board's so it suits every board theme. */
+.menuov .sheetm{max-width:560px;padding-top:18px;background:
+  radial-gradient(120% 60% at 100% 0,color-mix(in oklab,var(--b-accent,var(--accent)) 16%,transparent),transparent 60%),var(--card)}
+.gmenu{gap:0}
+.mhead{display:flex;align-items:center;min-height:44px;margin-bottom:10px}
+.gmenu .mhead h2{margin:0;font-size:30px}
+.mhero{display:flex;align-items:center;gap:10px;text-decoration:none;color:#fff;border-radius:20px;padding:12px 12px 12px 12px;margin-bottom:6px;position:relative;overflow:hidden;
+  background:linear-gradient(135deg,var(--b-felt,var(--felt)),var(--b-felt2,var(--felt)));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 4px 0 color-mix(in oklab,var(--b-felt,var(--felt)) 70%,#000),0 10px 22px rgba(0,0,0,.18)}
+.mhero::after{content:"";position:absolute;inset:0;background:radial-gradient(80% 120% at 0 0,rgba(255,255,255,.16),transparent 55%);pointer-events:none}
+.mhero .mhme{flex:1;min-width:0;display:flex;align-items:center;gap:10px}
+.mhero .av{width:48px;height:48px;font-size:21px;flex:none;box-shadow:0 0 0 3px var(--gold)}
+.mhero .pci{display:grid;gap:5px;min-width:0;flex:1}
+.mhero .pci>b{font-size:18px;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.25)}
+.mhero .plv{display:flex;align-items:center;gap:7px;min-width:0}
+.mhero .plv em{font-style:normal;font-weight:900;font-size:12px;line-height:1;flex:none;background:var(--gold);color:var(--gold-ink);border-radius:99px;padding:3px 7px}
+.mhero .xp{flex:1;height:7px;border-radius:99px;overflow:hidden;background:rgba(0,0,0,.28)}
+.mhero .xp i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--gold),color-mix(in oklab,var(--gold),#fff 35%))}
+.mhero .mhw{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.mhero .mhw .coins{background:rgba(0,0,0,.28);color:#fff;font-size:15px;padding:3px 9px 3px 5px}
+.mhero .mhw .coin,.mhero .mhw .gem{width:17px;height:17px}
+
+.mgrp{--g1:#ffb547;--g2:#f26b4a;margin-top:16px}
+.mgrp.g-play{--g1:#ffb547;--g2:#f2663f}
+.mgrp.g-rew{--g1:#3fd68f;--g2:#12a07f}
+.mgrp.g-shop{--g1:#ff7eb6;--g2:#c34bd8}
+.mgrp.g-soc{--g1:#5cb8ff;--g2:#4a63f0}
+.mgrp.g-you{--g1:#b59cff;--g2:#7a5ce0}
+.mgrp{--c1:color-mix(in oklab,var(--g1) 84%,var(--b-felt,var(--felt)));--c2:color-mix(in oklab,var(--g2) 84%,var(--b-felt,var(--felt)))}
+.mgrp h3{display:flex;align-items:center;gap:8px;font-family:Nunito;font-weight:900;font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 9px 2px}
+.mgrp h3::before{content:"";width:14px;height:6px;border-radius:99px;background:linear-gradient(90deg,var(--c1),var(--c2))}
+.mgrp h3::after{content:"";flex:1;height:1px;background:var(--line)}
+.mgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.mi{all:unset;box-sizing:border-box;cursor:pointer;position:relative;display:grid;justify-items:center;align-content:start;gap:7px;min-width:0;min-height:92px;padding:11px 3px 9px;border-radius:18px;
+  background:linear-gradient(180deg,color-mix(in oklab,var(--c1) 12%,var(--card)),color-mix(in oklab,var(--c2) 7%,var(--card)));color:var(--ink);text-align:center;
+  box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--c2) 20%,var(--line)),0 3px 0 color-mix(in oklab,var(--c2) 22%,var(--line));
+  transition:transform .12s ease,box-shadow .12s ease;-webkit-tap-highlight-color:transparent}
+.mi:hover{background:linear-gradient(180deg,color-mix(in oklab,var(--c1) 20%,var(--card)),color-mix(in oklab,var(--c2) 12%,var(--card)))}
+.mi:active{transform:translateY(2px);box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--c2) 20%,var(--line)),0 1px 0 color-mix(in oklab,var(--c2) 22%,var(--line))}
 .mi:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.mic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-text)}
-.mic svg{width:22px;height:22px}
-.mil{font-weight:800;font-size:12.5px;line-height:1.15}
-.mi .badge{position:absolute;top:6px;right:6px;min-width:20px;height:20px;border-radius:99px;background:#ff4d5e;color:#fff;font:900 11px/20px Nunito,sans-serif;padding:0 6px}
-.mi.lk{opacity:.55}
-.mgrp:first-of-type .mic{background:color-mix(in oklab,var(--gold) 26%,var(--card));color:color-mix(in oklab,var(--gold),#000 55%)}
-.mtog{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
-.mtog button{flex:1 1 30%;display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--soft);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);font-size:14px}
-.mtog button svg{width:18px;height:18px}
-@media(max-width:360px){.mgrid{gap:6px}.mi{min-height:70px}.mil{font-size:11.5px}.mic{width:34px;height:34px}}
+.mic{position:relative;width:48px;height:48px;border-radius:15px;display:grid;place-items:center;color:#fff;overflow:hidden;
+  background:linear-gradient(160deg,var(--c1),var(--c2));
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.35),inset 0 -3px 0 rgba(0,0,0,.16),0 3px 8px color-mix(in oklab,var(--c2) 40%,transparent)}
+.mic::before{content:"";position:absolute;left:8%;right:8%;top:3px;height:45%;border-radius:12px 12px 40% 40%;background:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,0))}
+.mic svg{position:relative;width:24px;height:24px;filter:drop-shadow(0 1px 0 rgba(0,0,0,.22))}
+.mil{font-weight:800;font-size:12px;line-height:1.15;max-width:100%;overflow-wrap:anywhere;hyphens:auto}
+.mi .badge{position:absolute;top:4px;right:4px;z-index:1;min-width:21px;height:21px;border-radius:99px;background:#ff3b4f;color:#fff;font:900 11.5px/21px Nunito,sans-serif;padding:0 6px;
+  box-shadow:0 0 0 2.5px var(--card),0 2px 4px rgba(0,0,0,.2)}
+.mi.can::after{content:"";position:absolute;top:7px;right:8px;width:11px;height:11px;border-radius:50%;background:#ff3b4f;box-shadow:0 0 0 2.5px var(--card);animation:mping 1.8s ease-out 3}
+.mi.can:has(.badge:not([hidden]))::after{display:none}
+@keyframes mping{0%{box-shadow:0 0 0 2.5px var(--card),0 0 0 2.5px rgba(255,59,79,.5)}70%,100%{box-shadow:0 0 0 2.5px var(--card),0 0 0 9px rgba(255,59,79,0)}}
+.mi.lk{opacity:.6}
+.mi.lk .mic{filter:grayscale(.55)}
+.menuov .mi{animation:mpop .32s cubic-bezier(.2,.9,.3,1.25) both}
+.mgrp:nth-of-type(2) .mi{animation-delay:.03s}.mgrp:nth-of-type(3) .mi{animation-delay:.06s}.mgrp:nth-of-type(4) .mi{animation-delay:.09s}.mgrp:nth-of-type(5) .mi{animation-delay:.12s}
+@keyframes mpop{from{opacity:0;transform:translateY(8px) scale(.94)}to{opacity:1;transform:none}}
+.mtog{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;padding-top:14px;border-top:1px solid var(--line)}
+.mtog .mt{flex:1 1 30%;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:46px;border-radius:14px;background:var(--soft);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);font-size:14px;font-weight:800}
+.mtog .mt.on{background:color-mix(in oklab,var(--accent) 14%,var(--soft));box-shadow:inset 0 0 0 1.5px color-mix(in oklab,var(--accent) 45%,var(--line))}
+.mtog .mt svg{width:19px;height:19px;flex:none}
+@media(max-width:370px){.mgrid{gap:6px}.mi{min-height:84px;border-radius:15px}.mil{font-size:11px}.mic{width:40px;height:40px;border-radius:13px}.mic svg{width:21px;height:21px}.mhero .av{width:40px;height:40px}}
+@media(prefers-reduced-motion:reduce){.menuov .mi,.mi.can::after{animation:none}}
 /* Daily cards take the board's colour too, each with its own lean. */
 .luckyc{background:linear-gradient(135deg,color-mix(in oklab,#3d145e 70%,var(--b-felt)),color-mix(in oklab,#6a2a9a 70%,var(--b-felt2)))}
