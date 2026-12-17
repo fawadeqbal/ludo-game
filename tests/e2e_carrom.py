@@ -99,7 +99,10 @@ async def main():
         continue
       if not foul_done and k>=4:
         await A.evaluate("window.GAMES.carrom._test.shoot(0,148,.9)"); foul_done=True
-        await shot(A,'cr7-foul-phone.png',1700); await A.wait_for_timeout(2500); continue
+        await shot(A,'cr7-foul-phone.png',1700); await A.wait_for_timeout(2500)
+        gone=await A.evaluate("(()=>{const s=document.querySelector('#cmst');return !s||s.classList.contains('sunk')||getComputedStyle(s).opacity==='0'})()")
+        check(not gone, 'the striker comes back on the board after it went into a pocket')
+        continue
       s=await best_shot(A)
       if not s: await A.wait_for_timeout(300); continue
       before=await scores(A)

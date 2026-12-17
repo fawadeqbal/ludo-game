@@ -14,7 +14,9 @@
 .skboard.myturn{box-shadow:inset 0 2px 0 rgba(255,225,180,.35),inset 0 -3px 0 rgba(0,0,0,.4),0 0 0 3px color-mix(in srgb,var(--accent) 60%,transparent),0 22px 40px rgba(0,0,0,.6)}
 .skin{position:relative;width:100%;height:100%;border-radius:4px;overflow:visible;box-shadow:0 0 0 2px #2c170a,inset 0 0 0 1px rgba(0,0,0,.4),0 0 0 4px rgba(255,220,170,.12)}
 .skin .bsvg{border-radius:3px}
-.skboard .bsvg{display:block;width:100%;height:100%}
+.skboard .bsvg{display:block;width:100%;height:100%;will-change:transform}
+/* The board is three stacked layers (js/games/snakes.js boardSvg): tiles, then the trail and tongues, then ladders and snakes. */
+.skin .blay{position:absolute;inset:0;pointer-events:none}
 .bsvg .num{font:400 25px "Lilita One",Nunito,sans-serif;fill:var(--sknum,rgba(42,24,10,.72))}
 .bsvg .num.hi{fill:var(--sknumhi,rgba(255,240,215,.42))}
 /* Board themes colour the tiles too (css/app.css sets --sk0 to --sk4 for each board). */
