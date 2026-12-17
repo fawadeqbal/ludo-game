@@ -18,8 +18,6 @@ h1,h2,h3{font-family:"Lilita One",Nunito,sans-serif;font-weight:400;line-height:
 .tbtn{background:rgba(255,255,255,.14);color:#fff;min-height:44px;min-width:44px;padding:6px 12px;border-radius:14px;display:inline-flex;gap:8px;align-items:center;justify-content:center;text-decoration:none;font-weight:800}
 .tbtn svg{width:20px;height:20px}
 #me .av{width:30px;height:30px;font-size:15px}
-#me>span:not(.av){max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media(max-width:520px){#me>span:not(.av){display:none}#me{padding:6px}}
 
 /* layout */
 main{max-width:1240px;margin:0 auto;padding:4px max(16px,4vw) 40px;padding-bottom:max(40px,env(safe-area-inset-bottom))}
@@ -2333,3 +2331,10 @@ body:not([data-screen=home]) #me{display:none}
 @media(prefers-reduced-motion:reduce){.menuov .mi,.mi.can::after{animation:none}}
 /* Daily cards take the board's colour too, each with its own lean. */
 .luckyc{background:linear-gradient(135deg,color-mix(in oklab,#3d145e 70%,var(--b-felt)),color-mix(in oklab,#6a2a9a 70%,var(--b-felt2)))}
+
+/* Home's two-up buttons: the name stays on one line and shrinks to fit ("Tournament", "Vs computer"). */
+.home .mrow .mbtn{min-width:0}
+.home .mrow .mbtn span{min-width:0;overflow:hidden}
+.home .mrow .mbtn b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(15px,min(4.7vw,2.9dvh),24px)}
+.home .mrow .mbtn svg{flex:none}
+@media(max-width:520px){.home .mrow .mbtn{flex-direction:row;align-items:center;gap:8px;padding:6px 10px}.home .mrow .mbtn svg{width:24px;height:24px}}
