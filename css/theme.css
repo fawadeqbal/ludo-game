@@ -69,9 +69,9 @@ html[data-mode=dark]{color-scheme:dark}
 
   /* surfaces: cards, sheets, rows and dividers, tinted with the board */
   --tint:var(--b-tint,var(--b-felt2));
-  --card:light-dark(color-mix(in oklab,var(--tint) 4%,#fffbf0),color-mix(in oklab,var(--tint) 14%,#141012));
-  --soft:light-dark(color-mix(in oklab,var(--tint) 8%,#f8efe2),color-mix(in oklab,var(--tint) 20%,#1b1618));
-  --line:light-dark(color-mix(in oklab,var(--tint) 13%,#eee0cf),color-mix(in oklab,var(--tint) 28%,#262022));
+  --card:light-dark(color-mix(in oklab,var(--tint) 4%,#fffbf0),color-mix(in oklab,var(--tint) 24%,#121016));
+  --soft:light-dark(color-mix(in oklab,var(--tint) 8%,#f8efe2),color-mix(in oklab,var(--tint) 30%,#18151b));
+  --line:light-dark(color-mix(in oklab,var(--tint) 13%,#eee0cf),color-mix(in oklab,var(--tint) 38%,#221e26));
 
   /* text on those surfaces */
   --ink:light-dark(color-mix(in oklab,var(--tint) 16%,#1c1315),color-mix(in oklab,var(--tint) 6%,#f8f1ec));

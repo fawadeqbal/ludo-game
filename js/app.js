@@ -1691,7 +1691,7 @@ function gameItem(g, uid = user.id) {
   return `<a class="gitem mh ${res}" href="#/game/${esc(g.id)}" aria-label="${esc(label)}">
     <span class="mhres" aria-hidden="true"><b>${tag}</b>${n > 2 && me.rank ? `<small>${ordinal(me.rank)} of ${n}</small>` : ''}</span>
     <span class="mhmid"><span class="mhg"><span class="mhart" aria-hidden="true">${gm.art || ''}</span><span>${esc(MH_SHORT[g.game] || gm.title)}</span><i>·</i><span>${esc(when)}</span></span>
-      <span class="mhvs"><em class="vsx" aria-hidden="true">vs</em>${avs}<span class="mhn">${names}</span></span></span>
+      <span class="mhvs"><em class="mvs" aria-hidden="true">vs</em>${avs}<span class="mhn">${names}</span></span></span>
     <span class="mhsc" aria-hidden="true"><span><b class="me">${me.score ?? '–'}</b>${best ? `<i>–</i><b>${best.score}</b>` : ''}</span><small>${sq ? 'squares' : esc(gm.unit || 'points')}</small></span></a>`;
 }
 const MH_SHORT = {double_six: 'Double six', snakes: 'Snakes', carrom: 'Carrom'};
@@ -1762,6 +1762,12 @@ async function renderHistory() {
   $('.mhres3').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; HIST.res = b.dataset.f; draw(); };
 }
 
+const SC_IC = {
+  cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>',
+  clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+  hash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M5 9h15M4 15h15M10 4 8 20M16 4l-2 16"/></svg>',
+  info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/></svg>'
+};
 async function renderScorecard(id) {
   app.innerHTML = `<div class="loading" role="status"><div class="dload" aria-hidden="true"><i></i><i></i></div><p>Loading scorecard…</p></div>`;
   // game_card opens any game with 2 or more players (from a profile or a tournament) and says which tournament
@@ -1776,16 +1782,48 @@ async function renderScorecard(id) {
   const game = GAMES[g.game] || {title: g.game, rulesSummary: () => '', scorecard: () => ''};
   const me = g.players.find(p => p.user_id === user.id);
   const mins = g.started_at ? Math.max(1, Math.round((new Date(g.finished_at) - new Date(g.started_at)) / 60000)) : null;
-  const win = g.winner_names || [];
-  app.innerHTML = `${back}<div class="page">
-    <section class="card sch"><div><p class="muted" style="margin:0;font-weight:800">Scorecard · Game ${g.round} in this room</p><h2>${esc(g.room_name)}</h2>
-      <div class="meta"><span>${esc(game.title)}</span><span>${esc(game.rulesSummary(g.rules))}</span><span>${esc(fmtDate(g.finished_at))}</span>${mins ? `<span>${mins} min</span>` : ''}${g.room_code ? `<span>Room ${esc(g.room_code)}</span>` : ''}${g.match ? `<button type="button" class="tlink" data-t="${esc(g.match.tournament_id)}">${esc(g.match.tournament)} · ${esc(stageName(g.match.rounds, g.match.round, g.match.format))} ›</button>` : ''}</div>
-      <p style="margin:14px 0 0;font-size:18px;font-weight:800">${win.length > 1 ? esc(win.join(' and ')) + ' tied' : esc(win[0] || '') + ' won'}${game.unit === 'square' ? ` the race to square 100${me ? ` · you came ${ordinal(me.rank)} on square ${me.score}` : ''}` : ` with ${g.top_score} points${me ? ` · you came ${ordinal(me.rank)} with ${me.score}` : ''}`}.</p></div>
-      ${me && me.rank === 1 ? crown : ''}</section>
+  const win = g.winner_names || [], tie = win.length > 1;
+  // A results screen the way games show one: the outcome in big letters, a podium with each score, the details below.
+  const ranked = [...g.players].sort((a, b) => a.rank - b.rank || b.score - a.score);
+  const mine = p => p.user_id === user.id;
+  const tone = me ? (me.rank === 1 ? 'win' : 'lose') : 'watch';
+  const head = me ? (me.rank === 1 ? (tie ? 'Tie!' : 'Victory!') : `${ordinal(me.rank)} place`) : tie ? "It's a tie" : `${esc(win[0] || '')} wins`;
+  const unit = game.unit === 'square' ? 'square' : 'points';
+  const pd = p => `<div class="pd pd${Math.min(p.rank, 3)}${mine(p) ? ' me' : ''}"${profAttr(p.user_id)}>${p.rank === 1 ? crown : ''}${av(p.seat, p.name, p.user_id)}<b>${esc(p.name)}</b><span class="v">${p.score}</span><span class="l">${unit}</span><div class="blk">${ordinal(p.rank)}</div></div>`;
+  const top = ranked.slice(0, 3), order = top.length === 3 ? [top[1], top[0], top[2]] : top.length === 2 ? [top[1], top[0]] : top;
+  const rest = ranked.slice(3).map(p => `<li class="${mine(p) ? 'me' : ''}"${profAttr(p.user_id)}><span class="rk">${p.rank}</span>${av(p.seat, p.name, p.user_id)}<b>${esc(p.name)}</b><span class="v">${p.score}</span></li>`).join('');
+  const chip = (ic, t) => `<span>${ic}${t}</span>`;
+  const rules = game.rulesSummary(g.rules);
+  app.innerHTML = `${back}<div class="page scp">
+    <section class="schero sc-${tone}">
+      <div class="shtop"><span class="shart">${game.art || ''}</span><span class="shnm"><b>${esc(game.title)}</b><span>${esc(g.room_name)}${g.round > 1 ? ` · Game ${g.round}` : ''}</span></span></div>
+      <h2 class="shres">${head}</h2>
+      <div class="podium3 scpod n${top.length}">${order.map(pd).join('')}</div>
+      ${rest ? `<ol class="screst">${rest}</ol>` : ''}
+      <div class="shchips">${chip(SC_IC.cal, esc(fmtDate(g.finished_at)))}${mins ? chip(SC_IC.clock, mins + ' min') : ''}${g.room_code ? chip(SC_IC.hash, esc(g.room_code)) : ''}${rules ? `<button type="button" class="shrl" aria-expanded="false">${SC_IC.info}Rules</button>` : ''}</div>
+      ${rules ? `<p class="shrules" hidden>${esc(rules)}</p>` : ''}
+      ${g.match ? `<button type="button" class="tlink" data-t="${esc(g.match.tournament_id)}">${ICONS.trophy}${esc(g.match.tournament)} · ${esc(stageName(g.match.rounds, g.match.round, g.match.format))} ›</button>` : ''}
+    </section>
     ${window.REPLAY && g.players.some(p => (p.results || []).length) ? `<div class="row2 rpbtns"><a class="btn gold" href="#/replay/${esc(g.id || id)}">${ICONS.play} Watch the replay</a><a class="btn soft" href="#/replay/${esc(g.id || id)}">${waIcon} Share a clip</a></div>` : ''}
     ${game.scorecard(g)}
   </div>`;
-  const tl = $('.sch .tlink'); if (tl) tl.onclick = () => tournamentSheet(tl.dataset.t);
+  const tl = $('.schero .tlink'); if (tl) tl.onclick = () => tournamentSheet(tl.dataset.t);
+  const rl = $('.shrl'); if (rl) rl.onclick = () => { const r = $('.shrules'), o = r.hidden; r.hidden = !o; rl.setAttribute('aria-expanded', o); };
+  paintAvatars($('.scp'));
+  scPlayerTabs(g, me);
+}
+// The per-player details (stats and every throw) show one player at a time, picked by avatar, so the page isn't a wall of lists.
+function scPlayerTabs(g, me) {
+  const pc = $('.scp .pcards'); if (!pc || pc.children.length < 2) return;
+  const cards = [...pc.children], ps = g.players;
+  let cur = Math.max(0, ps.findIndex(p => me ? p === me : p.rank === 1));
+  pc.classList.add('tabbed');
+  pc.insertAdjacentHTML('beforebegin', `<div class="pctabs" role="tablist">${ps.map((p, i) => `<button type="button" role="tab" data-i="${i}" aria-selected="${i === cur}">${av(p.seat, p.name, p.user_id)}<b>${esc(p.name)}</b><span>${p.score}</span></button>`).join('')}</div>`);
+  const tabs = $('.pctabs');
+  const show = i => { cur = i; cards.forEach((c, k) => { c.hidden = k !== i; }); [...tabs.children].forEach((b, k) => b.setAttribute('aria-selected', k === i)); };
+  show(cur);
+  tabs.onclick = e => { const b = e.target.closest('button[data-i]'); if (b) show(+b.dataset.i); };
+  paintAvatars(tabs);
 }
 
 // A finished game played back roll by roll, and a short video clip of it to share.
