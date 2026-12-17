@@ -2985,7 +2985,7 @@ function rsHero({game, mode, place, tone, head, sub, ranked, chips = '', extra =
 // Everyone's game in one card: what they did (the game's own note) and their chips.
 function rsStats(ranked, g, noteFor) {
   const me = user && user.id;
-  return `<section class="card rsl"><h3>How everyone played</h3><ol>${ranked.map(p => {
+  return `<section class="card rsst"><h3>How everyone played</h3><ol>${ranked.map(p => {
     const rs = p.state?.results || p.results || [];
     const note = p.forfeit ? 'Left during the game' : noteFor ? noteFor(p) : g.podiumNote ? g.podiumNote(p) : `${rs.length} rolls · ${rs.filter(r => r.cancelled).length} cancelled`;
     return `<li class="${p.rk === 1 && !p.forfeit ? 'w' : ''}${p.user_id === me ? ' me' : ''}"${profAttr(p.user_id)}><span class="rk">${p.forfeit ? '–' : p.rk}</span>${av(p.seat, p.name, p.user_id)}<span class="n"><b>${esc(p.name)}${p.user_id === me ? ' <i>you</i>' : isBot(p.user_id) || p.bot ? ' <i>bot</i>' : ''}</b>${ttl(p.user_id)}<small>${esc(note)}${p.gone ? ' · left the room' : ''}</small>${g.resultChips ? g.resultChips(p) : ''}</span><span class="t">${p.score}</span></li>`;

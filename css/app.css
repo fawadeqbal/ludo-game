@@ -2446,7 +2446,7 @@ html.lite .menuov .mi,html.lite .mi.can::after{animation:none}
 @keyframes rsrise{from{transform:scaleY(0)}}
 @keyframes rsdrop{from{transform:translateY(-18px);opacity:0}}
 /* Rewards: tiles for coins, gems, level and ranked points, lines for the rest. */
-.rwd h3,.rsl h3{margin:0 0 10px;font-size:18px}
+.rwd h3,.rsst h3{margin:0 0 10px;font-size:18px}
 .rwt{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
 .rw{display:grid;justify-items:center;gap:2px;padding:10px 6px 8px;border-radius:16px;background:var(--soft);text-align:center;min-height:84px;align-content:center}
 .rw svg,.rw .coin,.rw .gem{width:26px;height:26px}
@@ -2497,18 +2497,19 @@ html.lite .menuov .mi,html.lite .mi.can::after{animation:none}
 .rsa:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .rsa:active{transform:translateY(1px)}
 /* How everyone played: one row a player with the game's own note and chips. */
-.rsl{padding:16px}
-.rsl ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.rsl li{display:grid;grid-template-columns:22px 38px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;border-radius:14px;background:var(--soft)}
-.rsl li.w{background:color-mix(in oklab,var(--gold) 26%,var(--card))}
-.rsl li.me{box-shadow:inset 0 0 0 2px var(--accent)}
-.rsl .rk{font-family:"Lilita One";font-size:20px;text-align:center}
-.rsl .av{width:38px;height:38px;font-size:17px}
-.rsl .n{display:grid;min-width:0}
-.rsl .n b{font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rsl .n b i{font-style:normal;font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
-.rsl .n small{font-weight:700;color:var(--muted);font-size:13px}
-.rsl .t{font-family:"Lilita One";font-size:26px}
+.rsst{padding:16px}
+.rsst ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.rsst li{display:grid;grid-template-columns:22px 38px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;border-radius:14px;background:var(--soft)}
+.rsst li.w{background:color-mix(in oklab,var(--gold) 26%,var(--card))}
+.rsst li.me{box-shadow:inset 0 0 0 2px var(--accent)}
+.rsst .rk{font-family:"Lilita One";font-size:20px;text-align:center}
+.rsst .av{width:38px;height:38px;font-size:17px}
+.rsst .n{display:grid;min-width:0}
+.rsst .n b{font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rsst .n b i{font-style:normal;font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.rsst .n small:not(.ptitle){font-weight:700;color:var(--muted);font-size:13px}
+.rsst .t{font-family:"Lilita One";font-size:26px}
+.rsst .n .ptitle{justify-self:start;margin:2px 0;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .rsp>.ggrow{margin:0}
 .rsp>.rclose{margin:0;text-align:center;display:flex;gap:6px;justify-content:center;align-items:center;color:color-mix(in srgb,var(--on-felt) 80%,transparent)}
 .rsp>.rclose:empty{display:none}
