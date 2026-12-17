@@ -58,17 +58,38 @@ document.addEventListener('click', e => {
   e.preventDefault(); go('#/u/' + el.dataset.prof);
 });
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-prof]')) { e.preventDefault(); e.target.click(); } });
-/* ---------- history: a back stack like a phone app ---------- */
+/* ---------- history: Back walks up a tree to home ---------- */
 // Every history entry carries its depth in the app (n) and the address it came from (p). Back (the arrow, the phone's
-// button or a swipe) steps to the previous screen. A screen opened straight from a link has nowhere earlier in the app
-// to go, so its arrow goes to the screen's parent instead. Sheets get an entry of their own, so Back closes the sheet first.
-let NAV = 0, LASTHASH = location.hash, ROOT_TO = null, ROUTED = '';
-(() => { const s = history.state; if (s && s.n != null) { NAV = s.n; if (s.sh) history.replaceState({n: s.n, p: s.p}, ''); } else history.replaceState({n: 0}, ''); })();
+// button or a swipe) steps one screen up the path you took from home. The path never holds the same screen twice:
+// opening a screen that's already on it (home included) steps back to it instead of piling a new entry on top, so Back
+// can't bounce between two screens and always reaches home in as many presses as the path is long.
+// A screen opened straight from a link has nowhere earlier in the app to go, so its arrow goes to the screen's parent.
+// Sheets get an entry of their own on top of their screen's, so Back closes the sheet first.
+let NAV = 0, LASTHASH = location.hash, POP = null, ROUTED = '';
+// PATH[n]: the address at depth n in this tab, kept for the tab so a reload keeps it.
+let PATH = [];
+try { const a = JSON.parse(sessionStorage.getItem('gn_path') || '[]'); if (Array.isArray(a)) PATH = a.map(x => typeof x === 'string' ? x : ''); } catch (e) {}
+function keepPath(fresh) {
+  if (fresh) PATH.length = NAV;
+  while (PATH.length < NAV) PATH.push('');
+  PATH[NAV] = location.hash;
+  try { sessionStorage.setItem('gn_path', JSON.stringify(PATH.slice(0, 80))); } catch (e) {}
+}
+(() => { const s = history.state; if (s && s.n != null) { NAV = s.n; if (s.sh) history.replaceState({n: s.n, p: s.p}, ''); } else { history.replaceState({n: 0}, ''); PATH = []; } keepPath(); })();
 const SHEETS = []; let SHEET_ID = 0;
+// Screens whose tabs change the address: every tab is the same screen on the path.
+const TABBED = ['activities', 'shop', 'store', 'notifications', 'open', 'season', 'quick', 'daily'];
+function screenKey(h) {
+  const [a, b] = String(h || '').replace(/^#\/?/, '').split('/');
+  return !a ? '' : TABBED.includes(a) ? (a === 'daily' ? 'activities' : a) : a + '/' + (b || '').toLowerCase();
+}
+// Where a screen already sits on the path below this one (0 is the first screen), or -1.
+function onPath(h) { const k = screenKey(h); for (let i = 0; i < NAV; i++) if (screenKey(PATH[i]) === k) return i; return -1; }
 // Runs first on every move through history: new entries get their depth, old ones bring theirs back.
 function stamp() {
   const s = history.state;
-  if (s && s.n != null) NAV = s.n; else { NAV++; history.replaceState({n: NAV, p: LASTHASH}, ''); }
+  if (s && s.n != null) { NAV = s.n; keepPath(); }
+  else { NAV++; history.replaceState({n: NAV, p: LASTHASH}, ''); keepPath(true); }
   LASTHASH = location.hash;
 }
 window.addEventListener('hashchange', stamp);
@@ -76,29 +97,68 @@ window.addEventListener('popstate', () => {
   const was = NAV, s = history.state || {}; stamp();
   // Back from a sheet's entry closes the sheets above where we are now.
   for (let i = SHEETS.length - 1; i >= 0; i--) if (SHEETS[i].id > (s.sh || 0)) SHEETS[i].close(true);
-  // Popping to the first screen to start again from there (go(h, 'root')).
-  if (ROOT_TO && NAV > 0) return history.go(-NAV);
-  if (ROOT_TO) { const h = ROOT_TO; ROOT_TO = null; history.replaceState({n: 0}, '', h); LASTHASH = location.hash; ROUTED = ''; return onNav(); }
+  // Stepping back to a screen on the path (see go): keep going until we're there, then show it.
+  if (POP) {
+    if (NAV > POP.n) return history.go(POP.n - NAV);
+    const h = POP.h; POP = null;
+    if (h != null && location.hash !== h) { history.replaceState({n: NAV, p: s.p}, '', h); LASTHASH = location.hash; keepPath(); }
+    ROUTED = ''; return onNav();
+  }
   // An entry left behind by a sheet that's gone: step over it in the same direction.
   if (s.sh && !SHEETS.some(x => x.id === s.sh) && s.n < was) history.back();
 });
 // Routes once per entry: a real hashchange that follows one we already handled does nothing.
-function onNav() { const k = (history.state?.n ?? '') + location.hash; if (k === ROUTED) return; ROUTED = k; route(); setTimeout(liveTrack, 0); setTimeout(noteSeen, 300); }
+function onNav() {
+  if (POP) return;
+  const k = (history.state?.n ?? '') + location.hash; if (k === ROUTED) return;
+  ROUTED = k; keepPath(); route(); setTimeout(liveTrack, 0); setTimeout(noteSeen, 300);
+}
 // Change the address without a new entry, and tell everything listening that the screen changed.
-function replaceHash(h) {
+function replaceHash(h, n) {
   const s = history.state || {}, old = location.href;
-  history.replaceState({n: s.n ?? NAV, p: s.p}, '', h); LASTHASH = location.hash; ROUTED = '';
+  history.replaceState({n: n ?? s.n ?? NAV, p: n != null ? LASTHASH : s.p}, '', h); if (n != null) NAV = n;
+  LASTHASH = location.hash; keepPath(n != null); ROUTED = '';
   window.dispatchEvent(new HashChangeEvent('hashchange', {oldURL: old, newURL: location.href}));
 }
+// Step back to depth n (and show h there), passing over an open sheet's entry too.
+function popTo(n, h, extra = 0) {
+  const steps = NAV - n + extra;
+  if (steps <= 0) return replaceHash(h);
+  const tok = POP = {n, h}; history.go(-steps);
+  // If the browser never gets there (no such entry), show where we are rather than wait forever.
+  setTimeout(() => { if (POP === tok) { POP = null; ROUTED = ''; onNav(); } }, 1500);
+}
+// go(h) opens a screen. how: 'replace' swaps the current entry (a redirect, or a form that's done), 'up' leaves a screen
+// that's finished for its parent, 'root' starts again from the first screen (leaving a game, signing out).
+function go(h, how) {
+  const s = history.state || {}, onSheet = !!s.sh, live = onSheet && SHEETS.some(x => x.id === s.sh);
+  // A sheet that's just been closed leaves its entry for a moment: whatever opens next takes it over.
+  if (onSheet && !live) history.replaceState({n: s.n ?? NAV, p: s.p}, '');
+  if (location.hash === h && !onSheet) return route();
+  const extra = onSheet ? 1 : 0;
+  if (how === 'root' || !screenKey(h)) return popTo(0, h, extra);
+  // Already on the path: step back to it, so no screen is ever on the path twice.
+  const i = onPath(h); if (i >= 0) return popTo(i, h, extra);
+  // Another tab of this screen.
+  if (screenKey(h) === screenKey(location.hash)) return extra ? popTo(NAV, h, 1) : replaceHash(h);
+  if (how === 'replace' || how === 'up') return replaceHash(h, onSheet ? NAV + 1 : undefined);
+  // From a sheet the new screen takes the sheet's entry, one level above the screen under it.
+  if (onSheet) return replaceHash(h, NAV + 1);
+  location.hash = h;
+}
+// A screen that turns out to be another one (a room you're already in, a code that's a tournament): swap this entry
+// for it, or step back to it when it's already on the path.
+function redirect(h) { const i = onPath(h); return i >= 0 ? popTo(i, h) : replaceHash(h); }
 // The back arrow: the previous screen when there is one in the app, otherwise the screen's parent.
 function goBack(fallback = '#/') { if (NAV > 0) history.back(); else replaceHash(fallback); }
 document.addEventListener('click', e => {
   if (e.defaultPrevented || e.button > 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
-  const a = e.target.closest('a[href^="#/"]'); if (!a) return;
-  if (a.hasAttribute('data-hist')) { e.preventDefault(); return goBack(a.getAttribute('href')); }
-  // A link inside a sheet replaces the sheet's entry, so Back from the new screen lands on the screen under the sheet.
-  if (history.state?.sh) { e.preventDefault(); go(a.getAttribute('href')); }
+  const a = e.target.closest('a[href^="#/"]'); if (!a || a.target || a.hasAttribute('download')) return;
+  e.preventDefault();
+  if (a.hasAttribute('data-hist')) return goBack(a.getAttribute('href'));
+  go(a.getAttribute('href'));
 });
+// ---------- end of history
 // full: the whole element acts as a link. Rows that hold their own buttons get the tap only.
 const profAttr = (uid, full = true) => !uid || isBot(uid) ? '' : full ? ` data-prof="${esc(uid)}" tabindex="0" role="link"` : ` data-prof="${esc(uid)}"`;
 const base = () => location.origin + location.pathname;
@@ -421,18 +481,6 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && Da
 
 /* ---------- routing ---------- */
 const parse = () => { const [a, b] = location.hash.replace(/^#\/?/, '').split('/'); return {a: a || '', b: b ? decodeURIComponent(b) : ''}; };
-// go(h) opens a screen. how: 'replace' swaps the current entry (a redirect, or a form that's done), 'up' goes to a parent
-// (Back when it's the screen we came from), 'root' starts the stack again from the first screen (leaving a game, signing out).
-function go(h, how) {
-  const s = history.state || {}, onSheet = !!s.sh;
-  // Leaving from a sheet's entry (open, or just closed): the new screen takes that entry over.
-  if (onSheet && !SHEETS.some(x => x.id === s.sh)) history.replaceState({n: s.n ?? NAV, p: s.p}, '');
-  if (location.hash === h && !onSheet) return route();
-  if (how === 'up' && s.p === h && NAV > 0) return history.go(onSheet ? -2 : -1);
-  if (how === 'root' && NAV > 0) { ROOT_TO = h; return history.go(-NAV - (onSheet ? 1 : 0)); }
-  if (how || onSheet) return replaceHash(h);
-  location.hash = h;
-}
 function saveNext(h) { try { localStorage.setItem('gn_next', h); } catch (e) {} }
 function takeNext() { try { const n = localStorage.getItem('gn_next'); localStorage.removeItem('gn_next'); return n && n.startsWith('#/') ? n : null; } catch (e) { return null; } }
 
@@ -440,7 +488,7 @@ function route() {
   const {a, b} = parse();
   if (!(a === 'room' && R && R.code === b.toUpperCase())) {
     // In the middle of your own game, Back (the phone's button, a swipe or the arrow) asks first.
-    if (inMyGame() && !R.away) { const to = location.hash; NAV++; history.pushState({n: NAV, p: to}, '', '#/room/' + R.code); LASTHASH = location.hash; ROUTED = NAV + LASTHASH; return gameMenu(to); }
+    if (inMyGame() && !R.away) { const to = location.hash; NAV++; history.pushState({n: NAV, p: to}, '', '#/room/' + R.code); LASTHASH = location.hash; keepPath(true); ROUTED = NAV + LASTHASH; return gameMenu(to); }
     // Leaving the search screen of a quick match stops the search, so nobody gets matched with an empty seat.
     // (A Supabase call only runs once something waits for it.)
     if (R && R.room && R.room.status === 'lobby' && (R.room.kind === 'quick' || R.room.kind === 'ranked')) sb.rpc('room_leave', {p_room: R.room.id}).then(() => {}, () => {});
@@ -481,7 +529,7 @@ function route() {
   if (a === 'tnew') return renderTNew();
   if (a === 'shop') return renderShop();
   // Old address of the daily rewards: open Activities on its Daily tab.
-  if (a === 'daily') { history.replaceState(history.state, '', '#/activities/daily'); LASTHASH = location.hash; return renderActivities('daily'); }
+  if (a === 'daily') return redirect('#/activities/daily');
   if (a === 'activities') return renderActivities(b);
   if (a === 'stash') return renderStash();
   if (a === 'calendar') return renderCalendar();
@@ -1875,10 +1923,10 @@ async function watchMatch(id) {
   const {data: m} = await sb.from('tournament_matches').select('id,room_id,tournament_id').eq('id', id).maybeSingle();
   const {data: r} = m && m.room_id ? await sb.from('game_rooms').select('code').eq('id', m.room_id).maybeSingle() : {data: null};
   if (parse().a !== 'watch') return;
-  if (r) { history.replaceState(history.state, '', '#/room/' + r.code); return route(); }
+  if (r) return redirect('#/room/' + r.code);
   const {data: t} = m ? await sb.from('tournaments').select('code').eq('id', m.tournament_id).maybeSingle() : {data: null};
   toast(m ? "This match hasn't started yet" : 'Match not found');
-  history.replaceState(history.state, '', t ? '#/t/' + t.code : '#/tournaments'); route();
+  redirect(t ? '#/t/' + t.code : '#/tournaments');
 }
 
 async function loadRooms() {
@@ -2059,14 +2107,14 @@ async function renderJoin(code) {
   if (!error && !data) {
     const {data: tp} = await sb.rpc('tournament_preview', {p_code: code});
     if (parse().a !== 'join') return;
-    if (tp) { history.replaceState(history.state, '', '#/t/' + tp.code); return route(); }
+    if (tp) return redirect('#/t/' + tp.code);
     const {data: cp} = await sb.rpc('club_preview', {p_code: code});
     if (parse().a !== 'join') return;
-    if (cp) { history.replaceState(history.state, '', '#/cj/' + cp.code); return route(); }
+    if (cp) return redirect('#/cj/' + cp.code);
   }
   if (error) { app.innerHTML = `${backLink()}<div class="center"><div class="card narrow"><h2>Something went wrong</h2>${errState(error)}</div></div>`; return; }
   if (!data) { app.innerHTML = `${backLink()}<div class="center"><div class="card narrow"><h2>Not found</h2><p class="lead">There's no room, tournament or club with the code <b>${esc(code)}</b>. It may have been closed, or the code has a typo.</p><a class="btn" style="display:grid;place-items:center;text-decoration:none;border-radius:14px" href="#/">Back home</a></div></div>`; return; }
-  if (data.member) { history.replaceState(history.state, '', '#/room/' + data.code); return route(); }
+  if (data.member) return redirect('#/room/' + data.code);
   const g = GAMES[data.game] || {title: data.game, rulesSummary: () => '', art: ''};
   const open = data.status === 'lobby', full = data.players >= data.max_players;
   app.innerHTML = `${backLink()}<div class="center" style="min-height:auto"><div class="card mid" style="text-align:center">
@@ -2178,7 +2226,7 @@ async function renderRoom(code) {
   if (!d) {
     const {data: p} = await sb.rpc('room_preview', {p_code: code});
     if (R !== mine) return;
-    if (p && !p.member) { history.replaceState(history.state, '', '#/join/' + code); leaveRoomView(); return route(); }
+    if (p && !p.member) { leaveRoomView(); return redirect('#/join/' + code); }
     return renderClosed();
   }
   R.game = GAMES[d.room.game];
@@ -2822,7 +2870,7 @@ function drawResults(celebrate) {
   if ($('#pa')) $('#pa').onclick = e => rematch(e.currentTarget);
   if ($('#rmq')) $('#rmq').onclick = e => rematch(e.currentTarget);
   if ($('.ggrow')) $('.ggrow').onclick = e => { const b = e.target.closest('[data-e]'); if (b) sendEmote(b.dataset.e); };
-  if (celebrate) { afterGame(); guestAfterGame(iWon); }
+  if (celebrate) { afterGame(); guestAfterGame(iWon); const code = room.code; setTimeout(() => { if (R && R.code === code && R.room?.status === 'finished') pushAsk(); }, 4500); }
   if ($('#bl')) $('#bl').onclick = e => rpc('room_reopen', {p_room: room.id}, e.currentTarget);
   $('#lv').onclick = e => confirmTap(e.currentTarget, host ? 'Tap again to close for everyone' : 'Tap again to leave', () => leave(host));
   if ($('#lvh')) $('#lvh').onclick = e => confirmTap(e.currentTarget, 'Tap again: the next player becomes host', () => leave(false));
@@ -2995,6 +3043,7 @@ function drawTInvite(p) {
     const {data: c, error} = await sb.rpc('tournament_join', {p_code: p.code});
     if (error) { busy(jb, false); $('#jx').innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
     beep('join'); toast(p.fee ? `You're in! ${p.fee} coins paid. Waiting for the draw` : "You're in! Waiting for the draw"); if (p.fee) loadProgress(); go('#/t/' + c, 'replace');
+    setTimeout(() => pushAsk('Know when your match is ready'), 1500);
   };
 }
 
@@ -3449,7 +3498,7 @@ function renderNotes(cat) {
   INBOX.cat = NCAT[cat] ? cat : '';
   const tab = (k, l) => `<button type="button" role="tab" data-c="${k}" aria-selected="${INBOX.cat === k}">${l}<b class="ntc" data-ntc="${k || 'all'}" hidden></b></button>`;
   app.innerHTML = `${backLink()}<div class="thead"><h1 class="sech">Notifications</h1></div>
-    <div class="npage"><div class="ntabs" role="tablist" aria-label="Show">${tab('', 'All')}${Object.entries(NCAT).map(([k, v]) => tab(k, v[0])).join('')}</div>
+    <div class="npage">${pushCard()}<div class="ntabs" role="tablist" aria-label="Show">${tab('', 'All')}${Object.entries(NCAT).map(([k, v]) => tab(k, v[0])).join('')}</div>
     <div class="nacts"><button class="link" type="button" id="nra">Mark all read</button><button class="link" type="button" id="ncr">Clear read</button></div>
     <div id="nl" class="nlist">${SK.rows(5)}</div></div>`;
   $('.ntabs').onclick = e => { const b = e.target.closest('[data-c]'); if (!b || b.dataset.c === INBOX.cat) return;
@@ -3467,6 +3516,7 @@ function renderNotes(cat) {
     const x = INBOX.items.find(i => String(i.id) === a.dataset.id);
     if (x && !x.read) { x.read = true; sb.rpc('notif_read', {p_ids: [x.id]}).then(() => {}, () => {}); noteCount(INBOX.n - 1); }
   });
+  bindPushCard();
   drawNotes();
 }
 async function drawNotes(soft, older) {
@@ -4696,14 +4746,79 @@ const PUSH = (() => {
       if (sub) await sub.unsubscribe();
     } catch (e) {}
   }
-  async function disable() { await forget(); PREF.set('push', 'off'); return 'Notifications are off'; }
+  async function disable() { await forget(); PREF.set('push', 'off'); PREF.set('pushask', 'off'); return 'Notifications are off'; }
+  // Should the game offer notifications on this phone? 'ask' (the phone can ask), 'ios' (iPhone: install the app first),
+  // 'blocked' (said no to the phone before) or '' (already on, switched off in Settings, or not possible here).
+  function offer() {
+    if (!key || !sb || !user || on() || PREF.get('pushask', '') === 'off') return '';
+    if (ios && !standalone()) return 'ios';
+    if (!can()) return '';
+    return Notification.permission === 'denied' ? 'blocked' : 'ask';
+  }
   // After sign-in, make sure this phone is still saved for this player (phones renew their push address now and then).
   async function sync() {
     if (!on() || !key || !sb || !user) return;
     try { const sub = await (await reg()).pushManager.getSubscription(); if (sub) save(sub); else enable(); } catch (e) {}
   }
-  return {on, note, enable, disable, forget, sync};
+  return {on, note, enable, disable, forget, sync, offer};
 })();
+// Asking players to turn on notifications. Never on the first launch: only after a game they've just played or when
+// they join a tournament, at most once a session and three times in all, three days apart, and never once they've said
+// no to the phone or switched notifications off in Settings. The inbox shows a quieter card for the same thing.
+const PUSHASK = {
+  shown: false,
+  st() { try { return JSON.parse(PREF.get('pushask_st', '{}')) || {}; } catch (e) { return {}; } },
+  due() {
+    const k = PUSH.offer(), s = this.st();
+    if ((k !== 'ask' && k !== 'ios') || this.shown || isGuest() || (s.n || 0) >= 3 || Date.now() - (s.at || 0) < 3 * 864e5) return '';
+    return k;
+  },
+};
+const PUSH_WHAT = "when it's your turn, when a friend invites you, and when your tournament match is ready";
+function pushAsk(lead) {
+  const k = PUSHASK.due(); if (!k || $('.overlay')) return;
+  PUSHASK.shown = true; const st = PUSHASK.st(); PREF.set('pushask_st', JSON.stringify({n: (st.n || 0) + 1, at: Date.now()}));
+  const later = '<p class="small muted" style="margin:10px 0 0">You can change this any time in <a href="#/settings">Settings</a>.</p>';
+  const s = sheet(k === 'ios'
+    ? `<div class="upg"><div class="gicon">${ICONS.bell}</div><h2>Get notifications on your iPhone</h2>
+      <p class="lead">iPhone sends game notifications to the installed app only. Tap <b>Share</b>, then <b>Add to Home Screen</b>, open Game Night from your Home Screen and turn on notifications in Settings.</p>
+      <div class="actions"><button class="btn gold" type="button" data-ok>Got it</button></div></div>`
+    : `<div class="upg"><div class="gicon">${ICONS.bell}</div><h2>${esc(lead || 'Never miss your turn')}</h2>
+      <p class="lead">Turn on notifications and your phone tells you ${PUSH_WHAT}, even when the game is closed.</p>
+      <div class="actions"><button class="btn gold" type="button" data-on>Turn on notifications</button><button class="sec" type="button" data-ok>Not now</button></div>${later}</div>`);
+  $('[data-ok]', s.el).onclick = () => s.close();
+  const b = $('[data-on]', s.el);
+  if (b) b.onclick = async () => {
+    busy(b, true, 'Turning on…');
+    const r = await PUSH.enable();
+    s.close();
+    if (PUSH.on()) toast("Notifications are on. We'll tell you when it's your turn.", 'ok');
+    else if (typeof Notification !== 'undefined' && Notification.permission === 'denied') toast('Notifications stay off. You can allow them later in your phone settings.');
+    else if (r) toast(r);
+  };
+}
+// The card at the top of the inbox: the same offer, for players who open the bell.
+function pushCard() {
+  const k = PUSH.offer(); if (!k || isGuest()) return '';
+  if (Date.now() - (+PREF.get('pushcard_x', 0) || 0) < 14 * 864e5) return '';
+  const t = k === 'ios' ? 'To get these on your iPhone, add Game Night to your Home Screen (Share, then Add to Home Screen) and open it from there.'
+    : k === 'blocked' ? 'Notifications are blocked for Game Night. Allow them in your phone or browser settings to get these on your phone too.'
+    : 'Get these on your phone too, even when the game is closed.';
+  return `<div class="npush" id="npush"><span class="nic n-news">${ICONS.bell}</span><p>${t}</p>${k === 'ask' ? '<button class="btn gold" type="button" id="npon">Turn on</button>' : ''}<button class="x" type="button" id="npx" aria-label="Hide this">×</button></div>`;
+}
+function bindPushCard() {
+  const c = $('#npush'); if (!c) return;
+  $('#npx').onclick = () => { PREF.set('pushcard_x', Date.now()); c.remove(); };
+  const b = $('#npon');
+  if (b) b.onclick = async () => {
+    busy(b, true, '…');
+    const r = await PUSH.enable();
+    if (PUSH.on()) { c.remove(); toast('Notifications are on', 'ok'); return; }
+    busy(b, false);
+    const n = pushCard(); if (n) { c.outerHTML = n; bindPushCard(); } else c.remove();
+    if (r) toast(r);
+  };
+}
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && typeof e.data.go === 'string' && e.data.go.startsWith('#/')) go(e.data.go); });
 
 /* ---------- one way to start every game: pick the game, set the rules, then play Friendly or for coins ---------- */
@@ -5348,7 +5463,7 @@ const rewardText = r => [r.coins ? `${r.coins} ${COIN}` : '', r.gems ? `${r.gems
 // The Ranked page: your tier, the play buttons and a way into the Season page.
 async function renderRanked(arg) {
   // Older links (#/ranked/past, #/ranked/2026-11) now open the Season page.
-  if (['board', 'rewards', 'past'].includes(arg) || /^\d{4}-\d{2}$/.test(arg || '')) { history.replaceState(history.state, '', '#/season/' + arg); return route(); }
+  if (['board', 'rewards', 'past'].includes(arg) || /^\d{4}-\d{2}$/.test(arg || '')) return redirect('#/season/' + arg);
   if (!$('#rkc')) app.innerHTML = `${backLink()}<div class="page"><h1 class="sech" style="margin:0 0 12px">Ranked</h1><div id="rkc">${SK.page()}</div></div>`;
   await Promise.all([loadRanked(), loadSeasonRules()]);
   if (parse().a !== 'ranked') return;
@@ -5827,6 +5942,7 @@ async function boot() {
     else if (user && !isRecovery && !upgradePending()) toast('Email confirmed. Welcome!');
   }
   if (isGuest()) googleOn();
+  keepPath(); ROUTED = (history.state?.n ?? '') + location.hash;
   route();
   if (user) PUSH.sync();
   if (user) setTimeout(() => rejoinCheck(true), 400);
