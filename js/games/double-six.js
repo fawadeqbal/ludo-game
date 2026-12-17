@@ -336,8 +336,8 @@ function scorecard(g) {
   const detail = ps.map(p => `<section class="pcard${p.rank === 1 ? ' win' : ''}"><div class="ph" data-prof="${esc(p.user_id)}">${GN.av(p.seat, p.name, p.user_id)}<div class="grow"><b>${esc(p.name)}</b><div class="small muted">${GN.ordinal(p.rank)} place</div></div><span class="tot">${p.score}</span></div>
     <div class="stats">${stats(p).map(([k, v]) => `<div><b>${v}</b><span>${k}</span></div>`).join('')}</div>
     <ol class="rlist">${(p.results || []).map((r, k) => `<li class="${r.cancelled ? 'cx' : ''}">${rn(r, k)}<span class="rr">${r.rolls.map(x => `<i class="${isSix(x) ? 's6' : ''}">${x.join('+')}</i>`).join('<em>→</em>')}</span><b>${r.cancelled ? '0' : r.value}</b>${r.cancelled ? '<small>Cancelled: three ' + pairs(g.rules.dice) + '</small>' : r.rolls.length > 1 ? '<small>Chain of ' + r.rolls.length + ' throws</small>' : ''}</li>`).join('') || '<li class="na">No rolls</li>'}</ol></section>`).join('');
-  const chased = ps.some(p => main(p).length < n) ? ' A dash means the player passed the target and stopped early.' : '';
-  return `<section class="card"><h3>Roll by roll</h3>${matrix}<p class="small muted" style="margin:10px 0 0">Gold cells are double six chains. Struck cells were cancelled.${chased} Hover or long-press a cell to see the dice.</p></section>
+  const chased = ps.some(p => main(p).length < n);
+  return `<section class="card sccard"><h3>Roll by roll</h3>${matrix}<div class="sclegend"><span><i class="lg6"></i>Six chain</span><span><i class="lgx">0</i>Cancelled</span>${chased ? '<span><i class="lgd">–</i>Reached target</span>' : ''}</div></section>
     <h3 class="sech">Every throw</h3><div class="pcards">${detail}</div>`;
 }
 
