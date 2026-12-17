@@ -2187,3 +2187,37 @@ button,a,label,summary,[role=button],input[type=range]{touch-action:manipulation
 .annx:focus-visible,.anng:focus-visible{outline:3px solid var(--accent)}
 .maint{text-align:center}.mtart{font-size:54px;line-height:1;margin-bottom:8px}
 .maint .actions a.btn,.featoff a.btn{display:grid;place-items:center;text-decoration:none;border-radius:14px}
+
+/* ---------- notification center (bell and inbox) ---------- */
+.tbtn.bell{position:relative;padding:6px 10px}
+.nbadge{position:absolute;top:2px;right:2px;min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:#ff4d5e;color:#fff;font:900 11px/19px Nunito,sans-serif;text-align:center;box-shadow:0 0 0 2px var(--felt,#9b1b2e)}
+.tbtn.bell.ring svg{animation:nring .9s ease;transform-origin:50% 10%}
+@keyframes nring{0%,100%{transform:rotate(0)}15%{transform:rotate(16deg)}30%{transform:rotate(-14deg)}45%{transform:rotate(10deg)}60%{transform:rotate(-6deg)}75%{transform:rotate(3deg)}}
+.npage{max-width:720px;margin:0 auto;padding:0 max(12px,3vw) 32px}
+.ntabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 0 10px}
+.ntabs::-webkit-scrollbar{display:none}
+.ntabs button{all:unset;cursor:pointer;flex:none;display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:99px;background:var(--soft);font-weight:800;font-size:14px}
+.ntabs button[aria-selected=true]{background:var(--gold);color:var(--gold-ink)}
+.ntabs button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.ntc{min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:#ff4d5e;color:#fff;font-size:11px;line-height:18px;text-align:center}
+.nacts{display:flex;justify-content:flex-end;gap:16px;margin:0 2px 8px}
+.nlist{display:grid;gap:8px}
+.nday{margin:10px 4px 0;font-size:13px;text-transform:uppercase;letter-spacing:.06em;opacity:.7}
+.nrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 14px;border-radius:14px;background:var(--soft);text-decoration:none;color:inherit}
+.nrow .ntx{display:grid;gap:2px;min-width:0}
+.nrow .ntx b{font-weight:700;overflow-wrap:anywhere}
+.nrow .ntx small{opacity:.75;overflow-wrap:anywhere}
+.nrow.unread .ntx b{font-weight:900}
+.nrow.unread{box-shadow:inset 3px 0 0 var(--gold)}
+.nic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#fff}
+.nic svg{width:22px;height:22px}
+.n-friends{background:#2e8bff}.n-games{background:#2ec4b6}.n-rewards{background:#e0a92c}.n-news{background:#9b5cf6}
+.nmeta{display:grid;justify-items:end;gap:6px;font-size:12px;opacity:.8;white-space:nowrap}
+.ndot{width:10px;height:10px;border-radius:50%;background:#ff4d5e;visibility:hidden}
+.nrow.unread .ndot{visibility:visible}
+.sw-nrow{border-radius:14px}
+.nempty{display:grid;justify-items:center;gap:6px;text-align:center;padding:48px 16px;opacity:.85}
+.nempty svg{width:56px;height:56px;opacity:.6}
+.nmore{justify-self:center;margin-top:6px}
+.toast .tundo{all:unset;cursor:pointer;margin-left:10px;font-weight:900;color:var(--gold);text-decoration:underline}
+@media (prefers-reduced-motion: reduce){.tbtn.bell.ring svg{animation:none}}
