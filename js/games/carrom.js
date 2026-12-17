@@ -158,7 +158,8 @@ const P = (x, y) => r1(x) + ' ' + r1(y);
 function sideMarks() {
   // One side's markings: the double baseline with red circles at the ends, and the arrow towards the corner.
   const y1 = BY - 30, y2 = BY + 30;
-  const circ = x => `<circle cx="${x}" cy="${BY}" r="30" fill="url(#cmRed)" stroke="#2a140a" stroke-width="3"/><circle cx="${x}" cy="${BY}" r="20" fill="none" stroke="rgba(255,225,200,.5)" stroke-width="1.6"/>`;
+  // Flat paint, so the circles never look like the red queen.
+  const circ = x => `<circle cx="${x}" cy="${BY}" r="30" fill="none" stroke="#2a140a" stroke-width="3"/><circle cx="${x}" cy="${BY}" r="22" fill="rgba(165,45,30,.42)"/>`;
   return `<path d="M${BX0} ${y1}H${BX1}M${BX0} ${y2}H${BX1}" stroke="#2a140a" stroke-width="3.2"/>
     <path d="M${BX0} ${y1 + 6}H${BX1}M${BX0} ${y2 - 6}H${BX1}" stroke="#2a140a" stroke-width="1.2" opacity=".55"/>
     ${circ(BX0)}${circ(BX1)}
@@ -175,7 +176,7 @@ function centreRose() {
   }
   return `<circle cx="500" cy="500" r="172" fill="none" stroke="#2a140a" stroke-width="3"/>
     <circle cx="500" cy="500" r="164" fill="none" stroke="#2a140a" stroke-width="1.2" opacity=".6"/>
-    ${star}<circle cx="500" cy="500" r="34" fill="url(#cmRed)" stroke="#2a140a" stroke-width="3"/><circle cx="500" cy="500" r="24" fill="none" stroke="rgba(255,225,200,.5)" stroke-width="1.6"/>`;
+    ${star}<circle cx="500" cy="500" r="34" fill="none" stroke="#2a140a" stroke-width="3"/><circle cx="500" cy="500" r="25" fill="rgba(165,45,30,.42)"/>`;
 }
 function pieceDefs(color) {
   // A disc: a soft shadow, the turned face with two grooves, and a light catching the top left.
@@ -202,7 +203,8 @@ function boardSvg(color) {
   const pockets = PK.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${PR + 5}" fill="#3a2414" opacity=".55"/><circle cx="${x}" cy="${y}" r="${PR}" fill="url(#cmPocket)"/>
     <circle cx="${x}" cy="${y}" r="${PR}" fill="none" stroke="#120804" stroke-width="2"/><path d="M${P(x - PR * .8, y + PR * .45)}A${PR * .92} ${PR * .92} 0 0 0 ${P(x + PR * .8, y + PR * .45)}" stroke="rgba(255,220,170,.16)" stroke-width="2" fill="none"/>`).join('');
   const marks = [0, 1, 2, 3].map(s => `<g transform="rotate(${s * 90} 500 500)">${sideMarks()}</g>`).join('');
-  return `<svg class="cmsvg" viewBox="-58 -58 1116 1116" role="img" aria-label="Carrom board">
+  // Two stacked layers with the same frame: the board art below (drawn once), the moving pieces above.
+  return `<svg class="cmart" viewBox="-58 -58 1116 1116" aria-hidden="true">
     <defs>
       <linearGradient id="cmFrame" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6e2f16"/><stop offset=".5" stop-color="#4a1d0c"/><stop offset="1" stop-color="#2e1206"/></linearGradient>
       <linearGradient id="cmSurf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3dcaa"/><stop offset=".55" stop-color="#e7c488"/><stop offset="1" stop-color="#d6ad6c"/></linearGradient>
@@ -216,16 +218,20 @@ function boardSvg(color) {
       <filter id="cmInset" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="6"/></filter>
       ${pieceDefs(color)}
     </defs>
-    <g id="cmw">
+    <g id="cmw0">
       <rect x="-58" y="-58" width="1116" height="1116" rx="38" fill="url(#cmFrame)"/>
-      <rect x="-58" y="-58" width="1116" height="1116" rx="38" fill="#000" filter="url(#cmFrameGrain)" opacity=".8"/>
+      <rect class="grain" x="-58" y="-58" width="1116" height="1116" rx="38" fill="#000" filter="url(#cmFrameGrain)" opacity=".8"/>
       <rect x="-50" y="-50" width="1100" height="1100" rx="32" fill="none" stroke="rgba(255,200,150,.22)" stroke-width="3"/>
       <rect x="-8" y="-8" width="1016" height="1016" rx="4" fill="#1e0b04"/>
       <rect width="1000" height="1000" fill="url(#cmSurf)"/>
-      <rect width="1000" height="1000" fill="#000" filter="url(#cmGrain)" opacity=".9"/>
+      <rect class="grain" width="1000" height="1000" fill="#000" filter="url(#cmGrain)" opacity=".9"/>
       <rect width="1000" height="1000" fill="none" stroke="rgba(30,12,4,.55)" stroke-width="16" filter="url(#cmInset)"/>
       ${marks}${centreRose()}${pockets}
       <rect width="1000" height="1000" fill="url(#cmLight)" pointer-events="none"/>
+    </g>
+  </svg>
+  <svg class="cmsvg" viewBox="-58 -58 1116 1116" role="img" aria-label="Carrom board">
+    <g id="cmw">
       <g id="cmtrail"></g>
       <g id="cmpcs"></g>
       <g id="cmaim" pointer-events="none"></g>
@@ -319,7 +325,8 @@ function drawBoard(board) {
 function placeStriker(x, y, bad) {
   const s = view && $('#cmst', view.el); if (!s) return;
   s.setAttribute('transform', `translate(${r1(x)} ${r1(y)})`);
-  s.classList.toggle('bad', !!bad); s.style.display = '';
+  // A striker that went into a pocket (a foul) comes back for the next shot.
+  s.classList.remove('sunk'); s.classList.toggle('bad', !!bad); s.style.display = '';
 }
 function curSide(ctx) { const c = ctx.cur; return c ? sideOf(ctx.players, c.seat) : 0; }
 function strikerAt(ctx) {
@@ -384,7 +391,7 @@ function mount(el, ctx) {
   </div>`;
   view = {el, ctx, side: meSide, turnSeat: room.turn_seat, board: boardOf(ctx), els: {}, anim: false, live: null, t: .5, aim: null, peer: null, timer: null, ro: null, aimSent: 0};
   // Turn the board so your own line is at the bottom (watchers see it from side 0).
-  $('#cmw', el).setAttribute('transform', `rotate(${-meSide * 90} 500 500)`);
+  ['#cmw0', '#cmw'].forEach(id => $(id, el)?.setAttribute('transform', `rotate(${-meSide * 90} 500 500)`));
   drawBoard(view.board);
   bindInput();
   el.onclick = e => {
@@ -591,7 +598,7 @@ function update(ctx) {
   if (!cur) return;
   const mine = cur.user_id === ctx.me;
   if (view.turnSeat !== room.turn_seat) { view.turnSeat = room.turn_seat; view.peer = null; if (mine) view.t = .5; banner(mine ? 'Your turn!' : esc(cur.name) + "'s turn", `Turn ${Math.min(n, turnsOf(cur) + 1)} of ${n}`, mine); }
-  $('#strip .sp.on', el)?.scrollIntoView({block: 'nearest', inline: 'center', behavior: 'smooth'});
+  GN.stripTo?.($('#strip', el));
   const show = ctx.mine || cur;
   H($('#cmme', el)).innerHTML = `<span>${ctx.mine ? 'Points' : esc(cur.name)}</span><b>${show.score}</b><span>Turn ${Math.min(n, turnsOf(show) + (show.seat === room.turn_seat ? 1 : 0))}/${n}</span><span class="sktime" id="cmtime" hidden></span>`;
   $('.cmicon', el).style.setProperty('--cmp', COLORS[show.seat % COLORS.length]);

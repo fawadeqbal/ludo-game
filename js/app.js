@@ -240,6 +240,46 @@ document.addEventListener('click', e => {
 });
 // Settings kept on this phone: sound pack (classic, stadium or quiet) and haptics (vibration) on or off.
 const PREF = {get: (k, d) => { try { return localStorage.getItem('gn_' + k) ?? d; } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem('gn_' + k, v); } catch (e) {} }};
+// Lighter drawing for slower phones (html.lite in the css): no looping glows, no wood grain or drop shadows, no blur behind bars.
+// 'auto' (the default) switches it on for a phone with little memory, or after a game here stutters; Settings can force it on or off.
+const LITE = (() => {
+  const d = document.documentElement;
+  const pick = () => { const v = PREF.get('gfx', 'auto'); return v === 'lite' || v === 'full' ? v : 'auto'; };
+  const weak = () => (navigator.deviceMemory > 0 && navigator.deviceMemory <= 2) || PREF.get('gfxslow', '') === '1';
+  const on = () => pick() === 'lite' || (pick() === 'auto' && weak());
+  const apply = () => d.classList.toggle('lite', on());
+  // Watch about 15 seconds of the first game on this page. Many late frames mean this phone can't keep up.
+  let raf = 0, done = false;
+  function watch() {
+    if (done || raf || pick() !== 'auto' || on() || !window.requestAnimationFrame) return;
+    let last = 0, seen = 0, frames = 0, slow = 0, skip = performance.now() + 1500;
+    const step = now => {
+      raf = 0;
+      if (done || !document.body.classList.contains('ingame')) return;
+      if (document.hidden || now < skip) last = 0;
+      else {
+        if (last) { const dt = now - last; if (dt < 700) { seen += dt; frames++; if (dt > 50) slow++; } }
+        last = now;
+      }
+      if (seen >= 15000) {
+        done = true;
+        if (seen / frames > 26 || slow / frames > .06) { PREF.set('gfxslow', '1'); apply(); }
+        return;
+      }
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+  }
+  apply();
+  return {on, pick, set(v) { PREF.set('gfx', v); if (v === 'full') PREF.set('gfxslow', ''); apply(); }, watch};
+})();
+// Bring the player whose turn it is into view in the strip of players, without moving the page itself.
+function stripTo(s) {
+  const o = s && s.querySelector('.sp.on'); if (!o || s.scrollWidth <= s.clientWidth + 2) return;
+  const l = s.scrollLeft + o.getBoundingClientRect().left - s.getBoundingClientRect().left - (s.clientWidth - o.offsetWidth) / 2;
+  const x = Math.max(0, Math.min(s.scrollWidth - s.clientWidth, Math.round(l)));
+  if (Math.abs(x - s.scrollLeft) > 2) s.scrollTo({left: x, behavior: LITE.on() ? 'auto' : 'smooth'});
+}
 // Light or dark. 'system' follows the phone. The choice is kept on this phone, and the <head> of the
 // page puts it on before anything draws, so there's no flash. Colours themselves come from css/theme.css.
 const THEME = (() => {
@@ -398,7 +438,7 @@ async function copy(text) {
 }
 const ordinal = n => { n = +n; const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
 const fmtDate = ts => { try { return new Date(ts).toLocaleString(undefined, {weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'}); } catch (e) { return ''; } };
-window.GN = {av, esc, toast, beep, buzz, confetti, ordinal, sheet, gameOpts, rstrip: rstripHtml};
+window.GN = {av, esc, toast, beep, buzz, confetti, ordinal, sheet, gameOpts, rstrip: rstripHtml, stripTo, lite: () => LITE.on()};
 
 /* ---------- run from the admin panel (0048): switches, maintenance, announcements, app text ---------- */
 // public.app_config() says what's switched off, whether the game is under maintenance, the home screen's
@@ -2598,7 +2638,7 @@ function apply(d) {
     if (R.mode === 'playing') R.game.unmount();
     R.mode = st;
     if (st === 'lobby') R.match ? drawMatchLobby() : drawLobby();
-    else if (st === 'playing') { app.innerHTML = '<div id="gv"></div>'; R.game.mount($('#gv'), ctx()); if (prev && prev.status !== 'playing') { beep('turn'); R.pot = null; if (d.room.pot > 0) { toast(`${d.room.pot} coins in the pot. Winner takes it all!`); loadProgress(); } } if (!PG) loadProgress(); }
+    else if (st === 'playing') { app.innerHTML = '<div id="gv"></div>'; R.game.mount($('#gv'), ctx()); LITE.watch(); if (prev && prev.status !== 'playing') { beep('turn'); R.pot = null; if (d.room.pot > 0) { toast(`${d.room.pot} coins in the pot. Winner takes it all!`); loadProgress(); } } if (!PG) loadProgress(); }
     else R.match ? drawMatchResults(prev && prev.status === 'playing') : drawResults(prev && prev.status === 'playing');
   } else if (st === 'lobby') R.match ? drawMatchLobby() : drawLobby();
   else if (st === 'playing') R.game.update(ctx());
@@ -4719,6 +4759,8 @@ function settingsHtml() {
     <label class="f" style="margin-top:12px">Tap sound</label><div class="chips" id="stp" role="group" aria-label="Tap sound">${[['on', 'On'], ['off', 'Off']].map(([k, l]) => `<button type="button" class="chip2" data-t="${k}" aria-pressed="${k === PREF.get('tapsound', 'off')}">${l}</button>`).join('')}</div>
     <label class="f" style="margin-top:12px">Notifications</label><div class="chips" id="snt" role="group" aria-label="Notifications">${[['on', 'On'], ['off', 'Off']].map(([k, l]) => `<button type="button" class="chip2" data-n="${k}" aria-pressed="${k === (PUSH.on() ? 'on' : 'off')}">${l}</button>`).join('')}</div>
     <p class="small muted" id="snm" style="margin:6px 0 12px">${PUSH.note()}</p>
+    <label class="f">Graphics</label><div class="chips" id="sgx" role="group" aria-label="Graphics">${[['auto', 'Automatic'], ['lite', 'Smooth'], ['full', 'Full detail']].map(([k, l]) => `<button type="button" class="chip2" data-g="${k}" aria-pressed="${k === LITE.pick()}">${l}</button>`).join('')}</div>
+    <p class="small muted" style="margin:6px 0 12px">Smooth draws the boards more simply so games run well on older phones. Automatic picks it when this phone needs it${LITE.on() && LITE.pick() === 'auto' ? ', and it is on now' : ''}.</p>
     <label class="f">Language</label><div class="chips" id="slg" role="group" aria-label="Language">${[['en', 'English'], ['ur', 'اردو']].map(([k, l]) => `<button type="button" class="chip2" data-l="${k}" aria-pressed="${k === PREF.get('lang', 'en')}" lang="${k}">${l}</button>`).join('')}</div>
     <div class="actions" style="margin-top:14px"><a class="btn soft" href="#/shop/sound">Open the locker: dice, boards, frames, titles and sounds</a></div></section>`;
 }
@@ -4737,6 +4779,7 @@ function bindSettings(root) {
     root.querySelectorAll('#snt [data-n]').forEach(x => x.setAttribute('aria-pressed', x.dataset.n === (PUSH.on() ? 'on' : 'off')));
     const m = root.querySelector('#snm'); if (m) m.textContent = PUSH.note();
   };
+  root.querySelector('#sgx').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; LITE.set(b.dataset.g); root.querySelectorAll('#sgx [data-g]').forEach(x => x.setAttribute('aria-pressed', x === b)); };
   root.querySelector('#slg').onclick = e => {
     const b = e.target.closest('[data-l]'); if (!b) return;
     PREF.set('lang', b.dataset.l); root.querySelectorAll('#slg [data-l]').forEach(x => x.setAttribute('aria-pressed', x === b));

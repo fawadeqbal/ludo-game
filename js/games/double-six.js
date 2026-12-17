@@ -224,7 +224,7 @@ function update(ctx) {
   if (view.turnSeat !== turnKey) { view.turnSeat = turnKey; banner(c.so ? (c.so > 1 ? 'Super over ' + c.so + '!' : 'Super over!') : mine ? 'Your turn!' : esc(cur.name) + "'s turn", (c.so ? (mine ? 'You · ' : esc(cur.name) + ' · ') : '') + chaseText(c, false).replace(/^Super over( \d+)? · /, ''), mine); }
   const nd = $('#need', el); H(nd).innerHTML = chaseText(c); nd.className = 'need' + (c.so ? ' so' : c.chase == null ? ' set' : '') + (c.need != null && c.need > c.left * (room.rules.dice === 2 ? 12 : 6) ? ' hard' : '');
   H($('#strip', el)).innerHTML = strip(ctx);
-  $('#strip .sp.on', el)?.scrollIntoView({block: 'nearest', inline: 'center', behavior: 'smooth'});
+  GN.stripTo?.($('#strip', el));
   $('#who', el).className = 'turn' + (mine ? ' mine' : '');
   H($('#who', el)).innerHTML = mine ? 'Your turn' : `${GN.av(cur.seat, cur.name, cur.user_id)}<span>${esc(cur.name)} is rolling</span>`;
   H($('#prog', el)).innerHTML = c.so ? '<i class="c"></i>' : Array.from({length: target}, (_, k) => { const r = rs[k]; return `<i class="${r ? (r.cancelled ? 'x' : 'd') : (k === rs.length ? 'c' : '')}"></i>`; }).join('');

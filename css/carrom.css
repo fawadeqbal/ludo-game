@@ -10,7 +10,9 @@
   box-shadow:0 2px 0 #1a0a04,0 26px 44px rgba(0,0,0,.65),0 8px 14px rgba(0,0,0,.45);transition:box-shadow .3s;touch-action:none;-webkit-user-select:none;user-select:none}
 .cmboard.myturn{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 65%,transparent),0 26px 44px rgba(0,0,0,.65),0 8px 14px rgba(0,0,0,.45)}
 .cmin{position:absolute;inset:0}
-.cmsvg{display:block;width:100%;height:100%;touch-action:none}
+/* Two stacked layers (js/games/carrom.js boardSvg): the board art, drawn once, and the moving pieces above it. */
+.cmart{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none;will-change:transform}
+.cmsvg{position:relative;display:block;width:100%;height:100%;touch-action:none;will-change:transform}
 .cmboard.myturn .cmsvg{cursor:crosshair}
 .cmsvg .cmd{transition:opacity .22s ease-in}
 .cmsvg .cmd.sunk,.cmsvg .cmst.sunk{opacity:0}

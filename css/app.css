@@ -445,7 +445,8 @@ body.ingame{overflow:hidden;overscroll-behavior:none}
 .tb b{font-family:"Lilita One";font-weight:400;font-size:clamp(34px,8vw,52px);line-height:1.05}
 .tb span{font-weight:800;opacity:.85}
 .tb.mine b{color:var(--gold)}
-@keyframes tb{0%{transform:translateX(100%);opacity:0}15%,80%{transform:translateX(0);opacity:1}100%{transform:translateX(-100%);opacity:0}}
+/* The turn banner fades in and out where it stands. It used to slide across the screen, which read as the screen shaking. */
+@keyframes tb{0%{opacity:0}15%,80%{opacity:1}100%{opacity:0}}
 .hud{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;padding:12px 14px;padding-bottom:max(14px,env(safe-area-inset-bottom));
   background:linear-gradient(color-mix(in srgb,var(--shade) 0%,transparent),color-mix(in srgb,var(--shade) 55%,transparent) 30%);min-height:118px}
 .hl{display:grid;gap:4px;font-size:13px;font-weight:800;opacity:.9}
@@ -2338,3 +2339,14 @@ body:not([data-screen=home]) #me{display:none}
 .home .mrow .mbtn b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(15px,min(4.7vw,2.9dvh),24px)}
 .home .mrow .mbtn svg{flex:none}
 @media(max-width:520px){.home .mrow .mbtn{flex-direction:row;align-items:center;gap:8px;padding:6px 10px}.home .mrow .mbtn svg{width:24px;height:24px}}
+
+/* ---------- lighter drawing for slower phones (html.lite, set by LITE in js/app.js) ---------- */
+/* Glows stay lit instead of pulsing, the boards drop wood grain and drop shadows, and bars lose the blur behind them. */
+html.lite .gs .sp.on .ring::after,html.lite .gs .rollb::after,html.lite .skhc .skdie.go::after{animation:none;opacity:.55}
+html.lite .gs .av.fr-fire,html.lite .gs .av.fr-rainbow,html.lite .gs .av.fr-rainbow img,html.lite .gs .cube.idle,html.lite .gs .dwrap{animation:none}
+html.lite .pbody{filter:none}
+html.lite .bsvg .grain,html.lite .bsvg .grain2,html.lite .cmart .grain{display:none}
+html.lite .bsvg [filter*=skShadow]{filter:none}
+html.lite .skboard,html.lite .cmboard{transition:none}
+html.lite .sbar{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--felt)}
+html.lite .menuov .mi,html.lite .mi.can::after{animation:none}
