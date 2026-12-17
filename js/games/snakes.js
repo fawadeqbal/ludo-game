@@ -83,6 +83,7 @@ function snakeGeo(head, tail, k) {
   return {pts, body: strip(-1, 1, 1), shine: strip(-.78, -.18, 1), shade: strip(.3, 1.05, 1), belly: strip(.55, .95, 1), marks, head: {x: h0.x, y: h0.y, a: ang}, W};
 }
 
+let TONGUES = [];
 function snakeSvg(head, tail, k) {
   const g = GEO[head] = snakeGeo(head, tail, k), s = SKINS[k % SKINS.length], W = g.W * .9;
   const Lh = W * 1.95, Wh = W * 1.3;
@@ -94,6 +95,9 @@ function snakeSvg(head, tail, k) {
       <ellipse rx="${f1(W * .035)}" ry="${f1(W * .12)}" fill="#050505"/>
       <ellipse cx="${f1(-W * .06)}" cy="${f1(-sgn * W * .05)}" rx="${f1(W * .05)}" ry="${f1(W * .035)}" fill="#fff" opacity=".85"/></g>
     <path d="M${P(Lh * .5, sgn * Wh * .3)}Q${P(Lh * .64, sgn * Wh * .18)} ${P(Lh * .8, sgn * Wh * .3)}" stroke="${s[1]}" stroke-width="${f1(W * .07)}" fill="none" stroke-linecap="round" opacity=".7"/>`;
+  const headAt = `translate(${P(g.head.x, g.head.y)}) rotate(${f1(g.head.a)}) translate(${f1(-W * .5)} 0)`;
+  // The tongue lives in its own light layer under the snakes, so a flick redraws a few lines and not the whole board.
+  TONGUES.push(`<g transform="${headAt}"><path class="tongue" d="M${P(Lh * 1.0, 0)}L${P(Lh * 1.34, 0)}M${P(Lh * 1.34, 0)}Q${P(Lh * 1.42, -W * .06)} ${P(Lh * 1.5, -W * .2)}M${P(Lh * 1.34, 0)}Q${P(Lh * 1.42, W * .06)} ${P(Lh * 1.5, W * .2)}" stroke="#b5122a" stroke-width="2.8" stroke-linecap="round" fill="none"/></g>`);
   return `<g class="snake">
     <defs><radialGradient id="skEye${k}" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#fff6c0"/><stop offset=".45" stop-color="${s[3]}"/><stop offset="1" stop-color="#8a5a10"/></radialGradient></defs>
     <g filter="url(#skShadow)"><path d="${g.body}" fill="${s[0]}"/></g>
@@ -103,8 +107,7 @@ function snakeSvg(head, tail, k) {
     <path d="${g.shade}" fill="#000" opacity=".32" filter="url(#skSoft)"/>
     <path d="${g.shine}" fill="#fff" opacity=".2" filter="url(#skSoft)"/>
     <path d="${g.body}" fill="none" stroke="${s[1]}" stroke-width="2.2" stroke-linejoin="round" opacity=".9"/>
-    <g transform="translate(${P(g.head.x, g.head.y)}) rotate(${f1(g.head.a)}) translate(${f1(-W * .5)} 0)">
-      <path class="tongue" d="M${P(Lh * 1.0, 0)}L${P(Lh * 1.34, 0)}M${P(Lh * 1.34, 0)}Q${P(Lh * 1.42, -W * .06)} ${P(Lh * 1.5, -W * .2)}M${P(Lh * 1.34, 0)}Q${P(Lh * 1.42, W * .06)} ${P(Lh * 1.5, W * .2)}" stroke="#b5122a" stroke-width="2.8" stroke-linecap="round" fill="none"/>
+    <g transform="${headAt}">
       <g filter="url(#skShadow)"><path d="${headPath}" fill="${s[0]}"/></g>
       <path d="${headPath}" fill="url(#skScales)" opacity=".8"/>
       <path d="M${P(Lh * .1, -Wh * .32)}Q${P(Lh * .45, -Wh * .05)} ${P(Lh * .82, -Wh * .06)}Q${P(Lh * .45, Wh * .05)} ${P(Lh * .1, Wh * .32)}Q${P(Lh * .3, 0)} ${P(Lh * .1, -Wh * .32)}Z" fill="${s[1]}" opacity=".55"/>
@@ -153,7 +156,10 @@ function boardSvg() {
   const crown = (() => { const {x, y} = sq(100); return `<g transform="translate(${x} ${y + 10})"><path d="M-26 12L-30 -14L-13 0L0 -22L13 0L30 -14L26 12Z" fill="#f6dc8a" stroke="#6b4510" stroke-width="3" stroke-linejoin="round"/><rect x="-27" y="12" width="54" height="9" rx="3" fill="#e9c66a" stroke="#6b4510" stroke-width="3"/><circle cy="-4" r="4" fill="#b5122a"/></g>`; })();
   const start = (() => { const {x, y} = sq(1); return `<text x="${x}" y="${y + 37}" class="lbl">START</text>`; })();
   const ladders = Object.entries(LADDERS).map(([a, b]) => ladderSvg(+a, b)).join('');
+  TONGUES = [];
   const snakes = Object.entries(SNAKES).sort((a, b) => b[0] - a[0]).map(([h, t], k) => snakeSvg(+h, t, k)).join('');
+  // Three stacked layers: the tiles, then the trail and tongues (they change), then the ladders and snakes.
+  // The heavy art (wood grain, shadows) sits in layers that never change, so the phone draws it once.
   return `<svg class="bsvg" viewBox="0 0 1000 1000" role="img" aria-label="Snakes and ladders board">
     <defs>
       <filter id="skShadow" x="-15%" y="-15%" width="130%" height="135%"><feDropShadow dx="5" dy="9" stdDeviation="5" flood-color="#120a04" flood-opacity=".5"/></filter>
@@ -167,11 +173,12 @@ function boardSvg() {
     </defs>
     <g class="tiles">${tiles}</g>
     <rect class="grain" width="1000" height="1000" fill="#000" filter="url(#skWoodGrain)" opacity=".55"/>
-    <rect width="1000" height="1000" fill="#000" filter="url(#skGrain)" opacity=".8"/>
+    <rect class="grain2" width="1000" height="1000" fill="#000" filter="url(#skGrain)" opacity=".8"/>
     <g class="nums">${nums}</g>
     ${crown}${start}
-    <g class="trail" id="sktrail"></g>
-    ${ladders}${snakes}
+  </svg>
+  <svg class="bsvg blay" viewBox="0 0 1000 1000" aria-hidden="true"><g class="trail" id="sktrail"></g><g class="tongues">${TONGUES.join('')}</g></svg>
+  <svg class="bsvg blay" viewBox="0 0 1000 1000" aria-hidden="true">${ladders}${snakes}
     <rect width="1000" height="1000" fill="url(#skLight)" pointer-events="none"/>
   </svg>`;
 }
@@ -345,7 +352,9 @@ function scoreboard(ctx) {
 function say(html, cls = '') {
   if (!view) return;
   const m = $('#skmsg', view.el); if (!m) return;
-  m.className = 'skmsg ' + cls + (html ? '' : ' empty'); m.innerHTML = html || '&nbsp;';
+  const c = 'skmsg ' + cls + (html ? '' : ' empty'), h = html || '&nbsp;';
+  if (m.className !== c) m.className = c;
+  if (m._h !== h) { m._h = h; m.innerHTML = h; }
 }
 function fx(html, cls, ms = 1500) {
   if (!view) return;
@@ -417,7 +426,7 @@ function mount(el, ctx) {
   view.timer = setInterval(clock, 250);
   // Now and then one snake flicks its tongue. A short one-off animation instead of every snake, every frame.
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) view.flick = setInterval(() => {
-    if (document.hidden || !view) return;
+    if (document.hidden || !view || GN.lite?.()) return;
     const ts = view.el.querySelectorAll('.bsvg .tongue'); if (!ts.length) return;
     const t = ts[Math.floor(Math.random() * ts.length)];
     t.classList.remove('flick'); void t.getBBox?.(); t.classList.add('flick');
@@ -458,7 +467,7 @@ function update(ctx) {
   if (view.turnSeat !== room.turn_seat) { view.turnSeat = room.turn_seat; banner(mine ? 'Your turn!' : esc(cur.name) + "'s turn", `On square ${posOf(cur) || 'start'}`, mine); }
   Object.entries(view.pawns).forEach(([id, d]) => d.classList.toggle('on', id === cur.user_id));
   H($('#strip', el)).innerHTML = strip(ctx);
-  $('#strip .sp.on', el)?.scrollIntoView({block: 'nearest', inline: 'center', behavior: 'smooth'});
+  GN.stripTo?.($('#strip', el));
   const me = ctx.mine, at = me ? (view.shown[me.user_id] ?? posOf(me)) : null;
   const meAt = me ? at : posOf(cur);
   H($('#skme', el)).innerHTML = `<span>${me ? 'Square' : esc(cur.name)}</span><b>${meAt || 'Start'}</b><span class="sktime" id="sktime" hidden></span>`;
@@ -470,7 +479,7 @@ function update(ctx) {
   $('#skboard', el).classList.toggle('myturn', mine);
   H($('#sklbl', el)).innerHTML = mine ? (live ? 'Tap to roll' : 'Rolling…') : `${esc(cur.name)}'s turn`;
   $('#sklbl', el).classList.toggle('mine', mine);
-  $('#hr', el).innerHTML = (ctx.isHost && !mine && !ctx.room.match_id ? `<button class="gb wide" id="skip" type="button">Skip</button>` : '') + `<button class="gb wide sco" id="gsc2" type="button">${SVG.trophy}<span>Scores</span></button>`;
+  H($('#hr', el)).innerHTML = (ctx.isHost && !mine && !ctx.room.match_id ? `<button class="gb wide" id="skip" type="button">Skip</button>` : '') + `<button class="gb wide sco" id="gsc2" type="button">${SVG.trophy}<span>Scores</span></button>`;
   H($('#sb', el)).innerHTML = scoreboard(ctx);
   const ss = document.getElementById('ssb'); if (ss) H(ss).innerHTML = scoreboard(ctx);
   if (!view.anim && !$('#skmsg', el).dataset.keep) say(mine ? (room.state && room.state.sixes ? '<b>Six!</b> Roll again' : 'Your turn · tap the die to roll') : '', mine ? 'mine' : '');
