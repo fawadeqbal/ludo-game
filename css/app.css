@@ -2419,3 +2419,110 @@ html.lite .menuov .mi,html.lite .mi.can::after{animation:none}
 /* Notes, links and empty states that sit straight on the table, not on a card. */
 .ssec>p.muted,.rkhow,.nacts .link,.page>.state,.nlist>.state,.page>p.muted,.page>p.small.muted{color:color-mix(in srgb,var(--on-felt) 78%,transparent)}
 .nlist>.state.st-error p,.page>.state.st-error p{color:#ffc2b8}
+
+/* ---------- the results screen after a game (drawResults, drawMatchResults, cpuResults) ---------- */
+/* Same hero as the scorecard. Tones: win (gold glow), tie, lose (dimmer), watch (plain). */
+.rsp{max-width:600px;margin:0 auto;gap:14px}
+.rsp>.schero{margin-bottom:0}
+.rsmode{margin-left:auto;flex:none;display:inline-grid;grid-template-columns:auto auto;align-items:center;column-gap:5px;max-width:48%;padding:4px 11px 4px 8px;border-radius:14px;
+  background:color-mix(in srgb,var(--shade) 50%,transparent);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);text-align:left;line-height:1.15}
+.rsmode svg{width:16px;height:16px;grid-row:span 2;opacity:.9}
+.rsmode b{font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
+.rsmode i{font-style:normal;font-size:12px;font-weight:800;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rsmode.m-tour,.rsmode.m-ranked{background:var(--gold);color:var(--gold-ink);box-shadow:0 2px 0 var(--gold-edge)}
+.rssub{margin:2px auto 4px;max-width:440px;font-weight:800;font-size:15px;opacity:.92}
+.schero.sc-tie{background:radial-gradient(80% 60% at 50% 18%,color-mix(in oklab,var(--accent) 30%,transparent),transparent 70%),radial-gradient(90% 70% at 50% 0,color-mix(in oklab,var(--felt2) 80%,#fff 12%),transparent 70%),linear-gradient(180deg,var(--felt2),var(--felt))}
+.schero.sc-lose{background:radial-gradient(90% 70% at 50% 0,color-mix(in oklab,var(--felt2) 70%,#000 10%),transparent 70%),linear-gradient(180deg,color-mix(in oklab,var(--felt2) 85%,#000),color-mix(in oklab,var(--felt) 85%,#000))}
+.sc-lose .shres{color:color-mix(in srgb,var(--on-felt) 88%,transparent)}
+.sc-tie .shres{color:#fff}
+.scpod .pd.ff{opacity:.62}.scpod .pd.ff .v{text-decoration:line-through;text-decoration-thickness:2px}
+.rsh .potw{margin:12px auto 0}
+/* Entrance: the title pops, avatars drop in, the podium rises. Off in Smooth graphics and with reduced motion. */
+.rsh.enter .shres{animation:rspop .5s cubic-bezier(.2,1.4,.4,1) both}
+.rsh.enter .pd .blk{animation:rsrise .55s .1s cubic-bezier(.2,.9,.3,1) both;transform-origin:bottom}
+.rsh.enter .pd .av,.rsh.enter .pd .crown{animation:rsdrop .45s .35s cubic-bezier(.2,1.3,.4,1) both}
+.rsh.enter .pd1 .blk{animation-delay:.25s}.rsh.enter .pd1 .av,.rsh.enter .pd1 .crown{animation-delay:.5s}
+@keyframes rspop{from{transform:scale(.4);opacity:0}}
+@keyframes rsrise{from{transform:scaleY(0)}}
+@keyframes rsdrop{from{transform:translateY(-18px);opacity:0}}
+/* Rewards: tiles for coins, gems, level and ranked points, lines for the rest. */
+.rwd h3,.rsst h3{margin:0 0 10px;font-size:18px}
+.rwt{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
+.rw{display:grid;justify-items:center;gap:2px;padding:10px 6px 8px;border-radius:16px;background:var(--soft);text-align:center;min-height:84px;align-content:center}
+.rw svg,.rw .coin,.rw .gem{width:26px;height:26px}
+.rw b{font-family:"Lilita One";font-weight:400;font-size:24px;line-height:1}
+.rw small{font-size:12px;font-weight:800;color:var(--muted);line-height:1.2}
+.rw.c b{color:color-mix(in srgb,var(--gold-edge) 80%,var(--ink))}
+.rw.rp{background:var(--accent-soft)}.rw.rp b{color:var(--accent-text)}.rw.rp.down b{color:var(--bad)}
+.rw.lv b{font-size:22px}
+.xpb{display:block;width:100%;max-width:120px;height:8px;margin:5px 0 3px;border-radius:99px;background:color-mix(in srgb,var(--ink) 14%,transparent);overflow:hidden}
+.xpb>i{display:block;height:100%;width:var(--w);border-radius:inherit;background:var(--gold);animation:xpgrow 1s .3s ease-out both}
+@keyframes xpgrow{from{width:var(--f)}}
+.rw.lv.up{background:var(--gold);color:var(--gold-ink)}.rw.lv.up small{color:inherit}.rw.lv.up .xpb{background:rgba(0,0,0,.15)}.rw.lv.up .xpb>i{background:var(--gold-ink)}
+.rwl{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px;font-weight:800;font-size:15px}
+.rwl li{padding:8px 12px;border-radius:12px;background:var(--soft)}
+.rwl a{color:var(--accent-text)}
+.rwd.ld .sk{display:block;height:84px;border-radius:16px;background:var(--soft);animation:rwsk 1.2s ease-in-out infinite alternate}
+@keyframes rwsk{to{opacity:.45}}
+/* Rematch: one big button, or the ask with Accept and No thanks, or who's in while you wait. */
+.rmp{display:grid;gap:10px;text-align:center;padding:16px}
+.rmp>p{margin:0}
+.rmp .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;border-radius:14px}
+.rmp .btn svg{width:22px;height:22px;flex:none}
+.rmp .row2 .btn{font-size:18px;min-height:50px}
+.rmp .row2:has(>:only-child){grid-template-columns:1fr}
+.rmbig{min-height:62px;font-size:24px}
+.rmp.inv{background:linear-gradient(var(--accent-soft),var(--card) 70%);box-shadow:0 0 0 3px var(--gold),0 18px 36px rgba(0,0,0,.28)}
+.rmhd{display:flex;align-items:center;justify-content:center;gap:10px;font-size:18px;font-weight:900;flex-wrap:wrap}
+.rmhd .rmav .av{width:36px;height:36px;font-size:17px}
+.rmros{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+.rmr{position:relative;display:grid;justify-items:center;gap:2px;min-width:52px}
+.rmr .av{width:42px;height:42px;font-size:19px;opacity:.6;transition:opacity .2s}
+.rmr.in .av{opacity:1;box-shadow:0 0 0 3px var(--gold)}
+.rmr>i{position:absolute;top:26px;right:2px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--soft);box-shadow:0 0 0 2px var(--card)}
+.rmr.in>i{background:var(--gold);color:var(--gold-ink)}
+.rmr>i svg{width:13px;height:13px}
+.rmr>i b{display:inline-block;width:3px;height:3px;margin:0 .5px;border-radius:50%;background:var(--muted);animation:blink 1.2s infinite}
+.rmr>i b:nth-child(2){animation-delay:.2s}.rmr>i b:nth-child(3){animation-delay:.4s}
+.rmr small{font-size:12px;font-weight:800;color:var(--muted);max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rmgone{font-size:14px;font-weight:800;color:var(--muted)}
+.rmp.alone h3{margin:0;font-size:22px}
+/* Scorecard, replay and share as three round buttons. */
+.rsacts{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+.rsacts:not(:has(>:not([hidden]))){display:none}
+.rsa{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:8px 16px;border-radius:99px;font-weight:900;font-size:15px;
+  background:color-mix(in srgb,var(--shade) 45%,transparent);color:var(--on-felt);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+.rsa[hidden]{display:none}
+.rsa svg{width:19px;height:19px;flex:none}
+.rsa:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.rsa:active{transform:translateY(1px)}
+/* How everyone played: one row a player with the game's own note and chips. */
+.rsst{padding:16px}
+.rsst ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.rsst li{display:grid;grid-template-columns:22px 38px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;border-radius:14px;background:var(--soft)}
+.rsst li.w{background:color-mix(in oklab,var(--gold) 26%,var(--card))}
+.rsst li.me{box-shadow:inset 0 0 0 2px var(--accent)}
+.rsst .rk{font-family:"Lilita One";font-size:20px;text-align:center}
+.rsst .av{width:38px;height:38px;font-size:17px}
+.rsst .n{display:grid;min-width:0}
+.rsst .n b{font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rsst .n b i{font-style:normal;font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.rsst .n small:not(.ptitle){font-weight:700;color:var(--muted);font-size:13px}
+.rsst .t{font-family:"Lilita One";font-size:26px}
+.rsst .n .ptitle{justify-self:start;margin:2px 0;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.rsp>.ggrow{margin:0}
+.rsp>.rclose{margin:0;text-align:center;display:flex;gap:6px;justify-content:center;align-items:center;color:color-mix(in srgb,var(--on-felt) 80%,transparent)}
+.rsp>.rclose:empty{display:none}
+.rsp>.rclose svg{width:16px;height:16px;flex:none}
+.rsp>.rclose a{color:inherit}
+.rsfoot{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin:0}
+.rsp>#eg:empty{display:none}
+/* "Rematch!" between the results and the next game's board. */
+.rmsplash{position:fixed;inset:0;z-index:60;display:grid;place-content:center;justify-items:center;gap:4px;pointer-events:none;color:var(--gold);
+  background:radial-gradient(60% 40% at 50% 50%,rgba(0,0,0,.45),transparent 75%);animation:rmsfade 1.5s ease-out both}
+.rmsplash b{font-family:"Lilita One";font-weight:400;font-size:clamp(48px,14vw,88px);line-height:1;text-shadow:0 4px 0 var(--gold-edge),0 10px 24px rgba(0,0,0,.4);animation:rspop .45s cubic-bezier(.2,1.4,.4,1) both}
+.rmsplash span{color:#fff;font-weight:900;font-size:18px;text-shadow:0 2px 6px rgba(0,0,0,.5)}
+@keyframes rmsfade{0%{opacity:0}12%,75%{opacity:1}100%{opacity:0}}
+html.lite .rsh.enter *,html.lite .xpb>i,html.lite .rwd.ld .sk,html.lite .rmr>i b,html.lite .rmsplash b{animation:none!important}
+html.lite .rmsplash{background:rgba(0,0,0,.35)}
+@media(prefers-reduced-motion:reduce){.rsh.enter *,.xpb>i,.rwd.ld .sk,.rmr>i b,.rmsplash,.rmsplash b{animation:none!important}}
