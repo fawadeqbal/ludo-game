@@ -83,7 +83,7 @@ window.addEventListener('popstate', () => {
   if (s.sh && !SHEETS.some(x => x.id === s.sh) && s.n < was) history.back();
 });
 // Routes once per entry: a real hashchange that follows one we already handled does nothing.
-function onNav() { const k = (history.state?.n ?? '') + location.hash; if (k === ROUTED) return; ROUTED = k; route(); setTimeout(liveTrack, 0); }
+function onNav() { const k = (history.state?.n ?? '') + location.hash; if (k === ROUTED) return; ROUTED = k; route(); setTimeout(liveTrack, 0); setTimeout(noteSeen, 300); }
 // Change the address without a new entry, and tell everything listening that the screen changed.
 function replaceHash(h) {
   const s = history.state || {}, old = location.href;
@@ -476,6 +476,7 @@ function route() {
   if (a === 'replay') return renderReplay(b);
   if (a === 'tournaments') return renderTournaments();
   if (a === 'friends') return renderFriends();
+  if (a === 'notifications') return renderNotes(b);
   if (a === 'add') return renderAdd(b.toUpperCase());
   if (a === 'tnew') return renderTNew();
   if (a === 'shop') return renderShop();
@@ -3397,6 +3398,157 @@ function drawMatchResults(celebrate) {
   if (celebrate) afterGame();
 }
 
+/* ---------- notification center: the bell and the inbox (0052_notifications.sql) ---------- */
+// The bell in the top bar shows how many lines are unread; #/notifications lists them. Read, unread and deleted live in
+// the database, so every phone and computer shows the same inbox, and Realtime keeps them in step.
+// Swipe a line right to mark it read or unread, left to delete it (with Undo). Opening a screen any way marks its lines read.
+const INBOX = {ok: false, n: 0, ch: null, cat: '', items: [], more: false, t: 0, gone: null};
+ICONS.bell = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg>';
+const NCAT = {
+  friends: ['Friends', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 20c.7-3.6 3.3-5.6 6.5-5.6s5.8 2 6.5 5.6"/><path d="M19 8v6M16 11h6"/></svg>'],
+  games: ['Games', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.4" fill="currentColor"/><circle cx="15" cy="15" r="1.4" fill="currentColor"/><circle cx="15" cy="9" r="1.4" fill="currentColor"/><circle cx="9" cy="15" r="1.4" fill="currentColor"/></svg>'],
+  rewards: ['Rewards', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="9" width="17" height="11" rx="2"/><path d="M3.5 13h17M12 9v11M12 9c-2-4-6-4-6-1.5S9 9 12 9zm0 0c2-4 6-4 6-1.5S15 9 12 9z"/></svg>'],
+  news: ['News', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3l7 4V6L7 10z"/><path d="M17.5 9a4 4 0 0 1 0 6"/></svg>']
+};
+const noteBadge = n => n > 99 ? '99+' : String(n);
+function noteCount(n) {
+  INBOX.n = Math.max(0, n | 0);
+  document.querySelectorAll('[data-nbadge]').forEach(b => { b.textContent = noteBadge(INBOX.n); b.hidden = !INBOX.n; });
+  const bell = $('#bell');
+  if (bell) { bell.hidden = !user || !INBOX.ok; bell.setAttribute('aria-label', INBOX.n ? `Notifications, ${INBOX.n} unread` : 'Notifications'); }
+  try { if (navigator.setAppBadge) INBOX.n ? navigator.setAppBadge(INBOX.n) : navigator.clearAppBadge(); } catch (e) {}
+}
+async function noteStart() {
+  if (!sb || !user) return;
+  const uid = user.id;
+  const {data, error} = await sb.rpc('notif_unread');
+  if (!user || user.id !== uid) return;
+  if (error) { INBOX.ok = false; noteCount(0); return; }   // 0052 not run yet: no bell
+  INBOX.ok = true; noteCount(data);
+  if (INBOX.ch && INBOX.ch.uid === uid) return;
+  noteStop(true);
+  INBOX.ch = sb.channel('notes:' + uid)
+    .on('postgres_changes', {event: '*', schema: 'public', table: 'notifications', filter: 'user_id=eq.' + uid}, onNote).subscribe();
+  INBOX.ch.uid = uid;
+}
+function noteStop(keep) {
+  try { INBOX.ch && sb.removeChannel(INBOX.ch); } catch (e) {}
+  INBOX.ch = null; if (!keep) { INBOX.ok = false; noteCount(0); }
+}
+// A line came in, or one changed here or on another phone.
+function onNote(p) {
+  const r = p.new || {};
+  if (p.eventType === 'INSERT' || (p.eventType === 'UPDATE' && !r.read_at && !r.hidden_at && Date.now() - parseTs(r.created_at) < 15000)) {
+    const bell = $('#bell');
+    if (bell && !matchMedia('(prefers-reduced-motion: reduce)').matches) { bell.classList.remove('ring'); void bell.offsetWidth; bell.classList.add('ring'); }
+  }
+  clearTimeout(INBOX.t);
+  INBOX.t = setTimeout(async () => {
+    const {data} = await sb.rpc('notif_unread'); if (typeof data === 'number') noteCount(data);
+    if (parse().a === 'notifications' && !INBOX.gone && !document.querySelector('.sw.open,.sw.drag')) drawNotes(true);
+  }, 400);
+}
+// Opening a screen marks the lines that point at it as read.
+function noteSeen() {
+  if (!INBOX.ok || !INBOX.n || !user) return;
+  const h = location.hash; if (!h.startsWith('#/') || h === '#/' || h.startsWith('#/notifications')) return;
+  sb.rpc('notif_seen_href', {p_href: h.split('?')[0]}).then(() => {}, () => {});
+}
+const noteAgo = ts => { const t = parseTs(ts), m = Math.round((Date.now() - t) / 6e4);
+  return m < 1 ? 'Just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : m < 2880 ? 'Yesterday' : new Date(t).toLocaleDateString(undefined, {day: 'numeric', month: 'short'}); };
+const noteDay = ts => { const d = new Date(parseTs(ts)), now = new Date(), y = new Date(now); y.setDate(now.getDate() - 1);
+  return d.toDateString() === now.toDateString() ? 'Today' : d.toDateString() === y.toDateString() ? 'Yesterday' : 'Earlier'; };
+function noteRow(x) {
+  const c = NCAT[x.cat] || NCAT.news;
+  return `<a class="nrow${x.read ? '' : ' unread'}" data-id="${x.id}" href="${esc(x.href || '#/')}">
+    <span class="nic n-${esc(x.cat)}">${c[1]}</span>
+    <span class="ntx"><b>${esc(x.title)}</b>${x.body ? `<small>${esc(x.body)}</small>` : ''}</span>
+    <span class="nmeta"><time datetime="${esc(x.at)}">${noteAgo(x.at)}</time><i class="ndot" aria-label="${x.read ? '' : 'Unread'}"></i></span></a>`;
+}
+function renderNotes(cat) {
+  INBOX.cat = NCAT[cat] ? cat : '';
+  const tab = (k, l) => `<button type="button" role="tab" data-c="${k}" aria-selected="${INBOX.cat === k}">${l}<b class="ntc" data-ntc="${k || 'all'}" hidden></b></button>`;
+  app.innerHTML = `${backLink()}<div class="thead"><h1 class="sech">Notifications</h1></div>
+    <div class="npage"><div class="ntabs" role="tablist" aria-label="Show">${tab('', 'All')}${Object.entries(NCAT).map(([k, v]) => tab(k, v[0])).join('')}</div>
+    <div class="nacts"><button class="link" type="button" id="nra">Mark all read</button><button class="link" type="button" id="ncr">Clear read</button></div>
+    <div id="nl" class="nlist">${SK.rows(5)}</div></div>`;
+  $('.ntabs').onclick = e => { const b = e.target.closest('[data-c]'); if (!b || b.dataset.c === INBOX.cat) return;
+    history.replaceState(history.state, '', '#/notifications' + (b.dataset.c ? '/' + b.dataset.c : '')); LASTHASH = location.hash; ROUTED = (history.state?.n ?? '') + location.hash; renderNotes(b.dataset.c); };
+  $('#nra').onclick = async e => { const b = e.currentTarget; busy(b, true);
+    const {error} = await sb.rpc('notif_read_all', {p_cat: INBOX.cat || null}); busy(b, false);
+    if (error) return toast(errMsg(error), 'err'); INBOX.items.forEach(x => { if (!INBOX.cat || x.cat === INBOX.cat) x.read = true; }); paintNotes(); toast('All marked as read', 'ok'); };
+  $('#ncr').onclick = async e => {
+    if (!INBOX.items.some(x => x.read)) return toast('Nothing read to clear');
+    const ok = await SWIPE.confirm({title: 'Clear read notifications?', text: 'Everything you\'ve read goes from this list on all your devices.', ok: 'Clear read'}); if (!ok) return;
+    const {error} = await sb.rpc('notif_clear_read'); if (error) return toast(errMsg(error), 'err');
+    INBOX.items = INBOX.items.filter(x => !x.read); paintNotes(); toast('Cleared', 'ok'); };
+  $('#nl').addEventListener('click', e => {
+    const a = e.target.closest('a.nrow'); if (!a || e.defaultPrevented) return;
+    const x = INBOX.items.find(i => String(i.id) === a.dataset.id);
+    if (x && !x.read) { x.read = true; sb.rpc('notif_read', {p_ids: [x.id]}).then(() => {}, () => {}); noteCount(INBOX.n - 1); }
+  });
+  drawNotes();
+}
+async function drawNotes(soft, older) {
+  const el = $('#nl'); if (!el) return;
+  const cat = INBOX.cat;
+  const {data, error} = await slow(sb.rpc('notif_list', {p_cat: cat || null, p_before: older ? INBOX.items[INBOX.items.length - 1]?.id : null, p_limit: 30}));
+  if (cat !== INBOX.cat || !$('#nl')) return;
+  if (error) { if (!soft) el.innerHTML = errState(error, () => drawNotes()); return; }
+  const got = data.items || [];
+  INBOX.items = older ? INBOX.items.concat(got) : got; INBOX.more = got.length === 30;
+  const u = data.unread || {}, all = Object.values(u).reduce((a, b) => a + b, 0);
+  document.querySelectorAll('[data-ntc]').forEach(b => { const v = b.dataset.ntc === 'all' ? all : (u[b.dataset.ntc] || 0); b.textContent = noteBadge(v); b.hidden = !v; });
+  noteCount(all);
+  paintNotes();
+}
+function paintNotes() {
+  const el = $('#nl'); if (!el) return;
+  if (!INBOX.items.length) { el.innerHTML = `<div class="nempty">${ICONS.bell}<b>You're all caught up</b><small>Friend requests, invites, rewards and news show up here.</small></div>`; return; }
+  let day = '', h = '';
+  for (const x of INBOX.items) { const d = noteDay(x.at); if (d !== day) { day = d; h += `<h3 class="nday">${d}</h3>`; } h += noteRow(x); }
+  if (INBOX.more) h += '<button class="btn soft nmore" type="button" id="nmo">Load more</button>';
+  el.innerHTML = h;
+  if ($('#nmo')) $('#nmo').onclick = e => { busy(e.currentTarget, true, 'Loading…'); drawNotes(true, true); };
+  if (!swOk()) return;
+  SWIPE.bind(el, '.nrow', row => {
+    const x = INBOX.items.find(i => String(i.id) === row.dataset.id); if (!x) return null;
+    return {
+      lead: [{label: x.read ? 'Unread' : 'Read', icon: ICONS.bell, tone: 'blue', run: () => noteMark(x, !x.read)}],
+      trail: [{label: 'Delete', icon: SWI.trash, tone: 'red', run: () => noteHide(row, x)}]
+    };
+  });
+  swipeHint(el, 'notification');
+}
+async function noteMark(x, read) {
+  const {error} = await sb.rpc('notif_read', {p_ids: [x.id], p_read: read});
+  if (error) return toast(errMsg(error), 'err');
+  x.read = read; noteCount(INBOX.n + (read ? -1 : 1)); SWIPE.close(true); paintNotes();
+}
+async function noteHide(row, x) {
+  const {error} = await sb.rpc('notif_hide', {p_ids: [x.id]});
+  if (error) return toast(errMsg(error), 'err');
+  if (!x.read) noteCount(INBOX.n - 1);
+  INBOX.gone = x; const i = INBOX.items.indexOf(x);
+  dropRow(row, () => { INBOX.items = INBOX.items.filter(y => y !== x); paintNotes(); });
+  undoToast('Notification deleted', async () => {
+    const {error: e2} = await sb.rpc('notif_hide', {p_ids: [x.id], p_hide: false});
+    if (e2) return toast(errMsg(e2), 'err');
+    INBOX.items.splice(Math.min(i, INBOX.items.length), 0, x); INBOX.gone = null; paintNotes();
+  }, () => { if (INBOX.gone === x) INBOX.gone = null; });
+}
+// A toast with an Undo button, shown for 5 seconds.
+function undoToast(text, undo, done) {
+  const el = $('#toast');
+  el.className = 'toast t-info'; el.setAttribute('role', 'status');
+  el.innerHTML = `<span class="ti" aria-hidden="true">i</span><span class="tt"></span><button class="tundo" type="button">Undo</button>`;
+  el.querySelector('.tt').textContent = text;
+  void el.offsetWidth; el.classList.add('on');
+  let used = false;
+  el.querySelector('.tundo').onclick = () => { used = true; el.classList.remove('on'); undo(); };
+  clearTimeout(toast.h); toast.h = setTimeout(() => { el.classList.remove('on'); if (!used && done) done(); }, 5000);
+}
+
 /* ---------- friends: search, requests, presence and invites ---------- */
 let ME = null;            // {uid, channel, online:Set, requests, invites, code}
 const SEEN = new Set();   // invites already popped up on the home screen in this visit
@@ -3422,6 +3574,7 @@ function startSocial() {
     .on('postgres_changes', {event: '*', schema: 'public', table: 'friendships', filter: f('requester_id')}, p => onSocial('mine', p))
     .on('postgres_changes', {event: '*', schema: 'public', table: 'game_invites', filter: f('to_id')}, p => onSocial('inv', p))
     .subscribe();
+  noteStart();
   try {
     ME.presence = sb.channel('online', {config: {presence: {key: user.id}}})
       .on('presence', {event: 'sync'}, () => { if (ME !== me) return; const st = ME.presence.presenceState(); ME.online = new Set(Object.keys(st)); paintOnline(); liveSync(st); })
@@ -3432,7 +3585,7 @@ function startSocial() {
 function stopSocial() {
   if (!ME) return;
   try { ME.channel && sb.removeChannel(ME.channel); ME.presence && sb.removeChannel(ME.presence); } catch (e) {}
-  ME = null;
+  ME = null; noteStop();
 }
 function paintOnline() { document.querySelectorAll('[data-on]').forEach(el => el.classList.toggle('on', isOn(el.dataset.on))); document.querySelectorAll('[data-onl]').forEach(el => { el.hidden = !isOn(el.dataset.onl); }); }
 
