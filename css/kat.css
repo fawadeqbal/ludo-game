@@ -1,0 +1,99 @@
+/* Kat (Nine Men's Morris): the board, the pieces, the trays and the HUD. Shares .gs, .gbar, .strip, .hud, .skarea and
+   .skmsg with the other games. The board and pieces take their colours from the variables below (village wood). */
+.gs.kat{--kbd1:#c98a4b;--kbd2:#8e5326;--kin:#e2b27a;--kln:#3b1d0a;--kdot:#3b1d0a;--kgr:rgba(90,45,12,.18);
+  --kp1a:#fffaf0;--kp1b:#e9dcc2;--kp1c:#a8916a;--kp2a:#5b4a44;--kp2b:#241a17;--kp2c:#060403;--kmill:#ffd34d;--kto:#ffe082;
+  background-color:#1d130c;
+  background-image:radial-gradient(ellipse 70% 50% at 50% 46%,rgba(255,214,150,.18),transparent 72%),radial-gradient(ellipse 120% 90% at 50% 50%,transparent 50%,rgba(0,0,0,.6)),
+  repeating-linear-gradient(45deg,rgba(255,255,255,.018) 0 2px,transparent 2px 6px),linear-gradient(180deg,var(--felt,#3a2414),var(--felt2,#21140b) 60%,#140c06)}
+.kat .ring{background:conic-gradient(var(--gold) calc(var(--p) * 1%),rgba(255,255,255,.16) 0)}
+.kat .ring .av{box-shadow:0 0 0 2px #1d130c}
+.kat .ring .pc{position:absolute;left:-3px;bottom:-3px;width:18px;height:18px}
+.kat .ring .pc .kpc{width:100%;height:100%;display:block}
+.karea{gap:6px}
+#ktop,#kbot{width:min(100%,720px);flex:none}
+
+/* The board */
+.kboard{position:relative;width:300px;height:300px;flex:none;border-radius:clamp(14px,3vmin,24px);touch-action:manipulation;-webkit-user-select:none;user-select:none;
+  box-shadow:0 2px 0 #1a0a04,0 26px 44px rgba(0,0,0,.6),0 8px 14px rgba(0,0,0,.4);transition:box-shadow .3s}
+.kboard.myturn{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 70%,transparent),0 26px 44px rgba(0,0,0,.6),0 8px 14px rgba(0,0,0,.4)}
+.kin2{position:absolute;inset:0}
+.ksvg{display:block;width:100%;height:100%}
+.ksvg .kbd{fill:var(--kbd2);stroke:rgba(0,0,0,.35);stroke-width:4}
+.ksvg .kgrain{opacity:1}
+.ksvg .kgr{stroke:var(--kgr);stroke-width:3}
+.ksvg .kin{fill:var(--kin);stroke:rgba(0,0,0,.2);stroke-width:3;filter:drop-shadow(0 0 0 transparent)}
+.ksvg .kln{fill:none;stroke:var(--kln);stroke-width:11;stroke-linecap:round;stroke-linejoin:round}
+.ksvg .kln.kls{stroke:rgba(255,255,255,.22);stroke-width:11;transform:translate(0,3px)}
+.ksvg .kdot{fill:var(--kdot)}
+.ksvg .ktap{fill:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.kboard:not(.myturn) .ktap{cursor:default}
+
+/* Pieces: a shadow base, the body, an inner ring and a shine */
+.kpb{fill:rgba(0,0,0,.35);transform:translateY(5%)}
+.kp1{fill:var(--kp1b)}
+.kp2{fill:var(--kp2b)}
+.kpc .kp1{fill:var(--kp1b);stroke:var(--kp1c);stroke-width:3}
+.kpc .kp2{fill:var(--kp2b);stroke:var(--kp2c);stroke-width:3}
+.kpr{fill:none;stroke-width:3}
+.kpr1{stroke:var(--kp1c);opacity:.55}
+.kpr2{stroke:var(--kp2a);opacity:.9}
+.kpl{fill:#fff;opacity:.45}
+.kc2 .kpl,svg .kp2 ~ .kpl{opacity:.22}
+svg.kpc{width:calc(22px * var(--s,1));height:calc(22px * var(--s,1));display:inline-block;vertical-align:-.25em;overflow:visible}
+svg.kpc .kpb{transform:translateY(4%)}
+#kpcs .kpc{transition:opacity .25s}
+#kpcs .kpc.mov{cursor:pointer}
+#kpcs .kpc.mov .kp1,#kpcs .kpc.mov .kp2{stroke:var(--kto);stroke-width:6}
+#kpcs .kpc.sel .kp1,#kpcs .kpc.sel .kp2{stroke:#fff;stroke-width:10}
+#kpcs .kpc.sel{filter:drop-shadow(0 0 14px var(--kto))}
+#kpcs .kpc.can .kp1,#kpcs .kpc.can .kp2{stroke:#ff4d3d;stroke-width:9;animation:kcan .9s ease-in-out infinite}
+#kpcs .kpc.gone{opacity:.85}
+@keyframes kcan{50%{stroke-width:15;stroke:#ff9a8a}}
+.ksvg .kto{fill:var(--kto);opacity:.55;stroke:#fff;stroke-width:4;animation:kto 1.1s ease-in-out infinite;pointer-events:none}
+.ksvg .kto.sm{opacity:.4}
+@keyframes kto{50%{opacity:.25}}
+.ksvg .kmill{stroke:var(--kmill);stroke-width:26;stroke-linecap:round;opacity:.85;filter:drop-shadow(0 0 12px var(--kmill));animation:kmill 1.5s ease-out forwards}
+@keyframes kmill{0%{opacity:0;stroke-width:10}20%{opacity:.95;stroke-width:30}100%{opacity:0;stroke-width:22}}
+.kboard .fx{z-index:5}
+.pop.kkat{box-shadow:0 0 0 3px var(--kmill),0 10px 30px rgba(0,0,0,.4)}
+
+/* The trays above and below the board: who, pieces in hand, pieces lost */
+.ktray{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;padding:6px 10px;border-radius:16px;background:rgba(0,0,0,.28);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);transition:box-shadow .25s,background .25s;min-height:48px}
+.ktray.on{background:rgba(0,0,0,.4);box-shadow:inset 0 0 0 2px var(--accent)}
+.kwho{display:flex;align-items:center;gap:8px;min-width:0}
+.kwho .av{width:34px;height:34px;flex:none}
+.kwho b{display:block;font-size:14px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:28vw}
+.kwho span{display:block;font-size:11px;font-weight:800;opacity:.75}
+.kwho .ktime{display:inline-block;margin-left:4px;background:rgba(0,0,0,.35);border-radius:99px;padding:1px 8px;font-weight:900;font-size:12px;opacity:1}
+.kwho .ktime.low{background:#c0392b;animation:skpulse .8s ease-in-out infinite}
+.khand{display:flex;flex-wrap:nowrap;justify-content:center;min-width:0;overflow:hidden;padding-left:8px}
+.khand i{display:block;margin-left:-8px;animation:kin .3s ease-out backwards;animation-delay:calc(var(--i) * 20ms)}
+.khand svg.kpc{width:24px;height:24px}
+@keyframes kin{from{transform:translateY(6px);opacity:0}}
+.klost span{font-weight:900;font-size:13px;background:rgba(192,57,43,.85);border-radius:99px;padding:2px 9px;white-space:nowrap}
+.klost:empty{display:none}
+
+/* The hint and buttons under the board */
+.khud{min-height:96px}
+.khint{display:flex;align-items:center;gap:8px;justify-content:center}
+.khb{display:flex!important;align-items:center;gap:10px;text-align:left}
+.khb svg.kpc{width:34px;height:34px;flex:none}
+.khb:not(.mine){background:rgba(0,0,0,.4);color:#fff}
+.koffer{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;background:rgba(0,0,0,.45);border-radius:16px;padding:8px 12px;
+  box-shadow:inset 0 0 0 2px var(--gold);animation:kin .3s ease-out}
+.koffer span{font-weight:800}
+.krs span{display:inline-flex;align-items:center;gap:4px}
+.rlist.kml li.kat{background:rgba(255,211,77,.14)}
+.rlist.kml .rr em{font-style:normal;opacity:.6;margin:0 3px}
+.krules summary{cursor:pointer;font-weight:800;margin-top:10px}
+
+/* Setup: the board picker */
+.kpick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.kpick button{display:grid;justify-items:center;gap:4px;padding:8px 4px;border-radius:14px}
+.kpick svg{width:54px;height:54px}
+
+@media(max-width:420px){.khb svg.kpc{width:28px;height:28px}.khand svg.kpc{width:20px;height:20px}.kwho .av{width:30px;height:30px}}
+@media(max-height:700px){.khud{min-height:80px;padding-top:6px}.kat .strip{padding-bottom:4px}.kat .sp{width:58px}.kat .ring{width:44px;height:44px}.ktray{min-height:40px;padding:4px 8px}}
+@media(min-width:900px){.karea{padding:0 12px 8px}}
+@media(prefers-reduced-motion:reduce){.ksvg .kto,#kpcs .kpc.can .kp1,#kpcs .kpc.can .kp2,.khand i{animation:none}}

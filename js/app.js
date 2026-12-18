@@ -1230,13 +1230,13 @@ function joinSheet() {
 function howSheet() {
   const g = GAMES.double_six;
   sheet(`<h2>How to play</h2>
-    <ol class="steps"><li><b>Play</b><span>Pick a game (Double six dice, Snakes and ladders or Carrom) and set its rules.</span></li>
+    <ol class="steps"><li><b>Play</b><span>Pick a game (Double six dice, Snakes and ladders, Carrom or Kat) and set its rules.</span></li>
     <li><b>Invite</b><span>Send the room link or code to friends. They sign in and join the lobby.</span></li>
     <li><b>Roll</b><span>Players take turns. Everyone sees every roll live, on their own phone.</span></li>
     <li><b>Win</b><span>Highest total wins. Every game is saved to My games and the leaderboard.</span></li>
     <li><b>Friends</b><span>Search players by name, add them as friends, and invite them straight into your rooms and tournaments.</span></li>
     <li><b>Tournaments</b><span>Make a knockout cup, a round robin or a league, invite players, draw the fixtures and play it out.</span></li><li><b>Clubs</b><span>Start or join a club. Every game you play earns it points on the monthly club board, and owners can challenge other clubs.</span></li></ol>
-    <h3 style="margin-top:18px">Double six dice</h3>${g.rulesHtml({dice: 2})}${GAMES.snakes ? `<h3 style="margin-top:18px">Snakes and ladders</h3>${GAMES.snakes.rulesHtml({exact: true, six: true})}` : ''}${GAMES.carrom ? `<h3 style="margin-top:18px">Carrom</h3>${GAMES.carrom.rulesHtml({players: 2, to: 0})}` : ''}`);
+    <h3 style="margin-top:18px">Double six dice</h3>${g.rulesHtml({dice: 2})}${GAMES.snakes ? `<h3 style="margin-top:18px">Snakes and ladders</h3>${GAMES.snakes.rulesHtml({exact: true, six: true})}` : ''}${GAMES.carrom ? `<h3 style="margin-top:18px">Carrom</h3>${GAMES.carrom.rulesHtml({players: 2, to: 0})}` : ''}${GAMES.kat ? `<h3 style="margin-top:18px">Kat (Nine Men's Morris)</h3>${GAMES.kat.rulesHtml(GAMES.kat.defaults)}` : ''}`);
 }
 
 // New games carry a Beta tag until they've been played for a while.
@@ -1696,7 +1696,7 @@ function gameItem(g, uid = user.id) {
       <span class="mhvs"><em class="mvs" aria-hidden="true">vs</em>${avs}<span class="mhn">${names}</span></span></span>
     <span class="mhsc" aria-hidden="true"><span><b class="me">${me.score ?? '–'}</b>${best ? `<i>–</i><b>${best.score}</b>` : ''}</span><small>${sq ? 'squares' : esc(gm.unit || 'points')}</small></span></a>`;
 }
-const MH_SHORT = {double_six: 'Double six', snakes: 'Snakes', carrom: 'Carrom'};
+const MH_SHORT = {double_six: 'Double six', snakes: 'Snakes', carrom: 'Carrom', kat: 'Kat'};
 // w win, d tie at the top, l anything else.
 const gameRes = (g, me) => me.rank === 1 ? ((g.winner_names || []).length > 1 ? 'd' : 'w') : 'l';
 // "Today", "Yesterday", "Mon 14 Dec": headers between days, like a match history in a phone game.
@@ -1877,7 +1877,7 @@ const lbShow = (r, k) => k === 'rate' ? Math.round(lbVal(r, k) * 100) + '%' : k 
 const FILTER_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>';
 // The leaderboard, the way games show it: pick the game and period, see the podium and the list, your own row stays at the bottom.
 // Everything else (who, rolls, what to rank by) sits behind the filter button.
-const LB_SHORT = {double_six: 'Double six', snakes: 'Snakes', carrom: 'Carrom'};
+const LB_SHORT = {double_six: 'Double six', snakes: 'Snakes', carrom: 'Carrom', kat: 'Kat'};
 // Friends' ids, for the Friends view of the leaderboard (kept for a minute).
 async function friendIds() {
   if (friendIds.v && Date.now() - friendIds.at < 60000) return friendIds.v;
@@ -2625,7 +2625,7 @@ function ctx() {
   return {room, players, me, last: R.last, isHost: room.host_id === me, mine: mineP, cur, rolling: R.rolling,
     myTurn: room.status === 'playing' && !!cur && cur.user_id === me && rollReady(), back: R.match ? matchBack() : null,
     watch: !!R.watch, cheers: CHEERS, onRoll: doRoll, onSkip: doSkip, onCheer: sendCheer, onEmote: canEmote() ? emotePicker : null,
-    onShot: doShot, onAim: sendAim, reroll: rerollState(room, players), onReroll: doReroll,
+    onShot: doShot, onAim: sendAim, onMove: doMove, onDraw: doDraw, onResign: doResign, reroll: rerollState(room, players), onReroll: doReroll,
     deadline: room.status === 'playing' && room.turn_deadline ? parseTs(room.turn_deadline) - CLOCK.off : null, onTimeout: autoRoll};
 }
 
@@ -2736,6 +2736,27 @@ async function doShot(shot) {
   const ev = {id: data.id, user_id: user.id, seat: c.cur.seat, round: R.room.round, kind: 'roll', data: {...data, name: c.cur.name}};
   queue(() => R.game.animate(ev, ctx()));
 }
+// Kat: one complete move (with any pieces taken), a draw offer or answer, and resigning.
+async function doMove(mv) {
+  if (!rollReady()) return R && R.game.stopTumble();
+  const r = R, c = ctx();
+  R.rolling = true;
+  const {data, error} = await sb.rpc('kat_move', {p_room: R.room.id, p_move: mv});
+  if (R !== r) return;
+  R.rolling = false;
+  if (error) { R.game.stopTumble(); toast(errMsg(error), 'err'); refresh(); return; }
+  R.seen.add(data.id); lockRoll(data.id);
+  const ev = {id: data.id, user_id: user.id, seat: c.cur.seat, round: R.room.round, kind: 'roll', data: {...data, name: c.cur.name}};
+  queue(() => R.game.animate(ev, ctx()));
+}
+function doDraw(act) {
+  if (!R || R.watch) return;
+  rpc('kat_draw', {p_room: R.room.id, p_act: act}).then(o => { if (!o.error && act === 'offer') toast('Draw offered'); });
+}
+function doResign() {
+  if (!R || R.watch) return;
+  rpc('kat_resign', {p_room: R.room.id});
+}
 // Where the shooter has the striker and is aiming, so the others can follow along (nothing is saved).
 function sendAim(m) {
   if (!R || !R.channel || R.watch) return;
@@ -2775,7 +2796,7 @@ function drawLobby() {
       ${room.kind === 'casual' && !room.match_id && 'is_public' in room ? `<div class="field lpub"><b>Who can join</b>${host ? pubChips(room.is_public, 'lpub') : `<p class="pubtag">${room.is_public ? ICONS.globe + 'Public room' : ICONS.lock + 'Invite only'}</p>`}<small class="muted">${pubNote(room.is_public)}</small></div>` : ''}
       ${room.stake != null && room.kind === 'casual' && !room.match_id ? (host && !isGuest() && !roomBots() ? `<label class="f" style="margin-top:12px">Table stake</label>${stakeChips(room.stake || 0, 'lst')}` : '') + `<p class="small stnote">${room.stake ? `${COIN} Everyone puts in <b>${room.stake} coins</b> when the game starts. The winner takes the pot of ${room.stake * players.length}.` : 'Free table: no coins at stake.'}</p>` : ''}
       <div class="actions">
-        ${host ? (sl => `<button class="btn gold" id="st" type="button"${sl && sl.off ? ' disabled' : ''}>${sl ? esc(sl.label) : players.length < 2 ? 'Start game (just you)' : `Start game with ${players.length} players`}</button>`)(g.startLabel && g.startLabel(players.length, room.rules))
+        ${host ? (room.game === 'kat' && players.length < 2 ? `<div class="waiting"><span>Kat is for two players. Waiting for a second player</span><span class="dots"><i></i><i></i><i></i></span></div>` : (sl => `<button class="btn gold" id="st" type="button"${sl && sl.off ? ' disabled' : ''}>${sl ? esc(sl.label) : players.length < 2 ? 'Start game (just you)' : `Start game with ${players.length} players`}</button>`)(g.startLabel && g.startLabel(players.length, room.rules)))
                : `<div class="waiting"><span>Waiting for ${esc(hostP?.name || 'the host')} to start</span><span class="dots"><i></i><i></i><i></i></span></div>`}
         <div class="row2 lvrow">${host && players.length > 1 ? '<button class="sec" id="lvh" type="button">Leave room</button>' : ''}<button class="danger" id="lv" type="button">${host ? 'Close room' : 'Leave room'}</button></div>
       </div></section></div>`;
@@ -3084,7 +3105,7 @@ function drawResults(celebrate) {
   const quit = ranked.find(p => p.forfeit), soWin = superOver(all);
   const iWon = winners.some(w => w.user_id === user.id);
   const {tone, head} = rsHead(ranked, R.watch ? null : user.id);
-  const why = winners.length > 1 ? `${esc(winners.map(w => w.name).join(' and '))} share the top score of ${top}.` : g.unit === 'square' ? `${esc(winners[0]?.name || '')} reached square 100 first.` : soWin ? `Won in a super over, ${top} in all.` : `Top score of ${top}.`;
+  const why = g.id === 'kat' ? katWhy(R.last && R.last.round === room.round ? R.last.data : null, winners) : winners.length > 1 ? `${esc(winners.map(w => w.name).join(' and '))} share the top score of ${top}.` : g.unit === 'square' ? `${esc(winners[0]?.name || '')} reached square 100 first.` : soWin ? `Won in a super over, ${top} in all.` : `Top score of ${top}.`;
   const sub = (quit ? (quit.user_id === user.id ? 'You left the game. ' : `${esc(quit.name)} left the game. `) : '') + why;
   const gr = R.fin.gr, mins = gr && gr.started_at ? Math.max(1, Math.round((parseTs(gr.finished_at) - parseTs(gr.started_at)) / 60000)) : null;
   const rules = g.rulesSummary(room.rules);
@@ -4028,7 +4049,7 @@ function paintLive() {
 
 /* ---------- open rooms: public rooms anyone can join (0032_public_rooms.sql) ---------- */
 const OPEN = {game: '', rows: null, busy: false};
-const OPEN_SHORT = {double_six: 'Double six', snakes: 'Snakes', carrom: 'Carrom'};
+const OPEN_SHORT = {double_six: 'Double six', snakes: 'Snakes', carrom: 'Carrom', kat: 'Kat'};
 function renderOpen(gid) {
   OPEN.game = GAMES[gid] ? gid : '';
   const tabs = [['', 'All'], ...Object.values(GAMES).map(x => [x.id, OPEN_SHORT[x.id] || x.title])];
@@ -4962,20 +4983,29 @@ async function luckyCall(btn, fn, args) {
 }
 
 /* ---------- play against the computer ---------- */
-const CPUSET = {game: 'double_six', bots: 1, rules: null};
+const CPUSET = {game: 'double_six', bots: 1, rules: null, lvl: '2'};
+const KAT_LV = {1: 'Easy', 2: 'Medium', 3: 'Hard', friend: 'A friend on this phone'};
 function renderCpu() { return renderSetup('cpu'); }
 function startCpu() {
   if (!window.CPU || !CPUSET.rules) return go('#/cpu', 'replace');
   const g = GAMES[CPUSET.game], {_g, ...rules} = CPUSET.rules;
   if (g.cpuBots) CPUSET.bots = g.cpuBots(rules);
-  CPU.start({game: g, rules, bots: CPUSET.bots, me: {id: user.id, name: nameOf(user)}, el: app, dice: skinFor(user.id), onFinish: cpuResults});
+  CPU.start({game: g, rules, bots: CPUSET.bots, level: +CPUSET.lvl || 2, friend: CPUSET.lvl === 'friend', me: {id: user.id, name: nameOf(user)}, el: app, dice: skinFor(user.id), onFinish: cpuResults});
 }
-function cpuResults({won, players, room}) {
-  const g = GAMES[room.game], ranked = rsRank(players.map(p => ({...p, bot: p.user_id !== user.id})));
+// Kat: how the game was won (or drawn), from the last move.
+function katWhy(d, winners) {
+  const e = d && d.end, w = winners.length === 1 ? esc(winners[0].name) : '';
+  const why = {two: `${w} took them down to two pieces.`, block: `${w} left them with no move.`, mill3: `${w} made three in a row.`,
+    resign: `${esc(d && d.name || 'They')} resigned.`, full: 'The board filled up: a draw.', rep: 'The same position came up three times: a draw.',
+    quiet: 'Too many moves without a capture: a draw.', agree: 'Both players agreed a draw.'};
+  return why[e] || (w ? `${w} wins.` : 'A draw.');
+}
+function cpuResults({won, players, room, hotseat}) {
+  const g = GAMES[room.game], ranked = rsRank(players.map(p => ({...p, bot: !hotseat && p.user_id !== user.id})));
   const {tone, head} = rsHead(ranked, user.id), top = ranked[0].score, winners = ranked.filter(p => p.rk === 1);
-  const sub = winners.length > 1 ? `${esc(winners.map(w => w.name).join(' and '))} share the top score of ${top}.` : g.unit === 'square' ? `${esc(winners[0].name)} reached square 100 first.` : `Top score of ${top}.`;
+  const sub = g.id === 'kat' ? katWhy(CPU.lastData, winners) : winners.length > 1 ? `${esc(winners.map(w => w.name).join(' and '))} share the top score of ${top}.` : g.unit === 'square' ? `${esc(winners[0].name)} reached square 100 first.` : `Top score of ${top}.`;
   app.innerHTML = `${backLink('#/cpu', 'Vs computer')}<div class="page rsp">
-    ${rsHero({game: g, mode: rsMode({cpu: true}), place: `${CPUSET.bots} computer player${CPUSET.bots === 1 ? '' : 's'}`, tone, head, sub, ranked, enter: true,
+    ${rsHero({game: g, mode: rsMode({cpu: true}), place: room.game === 'kat' ? (hotseat ? 'Two players, one phone' : `Computer: ${KAT_LV[CPUSET.lvl] || 'Medium'}`) : `${CPUSET.bots} computer player${CPUSET.bots === 1 ? '' : 's'}`, tone: hotseat ? 'win' : tone, head: hotseat ? (winners.length > 1 ? 'Draw!' : `${esc(winners[0].name)} wins!`) : head, sub, ranked, enter: true,
       chips: `<button type="button" class="shrl" aria-expanded="false">${SC_IC.info}Rules</button>`, extra: `<p class="shrules" hidden>${esc(g.rulesSummary(room.rules))}</p>`})}
     <section class="card rmp"><button class="btn gold rmbig" id="rm" type="button">${RS_IC.again}<span>Rematch</span></button>
       <p class="small muted">Practice games don't change your coins, level or ranking.</p>
@@ -4983,7 +5013,7 @@ function cpuResults({won, players, room}) {
     ${rsStats(ranked, g)}</div>`;
   paintAvatars($('.rsp'));
   const rl = $('.rsh .shrl'); if (rl) rl.onclick = () => { const r = $('.rsh .shrules'), o = r.hidden; r.hidden = !o; rl.setAttribute('aria-expanded', o); };
-  if (won) { confetti(); beep('win'); } else beep('bust');
+  if (won || hotseat) { confetti(); beep('win'); } else beep('bust');
   guestAfterGame(won);
   $('#rm').onclick = () => startCpu();
 }
@@ -5184,8 +5214,10 @@ function renderSetup(kind, arg) {
   const re = $('#re');
   if (quick) { re.innerHTML = `<p class="sufix">${esc(g.rulesSummary(g.defaults).replace(/ · \d re-rolls?/, ''))}</p><p class="small muted" style="margin:6px 0 0">Everyone in quick match and ranked plays the standard rules, so the match is fair.</p>`; }
   else if (cpu) {
-    re.innerHTML = g.cpuBots ? '<div id="cre"></div>' : `<div class="field"><b>Computer players</b><div class="chips cpub" role="group" aria-label="Computer players">${[1, 2, 3].map(n => `<button type="button" data-b="${n}" aria-pressed="${n === CPUSET.bots}">${n}</button>`).join('')}</div></div><div id="cre"></div>`;
-    if ($('.cpub')) $('.cpub').onclick = e => { const b = e.target.closest('[data-b]'); if (b) { CPUSET.bots = +b.dataset.b; $('.cpub').querySelectorAll('[data-b]').forEach(x => x.setAttribute('aria-pressed', x === b)); } };
+    re.innerHTML = gid === 'kat' ? `<div class="field"><b>Play against</b><div class="chips cpul" role="group" aria-label="Play against">${Object.entries(KAT_LV).map(([k, t]) => `<button type="button" data-l="${k}" aria-pressed="${k === CPUSET.lvl}">${k === 'friend' ? 'A friend' : t}</button>`).join('')}</div><small class="muted">${CPUSET.lvl === 'friend' ? 'Pass the phone: you play Light, your friend plays Dark.' : 'The computer plays Dark. You go first with Light.'}</small></div><div id="cre"></div>`
+      : g.cpuBots ? '<div id="cre"></div>' : `<div class="field"><b>Computer players</b><div class="chips cpub" role="group" aria-label="Computer players">${[1, 2, 3].map(n => `<button type="button" data-b="${n}" aria-pressed="${n === CPUSET.bots}">${n}</button>`).join('')}</div></div><div id="cre"></div>`;
+    if (gid === 'kat') $('.cpul').onclick = e => { const b = e.target.closest('[data-l]'); if (b) { CPUSET.lvl = b.dataset.l; renderSetup(kind); } };
+    else if ($('.cpub')) $('.cpub').onclick = e => { const b = e.target.closest('[data-b]'); if (b) { CPUSET.bots = +b.dataset.b; $('.cpub').querySelectorAll('[data-b]').forEach(x => x.setAttribute('aria-pressed', x === b)); } };
     const {_g, ...r} = CPUSET.rules;
     g.bindRulesEditor($('#cre'), r, nr => { CPUSET.rules = {...nr, _g: gid}; }, {noReroll: true});
   } else {
@@ -5194,7 +5226,7 @@ function renderSetup(kind, arg) {
   }
   // 3. Friendly, coins or ranked.
   const noCoins = !eco() ? 'Needs the latest update' : isGuest() ? 'Save your progress first' : gid === 'carrom' ? 'After the Carrom beta' : '';
-  const modes = cpu ? [['practice', '🤖', 'Practice', 'No coins, no leaderboard. Just you and the computer.']]
+  const modes = cpu ? [['practice', gid === 'kat' && CPUSET.lvl === 'friend' ? '🤝' : '🤖', 'Practice', gid === 'kat' && CPUSET.lvl === 'friend' ? 'No coins, no leaderboard. Two players, one phone.' : 'No coins, no leaderboard. Just you and the computer.']]
     : [['friendly', '🤝', 'Friendly', quick ? 'No coins at stake. A win still pays 25 coins.' : 'No coins at stake. Every game still pays coins and XP.'],
        ['coins', '🪙', 'Coin table', noCoins || 'Everyone puts in an entry. The winner takes the pot.'],
        ...(quick ? [['ranked', '🏅', 'Ranked', gid === 'carrom' ? 'After the Carrom beta' : 'Win +25 points, lose −15. Climb the tiers.']] : [])];

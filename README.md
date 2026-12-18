@@ -329,6 +329,7 @@ For the admin panel's Website page (visits to the website, counted without cooki
 - `js/voice.js` is the voice chat: one WebRTC connection to each other player in voice, a level meter for the talking ring, and the relay passwords from `voice_ice()`.
 - `js/cpu.js` runs games against the computer on the phone, using the same game screens.
 - `js/games/carrom.js` and `css/carrom.css` are Carrom: the board is SVG, and each shot runs on a fixed-step physics model that gives the same result on every phone, so the others replay the shot from the board the server stored.
+- `js/games/kat.js` and `css/kat.css` are Kat (Nine Men's Morris, also called Mill or Mühle): Three, Six, Nine and Twelve men's boards with flying, capture and draw rules to choose, practice vs a computer at three levels or a friend on the same phone, and rooms and quick match. `supabase/migrations/0055_kat.sql` has the server's copy of the rules (`kat_move`, `kat_draw`, `kat_resign`); `node tests/kat-parity.js > /tmp/kat-cases.json` then `tests/sql/kat-parity.sql` checks that both copies agree move for move.
 - `js/games/snakes.js` and `css/snakes.css` are Snakes and ladders: the board, snakes, ladders and pawns are drawn as SVG and animated in the browser.
 
 ### Adding another game
