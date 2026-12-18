@@ -127,7 +127,7 @@ async def main():
     await A.goto(BASE+'#/cpu'); await A.wait_for_selector('.cpug'); await A.click('.cpug [data-g="carrom"]'); await A.click('#cs'); await A.wait_for_selector('.cmboard')
     await A.wait_for_timeout(1000)
     s=await best_shot(A); await A.evaluate(f"window.GAMES.carrom._test.shootRaw({s})".replace('True','true'))
-    await A.wait_for_function("document.querySelector('#cmaim').childElementCount>0", timeout=20000)
+    await A.wait_for_function("document.querySelector('#cmaim').dataset.on==='1'", timeout=20000)
     await A.wait_for_timeout(500); await shot(A,'cr12-computer-aiming-phone.png',0)
     await A.wait_for_timeout(5000)
     print('errors:', errs); print('fails:', fails)
