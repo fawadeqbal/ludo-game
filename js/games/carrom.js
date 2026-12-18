@@ -253,9 +253,8 @@ function boardSvg(color) {
   const pockets = PK.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${PR + 5}" fill="#3a2414" opacity=".55"/><circle cx="${x}" cy="${y}" r="${PR}" fill="url(#cmPocket)"/>
     <circle cx="${x}" cy="${y}" r="${PR}" fill="none" stroke="#120804" stroke-width="2"/><path d="M${P(x - PR * .8, y + PR * .45)}A${PR * .92} ${PR * .92} 0 0 0 ${P(x + PR * .8, y + PR * .45)}" stroke="rgba(255,220,170,.16)" stroke-width="2" fill="none"/>`).join('');
   const marks = [0, 1, 2, 3].map(s => `<g transform="rotate(${s * 90} 500 500)">${sideMarks()}</g>`).join('');
-  // Three stacked layers with the same frame: the board art (drawn once), the moving pieces, and the aim guide on top.
-  // The aim guide has a layer of its own so that moving a finger redraws only the guide, never the pieces under it:
-  // redrawing the pieces on every move made the guide blink on some phones.
+  // Two stacked SVG layers with the same frame: the board art (drawn once) and the moving pieces. The aim guide is a
+  // canvas on top (see aimGuide).
   return `<svg class="cmart" viewBox="-58 -58 1116 1116" aria-hidden="true">
     <defs>
       <linearGradient id="cmFrame" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6e2f16"/><stop offset=".5" stop-color="#4a1d0c"/><stop offset="1" stop-color="#2e1206"/></linearGradient>
@@ -290,7 +289,7 @@ function boardSvg(color) {
       <circle id="cmbad" r="${SR + 5}" fill="none" stroke="#ff3b30" stroke-width="6" display="none" pointer-events="none"/>
     </g>
   </svg>
-  <svg class="cmaimsvg" viewBox="-58 -58 1116 1116" aria-hidden="true"><g id="cmwa"><g id="cmaim"></g></g></svg>`;
+  <canvas class="cmaimc" id="cmaim" aria-hidden="true"></canvas>`;
 }
 
 // ---------- the game view ----------
@@ -438,27 +437,12 @@ function strikerAt(ctx) {
 
 // The aim guide: a dotted line to the first thing the striker meets, a ghost striker there, and where a disc would go.
 // A direct hit on a piece on or behind the shooter's baseline is a foul, so that aim shows red.
+// The guide is drawn on a canvas over the board, cleared and drawn whole each time. Drawing it as SVG made it blink
+// on some Android phones while a finger moved, because the phone redrew the board layers on every move.
 function aimGuide(x, y, dx, dy, pow, side = view ? view.side : 0) {
-  const g = view && $('#cmaim', view.el); if (!g) return null;
-  // The guide's parts are made once and then only moved. Rebuilding them on every finger move made them, and the
-  // striker under them, flicker on phones.
-  if (!g.__parts) {
-    g.innerHTML = `<g class="cmag"><path class="a0" stroke="rgba(0,0,0,.35)" stroke-width="7" stroke-linecap="round" stroke-dasharray="2 14" transform="translate(3 4)"/>
-      <path class="a1" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 14"/>
-      <circle class="a2" r="${SR}" stroke-width="3" stroke-dasharray="6 6"/>
-      <path class="a3" stroke="#fff" stroke-linecap="round" stroke-dasharray="2 12"/>
-      <g class="a4"><circle r="${DR + 8}" fill="none" stroke="#ff6b5b" stroke-width="5"/><path d="M-14 -14L14 14M14 -14L-14 14" stroke="#ff6b5b" stroke-width="5" stroke-linecap="round"/></g>
-      <path class="a5" stroke-linecap="round" opacity=".9"/>
-      <circle class="a6" r="${SR + 9}" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="7"/>
-      <circle class="a7" r="${SR + 9}" fill="none" stroke-width="7" stroke-linecap="round" pathLength="100"/></g>`;
-    const q = c => g.querySelector('.' + c);
-    g.__parts = {all: q('cmag'), a0: q('a0'), a1: q('a1'), a2: q('a2'), a3: q('a3'), a4: q('a4'), a5: q('a5'), a6: q('a6'), a7: q('a7')};
-  }
-  const E = g.__parts;
-  // Only write what changed.
-  const set = (el, k, v) => { if (el['_' + k] !== v) { el['_' + k] = v; el.setAttribute(k, v); } };
-  if (!pow) { set(E.all, 'display', 'none'); return null; }
-  set(E.all, 'display', 'inline');
+  const cv = view && $('#cmaim', view.el); if (!cv || !cv.getContext) return null;
+  const off = () => { if (cv.__key) { cv.__key = ''; cv.dataset.on = ''; cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); } return null; };
+  if (!pow) return off();
   let t = 2000, hit = null;
   for (const [, bx, by] of view.board) {
     const fx0 = x - bx, fy0 = y - by, b = fx0 * dx + fy0 * dy, c = fx0 * fx0 + fy0 * fy0 - (SR + DR) * (SR + DR), disc = b * b - c;
@@ -470,26 +454,54 @@ function aimGuide(x, y, dx, dy, pow, side = view ? view.side : 0) {
   const tw = Math.min(...walls.filter(v => v > 0));
   if (tw < t) { t = tw; hit = null; }
   const back = !!hit && ownY(hit[0], hit[1], side) >= BACK;
+  // The canvas matches the board on screen, at the phone's pixel density.
+  const css = cv.clientWidth; if (!css) return back ? 'back' : null;
+  const dpr = Math.min(3, window.devicePixelRatio || 1), px = Math.round(css * dpr);
+  const key = [px, side, r1(x), r1(y), r2(dx), r2(dy), r2(pow), hit ? hit.join() : '', back].join('|');
+  if (cv.__key === key) return back ? 'back' : null;
+  cv.__key = key; cv.dataset.on = '1';
+  if (cv.width !== px || cv.height !== px) { cv.width = px; cv.height = px; }
+  const g = cv.getContext('2d'), k = px / 1116;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, px, px);
+  // Board units, turned like the board (the viewBox starts at -58, and the board turns about its centre).
+  g.setTransform(k, 0, 0, k, 58 * k, 58 * k);
+  g.translate(500, 500); g.rotate(-side * Math.PI / 2); g.translate(-500, -500);
+  g.lineCap = 'round';
   const ex = x + dx * t, ey = y + dy * t, line = back ? '#ff6b5b' : '#fff';
-  const path = `M${P(x + dx * SR, y + dy * SR)}L${P(ex, ey)}`;
-  set(E.a0, 'd', path); set(E.a1, 'd', path); set(E.a1, 'stroke', line);
-  set(E.a2, 'cx', r1(ex)); set(E.a2, 'cy', r1(ey)); set(E.a2, 'stroke', line); set(E.a2, 'fill', back ? 'rgba(255,107,91,.2)' : 'rgba(255,255,255,.18)');
-  if (hit && !back) {
+  const seg = (ax, ay, bx, by, col, w, dash, a = 1) => {
+    g.globalAlpha = a; g.strokeStyle = col; g.lineWidth = w; g.setLineDash(dash || []);
+    g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
+  };
+  const ring = (cx, cy, r, col, w, dash, fill, from = 0, to = Math.PI * 2) => {
+    g.globalAlpha = 1; g.setLineDash(dash || []); g.beginPath(); g.arc(cx, cy, r, from, to);
+    if (fill) { g.fillStyle = fill; g.fill(); }
+    if (col) { g.strokeStyle = col; g.lineWidth = w; g.stroke(); }
+  };
+  const sx = x + dx * SR, sy = y + dy * SR;
+  // The path to the first thing it meets, with a soft shadow, and a ghost striker there.
+  seg(sx + 3, sy + 4, ex + 3, ey + 4, 'rgba(0,0,0,.35)', 7, [2, 14]);
+  seg(sx, sy, ex, ey, line, 5, [2, 14]);
+  ring(ex, ey, SR, line, 3, [6, 6], back ? 'rgba(255,107,91,.2)' : 'rgba(255,255,255,.18)');
+  if (back) {
+    // A direct hit on a piece on or behind your baseline: a red cross on it.
+    ring(hit[0], hit[1], DR + 8, '#ff6b5b', 5);
+    seg(hit[0] - 14, hit[1] - 14, hit[0] + 14, hit[1] + 14, '#ff6b5b', 5);
+    seg(hit[0] + 14, hit[1] - 14, hit[0] - 14, hit[1] + 14, '#ff6b5b', 5);
+  } else if (hit) {
+    // Where the piece it hits would go.
     const nx = hit[0] - ex, ny = hit[1] - ey, nl = Math.sqrt(nx * nx + ny * ny) || 1;
-    set(E.a3, 'd', `M${P(hit[0], hit[1])}L${P(hit[0] + nx / nl * 150, hit[1] + ny / nl * 150)}`); set(E.a3, 'stroke-width', 4); set(E.a3, 'opacity', .85);
-  } else if (!back) {
+    seg(hit[0], hit[1], hit[0] + nx / nl * 150, hit[1] + ny / nl * 150, '#fff', 4, [2, 12], .85);
+  } else {
+    // Off a cushion: which way it comes back.
     const rx = (walls[0] <= walls[1]) ? -dx : dx, ry = (walls[0] <= walls[1]) ? dy : -dy;
-    set(E.a3, 'd', `M${P(ex, ey)}L${P(ex + rx * 110, ey + ry * 110)}`); set(E.a3, 'stroke-width', 3); set(E.a3, 'opacity', .5);
+    seg(ex, ey, ex + rx * 110, ey + ry * 110, '#fff', 3, [2, 12], .5);
   }
-  set(E.a3, 'display', back ? 'none' : 'inline');
-  set(E.a4, 'display', back ? 'inline' : 'none');
-  if (back) set(E.a4, 'transform', `translate(${r1(hit[0])} ${r1(hit[1])})`);
-  const heat = pow < .45 ? '#7be08a' : pow < .78 ? '#ffd54d' : '#ff6b5b';
-  const pull = 60 + pow * 150;
-  set(E.a5, 'd', `M${P(x - dx * (SR + 9), y - dy * (SR + 9))}L${P(x - dx * pull, y - dy * pull)}`); set(E.a5, 'stroke', heat); set(E.a5, 'stroke-width', r1(10 + pow * 8));
-  set(E.a6, 'cx', r1(x)); set(E.a6, 'cy', r1(y));
-  set(E.a7, 'cx', r1(x)); set(E.a7, 'cy', r1(y)); set(E.a7, 'stroke', heat);
-  set(E.a7, 'stroke-dasharray', `${r1(pow * 100)} 100`); set(E.a7, 'transform', `rotate(-90 ${r1(x)} ${r1(y)})`);
+  // The pull behind the striker and the power ring round it: green, then yellow, then red as you pull harder.
+  const heat = pow < .45 ? '#7be08a' : pow < .78 ? '#ffd54d' : '#ff6b5b', pull = 60 + pow * 150;
+  seg(x - dx * (SR + 9), y - dy * (SR + 9), x - dx * pull, y - dy * pull, heat, 10 + pow * 8, null, .9);
+  ring(x, y, SR + 9, 'rgba(0,0,0,.25)', 7);
+  ring(x, y, SR + 9, heat, 7, null, null, -Math.PI / 2, -Math.PI / 2 + Math.max(.02, pow) * Math.PI * 2);
+  g.globalAlpha = 1; g.setLineDash([]);
   return back ? 'back' : null;
 }
 
@@ -518,7 +530,7 @@ function mount(el, ctx) {
   </div>`;
   view = {el, ctx, side: meSide, turnSeat: room.turn_seat, board: boardOf(ctx), els: {}, anim: false, live: null, t: .5, aim: null, peer: null, timer: null, ro: null, aimSent: 0, boardN: stOf(ctx) ? stOf(ctx).n : 1};
   // Turn the board so your own line is at the bottom (watchers see it from side 0).
-  ['#cmw0', '#cmw', '#cmwa'].forEach(id => $(id, el)?.setAttribute('transform', `rotate(${-meSide * 90} 500 500)`));
+  ['#cmw0', '#cmw'].forEach(id => $(id, el)?.setAttribute('transform', `rotate(${-meSide * 90} 500 500)`));
   drawBoard(view.board);
   bindInput();
   el.onclick = e => {
