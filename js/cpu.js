@@ -9,7 +9,6 @@ const BOTS = [
   {id: '00000000-0000-4000-8000-00000000c004', name: 'Dice Bot'},
   {id: '00000000-0000-4000-8000-00000000c005', name: 'Lucky Lal'}
 ];
-const JUMPS = {17: 7, 49: 11, 56: 33, 62: 19, 64: 42, 87: 24, 95: 72, 99: 54, 2: 23, 8: 34, 20: 77, 32: 68, 41: 79, 74: 88, 82: 98};
 const die = () => 1 + Math.floor(Math.random() * 6);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -69,7 +68,7 @@ function advanceDice() {
 
 // Snakes and ladders: one die, ladders up, snakes down, a 6 rolls again (three in a row ends the turn).
 function snakesRoll(p) {
-  const r = G.room, d = die(), from = p.state.pos || 0;
+  const r = G.room, d = die(), from = p.state.pos || 0, JUMPS = window.GAMES.snakes.jumps(window.GAMES.snakes.levelOf(r.rules));
   let land = from + d, over = false;
   if (land > 100) { if (r.rules.exact !== false) { land = from; over = true; } else land = 100; }
   const to = JUMPS[land] ?? land, via = JUMPS[land] == null ? null : (JUMPS[land] > land ? 'ladder' : 'snake');

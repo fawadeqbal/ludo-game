@@ -5212,7 +5212,12 @@ function renderSetup(kind, arg) {
   if (room) $('#npub').onclick = e => { const b = e.target.closest('[data-pub]'); if (!b) return; SETUP.pub = b.dataset.pub === '1'; $('#npub').querySelectorAll('[data-pub]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#npubn').textContent = pubNote(SETUP.pub); };
   // 2. rules
   const re = $('#re');
-  if (quick) { re.innerHTML = `<p class="sufix">${esc(g.rulesSummary(g.defaults).replace(/ · \d re-rolls?/, ''))}</p><p class="small muted" style="margin:6px 0 0">Everyone in quick match and ranked plays the standard rules, so the match is fair.</p>`; }
+  if (quick && g.levels) {
+    // Snakes and ladders: pick the board. Quick match only pairs players on the same board.
+    if (!g.levels.some(l => l[0] === QS.level)) QS.level = g.defaults.level;
+    const lv = () => { re.innerHTML = `<div class="field"><b>Board</b><div class="seg" role="group" aria-label="Board">${g.levels.map(([v, l]) => `<button type="button" data-lv="${v}" aria-pressed="${v === QS.level}">${l}</button>`).join('')}</div><small class="muted" style="display:block;margin-top:6px">${esc(g.levelNote(QS.level))}</small></div><p class="sufix">${esc(g.rulesSummary({...g.defaults, level: QS.level}))}</p><p class="small muted" style="margin:6px 0 0">You only meet players who picked the same board, so the match is fair.</p>`; };
+    lv(); re.onclick = e => { const b = e.target.closest('[data-lv]'); if (b) { QS.level = b.dataset.lv; lv(); } };
+  } else if (quick) { re.innerHTML = `<p class="sufix">${esc(g.rulesSummary(g.defaults).replace(/ · \d re-rolls?/, ''))}</p><p class="small muted" style="margin:6px 0 0">Everyone in quick match and ranked plays the standard rules, so the match is fair.</p>`; }
   else if (cpu) {
     re.innerHTML = gid === 'kat' ? `<div class="field"><b>Play against</b><div class="chips cpul" role="group" aria-label="Play against">${Object.entries(KAT_LV).map(([k, t]) => `<button type="button" data-l="${k}" aria-pressed="${k === CPUSET.lvl}">${k === 'friend' ? 'A friend' : t}</button>`).join('')}</div><small class="muted">${CPUSET.lvl === 'friend' ? 'Pass the phone: you play Light, your friend plays Dark.' : 'The computer plays Dark. You go first with Light.'}</small></div><div id="cre"></div>`
       : g.cpuBots ? '<div id="cre"></div>' : `<div class="field"><b>Computer players</b><div class="chips cpub" role="group" aria-label="Computer players">${[1, 2, 3].map(n => `<button type="button" data-b="${n}" aria-pressed="${n === CPUSET.bots}">${n}</button>`).join('')}</div></div><div id="cre"></div>`;
@@ -5763,11 +5768,15 @@ async function loadRanked() {
 async function findMatch(game, ranked, btn) {
   if (btn) busy(btn, true, 'Finding…');
   const stake = ranked || isGuest() ? 0 : QS.stake;
-  const {data, error} = await sb.rpc('quick_match', stake ? {p_game: game, p_ranked: ranked, p_stake: stake} : {p_game: game, p_ranked: ranked});
+  const args = stake ? {p_game: game, p_ranked: ranked, p_stake: stake} : {p_game: game, p_ranked: ranked};
+  if (GAMES[game] && GAMES[game].levels) args.p_level = QS.level || GAMES[game].defaults.level;
+  let {data, error} = await sb.rpc('quick_match', args);
+  // A database without the boards (before 0056) doesn't know p_level: match on the classic board instead.
+  if (error && error.code === 'PGRST202' && args.p_level) { delete args.p_level; ({data, error} = await sb.rpc('quick_match', args)); }
   if (error) { if (btn && btn.isConnected) busy(btn, false); return toast(error.code === 'PGRST202' ? 'Quick match needs the latest database update (0014_ranked_seasons.sql).' : errMsg(error)); }
   go('#/room/' + data, parse().a === 'quick' ? 'replace' : undefined);
 }
-const QS = {game: 'double_six', stake: 0};
+const QS = {game: 'double_six', stake: 0, level: null};
 const STAKES = [0, 25, 50, 100, 250, 500];
 const stakeChips = (cur, id, max) => `<div class="chips stakes" id="${id}" role="group" aria-label="Coins each player puts in">${STAKES.map(v => `<button type="button" class="chip2" data-st="${v}" aria-pressed="${v === cur}"${max != null && v > max ? ' disabled' : ''}>${v ? `${COIN}${v}` : 'Free'}</button>`).join('')}</div>`;
 function renderQuick(ranked) { return renderSetup('quick', !!ranked); }
@@ -5779,7 +5788,7 @@ function drawSearch() {
   if (!$('#qs')) {
     app.innerHTML = `<div class="center"><div class="card mid searchc" id="qs">
       <div class="radar" aria-hidden="true"><i></i><i></i>${av(0, nameOf(user), user.id)}</div>
-      <h2>Looking for a player</h2><p class="lead">${esc(g.title)} · ${ranked ? 'Ranked' : room.stake ? `${room.stake} coins each` : 'Casual'} · <b id="qt">0:00</b></p>
+      <h2>Looking for a player</h2><p class="lead">${esc(g.title)}${g.levelName ? ' · ' + esc(g.levelName(room.rules)) : ''} · ${ranked ? 'Ranked' : room.stake ? `${room.stake} coins each` : 'Casual'} · <b id="qt">0:00</b></p>
       <div id="qfb" hidden><p class="small muted" style="margin:0 0 10px">Nobody's free right now. You can keep looking or play the computer.</p>
         <button class="btn gold" id="qcpu" type="button">${ICONS.bot} Play the computer</button></div>
       <div class="actions"><button class="btn soft" id="qc" type="button">Cancel</button></div></div></div>`;
@@ -5790,7 +5799,7 @@ function drawSearch() {
       if (error) toast(errMsg(error), 'err');
       goBack('#/');
     };
-    $('#qcpu').onclick = () => { CPUSET.game = room.game; CPUSET.bots = 1; CPUSET.rules = {...GAMES[room.game].defaults, _g: room.game}; go('#/cpu/play'); };
+    $('#qcpu').onclick = () => { CPUSET.game = room.game; CPUSET.bots = 1; CPUSET.rules = {...GAMES[room.game].defaults, ...(room.rules && room.rules.level ? {level: room.rules.level} : {}), _g: room.game}; go('#/cpu/play'); };
     const tick = () => {
       if (!$('#qs')) return clearInterval(t);
       const s = Math.floor((Date.now() - R.searchAt) / 1000);

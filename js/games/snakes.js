@@ -3,9 +3,20 @@
 // This file draws the board, the snakes and ladders, and animates every move.
 window.GAMES = window.GAMES || {};
 {
-// The board. These must match private.snakes_jump in supabase/migrations/0009_snakes_and_ladders.sql.
-const SNAKES = {17: 7, 49: 11, 56: 33, 62: 19, 64: 42, 87: 24, 95: 72, 99: 54};
+// The boards. These must match private.snakes_jump in supabase/migrations/0056_snakes_levels.sql.
+// Every board has the same ladders. Hard is the classic board with 8 snakes; Medium has 5 and none on the
+// last row; Easy has 3 short ones. A room without a level (every room before the levels) plays Hard.
 const LADDERS = {2: 23, 8: 34, 20: 77, 32: 68, 41: 79, 74: 88, 82: 98};
+const BOARDS = {
+  easy: {17: 7, 56: 33, 95: 72},
+  medium: {17: 7, 49: 11, 56: 33, 64: 42, 87: 24},
+  hard: {17: 7, 49: 11, 56: 33, 62: 19, 64: 42, 87: 24, 95: 72, 99: 54}
+};
+const LEVELS = [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']];
+const levelOf = r => r && BOARDS[r.level] ? r.level : 'hard';
+const levelName = r => LEVELS.find(l => l[0] === levelOf(r))[1];
+// Every square that sends you somewhere else on this board: ladders up, snakes down.
+const jumps = level => ({...(BOARDS[level] || BOARDS.hard), ...LADDERS});
 const COLORS = ['#2ec4b6', '#ffc94d', '#ff8fa3', '#8ecae6', '#b9e769', '#f4a261', '#cdb4db', '#ffd6a5', '#a0e7e5', '#ffadad', '#caffbf', '#bdb2ff'];
 const PIPS = {1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8]};
 const ORI = {1: [0, 0], 2: [-90, 0], 3: [0, -90], 4: [0, 90], 5: [90, 0], 6: [0, 180]};
@@ -142,7 +153,8 @@ function ladderSvg(a, b) {
 // ---------- the board ----------
 const TILE = ['#b98a5e', '#7f9772', '#c8a466', '#6f8b98', '#ae7259'];
 const rnd = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-function boardSvg() {
+function boardSvg(level) {
+  const SNAKES = BOARDS[level] || BOARDS.hard;
   let tiles = '', nums = '';
   for (let n = 1; n <= 100; n++) {
     const {x, y} = sq(n), row = Math.floor((n - 1) / 10), col = Math.floor((x - 50) / 100);
@@ -276,10 +288,12 @@ async function climb(id, a, b) {
 
 // ---------- rules ----------
 const TIMERS = [0, 10, 15, 20, 30];
-function rulesSummary(r) { return `${r.exact === false ? 'Any roll finishes' : 'Exact roll to finish'} · ${r.six === false ? 'no bonus on 6' : '6 rolls again'}${r.timer ? ` · ${r.timer}s turns` : ''}`; }
+function rulesSummary(r) { return `${levelName(r)} board · ${r.exact === false ? 'Any roll finishes' : 'Exact roll to finish'} · ${r.six === false ? 'no bonus on 6' : '6 rolls again'}${r.timer ? ` · ${r.timer}s turns` : ''}`; }
 
 function rulesHtml(r = {exact: true, six: true}) {
+  const n = Object.keys(BOARDS[levelOf(r)]).length;
   return `<ul class="rules">
+  <li><em>${levelName(r)}</em><span>This board has ${Object.keys(LADDERS).length} ladders and ${n} snakes.</span></li>
   <li><em>Race</em><span>Roll the die and move your pawn. First to square 100 wins.</span></li>
   <li><em>🪜 Up</em><span>Land at the foot of a ladder and climb straight up it.</span></li>
   <li><em>🐍 Down</em><span>Land on a snake's head and slide down to its tail.</span></li>
@@ -287,21 +301,23 @@ function rulesHtml(r = {exact: true, six: true}) {
   <li><em>100</em><span>${r.exact === false ? 'Any roll that reaches 100 wins.' : 'You need the exact number to land on 100. Roll too high and you stay put.'}</span></li></ul>`;
 }
 
+const levelNote = l => ({easy: 'Same ladders, only 3 short snakes', medium: 'Same ladders, 5 snakes', hard: 'Same ladders, 8 snakes'})[BOARDS[l] ? l : 'hard'];
 function rulesEditor(r) {
   const seg = (k, opts) => `<div class="seg" role="group">${opts.map(([v, l]) => `<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${String(r[k]) === String(v)}">${l}</button>`).join('')}</div>`;
-  return `<div class="field"><b>Finishing on 100</b>${seg('exact', [[true, 'Exact roll'], [false, 'Any roll']])}</div>
+  return `<div class="field"><b>Board</b>${seg('level', LEVELS.map(([v, l]) => [v, l]))}<small class="muted sklv" style="display:block;margin-top:6px">${levelNote(r.level)}</small></div>
+  <div class="field"><b>Finishing on 100</b>${seg('exact', [[true, 'Exact roll'], [false, 'Any roll']])}</div>
   <div class="field"><b>Rolling a 6</b>${seg('six', [[true, 'Roll again'], [false, 'Just a 6']])}</div>
   <div class="field"><b>Turn timer</b><div class="chips">${TIMERS.map(t => `<button type="button" data-k="timer" data-v="${t}" aria-pressed="${(r.timer ?? 15) === t}">${t ? t + 's' : 'Off'}</button>`).join('')}</div></div>`;
 }
 
 function bindRulesEditor(root, rules, onChange) {
-  let r = {exact: true, six: true, timer: 15, ...rules};
+  let r = {exact: true, six: true, timer: 15, level: 'hard', ...rules};
   const draw = () => { root.innerHTML = rulesEditor(r); };
   draw();
   root.onclick = e => {
     const b = e.target.closest('button[data-k]'); if (!b) return;
     const k = b.dataset.k, v = b.dataset.v;
-    r = {...r, [k]: k === 'timer' ? +v : v === 'true'};
+    r = {...r, [k]: k === 'timer' ? +v : k === 'level' ? v : v === 'true'};
     draw(); onChange({...r});
   };
 }
@@ -388,13 +404,13 @@ function mount(el, ctx) {
   document.body.classList.add('ingame');
   el.innerHTML = `<div class="gs snk">
     <header class="gbar"><a class="gb" href="${ctx.back || '#/'}" aria-label="${ctx.back ? 'Back to the tournament' : 'Back to the menu'}">${SVG.back}</a>
-      <div class="gt"><b>${esc(room.name)}</b><span>Snakes and ladders${ctx.watch ? ' · Watching live' : room.match_id ? ' · Tournament match' : room.id === 'cpu' ? ' · Practice vs computer' : ' · Room ' + esc(room.code)}</span></div>
+      <div class="gt"><b>${esc(room.name)}</b><span>Snakes and ladders · <i id="sklvl" style="font-style:normal">${levelName(room.rules)}</i>${ctx.watch ? ' · Watching live' : room.match_id ? ' · Tournament match' : room.id === 'cpu' ? ' · Practice vs computer' : ' · Room ' + esc(room.code)}</span></div>
       <button class="gb sco" id="gsc" type="button" aria-label="Scores">${SVG.trophy}</button><button class="gb" id="gmn" type="button" aria-label="Menu" aria-haspopup="dialog">${SVG.menu}</button></header>
     <div class="strip" id="strip"></div>
     ${GN.rstrip(ctx, SVG.smile)}
     <section class="skarea" id="skarea">
       <div class="skmsg" id="skmsg"></div>
-      <div class="skboard" id="skboard"><div class="skin">${boardSvg()}<div class="pawns" id="pawns"></div>
+      <div class="skboard" id="skboard"><div class="skin">${boardSvg(levelOf(room.rules))}<div class="pawns" id="pawns"></div>
         <div class="fx" id="fx" aria-hidden="true"></div></div></div>
     </section>
     <footer class="hud skhud${ctx.watch ? ' watching' : ''}">${ctx.watch ? `<div class="cheers" role="group" aria-label="Cheer the players">${ctx.cheers.map(c => `<button type="button" data-cheer="${c}" aria-label="Send ${c}">${c}</button>`).join('')}</div>` : ''}
@@ -402,7 +418,7 @@ function mount(el, ctx) {
       <div class="hc skhc" id="act"><button class="skdie" id="hit" type="button" aria-label="Roll the die">${cube(ctx.last && ctx.last.round === room.round ? ctx.last.data.dice[0] : 5)}</button><span class="sklbl" id="sklbl"></span></div><div class="hr" id="hr"></div></footer>
     <aside class="side"><h3>Race to 100</h3><div class="rl">${esc(rulesSummary(room.rules))}</div><div class="sb" id="sb"></div></aside>
   </div>`;
-  view = {el, ctx, turnSeat: room.turn_seat, shown: {}, pawns: {}, sheet: null, anim: false, timer: null, ro: null, toFired: null};
+  view = {el, ctx, level: levelOf(room.rules), turnSeat: room.turn_seat, shown: {}, pawns: {}, sheet: null, anim: false, timer: null, ro: null, toFired: null};
   spin = [0, 0];
   const pw = $('#pawns', el);
   ctx.players.forEach(p => {
@@ -452,6 +468,13 @@ function clock() {
 function update(ctx) {
   if (!view) return;
   view.ctx = ctx;
+  // The host can change the board between games (a rematch with other rules): draw the new one.
+  if (levelOf(ctx.room.rules) !== view.level) {
+    view.level = levelOf(ctx.room.rules);
+    const skin = $('.skin', view.el);
+    if (skin) { skin.querySelectorAll(':scope > .bsvg').forEach(x => x.remove()); skin.insertAdjacentHTML('afterbegin', boardSvg(view.level)); }
+    const lv = $('#sklvl', view.el); if (lv) lv.textContent = levelName(ctx.room.rules);
+  }
   const {room, players} = ctx, cur = players.find(p => p.seat === room.turn_seat), el = view.el;
   // New players (or a replay) get pawns; pawns not mid-move go to where the server says.
   players.forEach(p => {
@@ -577,7 +600,8 @@ const art = `<svg viewBox="0 0 150 110" aria-hidden="true"><ellipse cx="75" cy="
 GAMES.snakes = {
   id: 'snakes', title: 'Snakes and ladders',
   blurb: 'Roll the die and race to square 100. Climb the ladders, dodge the snakes.',
-  art, defaults: {exact: true, six: true, timer: 15}, rollFn: 'snakes_roll', unit: 'square',
+  art, defaults: {level: 'medium', exact: true, six: true, timer: 15}, rollFn: 'snakes_roll', unit: 'square',
+  levels: LEVELS, levelOf, levelName, levelNote, jumps,
   rulesSummary, rulesHtml, rulesEditor, bindRulesEditor, resultChips, podiumNote, scorecard,
   mount, update, animate, startTumble, stopTumble, unmount,
   canAct: ctx => ctx.myTurn, keyAction: ctx => ctx.onRoll()
