@@ -18,12 +18,13 @@ const isBot = id => BOTS.some(b => b.id === id);
 let G = null;   // the game being played: {room, players, last, seq, alive, rolling, busy, ...}
 
 function ctx() {
-  const room = G.room, players = G.players, me = G.me.id;
-  const cur = players.find(p => p.seat === room.turn_seat), mine = players.find(p => p.user_id === me);
-  return {room, players, me, last: G.last, isHost: false, mine, cur, rolling: G.rolling,
+  const room = G.room, players = G.players;
+  const cur = players.find(p => p.seat === room.turn_seat), hot = !!G.hotseat;
+  const me = hot && cur ? cur.user_id : G.me.id, mine = players.find(p => p.user_id === me);
+  return {room, players, me, hotseat: hot, last: G.last, isHost: false, mine, cur, rolling: G.rolling,
     myTurn: room.status === 'playing' && !!cur && cur.user_id === me && !G.rolling && !G.busy, back: '#/cpu',
     watch: false, cheers: [], onRoll: () => myRoll(), onSkip: () => {}, onCheer: () => {}, deadline: null, onTimeout: null,
-    onShot: shot => myShot(shot)};
+    onShot: shot => myShot(shot), onMove: mv => myMove(mv), onDraw: null, onResign: room.game === 'kat' ? () => resign() : null};
 }
 
 function event(kind, seat, data, uid) {
@@ -86,6 +87,54 @@ function carromShot(p, shot) {
   return window.GAMES.carrom.local.shot(G.room, G.players, p, shot, data => event('roll', p.seat, data, p.user_id));
 }
 
+// Kat: the same rules engine as the server (js/games/kat.js and 0054). Light (seat 0) moves first.
+function katMove(p, mv) {
+  const K = window.GAMES.kat, E = K.engine, r = K.clean(G.room.rules), room = G.room;
+  const pos = K.posOf({room, last: G.last});
+  const fly = pos.h[pos.t - 1] === 0 && E.flying(r, pos.b, pos.h, pos.t);
+  const o = E.play(r, pos, mv, G.hist);
+  if (o.key) G.hist[o.key] = (G.hist[o.key] || 0) + 1;
+  const x = o.x, f = mv.f == null ? -1 : mv.f;
+  p.state = {...p.state, results: [...(p.state.results || []), {f, t: mv.t, x, m: o.m, fly, auto: false}]};
+  const ev = event('roll', p.seat, {...o.p, w: pos.w, mv: {f, t: mv.t, x}, m: o.m, end: o.end, win: o.win, k: o.key, fly, name: p.name, auto: false, score: p.score}, p.user_id);
+  if (o.end) katEnd(o.win);
+  else room.turn_seat = o.p.t === 1 ? pos.w : G.players.find(q => q.seat !== pos.w).seat;
+  return ev;
+}
+function katEnd(win) {
+  const room = G.room, wSeat = room.state.w ?? 0;
+  G.players.forEach(q => { const c = q.seat === wSeat ? 1 : 2; q.score = !win ? 1 : c === win ? 2 : 0; });
+  room.status = 'finished'; room.turn_seat = null; room.state = {};
+}
+async function myMove(mv) {
+  if (!G || G.busy) return;
+  const c = ctx(); if (!c.cur || isBot(c.cur.user_id)) return;
+  try { await play(c.cur, mv); } catch (e) { G.busy = false; GN.toast(e.message || 'That move is not allowed', 'err'); G.game.stopTumble(); G.game.update(ctx()); }
+}
+async function resign() {
+  if (!G || G.busy || G.room.status !== 'playing') return;
+  const c = ctx(), K = window.GAMES.kat, pos = K.posOf({room: G.room, last: G.last});
+  const me = G.hotseat ? c.cur : G.players.find(p => p.user_id === G.me.id);
+  const lose = me.seat === pos.w ? 1 : 2;
+  const ev = event('roll', me.seat, {...pos, end: 'resign', win: 3 - lose, mv: null, name: me.name, auto: false}, me.user_id);
+  katEnd(3 - lose);
+  G.last = ev; G.busy = true;
+  await G.game.animate(ev, ctx());
+  if (!G || !G.alive) return;
+  G.busy = false; finish();
+}
+// The computer's Kat move: a short look-ahead, deeper on harder levels.
+async function botMove(mine) {
+  const K = window.GAMES.kat, r = K.clean(G.room.rules), pos = K.posOf({room: G.room, last: G.last});
+  G.game.startTumble();
+  await sleep(250);
+  if (G !== mine || !G.alive) return;
+  const mv = K.engine.bestMove(r, pos, G.hist, G.level || 2);
+  G.game.stopTumble();
+  if (!mv) return;
+  play(ctx().cur, mv);
+}
+
 async function myShot(shot) {
   if (!G || G.busy) return;
   const c = ctx(); if (!c.cur || c.cur.user_id !== G.me.id) return;
@@ -95,7 +144,7 @@ async function myShot(shot) {
 async function play(p, shot) {
   const before = ctx();
   const snap = {...before, room: clone(before.room), players: clone(before.players)};
-  const ev = G.room.game === 'carrom' ? carromShot(p, shot) : G.room.game === 'snakes' ? snakesRoll(p) : diceRoll(p);
+  const ev = G.room.game === 'kat' ? katMove(p, shot) : G.room.game === 'carrom' ? carromShot(p, shot) : G.room.game === 'snakes' ? snakesRoll(p) : diceRoll(p);
   G.last = ev; G.busy = true;
   await G.game.animate(ev, snap);
   if (!G || !G.alive) return;
@@ -123,6 +172,7 @@ function next() {
   const mine = G;
   setTimeout(async () => {
     if (G !== mine || !G.alive || G.busy) return;
+    if (G.room.game === 'kat') return botMove(mine);
     if (G.room.game === 'carrom') return botShot(mine);
     G.game.startTumble(); GN.beep('roll');
     await sleep(650);
@@ -147,26 +197,30 @@ async function botShot(mine) {
 }
 
 function finish() {
-  const room = G.room, players = G.players, me = G.me.id, done = G.onFinish;
+  const room = G.room, players = G.players, me = G.me.id, done = G.onFinish, hotseat = G.hotseat;
+  window.CPU.lastData = G.last && G.last.data;
   G.alive = false; G.game.unmount(); G = null;
   const ranked = [...players].sort((a, b) => b.score - a.score), top = ranked[0].score, winners = ranked.filter(p => p.score === top);
-  const won = winners.some(w => w.user_id === me);
-  done && done({won, players: ranked, room});
+  const won = winners.some(w => w.user_id === me);   // with a friend on one phone, "me" is the first player
+  done && done({won, players: ranked, room, hotseat});
 }
 
 window.CPU = {
   bots: BOTS,
   isBot,
   // opts: {game (a GAMES entry), rules, me: {id, name}, bots (how many), el, onFinish}
+  // Kat: opts.level 1, 2 or 3 plays one computer player; opts.friend plays a friend on the same phone.
   start(opts) {
     CPU.stop();
-    const n = opts.game.cpuBots ? opts.game.cpuBots(opts.rules) : Math.max(1, Math.min(3, opts.bots || 1));
+    const kat = opts.game.id === 'kat';
+    const n = kat ? 1 : opts.game.cpuBots ? opts.game.cpuBots(opts.rules) : Math.max(1, Math.min(3, opts.bots || 1));
     const picks = [...BOTS].sort(() => Math.random() - .5).slice(0, n);
-    const people = [{user_id: opts.me.id, name: opts.me.name}, ...picks.map(b => ({user_id: b.id, name: b.name}))];
+    const people = [{user_id: opts.me.id, name: opts.me.name}, ...(kat && opts.friend ? [{user_id: '00000000-0000-4000-8000-0000000f0002', name: opts.friendName || 'Player 2'}]
+      : picks.map(b => ({user_id: b.id, name: b.name})))];
     G = {alive: true, seq: 0, last: null, rolling: false, busy: false, notes: [], me: opts.me, game: opts.game, onFinish: opts.onFinish,
       room: {id: 'cpu', code: 'CPU', name: 'Vs computer', game: opts.game.id, rules: {...opts.rules, timer: 0}, status: 'playing', turn_seat: 0,
-        state: {}, round: 1, match_id: null, host_id: opts.me.id},
-      players: people.map((p, i) => ({...p, seat: i, score: 0, state: {}}))};
+        state: kat ? {w: 0} : {}, round: 1, match_id: null, host_id: opts.me.id},
+      players: people.map((p, i) => ({...p, seat: i, score: 0, state: {}})), hist: {}, level: opts.level || 2, hotseat: kat && !!opts.friend};
     if (opts.game.local) G.room.state = opts.game.local.init(G.players, G.room.rules);
     opts.el.innerHTML = '<div id="gv"></div>';
     const gv = opts.el.querySelector('#gv');
