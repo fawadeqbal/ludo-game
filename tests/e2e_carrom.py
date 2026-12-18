@@ -56,7 +56,7 @@ async def main():
     await A.goto(BASE+'#/play'); await A.wait_for_selector('a[href="#/new/carrom"]')
     await A.evaluate("document.querySelector('a[href=\"#/new/carrom\"]').scrollIntoView({block:'center'})"); await shot(A,'cr1-choose-game-phone.png')
     await A.click('a[href="#/new/carrom"]'); await A.wait_for_selector('#nf'); await A.fill('#rn','Carrom night')
-    await A.click('#re [data-k="turns"][data-v="5"]')
+    await A.click('#re [data-k="to"][data-v="0"]')
     await A.click('#cb'); await A.wait_for_selector('.codebig'); code=(await A.inner_text('.codebig')).strip()
     # One phone plays both seats (headless Chrome here stops a second page's timers): switch who's signed in and reopen the room.
     uids={}

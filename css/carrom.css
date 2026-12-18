@@ -2,7 +2,7 @@
 .gs.cmg{background-color:#10241f;
   background-image:radial-gradient(ellipse 70% 50% at 50% 46%,rgba(255,226,170,.2),transparent 72%),radial-gradient(ellipse 120% 90% at 50% 50%,transparent 50%,rgba(0,0,0,.6)),
   repeating-linear-gradient(45deg,rgba(255,255,255,.018) 0 2px,transparent 2px 6px),linear-gradient(180deg,#183a31,#10271f 60%,#0b1b16)}
-.cmg .ring{background:conic-gradient(var(--gold) calc(var(--p) * 1%),rgba(255,255,255,.16) 0)}
+.cmg .ring{background:conic-gradient(var(--rc,var(--gold)) calc(var(--p) * 1%),rgba(255,255,255,.16) 0)}
 .cmg .ring .av{box-shadow:0 0 0 2px #10241f}
 .cmg .ring .pc{position:absolute;left:-2px;bottom:-2px;width:16px;height:16px;border-radius:50%;box-shadow:0 0 0 2px #10241f,inset 0 -3px 4px rgba(0,0,0,.35),inset 0 2px 3px rgba(255,255,255,.6)}
 .cmarea{gap:8px}
@@ -27,7 +27,45 @@
 .cmrail input::-moz-range-thumb{width:34px;height:34px;border:0;border-radius:50%;background:radial-gradient(circle at 38% 32%,#fff,#e4eef4 60%,#9fb2c0);box-shadow:0 0 0 4px var(--accent) inset,0 4px 8px rgba(0,0,0,.5)}
 .cmrail input:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
 .cmlbl{position:absolute;top:100%;font-size:11px;font-weight:800;opacity:.6;white-space:nowrap;margin-top:-4px}
-.cmmsg.good{background:#2f6b3a}.cmmsg.bad{background:#8a1f24}
+.cmmsg.good{background:#2f6b3a}.cmmsg.bad{background:#8a1f24}.cmmsg.warn{background:#7a5a12}
+.cmg .ring .pc.cmpc{width:18px;height:18px}
+.cmg .ring .pc.cmpc.w{background:radial-gradient(circle at 38% 32%,#fffdf6,#efe3c8 65%,#b9a47c)}
+.cmg .ring .pc.cmpc.b{background:radial-gradient(circle at 38% 32%,#6a6060,#2a2424 65%,#0c0909)}
+/* The line above the board: each side's colour and pieces left, the board and the queen */
+.cmtally{flex:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;width:300px;max-width:100%;font-size:12px;font-weight:800}
+.cmtally:empty{display:none}
+.cmtally .tt{display:flex;align-items:center;gap:5px;min-width:0;padding:5px 8px;border-radius:12px;background:rgba(0,0,0,.28);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--tc) 35%,transparent);transition:box-shadow .25s,background .25s}
+.cmtally .tt:last-child{flex-direction:row-reverse;text-align:right}
+.cmtally .tt.on{background:color-mix(in srgb,var(--tc) 22%,rgba(0,0,0,.3));box-shadow:inset 0 0 0 2px var(--tc)}
+.cmtally .tt .cmc{width:1.25em;height:1.25em;flex:none}
+.cmtally .tn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.cmtally .tl{opacity:.8;white-space:nowrap;margin-left:auto}.cmtally .tt:last-child .tl{margin:0 auto 0 0}
+.cmtally .tl b{font-size:14px}
+.cmtally em{font:400 18px/1 "Lilita One";font-style:normal;color:var(--tc)}
+.cmtally .tq{display:grid;justify-items:center;text-align:center;line-height:1.15;padding:3px 6px;border-radius:12px}
+.cmtally .tq .cmc{width:1.3em;height:1.3em}
+.cmtally .tq span{font-size:11px;white-space:nowrap}.cmtally .tq small{font-size:10px;opacity:.65}
+.cmtally .tq.pend{background:rgba(200,30,36,.35);animation:cmpulse 1.2s ease-in-out infinite}
+.cmtally .tq.done span{color:#ffb4a8}
+@keyframes cmpulse{50%{box-shadow:0 0 0 3px rgba(255,107,91,.45)}}
+/* The board won: over the board for a moment */
+.cmwon{position:absolute;inset:0;display:grid;place-items:center;z-index:80;background:rgba(10,20,16,.55);animation:cmfade .3s ease-out;border-radius:inherit}
+.cmwon>div{display:grid;justify-items:center;gap:4px;text-align:center;padding:18px 22px;border-radius:22px;background:linear-gradient(180deg,#24463b,#13291f);box-shadow:0 0 0 3px var(--gold),0 18px 40px rgba(0,0,0,.6);animation:cmpop .45s cubic-bezier(.2,1.6,.4,1)}
+.cmwon.mine>div{box-shadow:0 0 0 3px var(--accent),0 0 40px color-mix(in srgb,var(--accent) 55%,transparent),0 18px 40px rgba(0,0,0,.6)}
+.cmwon small{font-weight:900;letter-spacing:.08em;text-transform:uppercase;opacity:.7;font-size:11px}
+.cmwon b{font:400 24px/1.1 "Lilita One"}
+.cmwon .pts{font:400 44px/1 "Lilita One";color:var(--gold);text-shadow:0 4px 0 rgba(0,0,0,.35)}
+.cmwon .why{font-size:13px;font-weight:800;opacity:.85}.cmwon .nx{font-size:12px;font-weight:900;opacity:.6;margin-top:4px}
+@keyframes cmfade{from{opacity:0}}@keyframes cmpop{from{transform:scale(.6);opacity:0}}
+/* Teams on the scoresheet */
+.pl.cmteam{box-shadow:inset 4px 0 0 var(--tc)}
+.pl.cmteam .tp .cmc{width:1.3em;height:1.3em}
+.cmpl{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:13px;font-weight:800}.cmpl .av{width:26px;height:26px;font-size:12px}
+.cmpl .cmrs{margin-left:auto;display:flex;gap:6px}
+.cmbs{display:grid;gap:4px;margin-top:10px;font-size:13px;font-weight:700;opacity:.9}
+.cmrules{margin-top:14px}.cmrules summary{cursor:pointer;font-weight:900}
+.rlist.cml .cmbh{font-weight:900;font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.6;padding-top:8px;list-style:none}
+.rlist.cml .cmbw .rr b{color:var(--gold)}
 .cmhud{min-height:96px}
 .cmicon{flex:none;width:52px;height:52px;filter:drop-shadow(0 3px 4px rgba(0,0,0,.4))}
 .cmicon svg{width:100%;height:100%;display:block}
@@ -47,6 +85,7 @@
 @media(max-width:420px){.cmicon{width:44px;height:44px}.cmhint{padding:8px 12px}.cmhint b{font-size:18px}}
 @media(max-height:700px){.cmhud{min-height:84px;padding-top:6px}.cmg .strip{padding-bottom:4px}.cmg .sp{width:58px}.cmg .ring{width:44px;height:44px}.cmrail{height:34px}}
 @media(min-width:900px){.cmarea{padding:0 12px 8px}}
-@media(prefers-reduced-motion:reduce){.cmsvg .cmd{transition:none}}
+@media(prefers-reduced-motion:reduce){.cmsvg .cmd{transition:none}.cmtally .tq.pend,.cmwon,.cmwon>div{animation:none}}
+@media(max-width:380px){.cmtally{font-size:11px}.cmtally .tn{display:none}}
 .beta{display:inline-block;vertical-align:middle;margin-left:6px;padding:2px 8px;border-radius:99px;background:#ff8a3d;color:#2a1006;font:900 11px/1.4 Nunito,sans-serif;letter-spacing:.06em;text-transform:uppercase;box-shadow:0 1px 0 rgba(0,0,0,.25)}
 h3 .beta{font-size:12px;vertical-align:4px}

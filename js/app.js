@@ -1236,7 +1236,7 @@ function howSheet() {
     <li><b>Win</b><span>Highest total wins. Every game is saved to My games and the leaderboard.</span></li>
     <li><b>Friends</b><span>Search players by name, add them as friends, and invite them straight into your rooms and tournaments.</span></li>
     <li><b>Tournaments</b><span>Make a knockout cup, a round robin or a league, invite players, draw the fixtures and play it out.</span></li><li><b>Clubs</b><span>Start or join a club. Every game you play earns it points on the monthly club board, and owners can challenge other clubs.</span></li></ol>
-    <h3 style="margin-top:18px">Double six dice</h3>${g.rulesHtml({dice: 2})}${GAMES.snakes ? `<h3 style="margin-top:18px">Snakes and ladders</h3>${GAMES.snakes.rulesHtml({exact: true, six: true})}` : ''}${GAMES.carrom ? `<h3 style="margin-top:18px">Carrom</h3>${GAMES.carrom.rulesHtml({turns: 8})}` : ''}`);
+    <h3 style="margin-top:18px">Double six dice</h3>${g.rulesHtml({dice: 2})}${GAMES.snakes ? `<h3 style="margin-top:18px">Snakes and ladders</h3>${GAMES.snakes.rulesHtml({exact: true, six: true})}` : ''}${GAMES.carrom ? `<h3 style="margin-top:18px">Carrom</h3>${GAMES.carrom.rulesHtml({players: 2, to: 0})}` : ''}`);
 }
 
 // New games carry a Beta tag until they've been played for a while.
@@ -2775,7 +2775,7 @@ function drawLobby() {
       ${room.kind === 'casual' && !room.match_id && 'is_public' in room ? `<div class="field lpub"><b>Who can join</b>${host ? pubChips(room.is_public, 'lpub') : `<p class="pubtag">${room.is_public ? ICONS.globe + 'Public room' : ICONS.lock + 'Invite only'}</p>`}<small class="muted">${pubNote(room.is_public)}</small></div>` : ''}
       ${room.stake != null && room.kind === 'casual' && !room.match_id ? (host && !isGuest() && !roomBots() ? `<label class="f" style="margin-top:12px">Table stake</label>${stakeChips(room.stake || 0, 'lst')}` : '') + `<p class="small stnote">${room.stake ? `${COIN} Everyone puts in <b>${room.stake} coins</b> when the game starts. The winner takes the pot of ${room.stake * players.length}.` : 'Free table: no coins at stake.'}</p>` : ''}
       <div class="actions">
-        ${host ? `<button class="btn gold" id="st" type="button">${players.length < 2 ? 'Start game (just you)' : `Start game with ${players.length} players`}</button>`
+        ${host ? (sl => `<button class="btn gold" id="st" type="button"${sl && sl.off ? ' disabled' : ''}>${sl ? esc(sl.label) : players.length < 2 ? 'Start game (just you)' : `Start game with ${players.length} players`}</button>`)(g.startLabel && g.startLabel(players.length, room.rules))
                : `<div class="waiting"><span>Waiting for ${esc(hostP?.name || 'the host')} to start</span><span class="dots"><i></i><i></i><i></i></span></div>`}
         <div class="row2 lvrow">${host && players.length > 1 ? '<button class="sec" id="lvh" type="button">Leave room</button>' : ''}<button class="danger" id="lv" type="button">${host ? 'Close room' : 'Leave room'}</button></div>
       </div></section></div>`;
@@ -4967,6 +4967,7 @@ function renderCpu() { return renderSetup('cpu'); }
 function startCpu() {
   if (!window.CPU || !CPUSET.rules) return go('#/cpu', 'replace');
   const g = GAMES[CPUSET.game], {_g, ...rules} = CPUSET.rules;
+  if (g.cpuBots) CPUSET.bots = g.cpuBots(rules);
   CPU.start({game: g, rules, bots: CPUSET.bots, me: {id: user.id, name: nameOf(user)}, el: app, dice: skinFor(user.id), onFinish: cpuResults});
 }
 function cpuResults({won, players, room}) {
@@ -5183,8 +5184,8 @@ function renderSetup(kind, arg) {
   const re = $('#re');
   if (quick) { re.innerHTML = `<p class="sufix">${esc(g.rulesSummary(g.defaults).replace(/ · \d re-rolls?/, ''))}</p><p class="small muted" style="margin:6px 0 0">Everyone in quick match and ranked plays the standard rules, so the match is fair.</p>`; }
   else if (cpu) {
-    re.innerHTML = `<div class="field"><b>Computer players</b><div class="chips cpub" role="group" aria-label="Computer players">${[1, 2, 3].map(n => `<button type="button" data-b="${n}" aria-pressed="${n === CPUSET.bots}">${n}</button>`).join('')}</div></div><div id="cre"></div>`;
-    $('.cpub').onclick = e => { const b = e.target.closest('[data-b]'); if (b) { CPUSET.bots = +b.dataset.b; $('.cpub').querySelectorAll('[data-b]').forEach(x => x.setAttribute('aria-pressed', x === b)); } };
+    re.innerHTML = g.cpuBots ? '<div id="cre"></div>' : `<div class="field"><b>Computer players</b><div class="chips cpub" role="group" aria-label="Computer players">${[1, 2, 3].map(n => `<button type="button" data-b="${n}" aria-pressed="${n === CPUSET.bots}">${n}</button>`).join('')}</div></div><div id="cre"></div>`;
+    if ($('.cpub')) $('.cpub').onclick = e => { const b = e.target.closest('[data-b]'); if (b) { CPUSET.bots = +b.dataset.b; $('.cpub').querySelectorAll('[data-b]').forEach(x => x.setAttribute('aria-pressed', x === b)); } };
     const {_g, ...r} = CPUSET.rules;
     g.bindRulesEditor($('#cre'), r, nr => { CPUSET.rules = {...nr, _g: gid}; }, {noReroll: true});
   } else {
