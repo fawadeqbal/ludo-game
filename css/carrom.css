@@ -14,6 +14,8 @@
 .cmart{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none;will-change:transform}
 .cmsvg{position:relative;display:block;width:100%;height:100%;touch-action:none;will-change:transform}
 .cmboard.myturn .cmsvg{cursor:crosshair}
+/* The aim guide's own layer, above the pieces, so a finger move never redraws the pieces (js/games/carrom.js boardSvg) */
+.cmaimsvg{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none;will-change:transform}
 .cmsvg .cmd{transition:opacity .22s ease-in}
 .cmsvg .cmd.sunk,.cmsvg .cmst.sunk{opacity:0}
 .cmboard .fx{z-index:70;transform:none}

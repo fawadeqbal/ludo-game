@@ -253,7 +253,9 @@ function boardSvg(color) {
   const pockets = PK.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${PR + 5}" fill="#3a2414" opacity=".55"/><circle cx="${x}" cy="${y}" r="${PR}" fill="url(#cmPocket)"/>
     <circle cx="${x}" cy="${y}" r="${PR}" fill="none" stroke="#120804" stroke-width="2"/><path d="M${P(x - PR * .8, y + PR * .45)}A${PR * .92} ${PR * .92} 0 0 0 ${P(x + PR * .8, y + PR * .45)}" stroke="rgba(255,220,170,.16)" stroke-width="2" fill="none"/>`).join('');
   const marks = [0, 1, 2, 3].map(s => `<g transform="rotate(${s * 90} 500 500)">${sideMarks()}</g>`).join('');
-  // Two stacked layers with the same frame: the board art below (drawn once), the moving pieces above.
+  // Three stacked layers with the same frame: the board art (drawn once), the moving pieces, and the aim guide on top.
+  // The aim guide has a layer of its own so that moving a finger redraws only the guide, never the pieces under it:
+  // redrawing the pieces on every move made the guide blink on some phones.
   return `<svg class="cmart" viewBox="-58 -58 1116 1116" aria-hidden="true">
     <defs>
       <linearGradient id="cmFrame" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6e2f16"/><stop offset=".5" stop-color="#4a1d0c"/><stop offset="1" stop-color="#2e1206"/></linearGradient>
@@ -284,11 +286,11 @@ function boardSvg(color) {
     <g id="cmw">
       <g id="cmtrail"></g>
       <g id="cmpcs"></g>
-      <g id="cmaim" pointer-events="none"></g>
       <use id="cmst" href="#cmS" class="cmst"/>
       <circle id="cmbad" r="${SR + 5}" fill="none" stroke="#ff3b30" stroke-width="6" display="none" pointer-events="none"/>
     </g>
-  </svg>`;
+  </svg>
+  <svg class="cmaimsvg" viewBox="-58 -58 1116 1116" aria-hidden="true"><g id="cmwa"><g id="cmaim"></g></g></svg>`;
 }
 
 // ---------- the game view ----------
@@ -469,7 +471,7 @@ function aimGuide(x, y, dx, dy, pow, side = view ? view.side : 0) {
   if (tw < t) { t = tw; hit = null; }
   const back = !!hit && ownY(hit[0], hit[1], side) >= BACK;
   const ex = x + dx * t, ey = y + dy * t, line = back ? '#ff6b5b' : '#fff';
-  const path = `M${P(x, y)}L${P(ex, ey)}`;
+  const path = `M${P(x + dx * SR, y + dy * SR)}L${P(ex, ey)}`;
   set(E.a0, 'd', path); set(E.a1, 'd', path); set(E.a1, 'stroke', line);
   set(E.a2, 'cx', r1(ex)); set(E.a2, 'cy', r1(ey)); set(E.a2, 'stroke', line); set(E.a2, 'fill', back ? 'rgba(255,107,91,.2)' : 'rgba(255,255,255,.18)');
   if (hit && !back) {
@@ -484,7 +486,7 @@ function aimGuide(x, y, dx, dy, pow, side = view ? view.side : 0) {
   if (back) set(E.a4, 'transform', `translate(${r1(hit[0])} ${r1(hit[1])})`);
   const heat = pow < .45 ? '#7be08a' : pow < .78 ? '#ffd54d' : '#ff6b5b';
   const pull = 60 + pow * 150;
-  set(E.a5, 'd', `M${P(x, y)}L${P(x - dx * pull, y - dy * pull)}`); set(E.a5, 'stroke', heat); set(E.a5, 'stroke-width', r1(10 + pow * 8));
+  set(E.a5, 'd', `M${P(x - dx * (SR + 9), y - dy * (SR + 9))}L${P(x - dx * pull, y - dy * pull)}`); set(E.a5, 'stroke', heat); set(E.a5, 'stroke-width', r1(10 + pow * 8));
   set(E.a6, 'cx', r1(x)); set(E.a6, 'cy', r1(y));
   set(E.a7, 'cx', r1(x)); set(E.a7, 'cy', r1(y)); set(E.a7, 'stroke', heat);
   set(E.a7, 'stroke-dasharray', `${r1(pow * 100)} 100`); set(E.a7, 'transform', `rotate(-90 ${r1(x)} ${r1(y)})`);
@@ -516,7 +518,7 @@ function mount(el, ctx) {
   </div>`;
   view = {el, ctx, side: meSide, turnSeat: room.turn_seat, board: boardOf(ctx), els: {}, anim: false, live: null, t: .5, aim: null, peer: null, timer: null, ro: null, aimSent: 0, boardN: stOf(ctx) ? stOf(ctx).n : 1};
   // Turn the board so your own line is at the bottom (watchers see it from side 0).
-  ['#cmw0', '#cmw'].forEach(id => $(id, el)?.setAttribute('transform', `rotate(${-meSide * 90} 500 500)`));
+  ['#cmw0', '#cmw', '#cmwa'].forEach(id => $(id, el)?.setAttribute('transform', `rotate(${-meSide * 90} 500 500)`));
   drawBoard(view.board);
   bindInput();
   el.onclick = e => {
@@ -576,14 +578,18 @@ function bindInput() {
       view.t = Math.min(1, Math.max(0, (lx - BX0) / (BX1 - BX0))); rng.value = Math.round(view.t * 1000);
       const [sx, sy] = myStriker(); placeStriker(sx, sy, overlaps(view.board, sx, sy)); sendAim(); return;
     }
-    aimFrom(p);
+    // Draw at most once a frame, with the newest finger position: phones send several moves a frame.
+    view.aim.p = p;
+    if (!view.aim.raf) view.aim.raf = requestAnimationFrame(() => { const a = view && view.aim; if (a && a.raf) { a.raf = 0; if (a.p) aimFrom(a.p); } });
   });
   const end = e => {
     if (!view || !view.aim) return;
-    const a = view.aim; view.aim = null;
+    const a = view.aim;
+    if (a.raf) { cancelAnimationFrame(a.raf); a.raf = 0; if (a.p && !a.move && canShoot()) aimFrom(a.p); }
+    view.aim = null;
     if (a.move || !canShoot()) { aimGuide(0, 0, 0, 0, 0); return; }
     if (a.wrong) { aimGuide(0, 0, 0, 0, 0); sendAim(true); say('Shots go up the board, away from you', 'warn'); return; }
-    if (e.type === 'pointercancel' || !a.pow || a.pow < .06) { aimGuide(0, 0, 0, 0, 0); sendAim(true); if (a.pow) say('Pull back further to shoot', 'mine'); return; }
+    if (e.type === 'pointercancel' || !a.pow || a.pow < .06) { aimGuide(0, 0, 0, 0, 0); sendAim(true); if (a.dx) say('Pull back further to shoot', 'mine'); return; }
     shoot(a.dx, a.dy, a.pow);
   };
   svg.addEventListener('pointerup', end);
@@ -591,11 +597,18 @@ function bindInput() {
 }
 // Pull back from the striker like a slingshot: the shot goes the other way, harder the further you pull.
 // Pulling up the board (a shot back towards yourself) isn't allowed: the guide hides and says so.
+// The guide stays up the whole time the finger is down, even on a short pull (it shows almost no power then), so it
+// doesn't blink on and off near the striker.
 function aimFrom(p) {
   const [x, y] = myStriker();
   let dx = x - p[0], dy = y - p[1];
   const len = Math.sqrt(dx * dx + dy * dy);
-  if (len < 8) { view.aim.pow = 0; aimGuide(0, 0, 0, 0, 0); return; }
+  if (len < 8) {
+    // Too close to tell a direction: keep the last one, with no power.
+    view.aim.pow = 0;
+    if (view.aim.dx && !view.aim.wrong) aimGuide(x, y, view.aim.dx, view.aim.dy, .01); else aimGuide(0, 0, 0, 0, 0);
+    return;
+  }
   dx /= len; dy /= len;
   const pow = Math.min(1, Math.max(0, (len - 25) / 330));
   if (!forward(dx, dy, view.side)) {
@@ -604,7 +617,7 @@ function aimFrom(p) {
     return;
   }
   Object.assign(view.aim, {dx, dy, pow, wrong: false});
-  const bad = aimGuide(x, y, dx, dy, pow);
+  const bad = aimGuide(x, y, dx, dy, Math.max(pow, .01));
   if (bad !== view.aim.bad) {
     view.aim.bad = bad;
     say(bad ? 'Foul if you hit that piece directly: it sits on or behind your baseline. Bank off a cushion instead' : hintLine(view.ctx), bad ? 'bad' : 'mine');
