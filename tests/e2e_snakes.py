@@ -42,6 +42,7 @@ async def main():
     await A.goto(BASE); await signup(A,'Ali','ali@example.com'); await A.wait_for_selector('.menu')
     await A.goto(BASE+'#/play'); await A.wait_for_selector('a[href="#/new/snakes"]'); await shot(A,'s1-choose-game-phone.png')
     await A.click('a[href="#/new/snakes"]'); await A.wait_for_selector('#nf'); await A.fill('#rn','Snakes night')
+    await A.click('#re [data-k="level"][data-v="hard"]')  # the classic board: the script lands on the snake at 99
     await A.click('#cb'); await A.wait_for_selector('.codebig'); code=(await A.inner_text('.codebig')).strip()
     S=await page(ctx,'Sara')
     await S.goto(BASE+'#/join/'+code); await signup(S,'Sara','sara@example.com'); await S.wait_for_selector('#jb'); await S.click('#jb'); await S.wait_for_selector('.codebig')

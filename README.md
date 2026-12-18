@@ -187,8 +187,9 @@ Slide the striker along your line, pull back on the board and let go. White 20, 
 |---|---|---|---|
 | ![](docs/screenshots/s2-lobby-rules-phone.png) | ![](docs/screenshots/s8-results-phone.png) | ![](docs/screenshots/s9-scorecard-phone.png) | ![](docs/screenshots/s11-tournament-snakes-phone.png) |
 
-A wooden board with 8 snakes and 7 ladders. Everyone rolls one die in turn and races their pawn to square 100.
+A wooden board with 7 ladders and a choice of three boards. Everyone rolls one die in turn and races their pawn to square 100.
 
+- **Board** (room rule, also picked for quick match, ranked, tournaments and practice): *Easy* has the same ladders and 3 short snakes, *Medium* (the default) has 5 snakes and none on the last row, *Hard* is the classic board with 8 snakes. Quick match and ranked only pair players who picked the same board. Rooms from before the boards play Hard. `supabase/migrations/0056_snakes_levels.sql` has the server's copy of the boards; `tests/sql/snakes_levels.sql` checks them on a local Postgres and `node tests/snakes_levels.mjs` (with `npm i jsdom`) checks the board choice in the app.
 - Land at the foot of a ladder and climb it. Land on a snake's head and slide down to its tail.
 - **Rolling a 6** (room rule, on by default): roll again. Three 6s in a row end your turn.
 - **Finishing** (room rule): *exact roll* means a roll past 100 leaves you where you are; *any roll* lets any roll that reaches 100 win.

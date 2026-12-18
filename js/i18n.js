@@ -187,6 +187,9 @@
     'Play vs computer': 'کمپیوٹر سے کھیلیں', 'Practise any time': 'جب چاہیں مشق کریں', 'Offline': 'آف لائن', 'Play offline': 'آف لائن کھیلیں',
     'Play offline on one device': 'ایک فون پر آف لائن کھیلیں', 'One phone around the table': 'ایک فون، سب کے ہاتھ میں',
     'Choose a game': 'گیم چنیں', 'More games coming soon': 'مزید گیمز جلد آ رہی ہیں', 'Double six dice': 'ڈبل سکس ڈائس', 'Snakes and ladders': 'سانپ سیڑھی',
+    'Board': 'بورڈ', 'Easy': 'آسان', 'Medium': 'درمیانہ', 'Hard': 'مشکل', 'Same ladders, only 3 short snakes': 'وہی سیڑھیاں، صرف 3 چھوٹے سانپ',
+    'Same ladders, 5 snakes': 'وہی سیڑھیاں، 5 سانپ', 'Same ladders, 8 snakes': 'وہی سیڑھیاں، 8 سانپ',
+    'You only meet players who picked the same board, so the match is fair.': 'آپ صرف انہی کھلاڑیوں سے ملیں گے جنہوں نے یہی بورڈ چنا، تاکہ مقابلہ برابر ہو۔',
     'Fixtures and stages': 'میچ اور مرحلے', 'Run a cup or a league': 'کپ یا لیگ کروائیں', 'Dice games with friends, live on every phone.': 'دوستوں کے ساتھ ڈائس گیمز، ہر فون پر لائیو۔',
     // sign in
     'Sign in': 'سائن ان', 'Sign out': 'سائن آؤٹ', 'Create account': 'اکاؤنٹ بنائیں', 'Email': 'ای میل', 'Password': 'پاس ورڈ', 'New password': 'نیا پاس ورڈ',
