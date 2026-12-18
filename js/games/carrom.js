@@ -1,18 +1,27 @@
-// Carrom: the third game in Game Night. Flick the striker from your baseline and pocket the discs.
-// White 20, black 10, the red queen 50. Pocket one and you shoot again; pocket the striker and it's a foul (-10).
+// Carrom: the third game in Game Night, played by the laws of the International Carrom Federation.
+// 2 players face each other (singles), or 4 play as two teams of two, partners opposite (doubles). The breaker's
+// side plays white, the other black; pocket your own to shoot again, cover the queen, avoid fouls, win the board.
+// The rules live in js/games/carrom-rules.js (the server runs the same rules in private.carrom_rule, 0054).
 //
 // The shot runs on a fixed-step physics model (only + - * / and Math.sqrt, so every phone gets the same
-// result from the same shot). The shooter's phone plays it straight away and sends the shot and its outcome to
-// public.carrom_shot (supabase/migrations/0028_carrom.sql), which checks the turn, the striker's place and the
-// final board, and keeps the score. Everyone else replays the same shot from the board the server stored.
+// result from the same shot). The shooter's phone plays it straight away, applies the rules and sends the shot,
+// what happened (pieces pocketed, striker pocketed, the first hit) and the board left to public.carrom_shot, which
+// checks the turn, the striker's place and direction and the board, applies the same rules and keeps the score.
+// Everyone else replays the same shot from the board the server stored.
 window.GAMES = window.GAMES || {};
 {
+const RU = window.CARROM_RULES;
 // ---------- the board (board units: the playing surface is 1000 x 1000) ----------
-// These must match supabase/migrations/0028_carrom.sql.
+// These must match supabase/migrations/0054_carrom_rules.sql.
 const DR = 26, SR = 33, PR = 44, BY = 860, BX0 = 200, BX1 = 800, VMAX = 2600;
 const PK = [[40, 40], [960, 40], [40, 960], [960, 960]];
 const DT = 1 / 240, FR = 520, EW = .72, ED = .92, MS = 1.6, STEPS = 240 * 14;
-const PTS = {q: 50, w: 20, b: 10};
+// A piece this far down your own side touches your baseline or sits behind it: you can't hit it directly.
+const BACK = BY - 30 - DR;
+// The red circles at the ends of each baseline: the striker covers one fully, or stays clear of it.
+const CIRC = 30;
+// Team colours (rings, the striker's band) and the old seat colours for anything else.
+const TEAM = ['#2ec4b6', '#ffc94d'];
 const COLORS = ['#2ec4b6', '#ffc94d', '#ff8fa3', '#8ecae6', '#b9e769', '#f4a261', '#cdb4db', '#ffd6a5'];
 const $ = (s, r = document) => r.querySelector(s);
 // Writes a part of the screen only when it changed. Rewriting it on every update (every few seconds, and on every
@@ -24,42 +33,55 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const r1 = n => Math.round(n * 10) / 10;
 const r2 = n => Math.round(n * 100) / 100;
 
-// The starting rack: the queen in the middle, six around her, twelve around them.
-// Ids: 0 is the queen, the rest are white or black (COLOR).
-// Written out (not worked out with cos and sin) so every phone and the server start from exactly the same spots.
-const RACK = [[0, 500, 500], [1, 500, 447.4], [2, 545.6, 473.7], [3, 545.6, 526.3], [4, 500, 552.6], [5, 454.4, 526.3], [6, 454.4, 473.7],
-  [7, 500, 394.8], [8, 591.1, 447.4], [9, 591.1, 552.6], [10, 500, 605.2], [11, 408.9, 552.6], [12, 408.9, 447.4],
-  [13, 545.6, 421.1], [14, 591.1, 500], [15, 545.6, 578.9], [16, 454.4, 578.9], [17, 408.9, 500], [18, 454.4, 421.1]];
-const COLOR = 'qwbwbwbbwbwbwwbwbwb'.split('');
-const colorOf = i => COLOR[i] || 'b';
+// The starting rack: the queen in the middle, six around her, twelve around them (js/games/carrom-rules.js).
+const RACK = RU.RACK, COLOR = RU.COLOR, colorOf = RU.colorOf;
+const NAMES = {w: 'white', b: 'black', q: 'the queen'};
 
 // Which side of the board a player shoots from (0 bottom, 1 left, 2 top, 3 right), by their place at the table.
+// Singles: opposite each other. Doubles: partners opposite, and the turn passes to the right.
 function sideOf(players, seat) {
-  const order = [...players].map(p => p.seat).sort((a, b) => a - b), k = Math.max(0, order.indexOf(seat));
-  return order.length === 2 ? [0, 2][k] : k % 4;
+  const sd = RU.seating(players.map(p => p.seat)).sd;
+  return +(sd[seat] ?? 0);
 }
 // A point on side 0 turned to side s (quarter turns about the middle of the board).
 function rot(x, y, s) { return s === 1 ? [1000 - y, x] : s === 2 ? [1000 - x, 1000 - y] : s === 3 ? [y, 1000 - x] : [x, y]; }
 function unrot(x, y, s) { return rot(x, y, (4 - s) % 4); }
-// The striker's spot for slider position t (0..1) on side s.
-const spotFor = (t, s) => rot(r1(BX0 + (BX1 - BX0) * Math.min(1, Math.max(0, t))), BY, s);
+// Where the striker sits for slider position t (0..1). It has to cover a red circle fully (sitting right on it)
+// or stay clear of it, so the spots that would half cover one jump to the nearer allowed place.
+function spotX(t) {
+  let x = BX0 + (BX1 - BX0) * Math.min(1, Math.max(0, t));
+  const clear = CIRC + SR;
+  if (x < BX0 + clear) x = x < BX0 + clear / 2 ? BX0 : BX0 + clear;
+  if (x > BX1 - clear) x = x > BX1 - clear / 2 ? BX1 : BX1 - clear;
+  return r1(x);
+}
+const spotFor = (t, s) => rot(spotX(t), BY, s);
+// A shot has to go up the board, away from the shooter.
+function forward(vx, vy, side) {
+  const [, oy] = unrot(500 + vx, 500 + vy, side), sp = Math.sqrt(vx * vx + vy * vy);
+  return sp >= 1 && oy - 500 < -.02 * sp;
+}
+const ownY = (x, y, side) => unrot(x, y, side)[1];
 
 // ---------- physics ----------
-// board: [[id, x, y], ...]; shot: {x, y, vx, vy}. Returns the frames to draw (60 a second), what went in, and the new board.
+// board: [[id, x, y], ...]; shot: {x, y, vx, vy}. Returns the frames to draw (60 a second), what went in, the new
+// board, and what the striker did first: the piece it hit first (first) and whether it met a cushion before that (cush).
 function simulate(board, shot, record) {
   const all = [{i: -1, x: shot.x, y: shot.y, vx: shot.vx, vy: shot.vy, r: SR, im: 1 / MS, on: true}];
   for (const [i, x, y] of board) all.push({i, x, y, vx: 0, vy: 0, r: DR, im: 1, on: true});
   const n = all.length, frames = [], events = [];
-  let lastHit = -99, step = 0;
+  let lastHit = -99, step = 0, first = null, cush = false;
   for (; step < STEPS; step++) {
     let moving = false;
     for (let k = 0; k < n; k++) { const o = all[k]; if (o.on && (o.vx !== 0 || o.vy !== 0)) { o.x += o.vx * DT; o.y += o.vy * DT; } }
     for (let k = 0; k < n; k++) {
       const o = all[k]; if (!o.on) continue;
-      if (o.x < o.r) { o.x = o.r; if (o.vx < 0) o.vx = -o.vx * EW; }
-      else if (o.x > 1000 - o.r) { o.x = 1000 - o.r; if (o.vx > 0) o.vx = -o.vx * EW; }
-      if (o.y < o.r) { o.y = o.r; if (o.vy < 0) o.vy = -o.vy * EW; }
-      else if (o.y > 1000 - o.r) { o.y = 1000 - o.r; if (o.vy > 0) o.vy = -o.vy * EW; }
+      let wall = false;
+      if (o.x < o.r) { o.x = o.r; if (o.vx < 0) { o.vx = -o.vx * EW; wall = true; } }
+      else if (o.x > 1000 - o.r) { o.x = 1000 - o.r; if (o.vx > 0) { o.vx = -o.vx * EW; wall = true; } }
+      if (o.y < o.r) { o.y = o.r; if (o.vy < 0) { o.vy = -o.vy * EW; wall = true; } }
+      else if (o.y > 1000 - o.r) { o.y = 1000 - o.r; if (o.vy > 0) { o.vy = -o.vy * EW; wall = true; } }
+      if (wall && k === 0 && first === null) cush = true;
     }
     for (let a = 0; a < n; a++) {
       const A = all[a]; if (!A.on) continue;
@@ -67,6 +89,7 @@ function simulate(board, shot, record) {
         const B = all[b]; if (!B.on) continue;
         const dx = B.x - A.x, dy = B.y - A.y, R = A.r + B.r, d2 = dx * dx + dy * dy;
         if (d2 >= R * R || d2 === 0) continue;
+        if (a === 0 && first === null) first = B.i;
         const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, over = R - d, w = A.im + B.im;
         A.x -= nx * over * A.im / w; A.y -= ny * over * A.im / w; B.x += nx * over * B.im / w; B.y += ny * over * B.im / w;
         const rel = (B.vx - A.vx) * nx + (B.vy - A.vy) * ny;
@@ -95,10 +118,10 @@ function simulate(board, shot, record) {
   }
   if (record) frames.push(all.map(o => o.on ? [o.x, o.y] : null));
   const left = all.slice(1).filter(o => o.on).map(o => [o.i, r1(o.x), r1(o.y)]);
-  return {frames, events, steps: step, board: left, potted: events.filter(e => e.i >= 0).map(e => e.i), foul: !all[0].on};
+  return {frames, events, steps: step, board: left, potted: events.filter(e => e.i >= 0).map(e => e.i), foul: !all[0].on, first, cush};
 }
 
-// After a foul, the discs that went in come back: the middle first, then rings around it.
+// Pieces that come back go in the middle, or the nearest free spot in rings around it (private.carrom_place).
 function placeBack(board, ids) {
   const out = board.map(b => b.slice());
   const free = (x, y) => out.every(([, bx, by]) => (bx - x) * (bx - x) + (by - y) * (by - y) >= (2 * DR + 1) * (2 * DR + 1));
@@ -115,42 +138,69 @@ function placeBack(board, ids) {
   return out;
 }
 
-// The rules for one shot. The server does the same sum (private.carrom_points).
-function outcome(res) {
-  const potted = res.potted, foul = res.foul;
-  const board = foul ? placeBack(res.board, potted) : res.board;
-  const pts = foul ? -10 : potted.reduce((s, i) => s + PTS[colorOf(i)], 0);
-  return {board, potted, foul, pts, again: !foul && potted.length > 0 && board.length > 0, clear: board.length === 0};
+// What a shot did, for the rules: pocketed in order, striker pocketed, touched a piece, first hit behind the baseline.
+function facts(before, res, side) {
+  let bh = false;
+  if (res.first != null && res.first >= 0 && !res.cush) {
+    const p = before.find(b => b[0] === res.first);
+    bh = !!p && ownY(p[1], p[2], side) >= BACK;
+  }
+  return {p: res.potted, sk: res.foul, t: res.first != null, bh};
+}
+// The rules applied to a shot: what stays down, what comes back (placed in the middle) and who shoots next.
+function settle(S, seat, seats, before, res, side) {
+  const st = facts(before, res, side), out = RU.stroke(S, seat, st, seats);
+  let board = res.board.filter(b => out.left.includes(b[0]));
+  board = placeBack(board, out.left.filter(id => !board.some(b => b[0] === id)));
+  return {st, out, board};
 }
 const overlaps = (board, x, y) => board.some(([, bx, by]) => (bx - x) * (bx - x) + (by - y) * (by - y) < (SR + DR) * (SR + DR));
 
-// The computer's shot: try the striker at a few spots, aim each disc at the nearer pockets, keep the best.
-// skill 0..1 adds a small wobble to the aim, so it misses sometimes, like a person.
-async function bestShot(board, side, skill = .75) {
+// The computer's shot: try the striker at a few spots, aim at its own pieces (and the queen when it may take her)
+// towards the nearer pockets, run each through the rules and keep the best. skill 0..1 adds a small wobble.
+// g: {S (game state), seat, seats}.
+async function bestShot(board, side, skill = .75, g = null) {
   let best = null;
-  const spots = [.12, .3, .5, .7, .88];
-  for (const t of spots) {
+  const S = g && g.S, T = S ? RU.teamOf(S, g.seat) : 0, my = S ? RU.myColor(S, T) : 'w';
+  const value = res => {
+    if (!S) return res.potted.length * 10 - (res.foul ? 25 : 0);
+    const {st, out} = settle(S, g.seat, g.seats, board, res, side);
+    const kept = c => st.p.filter(i => colorOf(i) === c && !out.ret.includes(i)).length;
+    let v = kept(my) * 10 - kept(my === 'w' ? 'b' : 'w') * 6 + (out.again ? 6 : 0) + (st.t ? 1 : 0);
+    v += out.q === 'cover' ? 25 : out.q === 'pend' ? 8 : out.q === 'early' || out.q === 'back' ? -4 : 0;
+    if (out.foul || out.ill) v -= 30;
+    if (out.nobreak) v -= 15;
+    if (out.win >= 0) v += 60;
+    return v;
+  };
+  const ownCount = S ? RU.IDS[my].filter(i => !S.b.includes(i)).length : 1;
+  const targets = board.filter(([id, bx, by]) => (colorOf(id) === my || (id === 0 && ownCount > 0)) && ownY(bx, by, side) < BACK);
+  for (const t of [.1, .3, .5, .7, .9]) {
     const [sx, sy] = spotFor(t, side);
     if (overlaps(board, sx, sy)) continue;
-    for (const [id, bx, by] of board) {
+    const tries = [];
+    // The break: straight at the middle, hard.
+    if (S && !S.br) tries.push([500 - sx, 500 - sy, .95]);
+    for (const [, bx, by] of (targets.length ? targets : board)) {
       const pk = [...PK].sort((a, b) => ((a[0] - bx) ** 2 + (a[1] - by) ** 2) - ((b[0] - bx) ** 2 + (b[1] - by) ** 2)).slice(0, 2);
       for (const [px, py] of pk) {
         const ux = px - bx, uy = py - by, ul = Math.sqrt(ux * ux + uy * uy) || 1;
         const gx = bx - ux / ul * (DR + SR), gy = by - uy / ul * (DR + SR);
-        const ax = gx - sx, ay = gy - sy, al = Math.sqrt(ax * ax + ay * ay) || 1;
-        for (const pw of [.42, .62]) {
-          const shot = {x: sx, y: sy, vx: r2(ax / al * VMAX * pw), vy: r2(ay / al * VMAX * pw)};
-          const o = outcome(simulate(board, shot, false));
-          const score = o.pts + (o.again ? 8 : 0) - (o.foul ? 25 : 0) + (o.potted.includes(id) ? 2 : 0);
-          if (!best || score > best.score) best = {score, shot};
-        }
+        for (const pw of [.42, .62]) tries.push([gx - sx, gy - sy, pw]);
       }
+    }
+    for (const [ax, ay, pw] of tries) {
+      const al = Math.sqrt(ax * ax + ay * ay) || 1, shot = {x: sx, y: sy, vx: r2(ax / al * VMAX * pw), vy: r2(ay / al * VMAX * pw)};
+      if (!forward(shot.vx, shot.vy, side)) continue;
+      const score = value(simulate(board, shot, false));
+      if (!best || score > best.score) best = {score, shot};
     }
     await sleep(0);
   }
-  if (!best) { const [sx, sy] = spotFor(.5, side); const [tx, ty] = [500, 500]; const l = Math.sqrt((tx - sx) ** 2 + (ty - sy) ** 2); best = {shot: {x: sx, y: sy, vx: r2((tx - sx) / l * 1600), vy: r2((ty - sy) / l * 1600)}}; }
+  if (!best) { const [sx, sy] = spotFor(.5, side), [tx, ty] = rot(500, 300, side), l = Math.sqrt((tx - sx) ** 2 + (ty - sy) ** 2); best = {shot: {x: sx, y: sy, vx: r2((tx - sx) / l * 1600), vy: r2((ty - sy) / l * 1600)}}; }
   const wob = (1 - skill) * .09 * (Math.random() - .5), c = Math.cos(wob), s = Math.sin(wob), {vx, vy} = best.shot;
-  return {...best.shot, vx: r2(vx * c - vy * s), vy: r2(vx * s + vy * c)};
+  const out = {...best.shot, vx: r2(vx * c - vy * s), vy: r2(vx * s + vy * c)};
+  return forward(out.vx, out.vy, side) ? out : best.shot;
 }
 
 // ---------- drawing ----------
@@ -249,34 +299,63 @@ const SVG = {
   trophy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>'
 };
 const chipDisc = c => `<i class="cmc ${c}"></i>`;
-function turnsOf(p) { return (p.state && +p.state.turns) || 0; }
 function shots(p) { return (p.state && p.state.results) || []; }
 function stats(list) {
-  const all = list.map(s => s.c || '').join('');
-  return {w: (all.match(/w/g) || []).length, b: (all.match(/b/g) || []).length, q: all.includes('q'), fouls: list.filter(s => s.f).length,
-    shots: list.filter(s => !s.pass).length, best: Math.max(0, ...list.map(s => s.pts || 0))};
-}
-function boardOf(ctx) {
-  const l = ctx.last;
-  return l && l.round === ctx.room.round && l.data && Array.isArray(l.data.board) ? l.data.board : RACK;
+  const strokes = list.filter(s => s.bw == null), all = strokes.map(s => s.c || '').join('');
+  return {w: (all.match(/w/g) || []).length, b: (all.match(/b/g) || []).length, q: strokes.some(s => s.q === 'cover'),
+    fouls: strokes.filter(s => s.f || s.i).length, shots: strokes.filter(s => !s.pass).length,
+    boards: list.filter(s => s.bw != null).length, best: Math.max(0, ...list.filter(s => s.bw != null).map(s => s.pts || 0))};
 }
 
+// The game as the server keeps it (game_rooms.state), and what follows from it.
+function stOf(ctx) { const s = ctx.room && ctx.room.state; return s && s.v === 2 ? s : null; }
+const seatsOf = ctx => ctx.players.filter(p => !p.forfeit).map(p => p.seat);
+function seatingOf(ctx) { const S = stOf(ctx); return S ? S : RU.seating(ctx.players.map(p => p.seat)); }
+const teamOf = (ctx, seat) => +(seatingOf(ctx).tm[seat] ?? 0);
+const sideFor = (ctx, seat) => +(seatingOf(ctx).sd[seat] ?? 0);
+const colourOf = (ctx, t) => { const S = stOf(ctx); return (S ? S.w : 0) === t ? 'w' : 'b'; };
+const boardOf = ctx => { const S = stOf(ctx); return S && Array.isArray(S.pos) ? S.pos : RACK; };
+const teamPlayers = (ctx, t) => ctx.players.filter(p => teamOf(ctx, p.seat) === t).sort((a, b) => a.seat - b.seat);
+const myTeam = ctx => ctx.mine ? teamOf(ctx, ctx.mine.seat) : -1;
+const leftOf = (S, c) => S ? S.b.filter(i => colorOf(i) === c).length : 9;
+// How a side is called on this phone: "You" (or "Your team"), the other player's name, or the two partners' names.
+function sideName(ctx, t, short) {
+  if (t === myTeam(ctx)) return ctx.players.length > 2 && !short ? 'Your team' : 'You';
+  const ps = teamPlayers(ctx, t);
+  return ps.length ? ps.map(p => esc(p.name)).join(' & ') : 'They';
+}
+const target = ctx => { const S = stOf(ctx); return S ? S.to || 0 : +(ctx.room.rules.to || 0); };
+
 function strip(ctx) {
-  const {room, players} = ctx, n = room.rules.turns || 8;
+  const {room, players} = ctx, to = target(ctx);
   return players.map(p => {
-    const on = p.seat === room.turn_seat;
-    return `<div class="sp${on ? ' on' : ''}${p.user_id === ctx.me ? ' me' : ''}" style="--p:${Math.min(100, turnsOf(p) / n * 100)}"><div class="ring">${GN.av(p.seat, p.name, p.user_id)}<i class="pc" style="background:${COLORS[p.seat % COLORS.length]}"></i></div><b>${p.user_id === ctx.me ? 'You' : esc(p.name)}</b><span>${p.score}</span></div>`;
+    const on = p.seat === room.turn_seat, t = teamOf(ctx, p.seat), c = colourOf(ctx, t), S = stOf(ctx);
+    const prog = to ? p.score / to * 100 : (9 - leftOf(S, c)) / 9 * 100;
+    return `<div class="sp${on ? ' on' : ''}${p.user_id === ctx.me ? ' me' : ''}" style="--p:${Math.min(100, prog)}"><div class="ring" style="--rc:${TEAM[t]}">${GN.av(p.seat, p.name, p.user_id)}<i class="pc cmpc ${c}" title="Plays ${NAMES[c]}"></i></div><b>${p.user_id === ctx.me ? 'You' : esc(p.name)}</b><span>${to ? p.score : leftOf(S, c) + ' left'}</span></div>`;
   }).join('');
 }
+// The line above the board: each side's colour and pieces left, the board, and where the queen is.
+function tally(ctx) {
+  const S = stOf(ctx); if (!S) return '';
+  const to = S.to || 0, turnT = ctx.cur ? teamOf(ctx, ctx.cur.seat) : -1;
+  const side = t => {
+    const c = colourOf(ctx, t), due = S.due[t] || 0;
+    return `<div class="tt${turnT === t ? ' on' : ''}" style="--tc:${TEAM[t]}">${chipDisc(c)}<span class="tn">${sideName(ctx, t, true)}</span><span class="tl"><b>${leftOf(S, c)}</b> left${due ? ` · owes ${due}` : ''}</span>${to ? `<em>${S.gp[t]}</em>` : ''}</div>`;
+  };
+  const q = S.qc >= 0 ? `Covered by ${sideName(ctx, S.qc, true)}` : S.qp >= 0 ? 'Waiting for cover' : 'On the board';
+  return `${side(0)}<div class="tq${S.qp >= 0 ? ' pend' : S.qc >= 0 ? ' done' : ''}">${chipDisc('q')}<span>${q}</span><small>Board ${S.n}${to ? ` · to ${to}` : ''}</small></div>${side(1)}`;
+}
 function scoreboard(ctx) {
-  const {room, players} = ctx, fin = room.status === 'finished', n = room.rules.turns || 8;
-  const ranked = [...players].sort((a, b) => b.score - a.score || a.seat - b.seat);
-  return ranked.map(p => {
-    const on = !fin && p.seat === room.turn_seat, s = stats(shots(p));
-    return `<div class="pl${on ? ' on' : ''}"><div class="tp">${GN.av(p.seat, p.name, p.user_id)}<span class="nm">${esc(p.name)}${p.user_id === ctx.me ? ' (you)' : ''}</span><span class="tot">${p.score}</span></div>
-    <div class="sub">${on ? 'shooting · ' : ''}turn ${Math.min(n, turnsOf(p) + (on ? 1 : 0))} of ${n}</div><div class="bar"><i style="width:${Math.min(100, turnsOf(p) / n * 100)}%;background:${COLORS[p.seat % COLORS.length]}"></i></div>
-    <div class="rs cmrs"><span>${chipDisc('w')} ${s.w}</span><span>${chipDisc('b')} ${s.b}</span>${s.q ? `<span>${chipDisc('q')} Queen</span>` : ''}${s.fouls ? `<span class="sn">Fouls ${s.fouls}</span>` : ''}</div></div>`;
-  }).join('');
+  const {room} = ctx, fin = room.status === 'finished', S = stOf(ctx), to = target(ctx);
+  const teams = [0, 1].map(t => ({t, ps: teamPlayers(ctx, t), pts: S ? S.gp[t] : Math.max(0, ...teamPlayers(ctx, t).map(p => p.score))}))
+    .filter(x => x.ps.length).sort((a, b) => b.pts - a.pts || a.t - b.t);
+  const boards = S && S.bs.length ? `<div class="cmbs">${S.bs.map(b => `<span>Board ${b.n}: <b>${sideName(ctx, b.t, true)} +${b.pts}</b>${b.q ? ' (queen)' : ''}</span>`).join('')}</div>` : '';
+  return teams.map(({t, ps, pts}) => {
+    const c = colourOf(ctx, t), on = !fin && ps.some(p => p.seat === room.turn_seat);
+    return `<div class="pl cmteam${on ? ' on' : ''}" style="--tc:${TEAM[t]}"><div class="tp">${chipDisc(c)}<span class="nm">${sideName(ctx, t)}</span><span class="tot">${pts}</span></div>
+    <div class="sub">${S ? `Plays ${NAMES[c]} · ${leftOf(S, c)} left${S.due[t] ? ` · owes ${S.due[t]}` : ''}` : ''}${to ? ` · first to ${to}` : ''}</div>
+    ${ps.map(p => { const s = stats(shots(p)); return `<div class="cmpl">${GN.av(p.seat, p.name, p.user_id)}<span>${esc(p.name)}${p.user_id === ctx.me ? ' (you)' : ''}${!fin && p.seat === room.turn_seat ? ' · shooting' : ''}</span><span class="rs cmrs"><span>${chipDisc('w')} ${s.w}</span><span>${chipDisc('b')} ${s.b}</span>${s.q ? `<span>${chipDisc('q')}</span>` : ''}${s.fouls ? `<span class="sn">Fouls ${s.fouls}</span>` : ''}</span></div>`; }).join('')}</div>`;
+  }).join('') + boards;
 }
 function say(html, cls = '') {
   if (!view) return;
@@ -297,13 +376,28 @@ function banner(title, sub, mine) {
   d.innerHTML = `<div><b>${title}</b>${sub ? `<span>${sub}</span>` : ''}</div>`; g.appendChild(d);
   setTimeout(() => d.remove(), 1700);
 }
+// The board won: who, the points and how they add up, over the board for a moment.
+function boardWon(ctx, d) {
+  if (!view) return Promise.resolve();
+  const f = $('#fx', view.el); if (!f) return Promise.resolve();
+  const mine = d.win === myTeam(ctx), opLeft = d.pts - (d.qpts || 0);
+  const el = document.createElement('div'); el.className = 'cmwon' + (mine ? ' mine' : '');
+  el.innerHTML = `<div><small>Board ${d.n}</small><b>${mine ? (ctx.players.length > 2 ? 'Your team wins it!' : 'You win the board!') : sideName(ctx, d.win) + ' win' + (ctx.players.length > 2 || sideName(ctx, d.win) === 'They' ? '' : 's') + ' the board'}</b>
+    <span class="pts">+${d.pts}</span><span class="why">${opLeft} ${opLeft === 1 ? 'piece' : 'pieces'} left on the board${d.qpts ? ' + 3 for the queen' : ''}</span>
+    ${d.over ? '' : `<span class="nx">Board ${d.n + 1} next</span>`}</div>`;
+  f.appendChild(el);
+  GN.beep(mine ? 'win' : 'six'); GN.buzz(mine ? [60, 40, 60, 40, 120] : 40);
+  return sleep(fast() ? 300 : 2300).then(() => el.remove());
+}
 function fit() {
   if (!view) return;
   const w = $('#cmarea', view.el), b = $('#cmboard', view.el); if (!w || !b) return;
-  const cs = getComputedStyle(w), m = $('#cmmsg', view.el), r = $('#cmrail', view.el);
-  const s = Math.floor(Math.min(w.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), w.clientHeight - (m ? m.offsetHeight + 8 : 0) - (r ? r.offsetHeight + 8 : 0)));
+  const cs = getComputedStyle(w), m = $('#cmmsg', view.el), r = $('#cmrail', view.el), t = $('#cmtally', view.el);
+  const s = Math.floor(Math.min(w.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight),
+    w.clientHeight - (m ? m.offsetHeight + 8 : 0) - (r ? r.offsetHeight + 8 : 0) - (t && t.offsetHeight ? t.offsetHeight + 6 : 0)));
   b.style.width = b.style.height = Math.max(220, s) + 'px';
   if (r) r.style.width = Math.max(220, s) * .62 + 'px';
+  if (t) t.style.width = Math.max(220, s) + 'px';
 }
 
 // Pieces on the board. Each disc is a <use> moved by its transform.
@@ -328,17 +422,17 @@ function placeStriker(x, y, bad) {
   // A striker that went into a pocket (a foul) comes back for the next shot.
   s.classList.remove('sunk'); s.classList.toggle('bad', !!bad); s.style.display = '';
 }
-function curSide(ctx) { const c = ctx.cur; return c ? sideOf(ctx.players, c.seat) : 0; }
 function strikerAt(ctx) {
-  const side = curSide(ctx);
+  const side = ctx.cur ? sideFor(ctx, ctx.cur.seat) : 0;
   if (view.peer && view.peer.seat === ctx.room.turn_seat) return [view.peer.x, view.peer.y];
   return spotFor(ctx.cur && ctx.cur.user_id === ctx.me ? view.t : .5, side);
 }
 
 // The aim guide: a dotted line to the first thing the striker meets, a ghost striker there, and where a disc would go.
-function aimGuide(x, y, dx, dy, pow) {
-  const g = view && $('#cmaim', view.el); if (!g) return;
-  if (!pow) { g.innerHTML = ''; return; }
+// A direct hit on a piece on or behind the shooter's baseline is a foul, so that aim shows red.
+function aimGuide(x, y, dx, dy, pow, side = view ? view.side : 0) {
+  const g = view && $('#cmaim', view.el); if (!g) return null;
+  if (!pow) { g.innerHTML = ''; return null; }
   let t = 2000, hit = null;
   for (const [, bx, by] of view.board) {
     const fx0 = x - bx, fy0 = y - by, b = fx0 * dx + fy0 * dy, c = fx0 * fx0 + fy0 * fy0 - (SR + DR) * (SR + DR), disc = b * b - c;
@@ -349,11 +443,14 @@ function aimGuide(x, y, dx, dy, pow) {
   const walls = [dx < 0 ? (SR - x) / dx : dx > 0 ? (1000 - SR - x) / dx : 1e9, dy < 0 ? (SR - y) / dy : dy > 0 ? (1000 - SR - y) / dy : 1e9];
   const tw = Math.min(...walls.filter(v => v > 0));
   if (tw < t) { t = tw; hit = null; }
-  const ex = x + dx * t, ey = y + dy * t;
+  const back = !!hit && ownY(hit[0], hit[1], side) >= BACK;
+  const ex = x + dx * t, ey = y + dy * t, line = back ? '#ff6b5b' : '#fff';
   let extra = '';
-  if (hit) {
+  if (hit && !back) {
     const nx = hit[0] - ex, ny = hit[1] - ey, nl = Math.sqrt(nx * nx + ny * ny) || 1;
     extra = `<path d="M${P(hit[0], hit[1])}L${P(hit[0] + nx / nl * 150, hit[1] + ny / nl * 150)}" stroke="#fff" stroke-width="4" stroke-dasharray="2 12" stroke-linecap="round" opacity=".85"/>`;
+  } else if (back) {
+    extra = `<circle cx="${r1(hit[0])}" cy="${r1(hit[1])}" r="${DR + 8}" fill="none" stroke="#ff6b5b" stroke-width="5"/><path d="M${P(hit[0] - 14, hit[1] - 14)}L${P(hit[0] + 14, hit[1] + 14)}M${P(hit[0] + 14, hit[1] - 14)}L${P(hit[0] - 14, hit[1] + 14)}" stroke="#ff6b5b" stroke-width="5" stroke-linecap="round"/>`;
   } else {
     const rx = (walls[0] <= walls[1]) ? -dx : dx, ry = (walls[0] <= walls[1]) ? dy : -dy;
     extra = `<path d="M${P(ex, ey)}L${P(ex + rx * 110, ey + ry * 110)}" stroke="#fff" stroke-width="3" stroke-dasharray="2 12" stroke-linecap="round" opacity=".5"/>`;
@@ -361,35 +458,38 @@ function aimGuide(x, y, dx, dy, pow) {
   const heat = pow < .45 ? '#7be08a' : pow < .78 ? '#ffd54d' : '#ff6b5b';
   const pull = 60 + pow * 150;
   g.innerHTML = `<path d="M${P(x, y)}L${P(ex, ey)}" stroke="rgba(0,0,0,.35)" stroke-width="7" stroke-linecap="round" stroke-dasharray="2 14" transform="translate(3 4)"/>
-    <path d="M${P(x, y)}L${P(ex, ey)}" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 14"/>
-    <circle cx="${r1(ex)}" cy="${r1(ey)}" r="${SR}" fill="rgba(255,255,255,.18)" stroke="#fff" stroke-width="3" stroke-dasharray="6 6"/>${extra}
+    <path d="M${P(x, y)}L${P(ex, ey)}" stroke="${line}" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 14"/>
+    <circle cx="${r1(ex)}" cy="${r1(ey)}" r="${SR}" fill="${back ? 'rgba(255,107,91,.2)' : 'rgba(255,255,255,.18)'}" stroke="${line}" stroke-width="3" stroke-dasharray="6 6"/>${extra}
     <path d="M${P(x, y)}L${P(x - dx * pull, y - dy * pull)}" stroke="${heat}" stroke-width="${10 + pow * 8}" stroke-linecap="round" opacity=".9"/>
     <circle cx="${r1(x)}" cy="${r1(y)}" r="${SR + 9}" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="7"/>
     <circle cx="${r1(x)}" cy="${r1(y)}" r="${SR + 9}" fill="none" stroke="${heat}" stroke-width="7" stroke-linecap="round" pathLength="100" stroke-dasharray="${r1(pow * 100)} 100" transform="rotate(-90 ${r1(x)} ${r1(y)})"/>`;
+  return back ? 'back' : null;
 }
 
 function mount(el, ctx) {
   const {room} = ctx;
   document.body.classList.add('ingame');
-  const meSide = ctx.mine ? sideOf(ctx.players, ctx.mine.seat) : 0;
+  const meSide = ctx.mine ? sideFor(ctx, ctx.mine.seat) : 0;
+  const mode = ctx.players.length > 2 ? 'Doubles' : 'Singles';
   el.innerHTML = `<div class="gs cmg">
     <header class="gbar"><a class="gb" href="${ctx.back || '#/'}" aria-label="${ctx.back ? 'Back to the tournament' : 'Back to the menu'}">${SVG.back}</a>
-      <div class="gt"><b>${esc(room.name)}</b><span>Carrom (Beta)${ctx.watch ? ' · Watching live' : room.match_id ? ' · Tournament match' : room.id === 'cpu' ? ' · Practice vs computer' : ' · Room ' + esc(room.code)}</span></div>
+      <div class="gt"><b>${esc(room.name)}</b><span>Carrom ${mode}${ctx.watch ? ' · Watching live' : room.match_id ? ' · Tournament match' : room.id === 'cpu' ? ' · Practice vs computer' : ' · Room ' + esc(room.code)}</span></div>
       <button class="gb sco" id="gsc" type="button" aria-label="Scores">${SVG.trophy}</button><button class="gb" id="gmn" type="button" aria-label="Menu" aria-haspopup="dialog">${SVG.menu}</button></header>
     <div class="strip" id="strip"></div>
     ${GN.rstrip(ctx, SVG.smile)}
     <section class="skarea cmarea" id="cmarea">
       <div class="skmsg cmmsg" id="cmmsg"></div>
-      <div class="cmboard" id="cmboard"><div class="cmin">${boardSvg(COLORS[(ctx.mine ? ctx.mine.seat : 0) % COLORS.length])}</div>
+      <div class="cmtally" id="cmtally"></div>
+      <div class="cmboard" id="cmboard"><div class="cmin">${boardSvg(TEAM[ctx.mine ? teamOf(ctx, ctx.mine.seat) : 0])}</div>
         <div class="fx" id="fx" aria-hidden="true"></div></div>
-      <div class="cmrail" id="cmrail"><input type="range" id="cmpos" min="0" max="1000" value="500" aria-label="Move the striker along your line"><span class="cmlbl">Slide to place the striker</span></div>
+      <div class="cmrail" id="cmrail"><input type="range" id="cmpos" min="0" max="1000" value="500" aria-label="Move the striker along your baseline"><span class="cmlbl">Slide to place the striker on your baseline</span></div>
     </section>
     <footer class="hud cmhud${ctx.watch ? ' watching' : ''}">${ctx.watch ? `<div class="cheers" role="group" aria-label="Cheer the players">${ctx.cheers.map(c => `<button type="button" data-cheer="${c}" aria-label="Send ${c}">${c}</button>`).join('')}</div>` : ''}
       <div class="hl skhl"><div class="cmicon" aria-hidden="true"><svg viewBox="-40 -40 80 80"><use href="#cmS"/></svg></div><div class="skme" id="cmme"></div></div>
       <div class="hc" id="act"></div><div class="hr" id="hr"></div></footer>
     <aside class="side"><h3>Carrom</h3><div class="rl">${esc(rulesSummary(room.rules))}</div><div class="sb" id="sb"></div></aside>
   </div>`;
-  view = {el, ctx, side: meSide, turnSeat: room.turn_seat, board: boardOf(ctx), els: {}, anim: false, live: null, t: .5, aim: null, peer: null, timer: null, ro: null, aimSent: 0};
+  view = {el, ctx, side: meSide, turnSeat: room.turn_seat, board: boardOf(ctx), els: {}, anim: false, live: null, t: .5, aim: null, peer: null, timer: null, ro: null, aimSent: 0, boardN: stOf(ctx) ? stOf(ctx).n : 1};
   // Turn the board so your own line is at the bottom (watchers see it from side 0).
   ['#cmw0', '#cmw'].forEach(id => $(id, el)?.setAttribute('transform', `rotate(${-meSide * 90} 500 500)`));
   drawBoard(view.board);
@@ -400,15 +500,18 @@ function mount(el, ctx) {
     if (b.dataset.cheer) { view.ctx.onCheer(b.dataset.cheer); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
     if (b.id === 'gmn') GN.gameOpts(view.ctx);
     if (b.id === 'gem' && view.ctx.onEmote) view.ctx.onEmote(b);
-    if (b.id === 'gsc' || b.id === 'gsc2') view.sheet = GN.sheet(`<h2>Carrom</h2><p class="lead">${esc(rulesSummary(view.ctx.room.rules))}</p><div class="sb" id="ssb">${scoreboard(view.ctx)}</div>`);
+    if (b.id === 'gsc' || b.id === 'gsc2') view.sheet = GN.sheet(`<h2>Carrom</h2><p class="lead">${esc(rulesSummary(view.ctx.room.rules))}</p><div class="sb" id="ssb">${scoreboard(view.ctx)}</div><details class="cmrules"><summary>The rules</summary>${rulesHtml(view.ctx.room.rules)}</details>`);
   };
   if ('ResizeObserver' in window) { view.ro = new ResizeObserver(fit); view.ro.observe($('#cmarea', el)); }
   addEventListener('resize', fit);
   fit();
   view.timer = setInterval(clock, 250);
   update(ctx);
-  const cur = ctx.players.find(p => p.seat === room.turn_seat);
-  if (!ctx.players.some(p => shots(p).length) && cur) setTimeout(() => banner('Carrom!', cur.user_id === ctx.me ? 'You break' : esc(cur.name) + ' breaks', cur.user_id === ctx.me), 150);
+  const cur = ctx.players.find(p => p.seat === room.turn_seat), S = stOf(ctx);
+  if (S && !S.br && S.n === 1 && !S.tr && cur) {
+    const me = cur.user_id === ctx.me;
+    setTimeout(() => banner(`Carrom ${mode.toLowerCase()}!`, `${me ? 'You break' : esc(cur.name) + ' breaks'} · ${me ? 'you play' : 'plays'} white`, me), 150);
+  }
 }
 
 function canShoot() {
@@ -428,15 +531,15 @@ function bindInput() {
   svg.addEventListener('pointerdown', e => {
     if (!canShoot()) return;
     const [x, y] = myStriker();
-    if (overlaps(view.board, x, y)) { say('Move the striker off the disc first', 'warn'); return; }
     const p = toWorld(e); if (!p) return;
     // Touching near your own line moves the striker there; anywhere else starts the aim.
     const [lx, ly] = unrot(p[0], p[1], view.side);
-    if (Math.abs(ly - BY) < 45 && Math.abs(lx - (BX0 + (BX1 - BX0) * view.t)) > SR + 10 && lx > BX0 - 30 && lx < BX1 + 30) {
+    if (Math.abs(ly - BY) < 45 && Math.abs(lx - spotX(view.t)) > SR + 10 && lx > BX0 - 30 && lx < BX1 + 30) {
       view.t = Math.min(1, Math.max(0, (lx - BX0) / (BX1 - BX0))); rng.value = Math.round(view.t * 1000);
       const [sx, sy] = myStriker(); placeStriker(sx, sy, overlaps(view.board, sx, sy)); sendAim(true);
       view.aim = {drag: true, start: p, move: true}; svg.setPointerCapture(e.pointerId); return;
     }
+    if (overlaps(view.board, x, y)) { say('Move the striker off the piece first', 'warn'); return; }
     view.aim = {start: p, pow: 0}; svg.setPointerCapture(e.pointerId);
     aimFrom(p);
   });
@@ -454,6 +557,7 @@ function bindInput() {
     if (!view || !view.aim) return;
     const a = view.aim; view.aim = null;
     if (a.move || !canShoot()) { aimGuide(0, 0, 0, 0, 0); return; }
+    if (a.wrong) { aimGuide(0, 0, 0, 0, 0); sendAim(true); say('Shots go up the board, away from you', 'warn'); return; }
     if (e.type === 'pointercancel' || !a.pow || a.pow < .06) { aimGuide(0, 0, 0, 0, 0); sendAim(true); if (a.pow) say('Pull back further to shoot', 'mine'); return; }
     shoot(a.dx, a.dy, a.pow);
   };
@@ -461,6 +565,7 @@ function bindInput() {
   svg.addEventListener('pointercancel', end);
 }
 // Pull back from the striker like a slingshot: the shot goes the other way, harder the further you pull.
+// Pulling up the board (a shot back towards yourself) isn't allowed: the guide hides and says so.
 function aimFrom(p) {
   const [x, y] = myStriker();
   let dx = x - p[0], dy = y - p[1];
@@ -468,8 +573,17 @@ function aimFrom(p) {
   if (len < 8) { view.aim.pow = 0; aimGuide(0, 0, 0, 0, 0); return; }
   dx /= len; dy /= len;
   const pow = Math.min(1, Math.max(0, (len - 25) / 330));
-  Object.assign(view.aim, {dx, dy, pow});
-  aimGuide(x, y, dx, dy, pow);
+  if (!forward(dx, dy, view.side)) {
+    Object.assign(view.aim, {dx, dy, pow: 0, wrong: true}); aimGuide(0, 0, 0, 0, 0);
+    if (pow > .06) say('Pull back towards yourself: shots go up the board', 'warn');
+    return;
+  }
+  Object.assign(view.aim, {dx, dy, pow, wrong: false});
+  const bad = aimGuide(x, y, dx, dy, pow);
+  if (bad !== view.aim.bad) {
+    view.aim.bad = bad;
+    say(bad ? 'Foul if you hit that piece directly: it sits on or behind your baseline. Bank off a cushion instead' : hintLine(view.ctx), bad ? 'bad' : 'mine');
+  }
   sendAim();
 }
 // Others in the room see where you put the striker and where you're aiming (a few times a second).
@@ -488,19 +602,21 @@ function peerAim(m) {
   view.peer = {seat: m.seat, x, y};
   placeStriker(x, y);
   const dx = +m.dx || 0, dy = +m.dy || 0, p = Math.min(1, Math.max(0, +m.p || 0));
-  aimGuide(x, y, dx, dy, p && Math.abs(dx * dx + dy * dy - 1) < .1 ? p : 0);
+  aimGuide(x, y, dx, dy, p && Math.abs(dx * dx + dy * dy - 1) < .1 ? p : 0, sideFor(c, c.cur.seat));
 }
 
 async function shoot(dx, dy, pow) {
-  const c = view.ctx, [x, y] = myStriker();
+  const c = view.ctx, S = stOf(c), [x, y] = myStriker();
+  if (!S) { say('This game started before the new Carrom rules. Start a new game to play on', 'bad'); return; }
   const shot = {x: r1(x), y: r1(y), vx: r2(dx * VMAX * pow), vy: r2(dy * VMAX * pow)};
+  if (!forward(shot.vx, shot.vy, view.side)) { say('Shots go up the board, away from you', 'warn'); return; }
   aimGuide(0, 0, 0, 0, 0);
-  const before = view.board, res = simulate(before, shot, true), out = outcome(res);
+  const before = view.board, res = simulate(before, shot, true), {st, board} = settle(S, c.mine.seat, seatsOf(c), before, res, view.side);
   const key = JSON.stringify(shot);
   view.lock = true;
   view.live = {key, p: play(res, before, shot)};
   sendAim(true);
-  c.onShot({...shot, from: c.last && c.last.round === c.room.round ? c.last.id : 0, potted: out.potted, foul: out.foul, board: out.board});
+  c.onShot({...shot, from: S.f || 0, p: st.p, sk: st.sk, t: st.t, bh: st.bh, board});
 }
 
 // Play a shot's frames: the striker and discs move, discs drop into pockets with a click.
@@ -541,40 +657,54 @@ function play(res, before, shot) {
   });
 }
 
+// What a stroke did, in words: the foul or the queen first, then what was pocketed and who shoots next.
+function strokeNews(d, ctx, who, mine) {
+  const potted = d.potted || [], kept = potted.filter(i => !(d.ret || []).includes(i));
+  if (d.nobreak) return d.foul ? [`${who} pocketed the striker on the break. The turn passes`, 'bad']
+    : d.again ? [`The break has to hit a piece. ${mine ? 'Try again' : who + ' tries again'}`, 'warn'] : ['No hit in three tries. The break passes', 'warn'];
+  const pen = d.pen >= 0 ? ` and one ${NAMES[colorOf(d.pen)]} comes back as a penalty` : d.due ? `. ${mine ? 'You owe' : who + ' owes'} one piece, paid with the next one pocketed` : '';
+  if (d.foul === 'striker') return [`Foul: the striker went in. ${potted.length ? 'Pieces from that shot come back' : 'Turn over'}${pen}`, 'bad'];
+  if (d.foul === 'back') return [`Foul: a direct hit on a piece on or behind the baseline${pen}`, 'bad'];
+  if (d.ill === 'last') return [`Foul: the last piece can't go before the queen is covered. It comes back${pen}`, 'bad'];
+  if (d.ill === 'opp') return [`Foul: that was the other side's last piece. It comes back${pen}`, 'bad'];
+  if (d.q === 'early') return [`The queen goes back: ${mine ? 'pocket one of yours' : who + ' needs one of their own pocketed'} first`, 'warn'];
+  if (d.q === 'pend') return [mine ? '👑 Queen! Now cover her: pocket one of yours' : `👑 ${who} pocketed the queen. Next shot covers her`, 'good'];
+  if (d.q === 'cover') return [mine ? '👑 Queen covered! Worth 3 when you win the board' : `👑 ${who} covered the queen`, 'good'];
+  if (d.q === 'back') return [`No cover: the queen goes back to the middle`, 'warn'];
+  const paid = (d.paid || []).length ? `Due paid. ` : '';
+  if (d.again) return [`${paid}${mine ? 'Pocketed! Shoot again' : who + ' pocketed one and shoots again'}`, 'good'];
+  if (kept.length) return [`${paid}${who} pocketed the other side's piece. Turn over`, ''];
+  return [d.t === false ? `${who} missed everything` : `${who} missed`, ''];
+}
+
 // The server's (or the computer game's) shot: replay it unless this phone already played it, then show what happened.
 async function animate(ev, ctx) {
   if (!view) return;
   const d = ev.data || {}, mine = ev.user_id === ctx.me, who = mine ? 'You' : esc(d.name || 'They');
   view.anim = true;
   if (d.pass) {
-    say(`${who} ran out of time`, 'warn'); GN.beep('bust');
+    say(`${who} ran out of time${d.q === 'back' ? '. The queen goes back' : ''}`, 'warn'); GN.beep('bust');
     await sleep(fast() ? 100 : 900);
   } else {
     const key = JSON.stringify({x: d.shot.x, y: d.shot.y, vx: d.shot.vx, vy: d.shot.vy});
     if (view.live && view.live.key === key) await view.live.p;
     else { const res = simulate(d.before || view.board, d.shot, true); await play(res, d.before || view.board, d.shot); }
     if (!view) return;
-    const pts = d.pts || 0, potted = d.potted || [];
-    if (d.foul) {
-      fx(`Foul!<small>Striker in the pocket · −10${potted.length ? ' · discs go back' : ''}</small>`, 'stamp', 1500);
-      say(`${who} pocketed the striker. Foul, −10`, 'bad');
-      await sleep(fast() ? 100 : 700);
-    } else if (potted.length) {
-      const q = potted.includes(0);
-      fx(`+${pts}<small>${potted.map(i => chipDisc(colorOf(i))).join('')}</small>`, q ? 'big6 cmq' : 'plus gold', 1300);
-      say(q ? `👑 ${who} pocketed the queen! <b>+${pts}</b>` : `${who} pocketed ${potted.length === 1 ? 'a disc' : potted.length + ' discs'} <b>+${pts}</b>`, 'good');
-      await sleep(fast() ? 100 : 650);
-    } else say(`${who} missed`, '');
-    if (d.again) { await sleep(fast() ? 50 : 300); say(`${mine ? 'Shoot again!' : who + ' shoots again'}`, 'mine'); }
-    if (d.clear) { fx('Board cleared!', 'big6', 1600); GN.beep('win'); await sleep(fast() ? 100 : 1200); }
+    const [msg, cls] = strokeNews({...d, t: d.t ?? true}, ctx, who, mine);
+    if (d.foul || d.ill) { fx(`Foul!<small>${d.pen >= 0 ? 'Penalty piece back' : d.due ? 'One piece owed' : 'Turn over'}</small>`, 'stamp', 1500); GN.beep('bust'); }
+    else if (d.q === 'pend' || d.q === 'cover') fx(`${d.q === 'cover' ? 'Covered!' : 'Queen!'}<small>${chipDisc('q')}</small>`, 'big6 cmq', 1400);
+    else if ((d.potted || []).length && !d.nobreak) fx(`${(d.potted || []).map(i => chipDisc(colorOf(i))).join('')}`, 'plus gold', 1100);
+    say(msg, cls);
+    await sleep(fast() ? 100 : d.foul || d.ill ? 900 : 650);
+    if (d.win >= 0 && view) { view.board = Array.isArray(d.board) ? d.board : view.board; drawBoard(view.board); await boardWon(ctx, d); }
   }
   if (!view) return;
-  view.board = Array.isArray(d.board) ? d.board : view.board;
+  view.board = d.newb ? RACK : Array.isArray(d.board) ? d.board : view.board;
   view.live = null; view.lock = false; view.peer = null;
   drawBoard(view.board);
   view.anim = false;
   const m = $('#cmmsg', view.el); if (m) m.dataset.keep = '1';
-  setTimeout(() => { if (view) { const mm = $('#cmmsg', view.el); if (mm) delete mm.dataset.keep; } }, 1500);
+  setTimeout(() => { if (view) { const mm = $('#cmmsg', view.el); if (mm) delete mm.dataset.keep; } }, 1800);
   await sleep(fast() ? 50 : 350);
 }
 
@@ -587,33 +717,49 @@ function clock() {
   if (left <= 0 && !view.anim && c.onTimeout) c.onTimeout();
 }
 
+// The line that tells the shooter what this shot is for.
+function hintLine(ctx) {
+  const S = stOf(ctx); if (!S || !ctx.mine) return '';
+  const t = teamOf(ctx, ctx.mine.seat), c = colourOf(ctx, t);
+  if (!S.br) return `<b>Your break</b> · you play ${NAMES[c]}. Hit the pieces in the middle${S.tr ? ` (try ${S.tr + 1} of 3)` : ''}`;
+  if (S.qp === t) return '<b>Cover the queen</b> · pocket one of yours on this shot';
+  if (S.due[t]) return `<b>You owe ${S.due[t]}</b> · your next ${NAMES[c]} pocketed pays it`;
+  if (S.again) return `<b>Shoot again</b> · you play ${NAMES[c]}`;
+  return `<b>Your turn</b> · you play ${NAMES[c]}, ${leftOf(S, c)} left`;
+}
 function update(ctx) {
   if (!view) return;
   view.ctx = ctx;
-  const {room, players} = ctx, cur = players.find(p => p.seat === room.turn_seat), el = view.el, n = room.rules.turns || 8;
+  const {room, players} = ctx, cur = players.find(p => p.seat === room.turn_seat), el = view.el, S = stOf(ctx);
   if (!view.anim) { view.board = boardOf(ctx); drawBoard(view.board); }
   H($('#strip', el)).innerHTML = strip(ctx);
   H($('#sb', el)).innerHTML = scoreboard(ctx);
+  H($('#cmtally', el)).innerHTML = tally(ctx);
   const ss = document.getElementById('ssb'); if (ss) H(ss).innerHTML = scoreboard(ctx);
   if (!cur) return;
-  const mine = cur.user_id === ctx.me;
-  if (view.turnSeat !== room.turn_seat) { view.turnSeat = room.turn_seat; view.peer = null; if (mine) view.t = .5; banner(mine ? 'Your turn!' : esc(cur.name) + "'s turn", `Turn ${Math.min(n, turnsOf(cur) + 1)} of ${n}`, mine); }
+  const mine = cur.user_id === ctx.me, partner = !mine && ctx.mine && teamOf(ctx, cur.seat) === myTeam(ctx);
+  if (view.turnSeat !== room.turn_seat || (S && S.n !== view.boardN)) {
+    const nb = S && S.n !== view.boardN;
+    view.turnSeat = room.turn_seat; view.boardN = S ? S.n : 1; view.peer = null; if (mine) view.t = .5;
+    banner(nb ? `Board ${S.n}` : mine ? 'Your turn!' : esc(cur.name) + "'s turn",
+      nb ? `${mine ? 'You break' : esc(cur.name) + ' breaks'} · white` : S ? `${partner ? 'Your partner · ' : ''}${NAMES[colourOf(ctx, teamOf(ctx, cur.seat))]}` : '', mine);
+  }
   GN.stripTo?.($('#strip', el));
-  const show = ctx.mine || cur;
-  H($('#cmme', el)).innerHTML = `<span>${ctx.mine ? 'Points' : esc(cur.name)}</span><b>${show.score}</b><span>Turn ${Math.min(n, turnsOf(show) + (show.seat === room.turn_seat ? 1 : 0))}/${n}</span><span class="sktime" id="cmtime" hidden></span>`;
-  $('.cmicon', el).style.setProperty('--cmp', COLORS[show.seat % COLORS.length]);
-  $('#cmst', el).style.setProperty('--cmp', COLORS[cur.seat % COLORS.length]);
+  const show = ctx.mine || cur, st = teamOf(ctx, show.seat), sc = colourOf(ctx, st);
+  H($('#cmme', el)).innerHTML = `<span>${ctx.mine ? 'You play' : esc(cur.name)}</span><b>${chipDisc(sc)} ${NAMES[sc][0].toUpperCase() + NAMES[sc].slice(1)}</b><span>${S && S.to ? `${S.gp[st]} of ${S.to}` : `${leftOf(S, sc)} left`}</span><span class="sktime" id="cmtime" hidden></span>`;
+  $('.cmicon', el).style.setProperty('--cmp', TEAM[st]);
+  $('#cmst', el).style.setProperty('--cmp', TEAM[teamOf(ctx, cur.seat)]);
   $('#cmboard', el).classList.toggle('myturn', mine);
   const rail = $('#cmrail', el); rail.classList.toggle('off', !mine || !!ctx.watch);
   const rng = $('#cmpos', el); rng.disabled = !mine; if (mine) rng.value = Math.round(view.t * 1000);
   $('#act', el).innerHTML = mine
     ? `<div class="cmhint"><b>Pull back</b><span>and let go to shoot</span></div>`
-    : `<div class="wait">${GN.av(cur.seat, cur.name, cur.user_id)}<span>${esc(cur.name)}'s turn</span><span class="dots"><i></i><i></i><i></i></span></div>`;
+    : `<div class="wait">${GN.av(cur.seat, cur.name, cur.user_id)}<span>${partner ? 'Your partner, ' : ''}${esc(cur.name)}'s turn</span><span class="dots"><i></i><i></i><i></i></span></div>`;
   $('#hr', el).innerHTML = (ctx.isHost && !mine && !room.match_id && room.id !== 'cpu' ? `<button class="gb wide" id="skip" type="button">Skip</button>` : '') + `<button class="gb wide sco" id="gsc2" type="button">${SVG.trophy}<span>Scores</span></button>`;
   if (!view.anim) {
     const [x, y] = strikerAt(ctx); placeStriker(x, y, mine && overlaps(view.board, x, y));
     if (!view.aim && !view.peer) aimGuide(0, 0, 0, 0, 0);
-    if (!$('#cmmsg', el).dataset.keep) say(mine ? (room.state && room.state.again ? '<b>Pocketed!</b> Shoot again' : 'Your turn · place the striker, pull back and let go') : '', mine ? 'mine' : '');
+    if (!$('#cmmsg', el).dataset.keep) say(mine ? hintLine(ctx) : '', mine ? 'mine' : '');
   }
   fit();
   clock();
@@ -636,25 +782,40 @@ function unmount() {
 }
 
 // ---------- rules ----------
-const TURNS = [5, 8, 12, 15], TIMERS = [0, 15, 20, 30];
-function rulesSummary(r) { return `${r.turns || 8} turns each · white 20, black 10, queen 50${r.timer ? ` · ${r.timer}s shots` : ''}`; }
-function rulesHtml(r = {turns: 8}) {
+const TIMERS = [0, 15, 20, 30];
+const gameLen = to => +to === 25 ? 'first to 25 points' : +to === 12 ? 'first to 12 points' : 'one board';
+function rulesSummary(r = {}) {
+  return `${+r.players === 4 ? 'Doubles, 4 players' : 'Singles, 2 players'} · ${gameLen(r.to)}${r.timer ? ` · ${r.timer}s shots` : ''}`;
+}
+function rulesHtml(r = {}) {
+  const to = +r.to || 0;
   return `<ul class="rules">
-  <li><em>Flick</em><span>Slide the striker along your line, pull back on the board and let go. The further you pull, the harder the shot.</span></li>
-  <li><em>${chipDisc('w')}${chipDisc('b')}</em><span>Pocket a white for 20 points, a black for 10. Any colour is yours to take.</span></li>
-  <li><em>${chipDisc('q')}</em><span>The red queen is worth 50.</span></li>
-  <li><em>Again</em><span>Pocket anything and you shoot again.</span></li>
-  <li><em>Foul</em><span>Pocket the striker and you lose 10 points. Discs that went in on that shot go back to the middle.</span></li>
-  <li><em>End</em><span>After ${r.turns || 8} turns each, or when the board is cleared. Most points wins.</span></li></ul>`;
+  <li><em>Players</em><span>Singles: 2 players sit opposite each other. Doubles: 4 players in two teams, partners opposite. The turn passes to the right.</span></li>
+  <li><em>${chipDisc('w')}${chipDisc('b')}</em><span>Whoever breaks plays white, the other side black. Only your own colour counts for you.</span></li>
+  <li><em>Break</em><span>The first shot of each board has to hit a piece. You get three tries, then the turn passes.</span></li>
+  <li><em>Striker</em><span>Place it on your baseline, touching both lines. It either covers a red end circle fully or stays clear of it.</span></li>
+  <li><em>Allowed</em><span>Shoot up the board: straight, cut at an angle, or banked off a cushion (a rebound). Pull back further for a harder shot.</span></li>
+  <li><em>Not allowed</em><span>Shooting back towards yourself, and hitting a piece that touches or sits behind your own baseline directly. Bank off a cushion to reach it.</span></li>
+  <li><em>Again</em><span>Pocket one of yours and you shoot again. Pocket only theirs and your turn ends; their piece stays down.</span></li>
+  <li><em>${chipDisc('q')}</em><span>Once you've pocketed one of yours, you may take the queen. Cover her by pocketing one of yours on the same or the next shot, or she goes back to the middle.</span></li>
+  <li><em>Fouls</em><span>Striker in a pocket, or a direct hit behind your baseline: your turn ends, pieces of yours from that shot come back, plus one more as a penalty. With none down yet, you owe one (a due) and pay it with your next piece.</span></li>
+  <li><em>Last piece</em><span>Pocketing your last piece before the queen is covered, or the other side's last piece, is a foul too.</span></li>
+  <li><em>Board</em><span>Pocket all of yours (once the queen is covered) to win the board: 1 point for each of their pieces left, plus 3 if you covered the queen, until you reach 22.</span></li>
+  <li><em>Game</em><span>${to ? `First to ${to} points wins, or the leader after ${RU.maxBoards(to)} boards. The break moves round the table each board.` : 'One board: whoever wins it wins the game.'}</span></li></ul>`;
 }
 function rulesEditor(r) {
-  return `<div class="field"><b>Turns for each player</b><div class="chips" role="group" aria-label="Turns for each player">${TURNS.map(t => `<button type="button" data-k="turns" data-v="${t}" aria-pressed="${(r.turns || 8) === t}">${t}</button>`).join('')}</div>
-    <p class="small muted" style="margin:6px 0 0">A turn lasts until you miss. The game also ends when every disc is pocketed.</p></div>
-  <div class="field"><b>Time for each shot</b><div class="chips" role="group" aria-label="Time for each shot">${TIMERS.map(t => `<button type="button" data-k="timer" data-v="${t}" aria-pressed="${(r.timer ?? 20) === t}">${t ? t + 's' : 'Off'}</button>`).join('')}</div>
-    <p class="small muted" style="margin:6px 0 0">${(r.timer ?? 20) ? 'When time runs out, that turn is over.' : 'No countdown. Players can take as long as they like.'}</p></div>`;
+  const chips = (k, list, cur, label) => `<div class="chips" role="group" aria-label="${label}">${list.map(([v, t]) => `<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${cur === v}">${t}</button>`).join('')}</div>`;
+  const pl = +r.players === 4 ? 4 : 2, to = +r.to || 0;
+  return `<div class="field"><b>Players</b>${chips('players', [[2, 'Singles · 2'], [4, 'Doubles · 4']], pl, 'Players')}
+    <p class="small muted" style="margin:6px 0 0">${pl === 4 ? 'Two teams of two. Partners sit opposite and share the score.' : 'One against one, facing each other.'}</p></div>
+  <div class="field"><b>Game length</b>${chips('to', [[0, 'One board'], [12, 'To 12'], [25, 'To 25']], to, 'Game length')}
+    <p class="small muted" style="margin:6px 0 0">${to ? `First to ${to} points, or the leader after ${RU.maxBoards(to)} boards.` : 'Win the board, win the game.'}</p></div>
+  <div class="field"><b>Time for each shot</b>${chips('timer', TIMERS.map(t => [t, t ? t + 's' : 'Off']), r.timer ?? 20, 'Time for each shot')}
+    <p class="small muted" style="margin:6px 0 0">${(r.timer ?? 20) ? 'When time runs out, the turn passes.' : 'No countdown. Players can take as long as they like.'}</p></div>`;
 }
 function bindRulesEditor(root, rules, onChange) {
-  let r = {turns: 8, timer: 20, ...rules};
+  let r = {players: 2, to: 0, timer: 20, ...rules};
+  delete r.turns;
   const draw = () => { root.innerHTML = rulesEditor(r); };
   draw();
   root.onclick = e => {
@@ -663,23 +824,76 @@ function bindRulesEditor(root, rules, onChange) {
     draw(); onChange({...r});
   };
 }
+// The lobby's start button: carrom is for 2 players, or 4 in doubles.
+function startLabel(n, rules = {}) {
+  const want = +rules.players === 4 ? 4 : 2;
+  if (n === 4) return {label: 'Start doubles'};
+  if (n === 2) return {label: want === 4 ? 'Start singles (2 players)' : 'Start singles'};
+  if (n < 2) return {label: 'Waiting for another player', off: true};
+  return {label: 'Doubles needs 4 players', off: true};
+}
 function resultChips(p) {
   const s = stats(shots(p));
   return s.shots ? `<div class="rs cmrs"><span>${chipDisc('w')} ${s.w}</span><span>${chipDisc('b')} ${s.b}</span>${s.q ? `<span>${chipDisc('q')}</span>` : ''}</div>` : '';
 }
-function podiumNote(p) { const s = stats(shots(p)); return `${s.w} white · ${s.b} black${s.q ? ' · the queen' : ''}`; }
+function podiumNote(p) {
+  const s = stats(shots(p));
+  return `${s.boards ? `Won ${s.boards} board${s.boards === 1 ? '' : 's'} · ` : ''}${s.w + s.b} pieces${s.q ? ' · covered the queen' : ''}`;
+}
 
 // ---------- saved games ----------
+function shotLine(s) {
+  if (s.bw != null) return `<li class="ladder cmbw"><span class="rn">+${s.pts}</span><span class="rr"><b>Won board ${s.bw}</b>${s.q ? ' with the queen' : ''}</span></li>`;
+  const text = s.pass ? '<em>Out of time</em>' : s.nb ? '<em>Break missed</em>' : s.f === 'striker' ? '<em>Foul: striker pocketed</em>'
+    : s.f === 'back' ? '<em>Foul: hit behind the baseline</em>' : s.i ? '<em>Foul: last piece</em>' : s.c ? s.c.split('').map(chipDisc).join('') : '<em>Missed</em>';
+  const q = s.q === 'cover' ? '<small>Queen covered</small>' : s.q === 'pend' ? '<small>Queen in</small>' : s.q === 'back' || s.q === 'early' ? '<small>Queen back</small>' : '';
+  return `<li class="${s.f || s.i ? 'snake' : s.c ? 'ladder' : ''}"><span class="rn">${s.pass ? '⏱' : s.f || s.i ? '✕' : s.c ? '+' : '·'}</span><span class="rr">${text}</span>${q}</li>`;
+}
 function scorecard(g) {
-  const shot = s => `<li class="${s.f ? 'snake' : s.c ? 'ladder' : ''}"><span class="rn">${s.pass ? '⏱' : s.f ? '✕' : s.c ? '+' + s.pts : '·'}</span><span class="rr">${s.pass ? '<em>Out of time</em>' : s.f ? '<em>Foul: striker pocketed</em>' : s.c ? s.c.split('').map(chipDisc).join('') : '<em>Missed</em>'}</span>${s.f ? '<small>−10</small>' : ''}</li>`;
   const detail = g.players.map(p => {
     const list = p.results || [], s = stats(list);
+    let lastB = null;
+    const lines = list.map(x => {
+      const b = x.bw ?? x.b, head = b != null && b !== lastB && list.some(y => (y.bw ?? y.b) !== b) ? `<li class="cmbh">Board ${b}</li>` : '';
+      if (b != null) lastB = b;
+      return head + shotLine(x);
+    }).join('');
     return `<section class="pcard${p.rank === 1 ? ' win' : ''}"><div class="ph">${GN.av(p.seat, p.name, p.user_id)}<div class="grow"><b>${esc(p.name)}</b><div class="small muted">${GN.ordinal(p.rank)} place · ${p.score} points</div></div><span class="tot">${p.score}</span></div>
-    <div class="stats">${[['Shots', s.shots], ['White', s.w], ['Black', s.b], ['Queen', s.q ? 'Yes' : '–'], ['Fouls', s.fouls], ['Best shot', s.best]].map(([k, v]) => `<div><b>${v}</b><span>${k}</span></div>`).join('')}</div>
-    <ol class="rlist skl cml">${list.map(shot).join('') || '<li class="na">No shots</li>'}</ol></section>`;
+    <div class="stats">${[['Shots', s.shots], ['Boards won', s.boards], ['White', s.w], ['Black', s.b], ['Queen', s.q ? 'Covered' : '–'], ['Fouls', s.fouls]].map(([k, v]) => `<div><b>${v}</b><span>${k}</span></div>`).join('')}</div>
+    <ol class="rlist skl cml">${lines || '<li class="na">No shots</li>'}</ol></section>`;
   }).join('');
   return `<h3 class="sech">Every shot</h3><div class="pcards">${detail}</div>`;
 }
+
+// ---------- the computer game (js/cpu.js) ----------
+// The same rules as public.carrom_shot, on this phone.
+const local = {
+  init(players, rules) { const S = RU.init(players.map(p => p.seat), rules); return {...S, pos: RACK.map(b => b.slice())}; },
+  // shot: what shoot() sends ({x, y, vx, vy, p, sk, t, bh, board}), or a bare {x, y, vx, vy} from the computer.
+  shot(room, players, p, shot, mkEvent) {
+    const S = room.state, seats = players.filter(q => !q.forfeit).map(q => q.seat), before = S.pos;
+    let st, board;
+    if (Array.isArray(shot.board)) { st = {p: shot.p, sk: shot.sk, t: shot.t, bh: shot.bh}; board = shot.board; }
+    else ({st, board} = settle(S, p.seat, seats, before, simulate(before, shot, false), +S.sd[p.seat]));
+    const out = RU.stroke(S, p.seat, st, seats), T = RU.teamOf(S, p.seat), N = out.s;
+    const res = {c: st.p.map(colorOf).join(''), b: S.n};
+    if (out.foul) res.f = out.foul; if (out.ill) res.i = out.ill; if (out.q) res.q = out.q; if (out.nobreak) res.nb = true;
+    p.state = {...p.state, results: [...(p.state.results || []), res]};
+    if (out.win >= 0) players.filter(q => RU.teamOf(N, q.seat) === T).forEach(q => { q.state = {...q.state, results: [...(q.state.results || []), {bw: S.n, pts: out.pts, q: out.qpts > 0}]}; });
+    players.forEach(q => { q.score = N.gp[RU.teamOf(N, q.seat)] || 0; });
+    const {s: _s, left: _l, ...o} = out;
+    const ev = mkEvent({shot: {x: shot.x, y: shot.y, vx: shot.vx, vy: shot.vy}, before, board, potted: st.p, sk: st.sk, bh: st.bh, n: S.n, auto: false, name: p.name,
+      ...o, gp: N.gp, bs: N.bs, qc: N.qc, qp: N.qp, due2: N.due, score: p.score});
+    if (out.over) { room.status = 'finished'; room.turn_seat = null; room.state = {}; }
+    else { room.state = {...N, pos: out.newb ? RACK.map(b => b.slice()) : board, f: ev.id}; room.turn_seat = out.next; }
+    return ev;
+  },
+  async botShot(room, players, p, skill) {
+    const S = room.state, side = +S.sd[p.seat];
+    return bestShot(S.pos, side, skill, {S, seat: p.seat, seats: players.filter(q => !q.forfeit).map(q => q.seat)});
+  },
+  side: (room, seat) => +room.state.sd[seat]
+};
 
 const art = `<svg viewBox="0 0 150 110" aria-hidden="true"><ellipse cx="75" cy="102" rx="60" ry="6" fill="rgba(0,0,0,.3)"/>
 <g transform="translate(29 6) rotate(0)"><rect width="92" height="92" rx="9" fill="#5a2410"/><rect x="7" y="7" width="78" height="78" fill="#ecc98c"/>
@@ -690,22 +904,26 @@ const art = `<svg viewBox="0 0 150 110" aria-hidden="true"><ellipse cx="75" cy="
 
 window.GAMES.carrom = {
   id: 'carrom', title: 'Carrom',
-  blurb: 'Flick the striker and pocket the discs. White 20, black 10, the red queen 50.',
-  art, defaults: {turns: 8, timer: 20}, unit: 'points', casual: true, beta: true,
-  rulesSummary, rulesHtml, rulesEditor, bindRulesEditor, resultChips, podiumNote, scorecard,
+  blurb: 'Real carrom for 2 or 4: pocket your colour, cover the queen, win the board.',
+  art, defaults: {players: 2, to: 0, timer: 20}, unit: 'points', casual: true, beta: true,
+  // The computer game: one computer opponent in singles, three (a partner and two opponents) in doubles.
+  cpuBots: r => +r.players === 4 ? 3 : 1,
+  rulesSummary, rulesHtml, rulesEditor, bindRulesEditor, startLabel, resultChips, podiumNote, scorecard,
   mount, update, animate, startTumble, stopTumble, unmount, peerAim,
   canAct: () => false, keyAction: () => {},
+  local,
   // Shared with the computer game (js/cpu.js) and the tests.
-  sim: {RACK, COLOR, colorOf, sideOf, spotFor, simulate, outcome, placeBack, bestShot, overlaps, rot, VMAX, PTS},
+  sim: {RACK, COLOR, colorOf, sideOf, spotFor, spotX, simulate, placeBack, settle, facts, forward, bestShot, overlaps, rot, unrot, VMAX, BACK},
   _test: {
     // Show the aim for a screenshot, or take a shot, without a finger: t is the slider (0..1), deg the direction
     // as the shooter sees it (-90 is straight up the board), pow 0..1.
     can: () => canShoot(),
     aim(t, deg, pow) { if (!canShoot()) return false; view.t = t; const [x, y] = myStriker(); placeStriker(x, y); const [dx, dy] = dirFor(deg); view.aim = null; aimGuide(x, y, dx, dy, pow); return true; },
     shoot(t, deg, pow) { if (!canShoot()) return false; view.t = t; view.aim = null; const [dx, dy] = dirFor(deg); shoot(dx, dy, pow); return true; },
-    async best() { if (!canShoot()) return null; const s = await bestShot(view.board, view.side, 1); return s; },
+    async best() { if (!canShoot()) return null; const c = view.ctx, S = stOf(c); return bestShot(view.board, view.side, 1, S && {S, seat: c.mine.seat, seats: seatsOf(c)}); },
     shootRaw(s) { if (!canShoot()) return false; const [lx] = unrot(s.x, s.y, view.side); view.t = (lx - BX0) / (BX1 - BX0); const sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy); shoot(s.vx / sp, s.vy / sp, sp / VMAX); return true; },
-    board: () => view && view.board
+    board: () => view && view.board,
+    side: () => view && view.side
   }
 };
 }

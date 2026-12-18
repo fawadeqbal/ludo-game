@@ -46,11 +46,11 @@ function relation(db,a,b){const f=pairOf(db,a,b);return !f?'none':f.status==='ac
 const together=(db,a,b)=>(db.results||[]).filter(g=>g.player_ids.includes(a)&&g.player_ids.includes(b)).length;
 function thost(db,u,id){const t=db.tours.find(x=>x.id===id);if(!t||t.host_id!==u.id)throw 'Only the organiser can do that';return t}
 function pname(u){return (u.user_metadata.name||u.email.split('@')[0]).slice(0,24)}
-function clean(r,g){if(g==='carrom'){const t=r.timer??20,n=r.turns??8;if(![0,10,15,20,30].includes(t))throw 'Choose a shot timer of 15, 20 or 30 seconds, or Off';if(![5,8,12,15].includes(n))throw 'Choose 5, 8, 12 or 15 turns';return{turns:n,timer:t}}if(g==='snakes'){const t=r.timer??15;if(![0,10,15,20,30].includes(t))throw 'Choose a roll timer of 10, 15, 20 or 30 seconds, or Off';return{exact:r.exact!==false,six:r.six!==false,timer:t}}const d=r.dice??2,n=r.results??5,t=r.timer??15;if(![1,2].includes(d))throw 'Choose 1 or 2 dice';if(n<1||n>50)throw 'Rolls must be between 1 and 50';if(![0,10,15,20,30].includes(t))throw 'Choose a roll timer of 10, 15, 20 or 30 seconds, or Off';const x=r.reroll??0;if(![0,1,3].includes(x))throw 'Gem re-rolls are Off, 1 or 3 for each player';return{dice:d,results:n,timer:t,...(x?{reroll:x}:{})}}
+function clean(r,g){if(g==='carrom'){const t=r.timer??20,n=+(r.players??2),to=+(r.to??0);if(![0,10,15,20,30].includes(t))throw 'Choose a shot timer of 15, 20 or 30 seconds, or Off';if(![2,4].includes(n))throw 'Choose 2 or 4 players';if(![0,12,25].includes(to))throw 'Choose one board, to 12 or to 25';return{players:n,to,timer:t}}if(g==='snakes'){const t=r.timer??15;if(![0,10,15,20,30].includes(t))throw 'Choose a roll timer of 10, 15, 20 or 30 seconds, or Off';return{exact:r.exact!==false,six:r.six!==false,timer:t}}const d=r.dice??2,n=r.results??5,t=r.timer??15;if(![1,2].includes(d))throw 'Choose 1 or 2 dice';if(n<1||n>50)throw 'Rolls must be between 1 and 50';if(![0,10,15,20,30].includes(t))throw 'Choose a roll timer of 10, 15, 20 or 30 seconds, or Off';const x=r.reroll??0;if(![0,1,3].includes(x))throw 'Gem re-rolls are Off, 1 or 3 for each player';return{dice:d,results:n,timer:t,...(x?{reroll:x}:{})}}
 // Same as 0008: each roll gets timer + 2 seconds. Tests turn the clock on with localStorage.mocktimer = 'on'
 // (or a number of seconds to use instead of the room's timer), so older tests stay deterministic.
 function dl(r){const m=localStorage.getItem('mocktimer');if(!m||r.status!=='playing'||r.turn_seat==null)return null;const t=m==='on'?(r.rules.timer??15):+m;return t>0?new Date(Date.now()+(t+2)*1000).toISOString():null}
-function advance(db,room,ch){if(room.game==='carrom'){const cp=db.players.find(p=>p.room_id===room.id&&p.seat===room.turn_seat);if(cp){cp.state={...cp.state,turns:(cp.state.turns||0)+1};ch.push({table:'room_players',event:'UPDATE',row:cp})}const ps=db.players.filter(p=>p.room_id===room.id),n=room.rules.turns||8;if(ps.every(p=>(p.state.turns||0)>=n)){room.status='finished';room.turn_seat=null;room.state={};room.turn_deadline=null;saveResult(db,room);ev(db,room,null,null,'finish',{},ch);if(room.match_id)matchFinished(db,room,ch);room.updated_at=now();ch.push({table:'game_rooms',event:'UPDATE',row:room});return}const ss=ps.map(p=>p.seat).sort((a,b)=>a-b);room.turn_seat=ss.find(x=>x>room.turn_seat)??ss[0];room.state={};room.turn_deadline=dl(room);room.updated_at=now();ch.push({table:'game_rooms',event:'UPDATE',row:room});return}if(room.game==='snakes'){const ss=db.players.filter(p=>p.room_id===room.id).map(p=>p.seat).sort((a,b)=>a-b);room.turn_seat=ss.find(x=>x>room.turn_seat)??ss[0];room.state={};room.turn_deadline=dl(room);room.updated_at=new Date().toISOString();ch.push({table:'game_rooms',event:'UPDATE',row:room});return}const so=room.state.so||0,tied=room.state.tied||[];
+function advance(db,room,ch){if(room.game==='carrom'){cEnd(db,room,ch);return}if(room.game==='snakes'){const ss=db.players.filter(p=>p.room_id===room.id).map(p=>p.seat).sort((a,b)=>a-b);room.turn_seat=ss.find(x=>x>room.turn_seat)??ss[0];room.state={};room.turn_deadline=dl(room);room.updated_at=new Date().toISOString();ch.push({table:'game_rooms',event:'UPDATE',row:room});return}const so=room.state.so||0,tied=room.state.tied||[];
  const nx=db.players.filter(p=>p.room_id===room.id&&p.seat>room.turn_seat&&(!so||tied.includes(p.seat))).map(p=>p.seat).sort((a,b)=>a-b)[0];
  // Same as 0012: everyone has rolled and the top is tied -> a super over for the tied players.
  const ps=db.players.filter(p=>p.room_id===room.id),top=Math.max(...ps.map(p=>p.score)),tp=ps.filter(p=>p.score===top).sort((a,b)=>a.seat-b.seat);
@@ -58,9 +58,18 @@ function advance(db,room,ch){if(room.game==='carrom'){const cp=db.players.find(p
  else if(room.game==='double_six'&&tp.length>=2){room.turn_seat=tp[0].seat;room.state={so:so+1,tied:tp.map(p=>p.seat)};ev(db,room,null,null,'superover',{so:so+1,score:top,seats:tp.map(p=>p.seat),names:tp.map(p=>p.name)},ch)}
  else{room.status='finished';room.turn_seat=null;room.state={};saveResult(db,room);ev(db,room,null,null,'finish',{},ch);if(room.match_id)matchFinished(db,room,ch)}
  room.turn_deadline=dl(room);room.updated_at=new Date().toISOString();ch.push({table:'game_rooms',event:'UPDATE',row:room})}
-function carromPass(db,r,p,ch){const S=window.GAMES.carrom.sim,last=db.events.filter(e=>e.room_id===r.id&&e.round===r.round&&e.kind==='roll').pop(),board=last?last.data.board:S.RACK;
- p.state={...p.state,results:[...(p.state.results||[]),{pass:true,pts:0,auto:true}]};ch.push({table:'room_players',event:'UPDATE',row:p});
- const e=ev(db,r,p.user_id,p.seat,'roll',{pass:true,board,potted:[],pts:0,auto:true,name:p.name,score:p.score},ch);advance(db,r,ch);return{...e.data,id:e.id,seat:p.seat,user_id:p.user_id}}
+// Same as 0054: the rules live in js/games/carrom-rules.js, run here exactly as the server runs its SQL copy.
+const CRU=()=>window.CARROM_RULES,CS=()=>window.GAMES.carrom.sim;
+function cSeats(db,r){return db.players.filter(p=>p.room_id===r.id&&!p.forfeit).map(p=>p.seat).sort((a,b)=>a-b)}
+function cFinish(db,r,ch){r.status='finished';r.turn_seat=null;r.state={};r.turn_deadline=null;saveResult(db,r);ev(db,r,null,null,'finish',{},ch);if(r.match_id)matchFinished(db,r,ch);r.updated_at=now();ch.push({table:'game_rooms',event:'UPDATE',row:r})}
+function cOneSide(db,r){const S=r.state,t=new Set(cSeats(db,r).map(x=>CRU().teamOf(S,x)));return t.size<2}
+// The turn moves on with the board as it is (timer ran out, or the player left).
+function cEnd(db,r,ch){if(r.status!=='playing')return;const seats=cSeats(db,r);if(!seats.length)return;if(cOneSide(db,r))return cFinish(db,r,ch);
+ const S=r.state,out=CRU().pass(S,seats.includes(r.turn_seat)?r.turn_seat:seats[0],seats);r.state={...out.s,pos:CS().placeBack(S.pos,out.ret),f:S.f};r.turn_seat=out.next;r.turn_deadline=dl(r);r.updated_at=now();ch.push({table:'game_rooms',event:'UPDATE',row:r})}
+function carromPass(db,r,p,ch){const S=r.state,seats=cSeats(db,r),out=CRU().pass(S,p.seat,seats),pos=CS().placeBack(S.pos,out.ret);
+ p.state={...p.state,results:[...(p.state.results||[]),{pass:true,auto:true,q:out.q}]};ch.push({table:'room_players',event:'UPDATE',row:p});
+ const e=ev(db,r,p.user_id,p.seat,'roll',{pass:true,before:S.pos,board:pos,potted:[],q:out.q,ret:out.ret,next:out.next,n:S.n,auto:true,name:p.name,score:p.score},ch);
+ r.state={...out.s,pos,f:e.id};r.turn_seat=out.next;r.turn_deadline=dl(r);r.updated_at=now();ch.push({table:'game_rooms',event:'UPDATE',row:r});return{...e.data,id:e.id,seat:p.seat,user_id:p.user_id}}
 function dropRoom(db,id){(db.results||[]).forEach(g=>{if(g.room_id===id)g.room_id=null});db.rooms=db.rooms.filter(x=>x.id!==id);db.players=db.players.filter(x=>x.room_id!==id);db.events=db.events.filter(x=>x.room_id!==id)}
 // Same as 0018: one on one, the game ends and the other player wins; with three or more, they're out and the rest play on.
 function forfeit(db,r,p,why,ch){const act=db.players.filter(x=>x.room_id===r.id&&!x.forfeit);ev(db,r,p.user_id,p.seat,'forfeit',{name:p.name,why},ch);
@@ -233,7 +242,7 @@ const RPC={
  room_preview(db,u,{p_code}){const r=db.rooms.find(r=>r.code===p_code.trim().toUpperCase());if(!r)return null;const ps=db.players.filter(p=>p.room_id===r.id);
   return{code:r.code,game:r.game,name:r.name,rules:r.rules,status:r.status,max_players:r.max_players,players:ps.length,host:(ps.find(p=>p.user_id===r.host_id)||{}).name,member:ps.some(p=>p.user_id===u.id)}},
  room_join(db,u,{p_code},ch){const r=db.rooms.find(r=>r.code===p_code.trim().toUpperCase());if(!r)throw 'Room not found. Check the code.';if(member(db,r.id,u.id))return r.code;if((r.kicked||[]).includes(u.id))throw 'The host removed you from this room';if(r.match_id)throw 'This room is for a tournament match';if(r.status!=='lobby')throw 'This game has already started. Ask the host to open the lobby again.';
-  const ps=db.players.filter(p=>p.room_id===r.id);if(ps.length>=r.max_players)throw 'This room is full';const seat=Math.max(-1,...ps.map(p=>p.seat))+1;const p={room_id:r.id,user_id:u.id,name:pname(u),seat,score:0,state:{},joined_at:new Date().toISOString()};db.players.push(p);
+  const ps=db.players.filter(p=>p.room_id===r.id);if(ps.length>=(r.game==='carrom'&&!r.match_id?+(r.rules.players||2):r.max_players))throw 'This room is full';const seat=Math.max(-1,...ps.map(p=>p.seat))+1;const p={room_id:r.id,user_id:u.id,name:pname(u),seat,score:0,state:{},joined_at:new Date().toISOString()};db.players.push(p);
   ch.push({table:'room_players',event:'INSERT',row:p});ev(db,r,u.id,seat,'join',{},ch);r.updated_at=new Date().toISOString();ch.push({table:'game_rooms',event:'UPDATE',row:r});return r.code},
  // Same as 0018: in play it's a forfeit; otherwise you go, a host passes the host on, and the last one out closes the room.
  room_leave(db,u,{p_room},ch){const r=db.rooms.find(r=>r.id===p_room);if(!r)return null;const p=db.players.find(x=>x.room_id===p_room&&x.user_id===u.id);if(!p)return null;
@@ -259,7 +268,8 @@ const RPC={
    const ready=(r.state&&r.state.ready||[]).slice();if(!ready.includes(u.id)){ready.push(u.id);ev(db,r,u.id,null,'ready',{name:me.name},ch)}
    const ps=db.players.filter(p=>p.room_id===p_room);if(ps.length<2||ps.some(p=>!ready.includes(p.user_id))){r.state={ready};r.updated_at=now();ch.push({table:'game_rooms',event:'UPDATE',row:r});return null}
    m.status='playing';tch(ch,'tournament_matches',m)}db.players.filter(p=>p.room_id===p_room).forEach(p=>{p.score=0;p.state={}});
-  r.status='playing';r.round++;r.state={};r.turn_seat=Math.min(...db.players.filter(p=>p.room_id===p_room).map(p=>p.seat));r.turn_deadline=dl(r);ev(db,r,null,null,'start',{},ch);ch.push({table:'game_rooms',event:'UPDATE',row:r});return null},
+  const sp=db.players.filter(p=>p.room_id===p_room);if(r.game==='carrom'&&![2,4].includes(sp.length))throw sp.length<2?'Carrom needs 2 players':'Carrom is for 2 or 4 players';
+  r.status='playing';r.round++;r.state={};r.turn_seat=Math.min(...sp.map(p=>p.seat));if(r.game==='carrom'){r.state=window.GAMES.carrom.local.init(sp.sort((a,b)=>a.seat-b.seat),r.rules);r.turn_seat=r.state.bk}r.turn_deadline=dl(r);ev(db,r,null,null,'start',{},ch);ch.push({table:'game_rooms',event:'UPDATE',row:r});return null},
  room_reopen(db,u,{p_room},ch){const r=host(db,u,p_room);if(r.match_id)throw "Tournament matches don't have a lobby";db.players.filter(p=>p.room_id===p_room).forEach(p=>{p.score=0;p.state={}});r.status='lobby';r.turn_seat=null;r.state={};ch.push({table:'game_rooms',event:'UPDATE',row:r});return null},
  room_skip_turn(db,u,{p_room},ch){const r=host(db,u,p_room);if(r.match_id)throw 'In a tournament, the organiser can award the match instead';if(r.status!=='playing')throw 'The game is not running';ev(db,r,null,r.turn_seat,'skip',{},ch);advance(db,r,ch);return null},
  tournament_create(db,u,{p_name,p_game,p_rules,p_max},ch){if(p_max<2||p_max>32)throw 'Choose between 2 and 32 players';const code=newCode(db);
@@ -356,19 +366,18 @@ const RPC={
   if(r.status!=='playing'||!r.turn_deadline||Date.now()<Date.parse(r.turn_deadline))return null;const p=db.players.find(x=>x.room_id===p_room&&x.seat===r.turn_seat);if(!p){ev(db,r,null,r.turn_seat,'skip',{},ch);advance(db,r,ch);return null}
   if(r.game==='carrom')return carromPass(db,r,p,ch);
   return RPC[r.game==='snakes'?'snakes_roll':'dice_roll'](db,{id:p.user_id},{p_room,_auto:true},ch)},
- // Same as 0028: the shot is checked (turn, striker on the shooter's line, a sensible board) and the server keeps the score.
- carrom_shot(db,u,{p_room,p_shot},ch){const S=window.GAMES.carrom.sim,r=db.rooms.find(x=>x.id===p_room);if(!r||r.game!=='carrom')throw 'Room not found';if(r.status!=='playing')throw 'The game is not running';const p=db.players.find(x=>x.room_id===p_room&&x.user_id===u.id);if(!p)throw 'You are not in this room';if(p.seat!==r.turn_seat)throw 'It is not your turn';
-  const last=db.events.filter(e=>e.room_id===r.id&&e.round===r.round&&e.kind==='roll').pop(),before=last?last.data.board:S.RACK;if((last?last.id:0)!==(+p_shot.from||0))throw 'The board changed. Try again';
-  const ps=db.players.filter(x=>x.room_id===r.id),side=S.sideOf(ps,p.seat),[lx,ly]=S.rot(p_shot.x,p_shot.y,(4-side)%4);if(Math.abs(ly-860)>1||lx<199||lx>801)throw 'Put the striker on your line';
-  if(Math.hypot(p_shot.vx,p_shot.vy)>S.VMAX+1)throw 'That shot is too hard';
-  const ids=new Set(before.map(b=>b[0])),potted=p_shot.potted||[];if(potted.some(i=>!ids.has(i)))throw 'That shot does not fit the board';const after=p_shot.board||[];
-  const want=p_shot.foul?[...ids]:[...ids].filter(i=>!potted.includes(i));if(after.length!==want.length||!want.every(i=>after.some(b=>b[0]===i)))throw 'That shot does not fit the board';
-  const foul=!!p_shot.foul,pts=foul?-10:potted.reduce((a,i)=>a+S.PTS[S.colorOf(i)],0),clear=after.length===0,again=!foul&&potted.length>0&&!clear;
-  p.score=Math.max(0,p.score+pts);p.state={...p.state,results:[...(p.state.results||[]),{c:foul?'':potted.map(S.colorOf).join(''),f:foul,pts}]};ch.push({table:'room_players',event:'UPDATE',row:p});
-  const shot={x:p_shot.x,y:p_shot.y,vx:p_shot.vx,vy:p_shot.vy};
-  const e=ev(db,r,u.id,p.seat,'roll',{shot,before,board:after,potted,foul,pts,again,clear,score:p.score,name:p.name,auto:false},ch);
-  if(clear){r.status='finished';r.turn_seat=null;r.state={};r.turn_deadline=null;saveResult(db,r);ev(db,r,null,null,'finish',{},ch);if(r.match_id)matchFinished(db,r,ch);r.updated_at=now();ch.push({table:'game_rooms',event:'UPDATE',row:r})}
-  else if(again){r.state={again:(r.state.again||0)+1};r.turn_deadline=dl(r);r.updated_at=now();ch.push({table:'game_rooms',event:'UPDATE',row:r})}else advance(db,r,ch);
+ // Same as 0054: the shot is checked (turn, striker on the shooter's line, aimed up the board, a board that fits the rules) and the server runs the rules.
+ carrom_shot(db,u,{p_room,p_shot},ch){const S=CS(),R=CRU(),r=db.rooms.find(x=>x.id===p_room);if(!r||r.game!=='carrom')throw 'Room not found';if(r.status!=='playing')throw 'The game is not running';const p=db.players.find(x=>x.room_id===p_room&&x.user_id===u.id);if(!p)throw 'You are not in this room';if(p.seat!==r.turn_seat)throw 'It is not your turn';
+  const st=r.state;if(!st||st.v!==2)throw 'This game started before the new Carrom rules. Start a new game';if((+st.f||0)!==(+p_shot.from||0))throw 'The board changed. Try again';
+  const side=+st.sd[p.seat],[lx,ly]=S.rot(p_shot.x,p_shot.y,(4-side)%4);if(Math.abs(ly-860)>1||lx<199||lx>801)throw 'Put the striker on your line';
+  if(Math.hypot(p_shot.vx,p_shot.vy)>S.VMAX+1)throw 'That shot is too hard';if(!S.forward(p_shot.vx,p_shot.vy,side))throw 'Shots go up the board, away from you';
+  const seats=cSeats(db,r),pp=(p_shot.p||[]).map(Number);if(pp.some(i=>!st.b.includes(i)))throw 'That shot does not fit the board';
+  const out=R.stroke(st,p.seat,{p:pp,sk:!!p_shot.sk,t:!!p_shot.t,bh:!!p_shot.bh},seats),ids=(p_shot.board||[]).map(b=>b[0]).sort((a,b)=>a-b);
+  if(ids.join()!==out.left.slice().sort((a,b)=>a-b).join())throw 'That shot does not fit the board';
+  const ps=db.players.filter(x=>x.room_id===r.id&&!x.forfeit);
+  const e=window.GAMES.carrom.local.shot(r,ps,p,{...p_shot,p:pp},data=>ev(db,r,u.id,p.seat,'roll',data,ch));
+  ps.forEach(q=>ch.push({table:'room_players',event:'UPDATE',row:q}));
+  if(r.status==='finished'){r.status='playing';cFinish(db,r,ch)}else if(cOneSide(db,r))cFinish(db,r,ch);else{r.turn_deadline=dl(r);r.updated_at=now();ch.push({table:'game_rooms',event:'UPDATE',row:r})}
   return{...e.data,id:e.id,seat:p.seat,user_id:u.id}},
  snakes_roll(db,u,{p_room,_auto,p_seen},ch){seenCheck(db,p_room,p_seen);const r=db.rooms.find(x=>x.id===p_room);if(!r||r.game!=='snakes')throw 'Room not found';if(r.status!=='playing')throw 'The game is not running';const p=db.players.find(x=>x.room_id===p_room&&x.user_id===u.id);if(!p)throw 'You are not in this room';if(p.seat!==r.turn_seat)throw 'It is not your turn';
   const J={17:7,49:11,56:33,62:19,64:42,87:24,95:72,99:54,2:23,8:34,20:77,32:68,41:79,74:88,82:98};const forced=(window.__snk||[]).shift();const d=forced||die();const from=p.state.pos||0;let land=from+d,over=false;const auto=!!_auto;

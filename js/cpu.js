@@ -81,21 +81,9 @@ function snakesRoll(p) {
   return ev;
 }
 
-// Carrom: the same rules as public.carrom_shot (0028). The shot itself is worked out by js/games/carrom.js.
+// Carrom: the same rules as public.carrom_shot (0054), in js/games/carrom.js.
 function carromShot(p, shot) {
-  const S = window.GAMES.carrom.sim, r = G.room, before = (G.last && G.last.data && G.last.data.board) || S.RACK;
-  const o = S.outcome(S.simulate(before, shot, false)), n = r.rules.turns || 8;
-  p.score = Math.max(0, p.score + o.pts);
-  const results = [...(p.state.results || []), {c: o.foul ? '' : o.potted.map(S.colorOf).join(''), f: o.foul, pts: o.pts}];
-  let turns = p.state.turns || 0;
-  if (!o.again && !o.clear) turns++;
-  p.state = {...p.state, results, turns};
-  const ev = event('roll', p.seat, {shot: {x: shot.x, y: shot.y, vx: shot.vx, vy: shot.vy}, before, board: o.board, potted: o.potted, foul: o.foul, pts: o.pts,
-    again: o.again, clear: o.clear, score: p.score, turns, name: p.name}, p.user_id);
-  if (o.clear || (!o.again && G.players.every(q => (q.state.turns || 0) >= n))) { r.status = 'finished'; r.turn_seat = null; r.state = {}; }
-  else if (o.again) r.state = {again: (r.state.again || 0) + 1};
-  else { const ss = G.players.map(x => x.seat).sort((a, b) => a - b); r.turn_seat = ss.find(x => x > r.turn_seat) ?? ss[0]; r.state = {}; }
-  return ev;
+  return window.GAMES.carrom.local.shot(G.room, G.players, p, shot, data => event('roll', p.seat, data, p.user_id));
 }
 
 async function myShot(shot) {
@@ -145,8 +133,8 @@ function next() {
 
 // The computer lines up a shot, shows its aim for a moment, then flicks.
 async function botShot(mine) {
-  const S = window.GAMES.carrom.sim, p = ctx().cur, board = (G.last && G.last.data && G.last.data.board) || S.RACK;
-  const side = S.sideOf(G.players, p.seat), shot = await S.bestShot(board, side, .55 + Math.random() * .3);
+  const S = window.GAMES.carrom.sim, p = ctx().cur;
+  const shot = await window.GAMES.carrom.local.botShot(G.room, G.players, p, .55 + Math.random() * .3);
   if (G !== mine || !G.alive) return;
   const sp = Math.sqrt(shot.vx * shot.vx + shot.vy * shot.vy) || 1;
   G.game.peerAim({seat: p.seat, x: shot.x, y: shot.y, dx: 0, dy: 0, p: 0});
@@ -172,13 +160,14 @@ window.CPU = {
   // opts: {game (a GAMES entry), rules, me: {id, name}, bots (how many), el, onFinish}
   start(opts) {
     CPU.stop();
-    const n = Math.max(1, Math.min(3, opts.bots || 1));
+    const n = opts.game.cpuBots ? opts.game.cpuBots(opts.rules) : Math.max(1, Math.min(3, opts.bots || 1));
     const picks = [...BOTS].sort(() => Math.random() - .5).slice(0, n);
     const people = [{user_id: opts.me.id, name: opts.me.name}, ...picks.map(b => ({user_id: b.id, name: b.name}))];
     G = {alive: true, seq: 0, last: null, rolling: false, busy: false, notes: [], me: opts.me, game: opts.game, onFinish: opts.onFinish,
       room: {id: 'cpu', code: 'CPU', name: 'Vs computer', game: opts.game.id, rules: {...opts.rules, timer: 0}, status: 'playing', turn_seat: 0,
         state: {}, round: 1, match_id: null, host_id: opts.me.id},
       players: people.map((p, i) => ({...p, seat: i, score: 0, state: {}}))};
+    if (opts.game.local) G.room.state = opts.game.local.init(G.players, G.room.rules);
     opts.el.innerHTML = '<div id="gv"></div>';
     const gv = opts.el.querySelector('#gv');
     if (opts.dice) gv.dataset.dice = opts.dice;
