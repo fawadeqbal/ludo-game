@@ -166,7 +166,7 @@ const friends = {
         'Your games list shows each result at a glance: win or loss, who you played and the score.',
         'Every finished game opens on a results screen with a podium, then every roll for each player.',
         'Play any game back, or make a short clip to share.'
-      ]), shot('f5-friends-list', 'The friends list'), false, playBtn('Play with friends', gameLink('play')))
+      ]), shot('g1-your-games', 'Your games list with each win or loss, who you played and the score'), false, playBtn('Play with friends', gameLink('play')))
 };
 
 const rewards = {
