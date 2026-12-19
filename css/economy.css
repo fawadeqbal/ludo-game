@@ -430,7 +430,7 @@
 .tlht b{font-family:"Lilita One";font-weight:400;font-size:22px;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tlht span{font-weight:800;font-size:13px}
 .tlhgo{padding:10px 18px;border-radius:999px;background:var(--gold-ink);color:var(--gold);font-weight:900}
-.tltabs{display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border-radius:16px;padding:4px;gap:4px}
+.tltabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--card);border-radius:16px;padding:4px;gap:4px}
 .tltabs button{display:flex;align-items:center;justify-content:center;gap:6px}
 .tltabs button span{min-width:22px;height:20px;padding:0 6px;border-radius:999px;background:var(--soft);font-size:12px;font-weight:900;display:inline-grid;place-items:center}
 .tltabs button[aria-selected=true] span{background:var(--gold);color:var(--gold-ink)}
@@ -479,3 +479,9 @@ html.lite .tcst.live i{animation:none}
 .tcard.finished .tcname{font-size:17px}
 .tlempty{text-align:center;display:grid;gap:10px;justify-items:center;padding:22px}
 .tlempty p{margin:0;font-weight:800;color:var(--muted)}
+/* public tournaments (2026-12-19) */
+.tcrole.pub{background:var(--accent-soft);color:var(--accent-text,var(--accent))}
+.tcopen .tcline{margin-top:2px}
+.tcjoin{align-self:center;min-width:72px;height:40px;padding:0 16px;border:0;border-radius:12px;background:var(--accent);color:var(--accent-ink);font:inherit;font-weight:900;font-size:15px;cursor:pointer}
+.tcjoin:disabled{opacity:.6;cursor:default}
+.tpubf .pubtag{margin-top:4px}

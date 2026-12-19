@@ -3243,13 +3243,17 @@ async function renderTournaments() {
     return {t, n, live, my, host: t.host_id === user.id, in: joined.has(t.id), out: joined.get(t.id)?.out_round != null};
   });
   const active = rows.filter(r => r.t.status !== 'finished'), own = rows.filter(r => r.host), done = rows.filter(r => r.t.status === 'finished');
-  const tabs = [['active', 'Active', active.length], ['mine', 'Mine', own.length], ['history', 'History', done.length]];
-  if (!TLTAB) TLTAB = active.length ? 'active' : own.length ? 'mine' : 'history';
+  // Public tournaments anyone can join (0061). Without it, no Open tab.
+  const {data: pubs, error: pe} = await sb.rpc('public_tournaments', {p_limit: 40});
+  const open = pe ? null : (pubs || []).filter(x => !x.joined);
+  if (!$('#tl') || parse().a !== 'tournaments') return;
+  const tabs = [...(open ? [['open', 'Open', open.length]] : []), ['active', 'Active', active.length], ['mine', 'Mine', own.length], ['history', 'History', done.length]];
+  if (!TLTAB || (TLTAB === 'open' && !open)) TLTAB = active.length ? 'active' : open && open.length ? 'open' : own.length ? 'mine' : 'history';
   const next = rows.find(r => r.my);
   const card = r => {
     const {t, n} = r, g = GAMES[t.game] || GAMES.double_six, reg = t.status === 'registration', fin = t.status === 'finished', won = fin && t.champion_id === user.id;
     const fmt = isKO(t) ? 'Knockout' : FMT[t.format] ? FMT[t.format][0] : 'Cup';
-    const role = r.host ? '<span class="tcrole org">Organiser</span>' : r.in ? `<span class="tcrole">${r.out && !fin ? 'Knocked out' : 'Playing'}</span>` : '';
+    const role = (t.is_public && !fin ? '<span class="tcrole pub">Public</span>' : '') + (r.host ? '<span class="tcrole org">Organiser</span>' : r.in ? `<span class="tcrole">${r.out && !fin ? 'Knocked out' : 'Playing'}</span>` : '');
     const state = reg ? '<span class="tcst open">Sign-up open</span>' : fin ? '<span class="tcst fin">Finished</span>' : '<span class="tcst live"><i></i>Live</span>';
     const pot = t.entry_fee > 0 ? `<span class="tcpot">${COIN}${fmtN(t.pot || t.entry_fee * n)}</span>` : '';
     const body = reg ? `<div class="tcbar" role="img" aria-label="${n} of ${t.max_players} players"><i style="width:${Math.min(100, Math.round(n / Math.max(1, t.max_players) * 100))}%"></i></div><small class="tcline">${n} of ${t.max_players} players joined${t.starts_at ? '' : ' · waiting for the draw'}</small>`
@@ -3263,8 +3267,16 @@ async function renderTournaments() {
   };
   const group = (title, list) => list.length ? `<h3 class="tlh">${title}<span>${list.length}</span></h3><div class="tlist">${list.map(card).join('')}</div>` : '';
   const empty = (msg, cta) => `<div class="card tlempty"><p>${msg}</p>${cta}</div>`;
+  // An open tournament from someone else: what it is, how full, and a Join button.
+  const ocard = x => { const g = GAMES[x.game] || GAMES.double_six, fmt = !x.format || x.format === 'knockout' ? 'Knockout' : FMT[x.format] ? FMT[x.format][0] : 'Cup';
+    return `<div class="titem tcard registration tcopen"><span class="tcart">${g.art || ''}<span class="tccup">${CUP}</span></span>
+      <span class="tcmain"><span class="tctop"><span class="tcst open">Sign-up open</span>${x.fee > 0 ? `<span class="tcpot">${COIN}${fmtN(x.fee)} entry</span>` : '<span class="tcrole">Free</span>'}</span><b class="tcname">${esc(x.name)}</b>
+        <span class="tcmeta"><span>${esc(g.title)}</span><span>${TL_IC.bracket}${fmt}</span><span>${TL_IC.users}${x.players}/${x.max}</span></span>
+        <div class="tcbar" role="img" aria-label="${x.players} of ${x.max} players"><i style="width:${Math.min(100, Math.round(x.players / Math.max(1, x.max) * 100))}%"></i></div><small class="tcline">By ${esc(x.host || 'a player')}</small></span>
+      <button class="tcjoin" type="button" data-join="${esc(x.code)}">Join</button></div>`; };
   const draw = () => {
-    const pane = TLTAB === 'active' ? (active.length ? group('Live now', active.filter(r => r.t.status === 'playing')) + group('Open for sign-up', active.filter(r => r.t.status === 'registration'))
+    const pane = TLTAB === 'open' ? (open.length ? `<div class="tlist">${open.map(ocard).join('')}</div>` : empty('No public tournaments are open right now. Make one and set it to Public.', '<a class="btn gold" href="#/tnew">New tournament</a>'))
+      : TLTAB === 'active' ? (active.length ? group('Live now', active.filter(r => r.t.status === 'playing')) + group('Open for sign-up', active.filter(r => r.t.status === 'registration'))
         : empty('No tournaments are running right now.', '<a class="btn gold" href="#/tnew">Start one</a>'))
       : TLTAB === 'mine' ? (own.length ? group('Running', own.filter(r => r.t.status !== 'finished')) + group('Finished', own.filter(r => r.t.status === 'finished'))
         : empty('You haven\'t organised a tournament yet.', '<a class="btn gold" href="#/tnew">Create a tournament</a>'))
@@ -3273,6 +3285,13 @@ async function renderTournaments() {
       <div class="seg tltabs" role="tablist" aria-label="Tournaments">${tabs.map(([k, l, c]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${k === TLTAB}" aria-pressed="${k === TLTAB}">${l}<span>${c}</span></button>`).join('')}</div>
       <div class="tlpane">${pane}</div>`;
     el.querySelector('.tltabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b && b.dataset.tab !== TLTAB) { TLTAB = b.dataset.tab; draw(); } };
+    el.querySelectorAll('[data-join]').forEach(b => b.onclick = async () => {
+      if (isGuest()) return upgradeSheet('Save your progress to play tournaments.');
+      busy(b, true, 'Joining…');
+      const {data: c, error: je} = await sb.rpc('tournament_join', {p_code: b.dataset.join});
+      if (je) { busy(b, false); return toast(errMsg(je), 'err'); }
+      go('#/t/' + (c || b.dataset.join));
+    });
     bindTourSwipes(el);
   };
   draw();
@@ -3293,7 +3312,8 @@ function planText(n, fmt) {
 }
 
 // A new tournament (#/tnew/<game>): the chosen game, then name, format, players and the rules in the pop-up.
-const TSET = {game: 'double_six', rules: null, fmt: 'knockout', max: 8, name: ''};
+const TSET = {game: 'double_six', rules: null, fmt: 'knockout', max: 8, name: '', pub: true};
+const tPubNote = on => on ? 'Anyone can find it under Open tournaments and join until the draw.' : 'Only people with the code or link can join.';
 function renderTNew(gid) {
   const g = GAMES[gid]; TSET.game = gid;
   // Tournaments start with gem re-rolls off; the organiser can turn them on.
@@ -3307,12 +3327,14 @@ function renderTNew(gid) {
     <section class="sus"><div class="sush"><i>2</i><b>Tournament settings</b></div>
       <div class="field"><b>Format</b><div class="seg fmts" id="tfm" role="group" aria-label="Format">${['knockout', 'round_robin', 'league'].map(f => `<button type="button" data-f="${f}" aria-pressed="${f === TSET.fmt}">${FMT[f][0]}</button>`).join('')}</div><small class="muted" id="fmd">${FMT[TSET.fmt][1]}</small></div>
       <div class="field"><b>Players</b><div class="chips" id="mx"></div><small class="muted" id="mxh"></small></div>
+      <div class="field"><b>Who can join?</b>${pubChips(TSET.pub, 'tpub')}<small class="muted" id="tpubn">${tPubNote(TSET.pub)}</small></div>
       <div id="nrr"></div></section>
     <div class="sucta"><div id="nx"></div><button class="btn gold nrgo" id="cb" type="submit"><b>Create tournament</b><small>Invite players next</small></button><small class="muted">Club against club? Start it from your <a href="#/clubs">club page</a>.</small></div></form>`;
   const drawRules = () => { $('#nrr').innerHTML = rulesRow(g, rules(), 'rcz'); $('#rcz').onclick = () => rulesSheet(g, rules(), r => { TSET.rules = {...r, _g: gid}; drawRules(); }); };
   const drawMax = () => { TSET.max = Math.min(TSET.max, fmtCap(TSET.fmt)); $('#mx').innerHTML = maxChips(TSET.max, 2, fmtCap(TSET.fmt)); $('#mxh').textContent = `Up to ${TSET.max} players can join. ${planText(TSET.max, TSET.fmt)}`; };
   drawRules(); drawMax();
   $('#tn').oninput = e => { TSET.name = e.target.value; };
+  $('#tpub').onclick = e => { const b = e.target.closest('[data-pub]'); if (!b) return; TSET.pub = b.dataset.pub === '1'; $('#tpub').querySelectorAll('[data-pub]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#tpubn').textContent = tPubNote(TSET.pub); };
   $('#mx').onclick = e => { const b = e.target.closest('[data-max]'); if (!b) return; TSET.max = +b.dataset.max; drawMax(); };
   $('#tfm').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; TSET.fmt = b.dataset.f;
     $('#tfm').querySelectorAll('[data-f]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#fmd').textContent = FMT[TSET.fmt][1]; drawMax(); };
@@ -3323,6 +3345,9 @@ function renderTNew(gid) {
     if (error && error.code === 'PGRST202') error = {message: 'Round robin and league need the latest database update (0016_clubs_leagues.sql).'};
     if (error) { busy(btn, false); $('#nx').innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
     TSET.name = '';
+    // Before 0061 every tournament stays invite only.
+    if (TSET.pub) { const {data: tr} = await sb.from('tournaments').select('id').eq('code', data).maybeSingle();
+      if (tr) { const {error: e3} = await sb.rpc('tournament_set_public', {p_t: tr.id, p_public: true}); if (e3 && !missing(e3)) toast(`Tournament made invite only: ${errMsg(e3)}`, 'err'); } }
     go('#/t/' + data, 'replace');
   };
 }
@@ -3522,6 +3547,7 @@ function regHtml(d) {
     <section class="card"><h3>Rules</h3>
       ${host ? `<div id="re"></div>${clubs ? '' : `<div class="field"><b>Players</b><div class="chips" id="mx">${maxChips(t.max_players, Math.max(2, n), fmtCap(t.format))}</div></div>`}` : `<p style="font-weight:800;margin:0 0 10px">${esc(g.rulesSummary(t.rules))} · up to ${t.max_players} players</p>`}
       <div class="plan">${ICONS.bracket}<span><b>${isKO(t) ? 'The draw' : FMT[t.format]?.[0] || 'Format'}</b>${esc(plan)}${isKO(t) ? '' : '. ' + esc(FMT[t.format]?.[1] || '')}</span></div>
+      ${!clubs && 'is_public' in t ? `<div class="field tpubf"><b>Who can join?</b>${host ? pubChips(t.is_public, 'tpubc') : `<p class="pubtag">${t.is_public ? ICONS.globe + 'Public tournament' : ICONS.lock + 'Invite only'}</p>`}${host ? `<small class="muted">${tPubNote(t.is_public)}</small>` : ''}</div>` : ''}
       ${feeHtml(t, host, n, clubs)}
       ${startHtml(t, host)}
       <div class="actions">
@@ -3652,6 +3678,13 @@ function bindT(d) {
   };
   if ($('#tats')) $('#tats').onclick = () => { const v = $('#tat').value; if (!v) return toast('Pick a date and time'); sched(new Date(v).toISOString()); };
   if ($('#tatc')) $('#tatc').onclick = () => sched(null);
+  if ($('#tpubc')) $('#tpubc').onclick = async e => {
+    const b = e.target.closest('[data-pub]'); if (!b || b.getAttribute('aria-pressed') === 'true') return;
+    const on = b.dataset.pub === '1';
+    const {error} = await sb.rpc('tournament_set_public', {p_t: t.id, p_public: on});
+    if (error) return toast(errMsg(error), 'err');
+    toast(on ? 'Your tournament is public. Anyone can find it under Open.' : 'Only people with the code or link can join now.'); tRefresh();
+  };
   if ($('#tfee')) $('#tfee').onclick = async e => {
     const b = e.target.closest('[data-st]'); if (!b || b.getAttribute('aria-pressed') === 'true') return;
     const {error} = await sb.rpc('tournament_set_fee', {p_t: t.id, p_fee: +b.dataset.st});
