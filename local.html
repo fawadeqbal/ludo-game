@@ -163,6 +163,7 @@ aside h3{font-size:24px;margin-bottom:10px}
   <aside><h3>Scoreboard</h3><div class="sb" id="sb"></div></aside>
 </main>
 <div class="toast" id="toast"></div>
+<script src="js/awake.js"></script>
 <script>
 {
 const COLORS=['#2ec4b6','#ffc94d','#ff8fa3','#8ecae6','#b9e769','#f4a261','#cdb4db','#ffd6a5'];
@@ -197,6 +198,7 @@ const crown=`<svg class="crown" viewBox="0 0 84 60"><path d="M8 50 4 14l20 16L42
 
 /* ---------- screens ---------- */
 function render(){
+ window.GN_AWAKE&&GN_AWAKE.set(S.phase!=='setup'); // screen stays on once a game starts
  const P=S.players,p=P[S.cur];
  if(S.phase==='setup'){
   tbl.innerHTML=`<div class="sheet"><h2>Who's playing?</h2><p>Add everyone at the table and pick 1 or 2 dice for each player. You'll pass the device around.</p>

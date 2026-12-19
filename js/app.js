@@ -592,6 +592,12 @@ function route() {
   return renderHome();
 }
 
+// Keep the phone's screen on while a game or a lobby is open: your own room (lobby, game and results), a quick-match
+// search, watching a game, a practice game against the computer, or a replay. Everywhere else the phone sleeps as usual.
+function awakeCheck() { window.GN_AWAKE?.set(!!((R && R.alive) || window.CPU?.active?.() || RP)); }
+window.addEventListener('hashchange', () => setTimeout(awakeCheck, 0));
+setInterval(awakeCheck, 2000);
+
 function updateMe() {
   const me = $('#me');
   $('#mnu').hidden = !user;
