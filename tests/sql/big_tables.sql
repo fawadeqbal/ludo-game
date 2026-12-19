@@ -1,4 +1,4 @@
--- Bigger coin tables (0059), on a local Postgres.
+-- Bigger coin tables (0059, with the table switches of 0060), on a local Postgres.
 -- psql -X -v ON_ERROR_STOP=1 -f tests/sql/big_tables.sql   (after tests/sql/supabase-stub.sql and supabase/migrations/*.sql)
 -- Every check raises an error when it fails; the last line prints "big tables: ok".
 create or replace function pg_temp.as_user(c text) returns void language sql as $$
@@ -9,7 +9,7 @@ insert into auth.users (id, email) select ('00000000-0000-0000-0000-00000000000'
 do $$
 declare v_code text; v_c2 text; v_rid uuid; v_err text; v_n int;
 begin
-  perform pg_temp.ok(private.stake_ok(5000000) and private.stake_ok(25) and private.stake_ok(0) and not private.stake_ok(123), 'stake list');
+  perform pg_temp.ok(private.stake_ok(5000000) and private.stake_ok(0) and not private.stake_ok(-5) and not private.stake_ok(200000000), 'stake range');
   -- Two rich players meet at the 1M table and the pot is taken from both.
   perform pg_temp.as_user('a'); perform private.ensure_progress(auth.uid());
   perform pg_temp.as_user('b'); perform private.ensure_progress(auth.uid());
@@ -30,15 +30,17 @@ begin
   begin perform public.quick_match('snakes', false, 5000000, 'easy'); v_err := 'none';
   exception when others then v_err := sqlerrm; end;
   perform pg_temp.ok(v_err like 'You need 5000000 coins%', 'a player without 5M coins is stopped: ' || v_err);
+  perform pg_temp.as_user('a');
   begin perform public.quick_match('snakes', false, 777); v_err := 'none';
   exception when others then v_err := sqlerrm; end;
-  perform pg_temp.ok(v_err = 'Pick one of the coin tables', 'an unknown table is refused: ' || v_err);
+  perform pg_temp.ok(v_err like 'This table is closed%', 'an unknown table is refused: ' || v_err);
+  perform pg_temp.as_user('c');
   -- A friends' room can be set to 25K, and not to an unknown amount.
   perform pg_temp.as_user('c'); v_code := public.room_create('kat', 'Kat night', '{}'::jsonb);
   select id into v_rid from public.game_rooms where code = v_code;
   perform public.room_set_stake(v_rid, 25000);
   perform pg_temp.ok((select stake = 25000 from public.game_rooms where id = v_rid), 'room stake 25K');
   begin perform public.room_set_stake(v_rid, 30000); v_err := 'none'; exception when others then v_err := sqlerrm; end;
-  perform pg_temp.ok(v_err = 'Pick one of the coin tables', 'room refuses 30K');
+  perform pg_temp.ok(v_err like 'This table is closed%', 'room refuses 30K: ' || v_err);
   raise notice 'big tables: ok';
 end $$;

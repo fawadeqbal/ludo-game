@@ -1,4 +1,4 @@
-import { BellRing, Globe, Bug, CalendarDays, Languages, Megaphone, ToggleRight, DoorOpen, FileClock, Flag, Gift, MessagesSquare, HandCoins, LayoutDashboard, Medal, Palette, Shield, ShieldCheck, Store, Swords, Target, UserCog, UserRound, Users, type LucideIcon } from "lucide-react";
+import { BellRing, Dices, Globe, Bug, CalendarDays, Languages, Megaphone, ToggleRight, DoorOpen, FileClock, Flag, Gift, MessagesSquare, HandCoins, LayoutDashboard, Medal, Palette, Shield, ShieldCheck, Store, Swords, Target, UserCog, UserRound, Users, type LucideIcon } from "lucide-react";
 
 import { P, type Permission } from "./permissions";
 
@@ -65,6 +65,7 @@ export const NAV: NavGroup[] = [
     label: "App",
     items: [
       { href: "/app", label: "Switches and maintenance", icon: ToggleRight, permission: P.OpsSettings },
+      { href: "/games", label: "Games and tables", icon: Dices, permission: P.OpsSettings },
       { href: "/app/announcements", label: "Announcements", icon: Megaphone, permission: P.ContentEdit },
       { href: "/app/push", label: "Push notifications", icon: BellRing, permission: P.OpsPush },
       { href: "/app/text", label: "App text", icon: Languages, permission: P.ContentEdit },
