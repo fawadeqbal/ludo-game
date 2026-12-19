@@ -457,7 +457,9 @@ function aimGuide(x, y, dx, dy, pow, side = view ? view.side : 0) {
   // The canvas matches the board on screen, at the phone's pixel density.
   const css = cv.clientWidth; if (!css) return back ? 'back' : null;
   const dpr = Math.min(3, window.devicePixelRatio || 1), px = Math.round(css * dpr);
-  const key = [px, side, r1(x), r1(y), r2(dx), r2(dy), r2(pow), hit ? hit.join() : '', back].join('|');
+  // The board turns so the viewer's own line is at the bottom, whoever is aiming. (side is the shooter's, for fouls.)
+  const turn = view.side;
+  const key = [px, turn, side, r1(x), r1(y), r2(dx), r2(dy), r2(pow), hit ? hit.join() : '', back].join('|');
   if (cv.__key === key) return back ? 'back' : null;
   cv.__key = key; cv.dataset.on = '1';
   if (cv.width !== px || cv.height !== px) { cv.width = px; cv.height = px; }
@@ -465,7 +467,7 @@ function aimGuide(x, y, dx, dy, pow, side = view ? view.side : 0) {
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, px, px);
   // Board units, turned like the board (the viewBox starts at -58, and the board turns about its centre).
   g.setTransform(k, 0, 0, k, 58 * k, 58 * k);
-  g.translate(500, 500); g.rotate(-side * Math.PI / 2); g.translate(-500, -500);
+  g.translate(500, 500); g.rotate(-turn * Math.PI / 2); g.translate(-500, -500);
   g.lineCap = 'round';
   const ex = x + dx * t, ey = y + dy * t, line = back ? '#ff6b5b' : '#fff';
   const seg = (ax, ay, bx, by, col, w, dash, a = 1) => {
