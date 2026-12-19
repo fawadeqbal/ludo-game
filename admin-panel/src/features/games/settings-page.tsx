@@ -30,7 +30,7 @@ export function GamesPage() {
     <div>
       <PageHeader
         title="Games and tables"
-        description="Show or hide each game in Friends' rooms, Quick match, Ranked and Vs computer. Add, open or close coin tables, and set the rules of quick match and ranked. Changes reach players within a few minutes, and games already being played keep what they started with."
+        description="Show or hide each game in Friends' rooms, Quick match, Ranked, Vs computer and Tournaments. Add, open or close coin tables and tournament entry fees, and set the rules of quick match and ranked. Changes reach players within a few minutes, and games already being played keep what they started with."
       />
       {q.error ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
@@ -67,22 +67,28 @@ function GameForm({ g, canEdit }: { g: GameSettings; canEdit: boolean }) {
   const [tables, setTables] = React.useState<GameTable[]>(g.tables);
   const [quick, setQuick] = React.useState<Rules>(g.quickRules);
   const [ranked, setRanked] = React.useState<Rules>(g.rankedRules);
+  const [tfree, setTfree] = React.useState(g.tfree ?? true);
+  const [tfees, setTfees] = React.useState<GameTable[]>(g.tfees ?? []);
   const noMatch = NO_MATCHMAKING.has(g.game);
-  const dirty = !same(modes, g.modes) || free !== g.free || !same(tables, g.tables) || !same(quick, g.quickRules) || !same(ranked, g.rankedRules);
+  const dirty = !same(modes, g.modes) || free !== g.free || !same(tables, g.tables) || !same(quick, g.quickRules) || !same(ranked, g.rankedRules) || tfree !== (g.tfree ?? true) || !same(tfees, g.tfees ?? []);
   const reset = () => {
     setModes(g.modes);
     setFree(g.free);
     setTables(g.tables);
     setQuick(g.quickRules);
     setRanked(g.rankedRules);
+    setTfree(g.tfree ?? true);
+    setTfees(g.tfees ?? []);
   };
-  const p = { modes, free, tables, quickRules: quick, rankedRules: ranked };
+  const p = { modes, free, tables, quickRules: quick, rankedRules: ranked, tfree, tfees };
+  const feesOpen = tfree || tfees.some((t) => t.on);
   const save = useAction((reason: string | null) => rpc<GameSettings[]>("admin_game_settings_save", { p_game: g.game, p, p_reason: reason }), {
     success: `${g.title} saved`,
     invalidate: [gameKeys.all],
   });
   // Hiding a way to play or closing a table stops players: ask why, for the audit log.
-  const closes = MODES.some((m) => g.modes[m.key] && !modes[m.key]) || (g.free && !free) || g.tables.some((t) => t.on && !tables.find((x) => x.coins === t.coins)?.on);
+  const closes = MODES.some((m) => g.modes[m.key] && !modes[m.key]) || (g.free && !free) || g.tables.some((t) => t.on && !tables.find((x) => x.coins === t.coins)?.on)
+    || ((g.tfree ?? true) && !tfree) || (g.tfees ?? []).some((t) => t.on && !tfees.find((x) => x.coins === t.coins)?.on);
   const onSave = () =>
     closes
       ? void confirm({
@@ -121,7 +127,39 @@ function GameForm({ g, canEdit }: { g: GameSettings; canEdit: boolean }) {
             })}
           </ul>
         </Card>
-        {!noMatch && <TablesCard g={g} free={free} setFree={setFree} tables={tables} setTables={setTables} canEdit={canEdit} />}
+        {!noMatch && (
+          <CoinListCard
+            title="Tables"
+            description={`${tables.filter((t) => t.on).length} coin table${tables.filter((t) => t.on).length === 1 ? "" : "s"} open${free ? ", and the free table" : ""}. The winner of a 2-player table takes twice the entry. Players only see tables that are open.`}
+            freeLabel="Free table"
+            freeHelp="No entry. A win pays 25 coins."
+            free={free}
+            setFree={setFree}
+            list={tables}
+            setList={setTables}
+            use={g.tableUse}
+            countLabel={(n) => `${n} room${n === 1 ? "" : "s"} now`}
+            rowText={(c) => `Entry ${c.toLocaleString("en-US")} · Win ${(c * 2).toLocaleString("en-US")}`}
+            noun="table"
+            canEdit={canEdit}
+          />
+        )}
+        <CoinListCard
+          title="Tournament entry fees"
+          description={`What an organiser can pick when they make a ${g.title} tournament. ${tfees.filter((t) => t.on).length} fee${tfees.filter((t) => t.on).length === 1 ? "" : "s"} open${tfree ? ", and free tournaments" : ""}. A tournament with a closed fee can't be drawn until the organiser picks another. The prize split is on the Seasons page.`}
+          freeLabel="Free tournaments"
+          freeHelp="No entry fee. The champion still gets the champion gems."
+          free={tfree}
+          setFree={setTfree}
+          list={tfees}
+          setList={setTfees}
+          use={g.feeUse ?? {}}
+          countLabel={(n) => `${n} tournament${n === 1 ? "" : "s"} now`}
+          rowText={(c) => `Every player pays ${c.toLocaleString("en-US")} to join`}
+          noun="entry fee"
+          canEdit={canEdit}
+          warning={feesOpen ? undefined : "Keep free tournaments or at least one entry fee open."}
+        />
         {!noMatch && (
           <div className="grid gap-5 lg:grid-cols-2">
             <RulesCard title="Quick match rules" description="Everyone at the free and coin tables plays these." game={g.game} rules={quick} setRules={setQuick} canEdit={canEdit} />
@@ -135,7 +173,7 @@ function GameForm({ g, canEdit }: { g: GameSettings; canEdit: boolean }) {
           <CardBody className="space-y-3 text-sm text-text-2">
             {canEdit && (
               <div className="flex gap-2">
-                <Button variant="primary" disabled={!dirty} loading={save.isPending} onClick={onSave}>
+                <Button variant="primary" disabled={!dirty || !feesOpen} loading={save.isPending} onClick={onSave}>
                   Save {g.title}
                 </Button>
                 <Button variant="ghost" disabled={!dirty || save.isPending} onClick={reset}>
@@ -156,39 +194,69 @@ function GameForm({ g, canEdit }: { g: GameSettings; canEdit: boolean }) {
   );
 }
 
-function TablesCard({ g, free, setFree, tables, setTables, canEdit }: { g: GameSettings; free: boolean; setFree: (v: boolean) => void; tables: GameTable[]; setTables: (t: GameTable[]) => void; canEdit: boolean }) {
+function CoinListCard({
+  title,
+  description,
+  freeLabel,
+  freeHelp,
+  free,
+  setFree,
+  list,
+  setList,
+  use,
+  countLabel,
+  rowText,
+  noun,
+  canEdit,
+  warning,
+}: {
+  title: string;
+  description: string;
+  freeLabel: string;
+  freeHelp: string;
+  free: boolean;
+  setFree: (v: boolean) => void;
+  list: GameTable[];
+  setList: (t: GameTable[]) => void;
+  use: Record<string, number>;
+  countLabel: (n: number) => string;
+  rowText: (coins: number) => string;
+  noun: string;
+  canEdit: boolean;
+  warning?: string;
+}) {
   const [raw, setRaw] = React.useState("");
   const amount = parseCoins(raw);
-  const twice = amount != null && tables.some((t) => t.coins === amount);
+  const twice = amount != null && list.some((t) => t.coins === amount);
   const add = () => {
     if (amount == null || twice) return;
-    setTables([...tables, { coins: amount, on: true }].sort((a, b) => a.coins - b.coins));
+    setList([...list, { coins: amount, on: true }].sort((a, b) => a.coins - b.coins));
     setRaw("");
   };
-  const open = tables.filter((t) => t.on).length;
   return (
     <Card>
-      <CardHeader title="Tables" description={`${open} coin table${open === 1 ? "" : "s"} open${free ? ", and the free table" : ""}. The winner of a 2-player table takes twice the entry. Players only see tables that are open.`} />
+      <CardHeader title={title} description={description} />
+      {warning && <p className="px-4 pb-2 text-sm font-medium text-bad">{warning}</p>}
       <ul className="divide-y divide-line">
         <li className="flex items-center gap-3 px-4 py-3">
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-2 text-sm font-medium text-text">
-              Free table {!free && <Badge tone="warn">Closed</Badge>}
+              {freeLabel} {!free && <Badge tone="warn">Closed</Badge>}
             </span>
-            <span className="mt-0.5 block text-xs text-muted">No entry. A win pays 25 coins.</span>
+            <span className="mt-0.5 block text-xs text-muted">{freeHelp}</span>
           </span>
-          <Switch checked={free} disabled={!canEdit} aria-label="Free table open" onCheckedChange={setFree} />
+          <Switch checked={free} disabled={!canEdit} aria-label={`${freeLabel} open`} onCheckedChange={setFree} />
         </li>
-        {tables.map((t) => {
-          const busy = g.tableUse[String(t.coins)] ?? 0;
+        {list.map((t) => {
+          const busy = use[String(t.coins)] ?? 0;
           return (
             <li key={t.coins} className="flex items-center gap-3 px-4 py-3">
               <span className="w-16 font-mono text-sm font-semibold text-text tabular-nums">{shortCoins(t.coins)}</span>
               <span className="min-w-0 flex-1 text-xs text-muted">
-                Entry {t.coins.toLocaleString("en-US")} · Win {(t.coins * 2).toLocaleString("en-US")}
+                {rowText(t.coins)}
                 {busy > 0 && (
                   <Badge tone="info" className="ml-2">
-                    {busy} room{busy === 1 ? "" : "s"} now
+                    {countLabel(busy)}
                   </Badge>
                 )}
                 {!t.on && (
@@ -197,9 +265,9 @@ function TablesCard({ g, free, setFree, tables, setTables, canEdit }: { g: GameS
                   </Badge>
                 )}
               </span>
-              <Switch checked={t.on} disabled={!canEdit} aria-label={`${shortCoins(t.coins)} table open`} onCheckedChange={(on) => setTables(tables.map((x) => (x.coins === t.coins ? { ...x, on } : x)))} />
+              <Switch checked={t.on} disabled={!canEdit} aria-label={`${shortCoins(t.coins)} ${noun} open`} onCheckedChange={(on) => setList(list.map((x) => (x.coins === t.coins ? { ...x, on } : x)))} />
               {canEdit && (
-                <Button variant="danger-ghost" size="icon-sm" aria-label={`Remove the ${shortCoins(t.coins)} table`} onClick={() => setTables(tables.filter((x) => x.coins !== t.coins))}>
+                <Button variant="danger-ghost" size="icon-sm" aria-label={`Remove the ${shortCoins(t.coins)} ${noun}`} onClick={() => setList(list.filter((x) => x.coins !== t.coins))}>
                   <Trash2 />
                 </Button>
               )}
@@ -216,10 +284,10 @@ function TablesCard({ g, free, setFree, tables, setTables, canEdit }: { g: GameS
               add();
             }}
           >
-            <Field label="Add a table" className="flex-1" hint={raw && amount == null ? "Type an amount from 1 to 100 million, like 2500, 50k or 2m." : twice ? "That table is already in the list." : amount ? `Entry ${amount.toLocaleString("en-US")} coins` : "Type the entry, like 2500, 50k or 2m."}>
+            <Field label={`Add ${noun === "entry fee" ? "an" : "a"} ${noun}`} className="flex-1" hint={raw && amount == null ? "Type an amount from 1 to 100 million, like 2500, 50k or 2m." : twice ? `That ${noun} is already in the list.` : amount ? `${amount.toLocaleString("en-US")} coins` : "Type the amount, like 2500, 50k or 2m."}>
               <Input value={raw} onChange={(e) => setRaw(e.target.value)} placeholder="50k" inputMode="decimal" />
             </Field>
-            <Button type="submit" disabled={amount == null || twice || tables.length >= 20}>
+            <Button type="submit" disabled={amount == null || twice || list.length >= 20}>
               <Plus /> Add
             </Button>
           </form>

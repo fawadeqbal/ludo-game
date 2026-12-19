@@ -568,7 +568,7 @@ function route() {
   if (a === 'friends') return renderFriends();
   if (a === 'notifications') return renderNotes(b);
   if (a === 'add') return renderAdd(b.toUpperCase());
-  if (a === 'tnew') return GAMES[b] ? renderTNew(b) : renderPickGame('tournament');
+  if (a === 'tnew') return GAMES[b] && modeOn(b, 'tournament') ? renderTNew(b) : renderPickGame('tournament');
   if (a === 'shop') return renderShop();
   // Old address of the daily rewards: open Activities on its Daily tab.
   if (a === 'daily') return redirect('#/activities/daily');
@@ -3312,7 +3312,7 @@ function planText(n, fmt) {
 }
 
 // A new tournament (#/tnew/<game>): the chosen game, then name, format, players and the rules in the pop-up.
-const TSET = {game: 'double_six', rules: null, fmt: 'knockout', max: 8, name: '', pub: true};
+const TSET = {game: 'double_six', rules: null, fmt: 'knockout', max: 8, name: '', pub: true, fee: 0};
 const tPubNote = on => on ? 'Anyone can find it under Open tournaments and join until the draw.' : 'Only people with the code or link can join.';
 function renderTNew(gid) {
   const g = GAMES[gid]; TSET.game = gid;
@@ -3328,26 +3328,42 @@ function renderTNew(gid) {
       <div class="field"><b>Format</b><div class="seg fmts" id="tfm" role="group" aria-label="Format">${['knockout', 'round_robin', 'league'].map(f => `<button type="button" data-f="${f}" aria-pressed="${f === TSET.fmt}">${FMT[f][0]}</button>`).join('')}</div><small class="muted" id="fmd">${FMT[TSET.fmt][1]}</small></div>
       <div class="field"><b>Players</b><div class="chips" id="mx"></div><small class="muted" id="mxh"></small></div>
       <div class="field"><b>Who can join?</b>${pubChips(TSET.pub, 'tpub')}<small class="muted" id="tpubn">${tPubNote(TSET.pub)}</small></div>
+      <div class="field"><b>Entry fee</b><div id="tfw"></div><small class="muted" id="tfn"></small></div>
       <div id="nrr"></div></section>
     <div class="sucta"><div id="nx"></div><button class="btn gold nrgo" id="cb" type="submit"><b>Create tournament</b><small>Invite players next</small></button><small class="muted">Club against club? Start it from your <a href="#/clubs">club page</a>.</small></div></form>`;
   const drawRules = () => { $('#nrr').innerHTML = rulesRow(g, rules(), 'rcz'); $('#rcz').onclick = () => rulesSheet(g, rules(), r => { TSET.rules = {...r, _g: gid}; drawRules(); }); };
   const drawMax = () => { TSET.max = Math.min(TSET.max, fmtCap(TSET.fmt)); $('#mx').innerHTML = maxChips(TSET.max, 2, fmtCap(TSET.fmt)); $('#mxh').textContent = `Up to ${TSET.max} players can join. ${planText(TSET.max, TSET.fmt)}`; };
-  drawRules(); drawMax();
+  // Entry fee: guests and players without the coin update can only make free tournaments.
+  const coinsOk = eco() && !isGuest();
+  const drawFee = () => {
+    const have = PG ? PG.coins : 0, list = [...(tfreeOn(gid) ? [0] : []), ...(coinsOk ? tfeesOf(gid) : [])];
+    if (!list.includes(TSET.fee) || TSET.fee > have) TSET.fee = list.filter(v => v <= have)[0] ?? list[0] ?? 0;
+    $('#tfw').innerHTML = coinsOk ? feeTiles(gid, TSET.fee, 'tfs', have) : '';
+    $('#tfn').textContent = !list.length || (!coinsOk && !tfreeOn(gid)) ? (isGuest() ? 'Save your progress to make a tournament with an entry fee.' : 'Tournaments for this game need the latest update.')
+      : TSET.fee ? `Everyone pays ${fmtN(TSET.fee)} coins to join. ${tSplitText(gid, TSET.fmt === 'knockout')}` : 'Free to enter.';
+    const b = $('#cb'), cant = (!coinsOk && !tfreeOn(gid)) || (TSET.fee > 0 && (!PG || PG.coins < TSET.fee));
+    b.innerHTML = `<b>Create tournament</b><small>${TSET.fee ? `${COIN}${fmtK(TSET.fee)} entry · Invite players next` : 'Free · Invite players next'}</small>`;
+    b.disabled = cant;
+  };
+  drawRules(); drawMax(); drawFee();
+  $('#tfw').onclick = e => { const b = e.target.closest('[data-st]'); if (!b || b.disabled) return; TSET.fee = +b.dataset.st; drawFee(); };
+  if (!PG && coinsOk) loadProgress().then(() => { if ($('#tf') && parse().a === 'tnew') drawFee(); });
   $('#tn').oninput = e => { TSET.name = e.target.value; };
   $('#tpub').onclick = e => { const b = e.target.closest('[data-pub]'); if (!b) return; TSET.pub = b.dataset.pub === '1'; $('#tpub').querySelectorAll('[data-pub]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#tpubn').textContent = tPubNote(TSET.pub); };
   $('#mx').onclick = e => { const b = e.target.closest('[data-max]'); if (!b) return; TSET.max = +b.dataset.max; drawMax(); };
   $('#tfm').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; TSET.fmt = b.dataset.f;
-    $('#tfm').querySelectorAll('[data-f]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#fmd').textContent = FMT[TSET.fmt][1]; drawMax(); };
+    $('#tfm').querySelectorAll('[data-f]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#fmd').textContent = FMT[TSET.fmt][1]; drawMax(); drawFee(); };
   $('#tf').onsubmit = async e => {
-    e.preventDefault(); const btn = $('#cb'); busy(btn, true, 'Creating…');
+    e.preventDefault(); const btn = $('#cb'); if (btn.disabled) return; busy(btn, true, 'Creating…');
     const args = {p_name: $('#tn').value, p_game: gid, p_rules: rules(), p_max: TSET.max};
     let {data, error} = TSET.fmt === 'knockout' ? await sb.rpc('tournament_create', args) : await sb.rpc('tournament_new', {...args, p_format: TSET.fmt});
     if (error && error.code === 'PGRST202') error = {message: 'Round robin and league need the latest database update (0016_clubs_leagues.sql).'};
-    if (error) { busy(btn, false); $('#nx').innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
+    if (error) { busy(btn, false); drawFee(); $('#nx').innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
     TSET.name = '';
-    // Before 0061 every tournament stays invite only.
-    if (TSET.pub) { const {data: tr} = await sb.from('tournaments').select('id').eq('code', data).maybeSingle();
-      if (tr) { const {error: e3} = await sb.rpc('tournament_set_public', {p_t: tr.id, p_public: true}); if (e3 && !missing(e3)) toast(`Tournament made invite only: ${errMsg(e3)}`, 'err'); } }
+    if (TSET.pub || TSET.fee) { const {data: tr} = await sb.from('tournaments').select('id').eq('code', data).maybeSingle();
+      if (tr && TSET.fee) { const {error: e2} = await sb.rpc('tournament_set_fee', {p_t: tr.id, p_fee: TSET.fee}); if (e2) toast(`Tournament made free: ${errMsg(e2)}`, 'err'); else loadProgress(); }
+      // Before 0061 every tournament stays invite only.
+      if (tr && TSET.pub) { const {error: e3} = await sb.rpc('tournament_set_public', {p_t: tr.id, p_public: true}); if (e3 && !missing(e3)) toast(`Tournament made invite only: ${errMsg(e3)}`, 'err'); } }
     go('#/t/' + data, 'replace');
   };
 }
@@ -3398,7 +3414,7 @@ function drawTInvite(p) {
     <p class="lead" style="margin-top:8px">${esc(g.title)}${p.format && p.format !== 'knockout' && FMT[p.format] ? ' · ' + FMT[p.format][0] : ''} · ${esc(g.rulesSummary(p.rules))}</p>
     ${p.format === 'clubs' ? `<p class="small" style="font-weight:800">${esc(p.club_a)} vs ${esc(p.club_b)}</p>` : ''}
     <div class="kpis two"><div><b>${p.players}</b><span>joined</span></div><div><b>${Math.max(0, p.max_players - p.players)}</b><span>spots left</span></div></div>
-    ${p.fee ? `<p class="small stnote">${COIN} Entry fee <b>${p.fee} coins</b> · pot so far <b>${p.pot || 0}</b>. ${p.format === 'knockout' || !p.format ? 'The champion takes 70% and the runner-up 30%.' : 'The winner takes the pot.'}</p>` : ''}
+    ${p.fee ? `<p class="small stnote">${COIN} Entry fee <b>${fmtN(p.fee)} coins</b> · pot so far <b>${p.pot || 0}</b>. ${tSplitText(p.game, p.format === 'knockout' || !p.format)}</p>` : ''}
     <div id="jx"></div>
     ${open && !full && p.can_join === false ? `<div class="waiting">Only members of the two clubs can join this match.</div>`
       : open && !full ? `<button class="btn gold" id="jb" type="button">${p.fee ? `Join · ${p.fee} coins` : 'Join tournament'}</button>`
@@ -3525,9 +3541,11 @@ function stagesHtml(d) {
 // Entry fee (0019): the organiser picks it before anyone else joins. The winner takes 70% of the pot and the runner-up 30%.
 function feeHtml(t, host, n, clubs) {
   if (clubs || t.entry_fee == null) return '';
-  const fee = t.entry_fee || 0, split = isKO(t) ? 'The champion takes 70% of the pot and the runner-up 30%.' : 'The winner takes the whole pot.';
-  const note = fee ? `<p class="small stnote">${COIN} Entry fee <b>${fee} coins</b>. Pot so far: <b>${t.pot || 0}</b>. ${split} Leaving before the draw gives the fee back.</p>` : `<p class="small stnote">Free to enter.</p>`;
-  return host && n <= 1 ? `<div class="field"><b>Entry fee</b>${stakeChips(fee, 'tfee')}</div>${note}` : note + (host && n > 1 ? '<p class="small muted">The fee can only change before anyone else joins.</p>' : '');
+  const fee = t.entry_fee || 0, have = PG ? PG.coins + fee : fee, closed = fee ? !tfeesOf(t.game).includes(fee) : !tfreeOn(t.game);
+  const note = `<p class="small stnote">${fee ? `${COIN} Entry fee <b>${fmtN(fee)} coins</b>. Pot so far: <b>${fmtN(t.pot || 0)}</b>. ${tSplitText(t.game, isKO(t))} Leaving before the draw gives the fee back.` : 'Free to enter.'}</p>`
+    + (host && closed ? `<p class="small err tfeec">${fee ? 'This entry fee is closed now. Pick another one before the draw.' : 'Free tournaments are closed for this game. Pick an entry fee before the draw.'}</p>` : '');
+  if (!host || n > 1) return `<div class="field"><b>Entry fee</b>${note}${host ? '<p class="small muted">The fee can only change before anyone else joins.</p>' : ''}</div>`;
+  return `<div class="field"><b>Entry fee</b>${feeTiles(t.game, fee, 'tfee', have)}${note}</div>`;
 }
 function regHtml(d) {
   const t = d.t, host = t.host_id === user.id, n = d.players.length, g = GAMES[t.game] || GAMES.double_six;
@@ -3686,11 +3704,11 @@ function bindT(d) {
     toast(on ? 'Your tournament is public. Anyone can find it under Open.' : 'Only people with the code or link can join now.'); tRefresh();
   };
   if ($('#tfee')) $('#tfee').onclick = async e => {
-    const b = e.target.closest('[data-st]'); if (!b || b.getAttribute('aria-pressed') === 'true') return;
+    const b = e.target.closest('[data-st]'); if (!b || b.disabled || b.getAttribute('aria-pressed') === 'true') return;
     const {error} = await sb.rpc('tournament_set_fee', {p_t: t.id, p_fee: +b.dataset.st});
     if (error) return toast(errMsg(error), 'err');
     $('#tfee').querySelectorAll('[data-st]').forEach(x => x.setAttribute('aria-pressed', x === b));
-    toast(+b.dataset.st ? `Entry fee set to ${b.dataset.st} coins. Yours is paid.` : 'Free to enter'); loadProgress(); tRefresh();
+    toast(+b.dataset.st ? `Entry fee set to ${fmtN(+b.dataset.st)} coins. Yours is paid.` : 'Free to enter'); loadProgress(); tRefresh();
   };
   if ($('#ts')) $('#ts').onclick = async e => {
     const btn = e.currentTarget; busy(btn, true, 'Drawing fixtures…');
@@ -5272,6 +5290,18 @@ const GSET = g => CTL.c?.games?.[g] || null;
 const modeOn = (g, m) => { const s = GSET(g); return !s || !s.modes || s.modes[m] !== false; };
 const tablesOf = g => { const s = GSET(g); return s && Array.isArray(s.tables) ? s.tables : ENTRY; };
 const freeOn = g => { const s = GSET(g); return !s || s.free !== false; };
+// Tournament entry fees from the admin panel (0062). Before it: the old fixed fees, free allowed, 70% to the champion.
+const tfeesOf = g => { const s = GSET(g); return s && Array.isArray(s.tfees) ? s.tfees : STAKES.filter(v => v > 0); };
+const tfreeOn = g => { const s = GSET(g); return !s || s.tfree !== false; };
+const tSplit = g => { const s = GSET(g); return s && s.tsplit > 0 ? s.tsplit : 70; };
+const tSplitText = (g, ko) => ko ? (tSplit(g) >= 100 ? 'The champion takes the whole pot.' : `The champion takes ${tSplit(g)}% of the pot and the runner-up ${100 - tSplit(g)}%.`) : 'The winner takes the whole pot.';
+// Entry fee tiles: Free (when open) and each open fee. Fees above the wallet are greyed out.
+function feeTiles(g, cur, id, have) {
+  const list = [...(tfreeOn(g) ? [0] : []), ...tfeesOf(g)];
+  if (cur != null && !list.includes(cur)) list.push(cur);
+  list.sort((a, b) => a - b);
+  return `<div class="entries nrent tfees" id="${id}" role="group" aria-label="Entry fee">${list.map(v => `<button type="button" class="ent" data-st="${v}" aria-pressed="${v === cur}"${v > have && v !== cur ? ' disabled' : ''}><span>${v ? COIN + `<b>${fmtK(v)}</b>` : '<b>Free</b>'}</span></button>`).join('')}</div>`;
+}
 // The server cleans these rules, so they're complete. Without settings: the standard rules, which have no gem re-rolls.
 const matchRules = (g, kind) => { const s = GSET(g), r = s && s[kind]; if (r && Object.keys(r).length) return r; const {reroll, ...d} = GAMES[g].defaults; return d; };
 const fmtK = n => n >= 1e6 ? (n / 1e6) + 'M' : n >= 1e3 ? (n / 1e3) + 'K' : String(n);
@@ -5401,7 +5431,7 @@ const PICK = {room: ['#/new/', 'Pick a game to start'], quick: ['#/quick/', 'Pic
 const PICK_TITLE = {room: 'Choose a game', quick: 'Quick match', cpu: 'Vs computer', offline: 'Play on one phone', tournament: 'New tournament'};
 function renderPickGame(kind = 'room') {
   const cur = kind === 'quick' ? QS.game : kind === 'cpu' || kind === 'offline' ? CPUSET.game : kind === 'tournament' ? TSET.game : SETUP.game, pop = popularGame(), [to, sub] = PICK[kind];
-  const list = Object.values(GAMES).filter(x => kind === 'quick' ? !x.casual && (modeOn(x.id, 'quick') || modeOn(x.id, 'ranked')) : kind === 'offline' ? modeOn(x.id, 'cpu') : kind === 'tournament' ? true : modeOn(x.id, kind));
+  const list = Object.values(GAMES).filter(x => kind === 'quick' ? !x.casual && (modeOn(x.id, 'quick') || modeOn(x.id, 'ranked')) : kind === 'offline' ? modeOn(x.id, 'cpu') : kind === 'tournament' ? modeOn(x.id, 'tournament') : modeOn(x.id, kind));
   app.innerHTML = `${backLink()}<div class="pickg"><h1 class="sech">${PICK_TITLE[kind]}</h1><p class="pgsub">${list.length ? sub : 'No games are open for this right now. Check back soon.'}</p>
     <div class="pglist">${list.map(x => `<a class="game pgc" href="${to}${x.id}" data-g="${x.id}" aria-current="${x.id === cur}">
       <span class="pgart">${x.art || ''}</span>

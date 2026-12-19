@@ -4,8 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 
 import { rpc } from "@/lib/api/client";
 
-/** Ways to start a game: friends' rooms, quick match, ranked and practice against the computer. */
-export type Mode = "room" | "quick" | "ranked" | "cpu";
+/** Ways to start a game: friends' rooms, quick match, ranked, practice against the computer and tournaments. */
+export type Mode = "room" | "quick" | "ranked" | "cpu" | "tournament";
 export type Rules = Record<string, number | string | boolean>;
 
 export interface GameTable {
@@ -25,6 +25,12 @@ export interface GameSettings {
   updatedBy: string | null;
   /** Rooms waiting or playing at each table right now, by entry. */
   tableUse: Record<string, number>;
+  /** Free tournaments allowed. */
+  tfree: boolean;
+  /** The entry fees an organiser can pick. */
+  tfees: GameTable[];
+  /** Tournaments in sign-up or playing at each entry fee right now. */
+  feeUse: Record<string, number>;
 }
 
 export const MODES: { key: Mode; label: string; help: string }[] = [
@@ -32,6 +38,7 @@ export const MODES: { key: Mode; label: string; help: string }[] = [
   { key: "quick", label: "Quick match", help: "The free table and the coin tables." },
   { key: "ranked", label: "Ranked", help: "Free ranked matches for season points." },
   { key: "cpu", label: "Vs computer", help: "Practice against the computer. No coins." },
+  { key: "tournament", label: "Tournaments", help: "Players make knockouts, round robins and leagues. Club matches are not affected." },
 ];
 
 /** Games without quick match or ranked yet. */
