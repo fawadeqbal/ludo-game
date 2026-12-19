@@ -383,3 +383,31 @@
 .lset .lvrow{margin-top:14px}
 .lcta{position:sticky;bottom:0;z-index:5;grid-column:1/-1;background:var(--card);color:var(--ink);border-radius:22px 22px 0 0;padding:12px 14px max(12px,env(safe-area-inset-bottom));box-shadow:0 -10px 26px rgba(0,0,0,.28)}
 .lcta .btn{width:100%}
+
+/* ---------- quick match tables (#/quick/<game>) ---------- */
+.qtab .qtg{background:var(--card);color:var(--ink);box-shadow:0 10px 24px rgba(0,0,0,.25)}
+.qtab .qtg .nrart{background:var(--soft)}
+.qtlv{background:var(--card);border-radius:16px;padding:4px}
+.qtl{display:grid;gap:10px}
+.qth{margin:8px 2px 0;font-size:20px}
+.qtc{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 12px;border-radius:20px;background:var(--card);color:var(--ink);box-shadow:0 8px 20px rgba(0,0,0,.22);transition:transform .12s}
+.qtc:active{transform:scale(.98)}
+.qtc:focus-visible{outline:3px solid var(--accent)}
+.qti{width:64px;height:56px;border-radius:16px;display:grid;place-items:center;font-size:28px;background:var(--soft)}
+.qtc.rk .qti{background:color-mix(in srgb,var(--accent) 22%,var(--card))}
+.qti.qtamt{background:color-mix(in srgb,var(--gold) 26%,var(--card));display:flex;align-items:center;justify-content:center;gap:2px;font-family:"Lilita One";font-size:19px;color:var(--gold-ink)}
+.qti.qtamt .coin{width:16px;height:16px}
+.qti.qtamt b{font-weight:400}
+.qtt{display:grid;gap:2px;min-width:0}
+.qtt b{font-size:16px;font-weight:900;line-height:1.2}
+.qtt small{font-size:12.5px;font-weight:700;color:var(--muted)}
+.qtlive,.qtneed{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:900;color:var(--accent-text,var(--accent))}
+.qtlive .ldot{width:7px;height:7px}
+.qtneed{color:var(--muted)}
+.qtneed svg{width:13px;height:13px}
+.qtgo{min-width:64px;min-height:38px;padding:0 12px;border-radius:999px;display:grid;place-items:center;background:var(--gold);color:var(--gold-ink);font-weight:900;font-size:14px}
+.qtgo svg{width:16px;height:16px}
+.qtc.lk{opacity:.72}
+.qtc.lk .qtgo{background:var(--soft);color:var(--muted)}
+.qtn{margin:4px 2px 0}
+.nrent.entries{grid-template-columns:repeat(auto-fill,minmax(64px,1fr))}
