@@ -35,8 +35,8 @@ async def main():
     await A.goto(BASE); await signup(A,'Ali','ali@example.com'); await A.wait_for_selector('.menu')
     await shot(A,'t1-home-tournament-button.png', wait=900)
     await A.click('.mbtn.cup'); await A.wait_for_selector('.tempty'); await shot(A,'t2-tournaments-empty.png')
-    await A.click('.tempty a.btn'); await A.wait_for_selector('#tf')
-    await A.fill('#tn','Friday Night Cup'); await A.click('[data-res="1"]'); await A.click('[data-max="8"]')
+    await A.click('.tempty a.btn'); await A.click('a[href="#/tnew/double_six"]'); await A.wait_for_selector('#tf')
+    await A.fill('#tn','Friday Night Cup'); await A.click('#rcz'); await A.wait_for_selector('#rsx'); await A.click('#rsx [data-res="1"]'); await A.click('#rsv'); await A.click('[data-max="8"]')
     await shot(A,'t3-create-tournament.png')
     await A.click('#cb'); await A.wait_for_selector('.codebig'); code=(await A.inner_text('.codebig')).strip(); print('code', code)
     # Sara opens the invite link on her phone

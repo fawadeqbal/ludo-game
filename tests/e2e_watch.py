@@ -29,8 +29,8 @@ async def main():
     await ctx.route('**/js/config.js', lambda r: r.fulfill(body=CFG, content_type='application/javascript'))
     A=await page(ctx,'Ali')
     await A.goto(BASE); await signup(A,'Ali','ali@example.com'); await A.wait_for_selector('.menu')
-    await A.click('.mbtn.cup'); await A.wait_for_selector('.tempty'); await A.click('.tempty a.btn'); await A.wait_for_selector('#tf')
-    await A.fill('#tn','Watch Party Cup'); await A.click('[data-res="1"]'); await A.click('[data-max="8"]')
+    await A.click('.mbtn.cup'); await A.wait_for_selector('.tempty'); await A.click('.tempty a.btn'); await A.click('a[href="#/tnew/double_six"]'); await A.wait_for_selector('#tf')
+    await A.fill('#tn','Watch Party Cup'); await A.click('#rcz'); await A.wait_for_selector('#rsx'); await A.click('#rsx [data-res="1"]'); await A.click('#rsv'); await A.click('[data-max="8"]')
     await A.click('#cb'); await A.wait_for_selector('.codebig'); code=(await A.inner_text('.codebig')).strip()
     P={'Ali':A}
     for nm in ['Sara','Omar','Dina']:

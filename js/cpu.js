@@ -21,7 +21,7 @@ function ctx() {
   const cur = players.find(p => p.seat === room.turn_seat), hot = !!G.hotseat;
   const me = hot && cur ? cur.user_id : G.me.id, mine = players.find(p => p.user_id === me);
   return {room, players, me, hotseat: hot, last: G.last, isHost: false, mine, cur, rolling: G.rolling,
-    myTurn: room.status === 'playing' && !!cur && cur.user_id === me && !G.rolling && !G.busy, back: '#/cpu',
+    myTurn: room.status === 'playing' && !!cur && cur.user_id === me && !G.rolling && !G.busy, back: G.back || '#/cpu',
     watch: false, cheers: [], onRoll: () => myRoll(), onSkip: () => {}, onCheer: () => {}, deadline: null, onTimeout: null,
     onShot: shot => myShot(shot), onMove: mv => myMove(mv), onDraw: null, onResign: room.game === 'kat' ? () => resign() : null};
 }
@@ -217,17 +217,19 @@ window.CPU = {
   isBot,
   // opts: {game (a GAMES entry), rules, me: {id, name}, bots (how many), el, onFinish}
   // Kat: opts.level 1, 2 or 3 plays one computer player; opts.friend plays a friend on the same phone.
+  // opts.friends: names of the other players on this phone (any game). No computer players then; the phone is passed round.
   start(opts) {
     CPU.stop();
     const kat = opts.game.id === 'kat';
     const n = kat ? 1 : opts.game.cpuBots ? opts.game.cpuBots(opts.rules) : Math.max(1, Math.min(3, opts.bots || 1));
     const picks = [...BOTS].sort(() => Math.random() - .5).slice(0, n);
-    const people = [{user_id: opts.me.id, name: opts.me.name}, ...(kat && opts.friend ? [{user_id: '00000000-0000-4000-8000-0000000f0002', name: opts.friendName || 'Player 2'}]
+    const friends = opts.friends && opts.friends.length ? opts.friends : kat && opts.friend ? [opts.friendName || 'Player 2'] : null;
+    const people = [{user_id: opts.me.id, name: opts.me.name}, ...(friends ? friends.map((nm, i) => ({user_id: '00000000-0000-4000-8000-0000000f000' + (i + 2), name: nm}))
       : picks.map(b => ({user_id: b.id, name: b.name})))];
     G = {alive: true, seq: 0, last: null, rolling: false, busy: false, notes: [], me: opts.me, game: opts.game, onFinish: opts.onFinish,
-      room: {id: 'cpu', code: 'CPU', name: 'Vs computer', game: opts.game.id, rules: {...opts.rules, timer: 0}, status: 'playing', turn_seat: 0,
+      room: {id: 'cpu', code: 'CPU', name: friends ? 'One phone' : 'Vs computer', game: opts.game.id, rules: {...opts.rules, timer: 0}, status: 'playing', turn_seat: 0,
         state: kat ? {w: 0} : {}, round: 1, match_id: null, host_id: opts.me.id},
-      players: people.map((p, i) => ({...p, seat: i, score: 0, state: {}})), hist: {}, level: opts.level || 2, hotseat: kat && !!opts.friend};
+      players: people.map((p, i) => ({...p, seat: i, score: 0, state: {}})), hist: {}, level: opts.level || 2, hotseat: !!friends, back: opts.back || null};
     if (opts.game.local) G.room.state = opts.game.local.init(G.players, G.room.rules);
     opts.el.innerHTML = '<div id="gv"></div>';
     const gv = opts.el.querySelector('#gv');
