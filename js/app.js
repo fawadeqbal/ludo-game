@@ -3206,38 +3206,76 @@ function liveRound(t, matches) {
   return open.length ? Math.min(...open.map(m => m.round)) : t.rounds;
 }
 
+// Tournaments: a hero for your next match, then tabs (Active, Mine, History) of cards that show the game, the format,
+// how full or how far along it is, your part in it, the pot and the champion.
+let TLTAB = '';
+const TL_IC = {
+  crown: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 12H5z"/></svg>',
+  users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.5 3.5 5.2"/></svg>',
+  bracket: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h5v6H3M3 13h5v6H3M8 8h4v8h-4M12 12h4M16 9h5v6h-5"/></svg>',
+};
 async function renderTournaments() {
   app.innerHTML = `${backLink()}<div class="thead"><h1 class="sech">Tournaments</h1><button class="tbtn" id="joinb" type="button">Join with code</button><a class="tbtn goldb" href="#/tnew">New tournament</a></div>
     <section class="card pinv" id="pinv" data-kind="tournament" hidden></section>
-    <div class="tlist" id="tl"><div class="empty light">Loading your tournaments…</div></div>`;
+    <div class="tlwrap" id="tl"><div class="empty light">Loading your tournaments…</div></div>`;
   $('#joinb').onclick = joinSheet;
   drawPendingInvites(); loadSocial();
-  const [{data, error}, {data: ms}] = await Promise.all([
-    sb.from('tournaments').select('*,tournament_players(count)').order('updated_at', {ascending: false}).limit(30),
-    sb.from('tournament_matches').select('id,tournament_id,round,status,p1_id,p2_id').in('status', ['ready', 'playing', 'waiting'])
+  const [{data, error}, {data: ms}, {data: mine}] = await Promise.all([
+    sb.from('tournaments').select('*,tournament_players(count)').order('updated_at', {ascending: false}).limit(60),
+    sb.from('tournament_matches').select('id,tournament_id,round,status,p1_id,p2_id').in('status', ['ready', 'playing', 'waiting']),
+    sb.from('tournament_players').select('tournament_id,out_round').eq('user_id', user.id)
   ]);
   const el = $('#tl'); if (!el || parse().a !== 'tournaments') return;
   if (error) { el.innerHTML = errState(error); return; }
   if (!data.length) {
     el.innerHTML = `<section class="card tempty">${CUP}<h2>Run a cup or a league</h2><p class="lead">Invite friends, draw the fixtures and play a knockout cup, a round robin or a home and away league until one champion is left.</p>
-      <ol class="steps"><li><b>Create</b><span>Name the cup, set the dice rules and how many players can enter.</span></li><li><b>Invite</b><span>Share the link. Friends sign in and join before you start.</span></li><li><b>Play the bracket</b><span>Each fixture gets its own room. Winners go through to the next stage.</span></li></ol>
+      <ol class="steps"><li><b>Create</b><span>Pick the game, the format and how many players can enter.</span></li><li><b>Invite</b><span>Share the link. Friends sign in and join before you start.</span></li><li><b>Play the bracket</b><span>Each fixture gets its own room. Winners go through to the next stage.</span></li></ol>
       <a class="btn gold" href="#/tnew">Create a tournament</a></section>`;
     return;
   }
-  const byT = {};
+  const byT = {}, joined = new Map((mine || []).map(x => [x.tournament_id, x]));
   (ms || []).forEach(m => { (byT[m.tournament_id] = byT[m.tournament_id] || []).push(m); });
-  el.innerHTML = data.map(t => {
+  const rows = data.map(t => {
     const n = t.tournament_players?.[0]?.count ?? 0, mm = byT[t.id] || [];
     const live = t.status === 'playing' ? Math.min(...mm.filter(m => m.status !== 'waiting').map(m => m.round).concat([t.rounds])) : null;
-    const myTurn = mm.some(m => (m.status === 'ready' || m.status === 'playing') && (m.p1_id === user.id || m.p2_id === user.id));
-    const sub = t.status === 'registration' ? `${n} of ${t.max_players} players · waiting for the draw`
-      : t.status === 'playing' ? `${n} players · ${stageName(t.rounds, live, t.format)}${!isKO(t) && FMT[t.format] ? ' · ' + FMT[t.format][0] : ''}`
-      : `Champion: ${esc(t.champion_name || '—')}`;
+    const my = mm.find(m => (m.status === 'ready' || m.status === 'playing') && (m.p1_id === user.id || m.p2_id === user.id));
     TOURS_SEEN.set(t.code, t);
-    return `<a class="titem ${t.status}" data-code="${esc(t.code)}" href="#/t/${esc(t.code)}"><span class="tbadge">${CUP}</span><span class="tt"><b>${esc(t.name)}</b><small>${sub}${t.host_id === user.id ? ' · you organise' : ''}</small></span>
-      ${myTurn ? '<span class="pill go">Your match</span>' : `<span class="pill ${t.status === 'registration' ? 'lobby' : t.status}">${tStatus(t)}</span>`}</a>`;
-  }).join('');
-  bindTourSwipes(el);
+    return {t, n, live, my, host: t.host_id === user.id, in: joined.has(t.id), out: joined.get(t.id)?.out_round != null};
+  });
+  const active = rows.filter(r => r.t.status !== 'finished'), own = rows.filter(r => r.host), done = rows.filter(r => r.t.status === 'finished');
+  const tabs = [['active', 'Active', active.length], ['mine', 'Mine', own.length], ['history', 'History', done.length]];
+  if (!TLTAB) TLTAB = active.length ? 'active' : own.length ? 'mine' : 'history';
+  const next = rows.find(r => r.my);
+  const card = r => {
+    const {t, n} = r, g = GAMES[t.game] || GAMES.double_six, reg = t.status === 'registration', fin = t.status === 'finished', won = fin && t.champion_id === user.id;
+    const fmt = isKO(t) ? 'Knockout' : FMT[t.format] ? FMT[t.format][0] : 'Cup';
+    const role = r.host ? '<span class="tcrole org">Organiser</span>' : r.in ? `<span class="tcrole">${r.out && !fin ? 'Knocked out' : 'Playing'}</span>` : '';
+    const state = reg ? '<span class="tcst open">Sign-up open</span>' : fin ? '<span class="tcst fin">Finished</span>' : '<span class="tcst live"><i></i>Live</span>';
+    const pot = t.entry_fee > 0 ? `<span class="tcpot">${COIN}${fmtN(t.pot || t.entry_fee * n)}</span>` : '';
+    const body = reg ? `<div class="tcbar" role="img" aria-label="${n} of ${t.max_players} players"><i style="width:${Math.min(100, Math.round(n / Math.max(1, t.max_players) * 100))}%"></i></div><small class="tcline">${n} of ${t.max_players} players joined${t.starts_at ? '' : ' · waiting for the draw'}</small>`
+      : fin ? `<small class="tcline tcchamp${won ? ' me' : ''}">${TL_IC.crown}${won ? 'You won it!' : esc(t.champion_name || 'No champion')}</small>`
+      : `<small class="tcline">${esc(stageName(t.rounds, r.live, t.format))} · ${n} players</small>`;
+    return `<a class="titem tcard ${t.status}${won ? ' won' : ''}" data-code="${esc(t.code)}" href="#/t/${esc(t.code)}">
+      <span class="tcart">${g.art || ''}<span class="tccup">${CUP}</span></span>
+      <span class="tcmain"><span class="tctop">${state}${role}${pot}</span><b class="tcname">${esc(t.name)}</b>
+        <span class="tcmeta"><span>${esc(g.title)}</span><span>${TL_IC.bracket}${fmt}</span><span>${TL_IC.users}${reg ? `${n}/${t.max_players}` : n}</span></span>${body}</span>
+      ${r.my ? '<span class="pill go">Your match</span>' : ''}</a>`;
+  };
+  const group = (title, list) => list.length ? `<h3 class="tlh">${title}<span>${list.length}</span></h3><div class="tlist">${list.map(card).join('')}</div>` : '';
+  const empty = (msg, cta) => `<div class="card tlempty"><p>${msg}</p>${cta}</div>`;
+  const draw = () => {
+    const pane = TLTAB === 'active' ? (active.length ? group('Live now', active.filter(r => r.t.status === 'playing')) + group('Open for sign-up', active.filter(r => r.t.status === 'registration'))
+        : empty('No tournaments are running right now.', '<a class="btn gold" href="#/tnew">Start one</a>'))
+      : TLTAB === 'mine' ? (own.length ? group('Running', own.filter(r => r.t.status !== 'finished')) + group('Finished', own.filter(r => r.t.status === 'finished'))
+        : empty('You haven\'t organised a tournament yet.', '<a class="btn gold" href="#/tnew">Create a tournament</a>'))
+      : (done.length ? group('Won by you', done.filter(r => r.t.champion_id === user.id)) + group('Finished', done.filter(r => r.t.champion_id !== user.id)) : empty('Finished tournaments show here.', ''));
+    el.innerHTML = `${next ? `<a class="tlhero" href="#/t/${esc(next.t.code)}"><span class="tlhc">${CUP}</span><span class="tlht"><small>Your match is ready</small><b>${esc(next.t.name)}</b><span>${esc(stageName(next.t.rounds, next.my.round, next.t.format))}</span></span><span class="tlhgo">Play</span></a>` : ''}
+      <div class="seg tltabs" role="tablist" aria-label="Tournaments">${tabs.map(([k, l, c]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${k === TLTAB}" aria-pressed="${k === TLTAB}">${l}<span>${c}</span></button>`).join('')}</div>
+      <div class="tlpane">${pane}</div>`;
+    el.querySelector('.tltabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b && b.dataset.tab !== TLTAB) { TLTAB = b.dataset.tab; draw(); } };
+    bindTourSwipes(el);
+  };
+  draw();
 }
 
 function maxChips(cur, min = 2, cap = 32) {
