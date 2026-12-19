@@ -3544,8 +3544,8 @@ function regHtml(d) {
       <div class="fill"><i style="width:${Math.min(100, n / t.max_players * 100)}%"></i></div>
       <ul class="plist">${d.players.map((p, i) => `<li${profAttr(p.user_id, false)}>${av(i, p.name, p.user_id)}<span class="nm">${esc(p.name)}${p.user_id === user.id ? ' (you)' : ''}${clubs ? ` <i class="ctag">${esc(clubTag(t, p.club_id))}</i>` : ''}</span>${p.user_id === t.host_id ? '<span class="pill playing">Organiser</span>' : host ? `<button class="rm" type="button" data-kick="${p.user_id}" aria-label="Remove ${esc(p.name)}">Remove</button>` : ''}</li>`).join('')}
       ${n < t.max_players ? `<li class="ghost">${n < 2 ? 'Waiting for players to join…' : 'More players can still join'}</li>` : ''}</ul></section>
-    <section class="card"><h3>Rules</h3>
-      ${host ? `<div id="re"></div>${clubs ? '' : `<div class="field"><b>Players</b><div class="chips" id="mx">${maxChips(t.max_players, Math.max(2, n), fmtCap(t.format))}</div></div>`}` : `<p style="font-weight:800;margin:0 0 10px">${esc(g.rulesSummary(t.rules))} · up to ${t.max_players} players</p>`}
+    <section class="card lset tset"><h3>Settings</h3>${rulesRow(g, t.rules, host ? 'trcz' : '')}
+      ${host ? (clubs ? '' : `<div class="field"><b>Players</b><div class="chips" id="mx">${maxChips(t.max_players, Math.max(2, n), fmtCap(t.format))}</div></div>`) : `<p class="small muted" style="font-weight:800;margin:0 0 10px">Up to ${t.max_players} players</p>`}
       <div class="plan">${ICONS.bracket}<span><b>${isKO(t) ? 'The draw' : FMT[t.format]?.[0] || 'Format'}</b>${esc(plan)}${isKO(t) ? '' : '. ' + esc(FMT[t.format]?.[1] || '')}</span></div>
       ${!clubs && 'is_public' in t ? `<div class="field tpubf"><b>Who can join?</b>${host ? pubChips(t.is_public, 'tpubc') : `<p class="pubtag">${t.is_public ? ICONS.globe + 'Public tournament' : ICONS.lock + 'Invite only'}</p>`}${host ? `<small class="muted">${tPubNote(t.is_public)}</small>` : ''}</div>` : ''}
       ${feeHtml(t, host, n, clubs)}
@@ -3664,10 +3664,10 @@ function bindT(d) {
   if ($('#cp')) $('#cp').onclick = () => copy(tLink(t.code));
   if ($('#ivb')) $('#ivb').onclick = () => inviteFriendsSheet(t.code, t.name, d.players.map(p => p.user_id));
   if ($('#sh')) $('#sh').onclick = () => navigator.share({title: t.name, text: `Join my tournament on Game Night`, url: tLink(t.code)}).catch(() => {});
-  if (host && $('#re')) {
+  if (host && $('#trcz')) {
     let rules = t.rules, max = t.max_players;
-    const save = () => { clearTimeout(T.ru); T.ru = setTimeout(async () => { const {error} = await sb.rpc('tournament_update', {p_t: t.id, p_name: t.name, p_rules: rules, p_max: max}); if (error) toast(errMsg(error), 'err'); tRefresh(); }, 400); };
-    (GAMES[t.game] || GAMES.double_six).bindRulesEditor($('#re'), t.rules, r => { rules = r; save(); });
+    const save = (msg) => { clearTimeout(T.ru); T.ru = setTimeout(async () => { const {error} = await sb.rpc('tournament_update', {p_t: t.id, p_name: t.name, p_rules: rules, p_max: max}); if (error) toast(errMsg(error), 'err'); else if (msg) toast(msg); tRefresh(); }, msg ? 0 : 400); };
+    $('#trcz').onclick = () => rulesSheet(GAMES[t.game] || GAMES.double_six, rules, r => { rules = r; save('Rules saved'); });
     if ($('#mx')) $('#mx').onclick = e => { const b = e.target.closest('[data-max]'); if (!b || b.disabled) return; max = +b.dataset.max; $('#mx').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); save(); };
   }
   app.querySelectorAll('[data-kick]').forEach(b => b.onclick = () => confirmTap(b, 'Tap to confirm', async () => { const {error} = await sb.rpc('tournament_kick', {p_t: t.id, p_user: b.dataset.kick}); if (error) toast(errMsg(error), 'err'); tRefresh(); }));
