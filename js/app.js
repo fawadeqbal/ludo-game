@@ -475,7 +475,7 @@ async function ctlLoad() {
   try {
     const {data, error} = await sb.rpc('app_config');
     if (error || !data) return;   // a database without 0048 yet: everything stays on
-    const key = c => JSON.stringify([c?.maintenance, c?.staff, c?.features]);
+    const key = c => JSON.stringify([c?.maintenance, c?.staff, c?.features, c?.games]);
     const changed = key(CTL.c) !== key(data), annChanged = JSON.stringify(CTL.c?.announcements) !== JSON.stringify(data.announcements);
     CTL.c = data; CTL.at = Date.now();
     try { localStorage.setItem('gn_ctl', JSON.stringify(data)); } catch (e) {}
@@ -483,7 +483,7 @@ async function ctlLoad() {
     if (annChanged) paintAnn();
     // Redraw only when what's on screen is now wrong, and never in the middle of your own game.
     const {a, b} = parse(), fk = featOf(a, b);
-    if (changed && !inMyGame() && (document.querySelector('.maint') || inMaint() || (fk && featOff(fk)) || document.querySelector('.featoff'))) route();
+    if (changed && !inMyGame() && (document.querySelector('.maint') || inMaint() || (fk && featOff(fk)) || document.querySelector('.featoff') || (['play', 'new', 'quick', 'cpu'].includes(a) && b !== 'play' && !$('.overlay')))) route();
   } catch (e) {} finally { CTL.busy = false; }
 }
 function renderMaint() {
@@ -2799,7 +2799,7 @@ function drawLobby() {
     </section>
     <section class="card lset">${rulesRow(g, room.rules, host ? 'lrcz' : '')}
       ${room.kind === 'casual' && !room.match_id && 'is_public' in room ? `<div class="field lpub"><b>Who can join?</b>${host ? pubChips(room.is_public, 'lpub') : `<p class="pubtag">${room.is_public ? ICONS.globe + 'Public room' : ICONS.lock + 'Invite only'}</p>`}</div>` : ''}
-      ${room.stake != null && room.kind === 'casual' && !room.match_id ? (host && !isGuest() && !roomBots() ? `<label class="f" style="margin-top:12px">Table stake</label>${stakeChips(room.stake || 0, 'lst', null, [...new Set([...ROOM_STAKES(), room.stake || 0])].sort((x, y) => x - y))}` : '') + `<p class="small stnote">${room.stake ? `${COIN} Everyone puts in <b>${fmtN(room.stake)} coins</b> when the game starts. The winner takes the pot of ${fmtN(room.stake * players.length)}.` : 'Free table: no coins at stake.'}</p>` : ''}
+      ${room.stake != null && room.kind === 'casual' && !room.match_id ? (host && !isGuest() && !roomBots() ? `<label class="f" style="margin-top:12px">Table stake</label>${stakeChips(room.stake || 0, 'lst', null, [...new Set([...ROOM_STAKES(room.game), room.stake || 0])].sort((x, y) => x - y))}` : '') + `<p class="small stnote">${room.stake ? `${COIN} Everyone puts in <b>${fmtN(room.stake)} coins</b> when the game starts. The winner takes the pot of ${fmtN(room.stake * players.length)}.` : 'Free table: no coins at stake.'}</p>` : ''}
       <div class="row2 lvrow">${host && players.length > 1 ? '<button class="sec" id="lvh" type="button">Leave room</button>' : ''}<button class="danger" id="lv" type="button">${host ? 'Close room' : 'Leave room'}</button></div></section>
     <div class="lcta">
         ${host ? (room.game === 'kat' && players.length < 2 ? `<div class="waiting"><span>Kat is for two players. Waiting for a second player</span><span class="dots"><i></i><i></i><i></i></span></div>` : (sl => `<button class="btn gold" id="st" type="button"${sl && sl.off ? ' disabled' : ''}>${sl ? esc(sl.label) : players.length < 2 ? 'Start game (just you)' : `Start game with ${players.length} players`}</button>`)(g.startLabel && g.startLabel(players.length, room.rules)))
@@ -5187,6 +5187,14 @@ const SETUP = {game: 'double_six', rules: null, mode: 'friendly', stake: 50, nam
 // Coin tables, from 100 up to 5 million coins (0059). Before 0059 only the old ones up to 500 exist.
 const TABLES = [100, 500, 1000, 5000, 25000, 100000, 500000, 1000000, 5000000];
 let ENTRY = TABLES;
+// Game settings from the admin panel (0060, app_config -> games): which ways to play each game shows, its open coin
+// tables, the free table, and its quick match and ranked rules. Without them, everything is open with the standard rules.
+const GSET = g => CTL.c?.games?.[g] || null;
+const modeOn = (g, m) => { const s = GSET(g); return !s || !s.modes || s.modes[m] !== false; };
+const tablesOf = g => { const s = GSET(g); return s && Array.isArray(s.tables) ? s.tables : ENTRY; };
+const freeOn = g => { const s = GSET(g); return !s || s.free !== false; };
+// The server cleans these rules, so they're complete. Without settings: the standard rules, which have no gem re-rolls.
+const matchRules = (g, kind) => { const s = GSET(g), r = s && s[kind]; if (r && Object.keys(r).length) return r; const {reroll, ...d} = GAMES[g].defaults; return d; };
 const fmtK = n => n >= 1e6 ? (n / 1e6) + 'M' : n >= 1e3 ? (n / 1e3) + 'K' : String(n);
 const ECO_IC = {
   chest: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10.5h17V19a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19z"/><path d="M3.5 10.5V8a4.5 4.5 0 0 1 4.5-4.5h8A4.5 4.5 0 0 1 20.5 8v2.5"/><rect x="10" y="9" width="4" height="4.5" rx="1"/><path d="M8 3.8v6.7M16 3.8v6.7"/></svg>',
@@ -5312,8 +5320,8 @@ function popularGame() {
 const PICK = {room: ['#/new/', 'Pick a game to start'], quick: ['#/quick/', 'Pick a game, then a table'], cpu: ['#/cpu/', 'Pick a game to practise']};
 function renderPickGame(kind = 'room') {
   const cur = kind === 'quick' ? QS.game : kind === 'cpu' ? CPUSET.game : SETUP.game, pop = popularGame(), [to, sub] = PICK[kind];
-  const list = Object.values(GAMES).filter(x => kind !== 'quick' || !x.casual);
-  app.innerHTML = `${backLink()}<div class="pickg"><h1 class="sech">${kind === 'quick' ? 'Quick match' : kind === 'cpu' ? 'Vs computer' : 'Choose a game'}</h1><p class="pgsub">${sub}</p>
+  const list = Object.values(GAMES).filter(x => kind === 'quick' ? !x.casual && (modeOn(x.id, 'quick') || modeOn(x.id, 'ranked')) : modeOn(x.id, kind));
+  app.innerHTML = `${backLink()}<div class="pickg"><h1 class="sech">${kind === 'quick' ? 'Quick match' : kind === 'cpu' ? 'Vs computer' : 'Choose a game'}</h1><p class="pgsub">${list.length ? sub : 'No games are open for this right now. Check back soon.'}</p>
     <div class="pglist">${list.map(x => `<a class="game pgc" href="${to}${x.id}" data-g="${x.id}" aria-current="${x.id === cur}">
       <span class="pgart">${x.art || ''}</span>
       <span class="pgt"><b>${esc(x.title)}</b><span class="pgtags"><span class="pgtag" data-pop="${x.id}"${x.id === pop ? '' : ' hidden'}>Popular</span>${betaTag(x)}</span><small>${esc(x.blurb || '')}</small></span>
@@ -5331,10 +5339,11 @@ function rulesSheet(g, rules, onSave, opts = {}) {
 const rulesRow = (g, rules, btnId) => `<div class="rrow"><span class="rri">${SWI.rules}</span><span class="rrs"><small>Rules</small><b>${esc(g.rulesSummary(rules))}</b></span>${btnId ? `<button class="tbtn rrb" id="${btnId}" type="button">Customize</button>` : ''}</div>`;
 // Step 3: the chosen game, who can join, what you play for, and the rules in one line.
 function renderNewRoom(gid) {
-  const g = GAMES[gid];
+  if (!modeOn(gid, 'room')) return renderPickGame('room');
+  const g = GAMES[gid], ENTRY = tablesOf(gid);
   if (!SETUP.rules || SETUP.rules._g !== gid) SETUP.rules = {...g.defaults, _g: gid};
   SETUP.game = gid;
-  const noCoins = !eco() ? 'Needs the latest update' : isGuest() ? 'Save your progress first' : gid === 'carrom' ? 'After the Carrom beta' : '';
+  const noCoins = !eco() ? 'Needs the latest update' : isGuest() ? 'Save your progress first' : gid === 'carrom' ? 'After the Carrom beta' : !ENTRY.length ? 'No coin tables right now' : '';
   let mode = SETUP.mode === 'coins' && !noCoins ? 'coins' : 'friendly';
   const rules = () => { const {_g, ...r} = SETUP.rules; return r; };
   app.innerHTML = `${backLink('#/play')}<form class="setup nr" id="nf" novalidate>
@@ -5400,10 +5409,12 @@ function renderNewRoom(gid) {
 const QT = {counts: {}, ok: true};
 const MEDAL_RK = '🏅';
 function renderTables(gid) {
+  const qOn = modeOn(gid, 'quick'), rOn = modeOn(gid, 'ranked');
+  if (!qOn && !rOn) return renderPickGame('quick');
   const g = GAMES[gid]; QS.game = gid;
   if (g.levels && !g.levels.some(l => l[0] === QS.level)) QS.level = g.defaults.level;
   app.innerHTML = `${backLink('#/quick')}<div class="pickg qtab"><div class="suh"><h1 class="sech">Quick match</h1><a class="wallink" href="#/wallet" id="suw" aria-label="Wallet"></a></div>
-    <div class="nrg qtg"><span class="nrart">${g.art || ''}</span><span class="nrt"><b>${esc(g.title)}${betaTag(g)}</b><small>${esc(g.rulesSummary({...g.defaults, ...(g.levels ? {level: QS.level} : {})}).replace(/ · \d re-rolls?/, ''))}</small></span><a class="tbtn nrch" href="#/quick">Change</a></div>
+    <div class="nrg qtg"><span class="nrart">${g.art || ''}</span><span class="nrt"><b>${esc(g.title)}${betaTag(g)}</b><small>${esc(g.rulesSummary({...matchRules(gid, qOn ? 'quick' : 'ranked'), ...(g.levels ? {level: QS.level} : {})}))}</small></span><a class="tbtn nrch" href="#/quick">Change</a></div>
     ${g.levels ? `<div class="seg qtlv" role="group" aria-label="Board">${g.levels.map(([v, l]) => `<button type="button" data-lv="${v}" aria-pressed="${v === QS.level}">${l}</button>`).join('')}</div>` : ''}
     <div class="qtl" id="qtl"></div>
     <p class="small muted qtn">You only meet players at the same table${g.levels ? ' and board' : ''}. Everyone plays the standard rules. If nobody is free in 30 seconds, you can play the computer instead.</p></div>`;
@@ -5412,11 +5423,11 @@ function renderTables(gid) {
     return t ? `<span class="qtlive"><i class="ldot"></i>${t}</span>` : ''; };
   const draw = () => {
     wal();
-    const have = PG ? PG.coins : 0, guest = isGuest(), coinsOn = eco() && !featOff('coins');
+    const have = PG ? PG.coins : 0, guest = isGuest(), coinsOn = qOn && eco(), ENTRY = tablesOf(gid);
     const card = (k, ic, title, sub, extra, attrs) => `<button type="button" class="qtc ${k}" ${attrs}><span class="qti">${ic}</span><span class="qtt"><b>${title}</b><small>${sub}</small>${extra}</span><span class="qtgo">Play</span></button>`;
-    const rk = featOff('ranked') ? '' : card('rk', MEDAL_RK, 'Ranked', guest ? 'Save your progress to play ranked' : 'Free · Win +25 points, lose −15', '', `data-t="ranked"${guest ? ' data-lk="1"' : ''}`);
-    const free = card('fr', '🤝', 'Free table', 'No entry · A win pays 25 coins', live(0), 'data-t="0"');
-    const coins = coinsOn ? ENTRY.map(v => {
+    const rk = featOff('ranked') || !rOn ? '' : card('rk', MEDAL_RK, 'Ranked', guest ? 'Save your progress to play ranked' : 'Free · Win +25 points, lose −15', '', `data-t="ranked"${guest ? ' data-lk="1"' : ''}`);
+    const free = qOn && freeOn(gid) && !featOff('quick') ? card('fr', '🤝', 'Free table', 'No entry · A win pays 25 coins', live(0), 'data-t="0"') : '';
+    const coins = coinsOn && !featOff('quick') ? ENTRY.map(v => {
       const lk = guest || have < v;
       return `<button type="button" class="qtc cn${lk ? ' lk' : ''}" data-t="${v}"${lk ? ' data-lk="1"' : ''}><span class="qti qtamt">${COIN}<b>${fmtK(v)}</b></span><span class="qtt"><b>${fmtK(v)} table</b><small>Entry ${fmtN(v)} · Win ${fmtN(v * 2)}</small>${lk ? `<span class="qtneed">${ECO_IC.lock}${guest ? 'Save your progress first' : `Need ${fmtK(v)} coins`}</span>` : live(v)}</span><span class="qtgo">${lk ? ECO_IC.lock : 'Play'}</span></button>`; }).join('') : '';
     $('#qtl').innerHTML = rk + free + (coins ? `<h3 class="qth">Coin tables</h3>${coins}` : '');
@@ -5435,7 +5446,7 @@ function renderTables(gid) {
   if (!PG) loadProgress().then(() => { if ($('#qtl') && parse().b === gid) draw(); });
   // How many are waiting and playing at each table (0059). Without it, only the old tables up to 500 work.
   if (QT.ok) sb.rpc('quick_tables', {p_game: gid}).then(({data, error}) => {
-    if (error) { if (missing(error)) { QT.ok = false; ENTRY = [100, 250, 500]; if ($('#qtl') && parse().b === gid) draw(); } return; }
+    if (error) { if (missing(error)) { QT.ok = false; ENTRY = [100, 250, 500]; if (CTL.c?.games) CTL.c = {...CTL.c, games: null}; if ($('#qtl') && parse().b === gid) draw(); } return; }
     for (const k of Object.keys(QT.counts)) if (k.startsWith(gid + ':')) delete QT.counts[k];
     for (const r of data || []) QT.counts[gid + ':' + r.stake] = r;
     if ($('#qtl') && parse().b === gid) draw();
@@ -5444,6 +5455,7 @@ function renderTables(gid) {
 
 /* ---------- practice against the computer (#/cpu/<game>): the same short screen as a new room ---------- */
 function renderCpuSetup(gid) {
+  if (!modeOn(gid, 'cpu')) return renderPickGame('cpu');
   const g = GAMES[gid]; CPUSET.game = gid;
   if (!CPUSET.rules || CPUSET.rules._g !== gid) CPUSET.rules = {...g.defaults, _g: gid};
   delete CPUSET.rules.reroll;
@@ -5955,7 +5967,7 @@ async function findMatch(game, ranked, btn) {
 }
 const QS = {game: 'double_six', stake: 0, level: null};
 const STAKES = [0, 25, 50, 100, 250, 500];
-const ROOM_STAKES = () => [0, ...ENTRY];
+const ROOM_STAKES = g => [0, ...tablesOf(g)];
 const stakeChips = (cur, id, max, list = STAKES) => `<div class="chips stakes" id="${id}" role="group" aria-label="Coins each player puts in">${list.map(v => `<button type="button" class="chip2" data-st="${v}" aria-pressed="${v === cur}"${max != null && v > max ? ' disabled' : ''}>${v ? `${COIN}${fmtK(v)}` : 'Free'}</button>`).join('')}</div>`;
 function renderQuick(ranked) { return renderSetup('quick', !!ranked); }
 // A quick or ranked room before the second player arrives: a search screen with a timer and a way out.
@@ -6022,7 +6034,7 @@ async function renderRanked(arg) {
         <small>${nextT ? `${t[2] - RK.points} points to ${TIERS[nextT][0]}` : 'Top tier. Stay in the top 3 for a season badge.'}</small>
         ${myRew ? `<small class="rkrew">${RK.games >= need ? `Season reward so far: ${rewardText(myRew)}` : `Play ${need - RK.games} more ranked game${need - RK.games === 1 ? '' : 's'} to earn this season's reward`}</small>` : ''}</div>
     </section>
-    <div class="row2 rkplay">${Object.values(GAMES).filter(x => !x.casual).map(x => `<button class="btn gold" type="button" data-rg="${x.id}">${ICONS.bolt} ${esc(x.title)}</button>`).join('')}</div>
+    <div class="row2 rkplay">${Object.values(GAMES).filter(x => !x.casual && modeOn(x.id, 'ranked')).map(x => `<button class="btn gold" type="button" data-rg="${x.id}">${ICONS.bolt} ${esc(x.title)}</button>`).join('')}</div>
     <p class="small muted rkhow">A win is +25 points, a loss −15, a tie +5. Silver at 300, Gold at 700 and Diamond at 1200.</p>
     ${RK.awards.length ? `<div class="medals">${RK.awards.map(a => `<span class="medal">${MEDAL[a.place]} ${esc(seasonName(a.season))}</span>`).join('')}</div>` : ''}
     <a class="seanav" href="#/season">${ICONS.podium}<span><b>Season standings</b><small>${RK.place ? `You're #${RK.place} of ${RK.players} in ${esc(seasonName(RK.season).split(' ')[0])}` : 'See who leads this month'}</small></span><span class="chev" aria-hidden="true">›</span></a>`;

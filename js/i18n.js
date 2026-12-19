@@ -27,6 +27,7 @@
     'Coin tables': 'سکوں کی ٹیبلیں',
     'No coins · just for fun': 'کوئی سکے نہیں · صرف مزے کے لیے',
     'Play against': 'کس کے خلاف کھیلیں',
+    'No games are open for this right now. Check back soon.': 'ابھی اس کے لیے کوئی گیم کھلی نہیں۔ کچھ دیر بعد دیکھیں۔',
     // home menu (2026-12-17)
     'Lucky dice': 'لکی ڈائس',
     'Calendar': 'کیلنڈر',
