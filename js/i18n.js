@@ -4,6 +4,23 @@
 // Add a line to UR to translate more of the app.
 (() => {
   const UR = {
+    // new room flow (2026-12-19)
+    'Pick a game to start': 'شروع کرنے کے لیے گیم چنیں',
+    'Selected game': 'چنی ہوئی گیم',
+    'Fast play settings': 'جلدی کھیلنے کی سیٹنگز',
+    'Who can join?': 'کون شامل ہو سکتا ہے؟',
+    'Public': 'سب کے لیے',
+    'Invite only': 'صرف دعوت سے',
+    'Customize': 'بدلیں',
+    'Customize rules': 'قواعد بدلیں',
+    'Save rules': 'قواعد محفوظ کریں',
+    'Rules saved': 'قواعد محفوظ ہو گئے',
+    'Change': 'بدلیں',
+    'No coins at stake': 'کوئی سکے داؤ پر نہیں',
+    'Winner takes the pot': 'جیتنے والا سب لے جائے',
+    'Friendly · Play now': 'دوستانہ · ابھی کھیلیں',
+    'Popular': 'مقبول',
+    'You can change the rules in the lobby later.': 'قواعد بعد میں لابی میں بھی بدل سکتے ہیں۔',
     // home menu (2026-12-17)
     'Lucky dice': 'لکی ڈائس',
     'Calendar': 'کیلنڈر',

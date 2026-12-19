@@ -143,7 +143,7 @@ async def main():
       const p=db.prog[me]||(db.prog[me]={coins:0,gems:0,items:{},boost:0,lucky:[],owned:[],bonus_xp:0,streak:0,best:0,last:null,eq:{dice:'classic',theme:'classic',frame:'none',title:'none',sound:'classic'},ch:{}});
       p.coins=1000;p.gems=50;p.items={dice_reroll:3};localStorage.mockdb=JSON.stringify(db)})()""")
     await A.reload(); await A.wait_for_selector('.menu'); await A.wait_for_timeout(1000)
-    await A.goto(BASE+'#/new/double_six'); await A.wait_for_selector('#nf'); await A.click('[data-res="3"]'); await A.fill('#rn','Lock night')
+    await A.goto(BASE+'#/new/double_six'); await A.wait_for_selector('#nf'); await A.click('#rcz'); await A.wait_for_selector('#rsx'); await A.click('#rsx [data-res="3"]'); await A.click('#rsv'); await A.fill('#rn','Lock night')
     await A.click('#cb'); await A.wait_for_selector('.codebig'); code=(await A.inner_text('.codebig')).strip()
     S=await page(ctx,'Sara'); await S.goto(BASE+'#/join/'+code); await signup(S,'Sara','sara@example.com'); await S.wait_for_selector('#jb'); await S.click('#jb'); await S.wait_for_selector('.codebig')
     await A.wait_for_function("document.querySelectorAll('.plist li:not(.ghost)').length===2", timeout=8000)

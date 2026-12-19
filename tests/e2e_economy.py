@@ -43,8 +43,8 @@ async def main():
     st=await A.evaluate("document.querySelector('[data-badge=stash]').textContent"); check(st=='3', f'the Stash tile counts 3 rewards waiting ({st})')
     await shot(A,'e1-home-phone.png', wait=600)
     # 1. one start screen: game, rules, Friendly or coins
-    await A.goto(BASE+'#/play'); await A.wait_for_selector('#nf .sg'); await A.wait_for_timeout(400)
-    t=await A.inner_text('#nf'); check('Friendly' in t and 'Coin table' in t and 'Gem re-rolls' in t, 'the start screen has rules, Friendly, Coin table and gem re-rolls')
+    await A.goto(BASE+'#/play'); await A.click('a[href="#/new/double_six"]'); await A.wait_for_selector('#nf .nrg'); await A.wait_for_timeout(400)
+    t=await A.inner_text('#nf'); check('Friendly' in t and 'Coin table' in t and 're-roll' in t, 'the new room screen has the rules line, Friendly, Coin table and gem re-rolls')
     await shot(A,'e2-start-friendly-phone.png')
     await A.click('[data-m="coins"]'); await A.click('[data-st="100"]'); await A.wait_for_timeout(200)
     go=await A.inner_text('#cb'); check('100' in go, f'the button shows the entry: "{go}"')
@@ -52,7 +52,7 @@ async def main():
     await A.fill('#rn','Coin night'); await A.click('#cb'); await A.wait_for_selector('.codebig', timeout=8000); await A.wait_for_timeout(800)
     lob=await A.inner_text('body'); check('100 coins' in lob, 'the lobby shows the 100-coin entry')
     await shot(A,'e4-lobby-coin-table-phone.png')
-    await A.goto(BASE+'#/new/carrom'); await A.wait_for_selector('#nf .sg'); dis=await A.evaluate("document.querySelector('[data-m=coins]').disabled"); check(dis, 'no coin tables for Carrom yet')
+    await A.goto(BASE+'#/new/carrom'); await A.wait_for_selector('#nf .nrg'); dis=await A.evaluate("document.querySelector('[data-m=coins]').disabled"); check(dis, 'no coin tables for Carrom yet')
     await A.goto(BASE+'#/quick'); await A.wait_for_selector('#qform .sg'); await A.wait_for_timeout(400)
     t=await A.inner_text('#qform'); check('Ranked' in t and 'Coin table' in t, 'quick match offers Friendly, Coin table and Ranked')
     await shot(A,'e5-quick-match-phone.png')
@@ -86,7 +86,7 @@ async def main():
     g1=await A.evaluate("JSON.parse(localStorage.mockdb).prog[JSON.parse(sessionStorage.mockuser).id]")
     check(g1['gems']==g0-20 and g1['items'].get('dice_reroll')==6, f"5 re-rolls bought for 20 gems ({g0} -> {g1['gems']}, tokens {g1['items'].get('dice_reroll')})")
     # 5. a gem re-roll in a game
-    await A.goto(BASE+'#/new/double_six'); await A.wait_for_selector('#nf'); await A.click('[data-m="friendly"]'); await A.click('[data-res="3"]'); await A.fill('#rn','Re-roll test'); await A.click('#cb'); await A.wait_for_selector('.codebig'); code=(await A.inner_text('.codebig')).strip()
+    await A.goto(BASE+'#/new/double_six'); await A.wait_for_selector('#nf'); await A.click('[data-m="friendly"]'); await A.click('#rcz'); await A.wait_for_selector('#rsx'); await A.click('#rsx [data-res="3"]'); await A.click('#rsv'); await A.fill('#rn','Re-roll test'); await A.click('#cb'); await A.wait_for_selector('.codebig'); code=(await A.inner_text('.codebig')).strip()
     Z=await page(ctx,390,844,'Zara'); await Z.goto(BASE+'#/join/'+code); await signup(Z,'Zara','zara@example.com'); await Z.wait_for_selector('#jb'); await Z.click('#jb'); await Z.wait_for_selector('.codebig')
     await A.bring_to_front(); await A.wait_for_function("document.querySelectorAll('.plist li:not(.ghost)').length===2", timeout=8000)
     await A.click('#st'); await A.wait_for_selector('#roll', timeout=8000); await A.wait_for_timeout(2300)
