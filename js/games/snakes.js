@@ -228,6 +228,8 @@ let view = null;
 let spin = [0, 0];
 
 function posOf(p) { return (p.state && +p.state.pos) || 0; }
+// The place a player finished in (1st, 2nd...) once they reached 100; null while they're still racing.
+function placeOf(p) { return p.state && p.state.place != null ? +p.state.place : null; }
 function moves(p) { return (p.state && p.state.results) || []; }
 
 // Spread pawns that share a square so all of them stay visible.
@@ -295,6 +297,7 @@ function rulesHtml(r = {exact: true, six: true}) {
   return `<ul class="rules">
   <li><em>${levelName(r)}</em><span>This board has ${Object.keys(LADDERS).length} ladders and ${n} snakes.</span></li>
   <li><em>Race</em><span>Roll the die and move your pawn. First to square 100 wins.</span></li>
+  <li><em>1st, 2nd</em><span>With 3 or more players, the rest race on after the winner: each player who reaches 100 takes the next place, until one player is left.</span></li>
   <li><em>🪜 Up</em><span>Land at the foot of a ladder and climb straight up it.</span></li>
   <li><em>🐍 Down</em><span>Land on a snake's head and slide down to its tail.</span></li>
   <li><em>6</em><span>${r.six === false ? 'A 6 is just a 6.' : 'A 6 gives you another roll. Three 6s in a row end your turn.'}</span></li>
@@ -350,17 +353,18 @@ function strip(ctx) {
   const {room, players} = ctx;
   return players.map(p => {
     const on = p.seat === room.turn_seat, at = view && view.shown[p.user_id] != null ? view.shown[p.user_id] : posOf(p);
-    return `<div class="sp${on ? ' on' : ''}${p.user_id === ctx.me ? ' me' : ''}" style="--p:${at}"><div class="ring">${GN.av(p.seat, p.name, p.user_id)}<i class="pc" style="background:${COLORS[p.seat % COLORS.length]}"></i></div><b>${p.user_id === ctx.me ? 'You' : esc(p.name)}</b><span>${at || '–'}</span></div>`;
+    return `<div class="sp${on ? ' on' : ''}${p.user_id === ctx.me ? ' me' : ''}" style="--p:${at}"><div class="ring">${GN.av(p.seat, p.name, p.user_id)}<i class="pc" style="background:${COLORS[p.seat % COLORS.length]}"></i></div><b>${p.user_id === ctx.me ? 'You' : esc(p.name)}</b><span>${placeOf(p) != null && at >= 100 ? GN.ordinal(placeOf(p)) : at || '–'}</span></div>`;
   }).join('');
 }
 
 function scoreboard(ctx) {
   const {room, players} = ctx, fin = room.status === 'finished';
-  const ranked = [...players].sort((a, b) => posOf(b) - posOf(a) || a.seat - b.seat);
+  const pk = p => placeOf(p) ?? 1000;
+  const ranked = [...players].sort((a, b) => pk(a) - pk(b) || posOf(b) - posOf(a) || a.seat - b.seat);
   return ranked.map(p => {
-    const on = !fin && p.seat === room.turn_seat, s = stats(moves(p)), at = posOf(p);
+    const on = !fin && p.seat === room.turn_seat, s = stats(moves(p)), at = posOf(p), pl = placeOf(p);
     return `<div class="pl${on ? ' on' : ''}${at >= 100 ? ' win' : ''}"><div class="tp">${GN.av(p.seat, p.name, p.user_id)}<span class="nm">${esc(p.name)}${p.user_id === ctx.me ? ' (you)' : ''}</span><span class="tot">${at}</span></div>
-    <div class="sub">${on ? 'rolling · ' : ''}square ${at} of 100</div><div class="bar"><i style="width:${at}%;background:${COLORS[p.seat % COLORS.length]}"></i></div>
+    <div class="sub">${pl != null && at >= 100 ? `finished ${GN.ordinal(pl)}` : `${on ? 'rolling · ' : ''}square ${at} of 100`}</div><div class="bar"><i style="width:${at}%;background:${COLORS[p.seat % COLORS.length]}"></i></div>
     <div class="rs skrs"><span>🪜 ${s.ladders}</span><span class="sn">🐍 ${s.snakes}</span><span>🎲 ${s.rolls}</span></div></div>`;
   }).join('');
 }
@@ -561,7 +565,13 @@ async function animate(ev, ctx) {
     if (!view) return;
     view.shown[id] = d.to; trail(0, 0);
   }
-  if (d.won) { fx(`${mine ? 'You win!' : who + ' wins!'}<small>Square 100</small>`, 'big6', 1800); GN.beep('win'); await sleep(1300); }
+  if (d.won) {
+    // With 3 or more players the race goes on after a player reaches 100 (d.end is false); d.place is their place.
+    if (d.place > 1) { fx(`${GN.ordinal(d.place)} place!<small>${mine ? 'You' : who} reached 100</small>`, 'big6', 1800); GN.beep('ok'); }
+    else { fx(`${mine ? 'You win!' : who + ' wins!'}<small>Square 100</small>`, 'big6', 1800); GN.beep('win'); }
+    if (d.end === false) say(`${who} finished ${GN.ordinal(d.place)}! The others race on for ${GN.ordinal(d.place + 1)} place`, 'good');
+    await sleep(1300);
+  }
   else if (d.again) { fx('Six!<small>Roll again</small>', 'plus gold', 1100); say(`<b>Six!</b> ${mine ? 'Roll again' : who + ' rolls again'}`, 'mine'); }
   else if (d.sixes >= 3) say(`Three 6s in a row. ${mine ? 'Your' : 'Their'} turn is over`, 'warn');
   if (!view) return;

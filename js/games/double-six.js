@@ -35,7 +35,7 @@ function rulesHtml(r = {dice: 2}) {
   <li><em>${r.dice === 1 ? '6 ×3' : '6+6 ×3'}</em><span>Three ${pairs(r.dice)} in a row cancel that roll. It scores 0 and still counts as used.</span></li>
   <li><em>${r.dice === 1 ? '6, 6, 4' : '6+3'}</em><span>Anything else ends the roll. Example: ${r.dice === 1 ? '6, 6, 4 = 16' : '6+6, 6+6, 6+3 = 33'}.</span></li>
   <li><em>1st</em><span>The first player rolls all their rolls and sets the target.</span></li>
-  <li><em>Chase</em><span>Each next player chases the highest total so far and stops the moment they pass it. Highest total wins.</span></li>
+  <li><em>Chase</em><span>Each next player chases the highest total so far. The last player stops the moment they pass it. Anyone before them keeps rolling all their rolls to set a bigger score. Highest total wins.</span></li>
   <li><em>Tie</em><span>A tie at the top goes to a super over: one more roll each, again and again until someone is ahead.</span></li>
   <li><em>${clock}</em><span>Each roll has a countdown. When it runs out, the dice roll by themselves.</span></li></ul>`;
 }
@@ -77,16 +77,19 @@ const mainRolls = rs => rs.filter(r => !r.so);
 
 // The chase for player p (whose turn it is): the score to pass (null for the first player),
 // how much they need, and how many rolls they have left. In a super over it's one roll each.
+// Only the last player stops on passing; a player before them who has passed keeps rolling (need <= 0).
 function chaseOf(room, players, p) {
   const so = (room.state && room.state.so) || 0, tied = (room.state && room.state.tied) || [];
   const prior = players.filter(q => q.seat < p.seat && (!so || tied.includes(q.seat)));
   const chase = prior.length ? Math.max(...prior.map(q => q.score)) : null;
-  return {so, chase, need: chase == null ? null : chase - p.score + 1, left: so ? 1 : Math.max(room.rules.results - mainRolls(results(p)).length, 0)};
+  return {so, chase, need: chase == null ? null : chase - p.score + 1, left: so ? 1 : Math.max(room.rules.results - mainRolls(results(p)).length, 0),
+    last: !players.some(q => q.seat > p.seat)};
 }
 function chaseText(c, html = true) {
   const b = x => html ? `<b>${x}</b>` : x;
   const lead = c.so ? `Super over${c.so > 1 ? ' ' + c.so : ''} · ` : '';
   if (c.chase == null) return c.so ? `${lead}one roll each` : `Setting the target · ${rollsN(c.left)} left`;
+  if (!c.so && c.need <= 0) return `Passed ${c.chase} · ${b(1 - c.need)} ahead · ${rollsN(c.left)} left`;
   return c.so ? `${lead}Need ${b(c.need)} from 1 roll` : `Target ${c.chase} · Need ${b(c.need)} from ${rollsN(c.left)}`;
 }
 
@@ -125,9 +128,16 @@ function messageText(ev, mine) {
     : `${mine ? 'You' : who} scored ${d.value}`;
 }
 // After a finished roll in a chase: passed it, still need some, or fell short.
+// With 3 or more players, a player who isn't last keeps rolling after passing (d.last is false; older events have no d.last).
 function chaseNote(d, mine) {
   if (d.outcome === 'again' || d.chase == null) return '';
   const who = mine ? 'You' : esc(d.name || 'They');
+  if (d.passed && d.last === false && !d.so) {
+    const was = d.score - (d.value || 0) > d.chase;
+    if (!d.left) return `<small class="pass">${who} finished on ${d.score}, the new score to beat</small>`;
+    if (was) return `<small>${d.score - d.chase} ahead of ${d.chase} · ${rollsN(d.left)} left</small>`;
+    return `<small class="pass">${who} passed ${d.chase}! ${mine ? 'Keep rolling' : 'Still rolling'} to set a bigger score · ${rollsN(d.left)} left</small>`;
+  }
   if (d.passed) return `<small class="pass">${who} passed ${d.chase}${d.left ? ` with ${rollsN(d.left)} to spare` : ''}!</small>`;
   if (d.left) return `<small>Need ${d.chase - d.score + 1} from ${rollsN(d.left)}</small>`;
   return `<small>${d.score === d.chase ? `Level on ${d.score}` : `Short by ${d.chase - d.score + 1}`}</small>`;
@@ -306,7 +316,9 @@ function animate(ev, ctx) {
       else if (d.outcome === 'again') {
         GN.beep('six'); GN.buzz(60); t.classList.add('flash'); d.dice.forEach((_, i) => $('#w' + i, el)?.classList.add('six'));
         fx(`${n === 2 ? 'Double six!' : 'Six!'}<small>${d.chain.length === 1 ? 'Roll again' : 'Chain ×' + d.chain.length + ' · careful!'}</small>`, 'big6', 1400);
-      } else if (d.passed) { GN.beep('win'); GN.buzz([60, 40, 120]); fx(`Target passed!<small>+${d.value} · ${d.score} in all</small>`, 'big6 pass', 1600); }
+      } else if (d.passed && d.last === false && !d.so && d.score - d.value > d.chase) { GN.beep(d.chain.length > 1 ? 'six' : 'ok'); fx('+' + d.value, d.chain.length > 1 ? 'plus gold' : 'plus', 1300); }
+      else if (d.passed && d.last === false && !d.so) { GN.beep('win'); GN.buzz([60, 40, 120]); fx(`Target passed!<small>Keep rolling · ${d.score} so far</small>`, 'big6 pass', 1600); }
+      else if (d.passed) { GN.beep('win'); GN.buzz([60, 40, 120]); fx(`Target passed!<small>+${d.value} · ${d.score} in all</small>`, 'big6 pass', 1600); }
       else { GN.beep(d.chain.length > 1 ? 'six' : 'ok'); fx('+' + d.value, d.chain.length > 1 ? 'plus gold' : 'plus', 1300); }
       setTimeout(() => { t.classList.remove('shake', 'flash'); if (view) view.anim = false; res(); }, d.outcome === 'again' ? 700 : 1000);
     }, fast() ? 200 : 1080);

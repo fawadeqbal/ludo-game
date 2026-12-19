@@ -50,7 +50,7 @@ function clean(r,g){if(g==='carrom'){const t=r.timer??20,n=+(r.players??2),to=+(
 // Same as 0008: each roll gets timer + 2 seconds. Tests turn the clock on with localStorage.mocktimer = 'on'
 // (or a number of seconds to use instead of the room's timer), so older tests stay deterministic.
 function dl(r){const m=localStorage.getItem('mocktimer');if(!m||r.status!=='playing'||r.turn_seat==null)return null;const t=m==='on'?(r.rules.timer??15):+m;return t>0?new Date(Date.now()+(t+2)*1000).toISOString():null}
-function advance(db,room,ch){if(room.game==='carrom'){cEnd(db,room,ch);return}if(room.game==='snakes'){const ss=db.players.filter(p=>p.room_id===room.id).map(p=>p.seat).sort((a,b)=>a-b);room.turn_seat=ss.find(x=>x>room.turn_seat)??ss[0];room.state={};room.turn_deadline=dl(room);room.updated_at=new Date().toISOString();ch.push({table:'game_rooms',event:'UPDATE',row:room});return}const so=room.state.so||0,tied=room.state.tied||[];
+function advance(db,room,ch){if(room.game==='carrom'){cEnd(db,room,ch);return}if(room.game==='snakes'){const rc=db.players.filter(p=>p.room_id===room.id&&p.state.place==null);if(rc.length<=1&&db.players.some(p=>p.room_id===room.id&&p.state.place!=null)){snFinish(db,room,ch);return}const ss=rc.map(p=>p.seat).sort((a,b)=>a-b);room.turn_seat=ss.find(x=>x>room.turn_seat)??ss[0];room.state={};room.turn_deadline=dl(room);room.updated_at=new Date().toISOString();ch.push({table:'game_rooms',event:'UPDATE',row:room});return}const so=room.state.so||0,tied=room.state.tied||[];
  const nx=db.players.filter(p=>p.room_id===room.id&&p.seat>room.turn_seat&&(!so||tied.includes(p.seat))).map(p=>p.seat).sort((a,b)=>a-b)[0];
  // Same as 0012: everyone has rolled and the top is tied -> a super over for the tied players.
  const ps=db.players.filter(p=>p.room_id===room.id),top=Math.max(...ps.map(p=>p.score)),tp=ps.filter(p=>p.score===top).sort((a,b)=>a.seat-b.seat);
@@ -76,7 +76,10 @@ function forfeit(db,r,p,why,ch){const act=db.players.filter(x=>x.room_id===r.id&
  if(act.length>2&&!r.match_id){db.players=db.players.filter(x=>x!==p);if(r.host_id===p.user_id){const n=db.players.filter(x=>x.room_id===r.id).sort((a,b)=>a.seat-b.seat)[0];if(n)r.host_id=n.user_id}if(r.turn_seat===p.seat)advance(db,r,ch);r.updated_at=now();ch.push({table:'game_rooms',event:'UPDATE',row:r});return}
  p.forfeit=true;tch(ch,'room_players',p);r.status='finished';r.turn_seat=null;r.state={};r.updated_at=now();saveResult(db,r);ev(db,r,null,null,'finish',{},ch);ch.push({table:'game_rooms',event:'UPDATE',row:r});
  if(r.match_id){const m=db.tmatches.find(x=>x.id===r.match_id);if(m&&m.status!=='done'&&m.status!=='bye'){const sc=id=>(db.players.find(x=>x.room_id===r.id&&x.user_id===id)||{}).score||0;m.p1_score=sc(m.p1_id);m.p2_score=sc(m.p2_id);m.status='done';const w=m.p1_id===p.user_id?2:1;m.winner_id=m['p'+w+'_id'];m.winner_name=m['p'+w+'_name'];m.updated_at=now();tch(ch,'tournament_matches',m);advanceWinner(db,m,ch)}}}
-function saveResult(db,room){const ps=db.players.filter(p=>p.room_id===room.id);if(!ps.length)return;const rk=p=>p.forfeit?ps.length:1+ps.filter(q=>!q.forfeit&&q.score>p.score).length;
+// Same as 0058's snakes_finish: everyone still racing gets the next places (furthest first), then the game is saved.
+function snFinish(db,r,ch){const ps=db.players.filter(p=>p.room_id===r.id);let n=ps.filter(p=>p.state.place!=null).length;ps.filter(p=>p.state.place==null).sort((a,b)=>b.score-a.score||a.seat-b.seat).forEach(p=>{p.state={...p.state,place:++n};ch.push({table:'room_players',event:'UPDATE',row:p})});
+ r.status='finished';r.turn_seat=null;r.state={};r.turn_deadline=null;saveResult(db,r);ev(db,r,null,null,'finish',{},ch);if(r.match_id)matchFinished(db,r,ch);r.updated_at=new Date().toISOString();ch.push({table:'game_rooms',event:'UPDATE',row:r})}
+function saveResult(db,room){const ps=db.players.filter(p=>p.room_id===room.id);if(!ps.length)return;const pl=p=>room.game==='snakes'&&p.state&&p.state.place!=null?p.state.place:1000;const rk=p=>p.forfeit?ps.length:1+ps.filter(q=>!q.forfeit&&(pl(q)<pl(p)||pl(q)===pl(p)&&q.score>p.score)).length;
  const start=db.events.filter(e=>e.room_id===room.id&&e.round===room.round&&e.kind==='start').pop();
  const players=ps.map(p=>({user_id:p.user_id,name:p.name,seat:p.seat,score:p.score,rank:rk(p),...(p.forfeit?{forfeit:true}:{}),results:(p.state||{}).results||[]})).sort((a,b)=>a.rank-b.rank||a.seat-b.seat);
  db.results=db.results||[];db.results.push({id:crypto.randomUUID(),room_id:room.id,room_code:room.code,room_name:room.name,game:room.game,round:room.round,rules:room.rules,players,player_ids:ps.map(p=>p.user_id),winner_names:players.filter(p=>p.rank===1).sort((a,b)=>a.seat-b.seat).map(p=>p.name),top_score:Math.max(...ps.map(p=>p.score)),started_at:start?start.created_at:null,finished_at:new Date().toISOString()});reward(db,db.results[db.results.length-1]);rankGame(db,db.results[db.results.length-1]);ps.forEach(p=>refCheck(db,p.user_id))}
@@ -383,22 +386,27 @@ const RPC={
   const J={...({easy:{17:7,56:33,95:72},medium:{17:7,49:11,56:33,64:42,87:24}}[r.rules.level]||{17:7,49:11,56:33,62:19,64:42,87:24,95:72,99:54}),2:23,8:34,20:77,32:68,41:79,74:88,82:98};const forced=(window.__snk||[]).shift();const d=forced||die();const from=p.state.pos||0;let land=from+d,over=false;const auto=!!_auto;
   if(land>100){if(r.rules.exact){land=from;over=true}else land=100}const to=J[land]??land,via=J[land]==null?null:(J[land]>land?'ladder':'snake');
   const sixes=d===6?(r.state.sixes||0)+1:0,won=to===100,again=!won&&r.rules.six&&d===6&&sixes<3;
-  const results=[...(p.state.results||[]),{d,from,land,to,via,over,auto}];p.state={pos:to,results};p.score=to;ch.push({table:'room_players',event:'UPDATE',row:p});
-  const e=ev(db,r,u.id,p.seat,'roll',{dice:[d],from,land,to,via,over,again,won,sixes,auto,name:p.name},ch);
-  if(won){r.status='finished';r.turn_seat=null;r.state={};r.turn_deadline=null;saveResult(db,r);ev(db,r,null,null,'finish',{},ch);if(r.match_id)matchFinished(db,r,ch);r.updated_at=new Date().toISOString();ch.push({table:'game_rooms',event:'UPDATE',row:r})}
+  const results=[...(p.state.results||[]),{d,from,land,to,via,over,auto}];p.state={pos:to,results};p.score=to;
+  // Same as 0058: reaching 100 gives the next place; with 3 or more players the rest race on until one is left.
+  let place=null,end=false;if(won){place=1+db.players.filter(q=>q.room_id===p_room&&q.state.place!=null).length;p.state.place=place;end=db.players.filter(q=>q.room_id===p_room&&q.state.place==null).length<=1}
+  ch.push({table:'room_players',event:'UPDATE',row:p});
+  const e=ev(db,r,u.id,p.seat,'roll',{dice:[d],from,land,to,via,over,again,won,sixes,auto,name:p.name,...(won?{place,end}:{})},ch);
+  if(end)snFinish(db,r,ch);
   else if(again){r.state={sixes};r.turn_deadline=dl(r);r.updated_at=new Date().toISOString();ch.push({table:'game_rooms',event:'UPDATE',row:r})}else advance(db,r,ch);
-  return{id:e.id,dice:[d],from,land,to,via,over,again,won,sixes,auto,seat:p.seat,name:p.name,user_id:u.id}},
+  return{id:e.id,dice:[d],from,land,to,via,over,again,won,sixes,auto,seat:p.seat,name:p.name,user_id:u.id,...(won?{place,end}:{})}},
  dice_roll(db,u,{p_room,_auto,p_seen},ch){seenCheck(db,p_room,p_seen);const r=db.rooms.find(x=>x.id===p_room);if(!r)throw 'Room not found';if(r.status!=='playing')throw 'The game is not running';const p=db.players.find(x=>x.room_id===p_room&&x.user_id===u.id);if(!p)throw 'You are not in this room';if(p.seat!==r.turn_seat)throw 'It is not your turn';
   const target=r.rules.results,so=r.state.so||0,dice=Array.from({length:r.rules.dice},die),chain=[...(r.state.chain||[]),dice],six=dice.every(v=>v===6);let results=(p.state.results||[]).slice(),outcome,value=null;
-  // Same as 0012: the score to pass is the highest total of the players who rolled before (in a super over, the tied ones).
+  // Same as 0012 and 0057: the score to pass is the highest total of the players who rolled before (in a super over, the tied ones).
   const prior=db.players.filter(q=>q.room_id===p_room&&q.seat<p.seat&&(!so||r.state.tied.includes(q.seat))),chase=prior.length?Math.max(...prior.map(q=>q.score)):null;
+  // 0057: only the last player stops on passing; anyone before them keeps rolling.
+  const last=!db.players.some(q=>q.room_id===p_room&&q.seat>p.seat);
   if(six&&chain.length>=3){outcome='cancel';value=0}else if(six)outcome='again';else{outcome='result';value=chain.flat().reduce((a,b)=>a+b,0)}
   let passed=false,end=false;
   if(outcome==='again'){r.state={...r.state,chain}}else{const {chain:_c,...rest}=r.state;results.push({rolls:chain,value,cancelled:outcome==='cancel',...(so?{so}:{})});p.state={results};p.score+=value;r.state=rest;ch.push({table:'room_players',event:'UPDATE',row:p});
-   passed=chase!=null&&p.score>chase;end=so>0||passed||results.length>=target}
+   passed=chase!=null&&p.score>chase;end=so>0||(passed&&last)||results.length>=target}
   const left=so?(end?0:1):Math.max(target-results.length,0);
   r.turn_deadline=dl(r);r.updated_at=now();ch.push({table:'game_rooms',event:'UPDATE',row:r});const auto=!!_auto;
-  const data={dice,outcome,value,chain,done:results.length,target,name:p.name,auto,chase,score:p.score,passed,left,so};
+  const data={dice,outcome,value,chain,done:results.length,target,name:p.name,auto,chase,score:p.score,passed,last,left,so};
   const e=ev(db,r,u.id,p.seat,'roll',data,ch);
   if(end)advance(db,r,ch);
   return{id:e.id,...data,seat:p.seat,user_id:u.id}}
