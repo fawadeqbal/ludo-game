@@ -336,9 +336,11 @@ function resultChips(p) {
   const s = stats(listOf(p));
   return s.moves ? `<div class="rs krs"><span>${pieceSvg(1, .9)} ${s.moves} moves</span><span>✂️ ${s.took} taken</span></div>` : '';
 }
+// A win scores 2. When the other player leaves, the game ends with no score and the one who stayed is first.
+const won = p => p.score >= 2 || (p.rank === 1 && !p.score && !p.forfeit);
 function podiumNote(p) {
   const s = stats(listOf(p));
-  return p.score >= 2 ? `Won · took ${s.took}` : p.score === 1 ? `Draw · took ${s.took}` : `Took ${s.took} · ${s.moves} moves`;
+  return won(p) ? `Won · took ${s.took}` : p.score === 1 ? `Draw · took ${s.took}` : `Took ${s.took} · ${s.moves} moves`;
 }
 const ptName = (v, i) => {
   if (v === 3) return 'abc'[i % 3] + (3 - Math.floor(i / 3));
@@ -349,7 +351,7 @@ function scorecard(gm) {
   const v = clean(gm.rules).v;
   return `<h3 class="sech">Every move</h3><div class="pcards">${gm.players.map(p => {
     const list = p.results || [], s = stats(list);
-    return `<section class="pcard${p.rank === 1 ? ' win' : ''}"><div class="ph">${GN.av(p.seat, p.name, p.user_id)}<div class="grow"><b>${esc(p.name)}</b><div class="small muted">${p.forfeit ? 'Left the game' : p.score >= 2 ? 'Won' : p.score === 1 ? 'Draw' : 'Lost'}</div></div><span class="tot">${s.took}</span></div>
+    return `<section class="pcard${p.rank === 1 ? ' win' : ''}"><div class="ph">${GN.av(p.seat, p.name, p.user_id)}<div class="grow"><b>${esc(p.name)}</b><div class="small muted">${p.forfeit ? 'Left the game' : won(p) ? 'Won' : p.score === 1 ? 'Draw' : 'Lost'}</div></div><span class="tot">${s.took}</span></div>
     <div class="stats">${[['Moves', s.moves], ['Kats', s.kats], ['Taken', s.took]].map(([k, x]) => `<div><b>${x}</b><span>${k}</span></div>`).join('')}</div>
     <ol class="rlist kml">${list.map(m => `<li class="${m.x && m.x.length ? 'kat' : ''}"><span class="rr">${m.f >= 0 ? ptName(v, m.f) + '<em>→</em>' : '<em>+</em>'}${ptName(v, m.t)}${m.x && m.x.length ? `<em>✂</em>${m.x.map(i => ptName(v, i)).join(', ')}` : ''}</span>${m.auto ? '<small>Timer</small>' : ''}</li>`).join('') || '<li class="na">No moves</li>'}</ol></section>`;
   }).join('')}</div>`;
