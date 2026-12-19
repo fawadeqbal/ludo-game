@@ -32,7 +32,7 @@ async def main():
     await A.screenshot(path=OUT+'1-sign-in.png')
     await signup(A,'Ali','ali@example.com'); await A.wait_for_selector('.menu'); await A.wait_for_timeout(800)
     await A.screenshot(path=OUT+'2-home.png')
-    await A.click('.mbtn.play'); await A.wait_for_selector('a.game'); await A.screenshot(path=OUT+'2c-choose-game.png'); await A.click('a[href="#/new/double_six"]'); await A.wait_for_selector('#nf'); await A.click('[data-res="3"]'); await A.fill('#rn','Friday dice night')
+    await A.click('.mbtn.play'); await A.wait_for_selector('a.game'); await A.screenshot(path=OUT+'2c-choose-game.png'); await A.click('a[href="#/new/double_six"]'); await A.wait_for_selector('#nf'); await A.click('#rcz'); await A.wait_for_selector('#rsx'); await A.click('#rsx [data-res="3"]'); await A.click('#rsv'); await A.fill('#rn','Friday dice night')
     await A.screenshot(path=OUT+'3-create-room.png')
     await A.click('#cb'); await A.wait_for_selector('.codebig'); code=(await A.inner_text('.codebig')).strip(); print('code',code)
     # Sara on a phone with the invite link
@@ -65,7 +65,7 @@ async def main():
     await A.click('#bl'); await S.wait_for_selector('.codebig', timeout=8000); print('Sara back in lobby ok')
     await A.wait_for_selector('#eg .gitem', timeout=6000); await A.wait_for_timeout(2500); await A.screenshot(path=OUT+'10-lobby-earlier-games.png')
     # second, shorter game
-    await A.click('[data-res="1"]'); await A.wait_for_timeout(900); await A.click('#st')
+    await A.click('#lrcz'); await A.wait_for_selector('#rsx'); await A.click('#rsx [data-res="1"]'); await A.click('#rsv'); await A.wait_for_timeout(900); await A.click('#st')
     await roll(A,'[4,4]'); await S.wait_for_selector('#roll', timeout=8000); await S.wait_for_timeout(600); await roll(S,'[2,1]')
     await A.wait_for_selector('#fsc:not([hidden])', timeout=8000); await A.wait_for_selector('#eg .gitem', timeout=6000); await A.wait_for_timeout(2500)
     await A.screenshot(path=OUT+'11-results-with-scorecard-link.png', full_page=True)

@@ -555,7 +555,7 @@ function route() {
   if (a === 'watch') return watchMatch(b);
   if (a === 'history') return renderHistory();
   if (a === 'leaderboard') return renderLeaderboard();
-  if (a === 'play') return renderSetup('room');
+  if (a === 'play') return renderPickGame();
   if (a === 'rooms') return renderRooms();
   if (a === 'open') return renderOpen(b);
   if (a === 'profile') return renderProfile();
@@ -2197,7 +2197,7 @@ function bindGameSwipes(el) {
 }
 
 /* ---------- create a room ---------- */
-function renderNew(gid) { return renderSetup('room', gid); }
+function renderNew(gid) { return GAMES[gid] ? renderNewRoom(gid) : renderPickGame(); }
 
 /* ---------- join by link or code ---------- */
 async function renderJoin(code) {
@@ -2791,17 +2791,15 @@ function drawLobby() {
       ${roomBots() && host && !isGuest() && room.stake != null && !room.match_id ? '<p class="small botnote">Remove the bots to play for coins</p>' : ''}
       <div id="eg"></div>
     </section>
-    <section class="card"><h3>Rules</h3>
-      ${host ? `<div id="re"></div>` : `<p style="font-weight:800;margin:0 0 10px">${esc(g.rulesSummary(room.rules))}</p>`}
-      ${room.kind === 'casual' && !room.match_id && 'is_public' in room ? `<div class="field lpub"><b>Who can join</b>${host ? pubChips(room.is_public, 'lpub') : `<p class="pubtag">${room.is_public ? ICONS.globe + 'Public room' : ICONS.lock + 'Invite only'}</p>`}<small class="muted">${pubNote(room.is_public)}</small></div>` : ''}
+    <section class="card lset">${rulesRow(g, room.rules, host ? 'lrcz' : '')}
+      ${room.kind === 'casual' && !room.match_id && 'is_public' in room ? `<div class="field lpub"><b>Who can join?</b>${host ? pubChips(room.is_public, 'lpub') : `<p class="pubtag">${room.is_public ? ICONS.globe + 'Public room' : ICONS.lock + 'Invite only'}</p>`}</div>` : ''}
       ${room.stake != null && room.kind === 'casual' && !room.match_id ? (host && !isGuest() && !roomBots() ? `<label class="f" style="margin-top:12px">Table stake</label>${stakeChips(room.stake || 0, 'lst')}` : '') + `<p class="small stnote">${room.stake ? `${COIN} Everyone puts in <b>${room.stake} coins</b> when the game starts. The winner takes the pot of ${room.stake * players.length}.` : 'Free table: no coins at stake.'}</p>` : ''}
-      <div class="actions">
+      <div class="row2 lvrow">${host && players.length > 1 ? '<button class="sec" id="lvh" type="button">Leave room</button>' : ''}<button class="danger" id="lv" type="button">${host ? 'Close room' : 'Leave room'}</button></div></section>
+    <div class="lcta">
         ${host ? (room.game === 'kat' && players.length < 2 ? `<div class="waiting"><span>Kat is for two players. Waiting for a second player</span><span class="dots"><i></i><i></i><i></i></span></div>` : (sl => `<button class="btn gold" id="st" type="button"${sl && sl.off ? ' disabled' : ''}>${sl ? esc(sl.label) : players.length < 2 ? 'Start game (just you)' : `Start game with ${players.length} players`}</button>`)(g.startLabel && g.startLabel(players.length, room.rules)))
-               : `<div class="waiting"><span>Waiting for ${esc(hostP?.name || 'the host')} to start</span><span class="dots"><i></i><i></i><i></i></span></div>`}
-        <div class="row2 lvrow">${host && players.length > 1 ? '<button class="sec" id="lvh" type="button">Leave room</button>' : ''}<button class="danger" id="lv" type="button">${host ? 'Close room' : 'Leave room'}</button></div>
-      </div></section></div>`;
+               : `<div class="waiting"><span>Waiting for ${esc(hostP?.name || 'the host')} to start</span><span class="dots"><i></i><i></i><i></i></span></div>`}</div></div>`;
   earlierGames($('#eg'), room, null);
-  if (host) g.bindRulesEditor($('#re'), room.rules, r => { clearTimeout(R.ru); R.ru = setTimeout(() => rpc('room_update_rules', {p_room: room.id, p_rules: r}), 400); });
+  if ($('#lrcz')) $('#lrcz').onclick = () => rulesSheet(g, room.rules, r => rpc('room_update_rules', {p_room: room.id, p_rules: r}).then(x => { if (x && !x.error) toast('Rules saved'); }));
   $('#cp').onclick = () => copy(link);
   $('#ivb').onclick = () => inviteFriendsSheet(room.code, room.name, players.map(p => p.user_id));
   if ($('#sh')) $('#sh').onclick = () => navigator.share({title: room.name, text: `Join my ${g.title} room on Game Night`, url: link}).catch(() => {});
@@ -4047,6 +4045,7 @@ function paintLive() {
     el.innerHTML = n ? `<i class="ldot"></i>${fmtN(n)}${esc(el.dataset.lsuf)}` : esc(el.dataset.lzero);
   });
   document.querySelectorAll('[data-lopen]').forEach(el => { el.hidden = !LIVE.ok; });
+  const pop = popularGame(); document.querySelectorAll('[data-pop]').forEach(el => { el.hidden = el.dataset.pop !== pop; });
 }
 
 /* ---------- open rooms: public rooms anyone can join (0032_public_rooms.sql) ---------- */
@@ -5290,6 +5289,100 @@ function renderSetup(kind, arg) {
   };
   if (!PG) loadProgress().then(() => { if ($('#' + ids.form)) { wal(); if (!cpu) renderSetup(kind, quick ? SETUP.qmode === 'ranked' : arg); } });
   liveLoad(true);
+}
+
+/* ---------- a new room: Play -> Choose a game -> New room -> (Customize rules) -> lobby ---------- */
+
+// The game most people are playing right now gets the Popular tag. Nobody online: no tag.
+function popularGame() {
+  let best = '', n = 0;
+  for (const x of Object.values(GAMES)) { const s = liveStat(x.id); if (s.ready && s.online > n) { n = s.online; best = x.id; } }
+  return best;
+}
+// Step 2: one big card per game. Tapping a card opens the New room screen for it.
+function renderPickGame() {
+  const cur = SETUP.game, pop = popularGame();
+  app.innerHTML = `${backLink()}<div class="pickg"><h1 class="sech">Choose a game</h1><p class="pgsub">Pick a game to start</p>
+    <div class="pglist">${Object.values(GAMES).map(x => `<a class="game pgc" href="#/new/${x.id}" data-g="${x.id}" aria-current="${x.id === cur}">
+      <span class="pgart">${x.art || ''}</span>
+      <span class="pgt"><b>${esc(x.title)}</b><span class="pgtags"><span class="pgtag" data-pop="${x.id}"${x.id === pop ? '' : ' hidden'}>Popular</span>${betaTag(x)}</span><small>${esc(x.blurb || '')}</small></span>
+      <span class="pgok" aria-hidden="true">${RS_IC.check}</span></a>`).join('')}</div></div>`;
+  liveLoad(true);
+}
+// The rules of a game in a pop-up, for the New room screen and the lobby. Nothing changes until Save rules.
+function rulesSheet(g, rules, onSave, opts = {}) {
+  let r = {...rules};
+  const s = sheet(`<div class="rsh"><h2>Customize rules</h2><p class="rshg"><span class="rsha">${g.art || ''}</span>${esc(g.title)}</p><div class="rsx" id="rsx"></div><button class="btn gold" id="rsv" type="button">Save rules</button></div>`);
+  g.bindRulesEditor(s.el.querySelector('#rsx'), r, nr => { r = nr; }, opts);
+  s.el.querySelector('#rsv').onclick = () => { s.close(); onSave({...r}); };
+  return s;
+}
+const rulesRow = (g, rules, btnId) => `<div class="rrow"><span class="rri">${SWI.rules}</span><span class="rrs"><small>Rules</small><b>${esc(g.rulesSummary(rules))}</b></span>${btnId ? `<button class="tbtn rrb" id="${btnId}" type="button">Customize</button>` : ''}</div>`;
+// Step 3: the chosen game, who can join, what you play for, and the rules in one line.
+function renderNewRoom(gid) {
+  const g = GAMES[gid];
+  if (!SETUP.rules || SETUP.rules._g !== gid) SETUP.rules = {...g.defaults, _g: gid};
+  SETUP.game = gid;
+  const noCoins = !eco() ? 'Needs the latest update' : isGuest() ? 'Save your progress first' : gid === 'carrom' ? 'After the Carrom beta' : '';
+  let mode = SETUP.mode === 'coins' && !noCoins ? 'coins' : 'friendly';
+  const rules = () => { const {_g, ...r} = SETUP.rules; return r; };
+  app.innerHTML = `${backLink('#/play')}<form class="setup nr" id="nf" novalidate>
+    <div class="suh"><h1 class="sech">New room</h1><a class="wallink" href="#/wallet" id="suw" aria-label="Wallet"></a></div>
+    <section class="sus"><div class="sush"><i>1</i><b>Selected game</b></div>
+      <div class="nrg"><span class="nrart">${g.art || ''}</span><span class="nrt"><b>${esc(g.title)}${betaTag(g)}</b><small>${esc(g.blurb || '')}</small></span><a class="tbtn nrch" href="#/play">Change</a></div>
+      <label class="nrname"><input class="in" id="rn" maxlength="40" aria-label="Room name" value="${esc(SETUP.name || nameOf(user) + "'s room")}"><span class="nrpen">${PEN}</span></label></section>
+    <section class="sus"><div class="sush"><i>2</i><b>Fast play settings</b></div>
+      <div class="field"><b>Who can join?</b>${pubChips(SETUP.pub !== false, 'npub')}</div>
+      <div class="field"><b>Play for</b><div class="nrmodes" id="sumodes" role="group" aria-label="Play for"></div><div id="sustake"></div></div>
+      <div id="nrr"></div></section>
+    <div class="sucta"><div id="nx"></div><button class="btn gold nrgo" id="cb" type="submit"></button><small class="muted">You can change the rules in the lobby later.</small></div></form>`;
+  const wal = () => { const w = $('#suw'); if (w) w.innerHTML = PG ? coinsHtml(PG.coins) + (eco() ? gemsHtml(PG.gems) : '') : ''; };
+  wal();
+  const drawRules = () => { $('#nrr').innerHTML = rulesRow(g, rules(), 'rcz'); $('#rcz').onclick = () => rulesSheet(g, rules(), r => { SETUP.rules = {...r, _g: gid}; drawRules(); }); };
+  drawRules();
+  $('#npub').onclick = e => { const b = e.target.closest('[data-pub]'); if (!b) return; SETUP.pub = b.dataset.pub === '1'; $('#npub').querySelectorAll('[data-pub]').forEach(x => x.setAttribute('aria-pressed', x === b)); };
+  const modes = [['friendly', '🤝', 'Friendly', 'No coins at stake'], ['coins', '🪙', 'Coin table', noCoins || 'Winner takes the pot']];
+  const draw = () => {
+    $('#sumodes').innerHTML = modes.map(([k, ic, t, d]) => { const lk = k === 'coins' && isGuest() && eco(), off = k === 'coins' && noCoins && !lk;
+      return `<button type="button" class="nrm${lk ? ' lk' : ''}" data-m="${k}" aria-pressed="${k === mode}"${off ? ' disabled' : ''}><span class="smi">${lk ? ECO_IC.lock : ic}</span><b>${t}</b><small>${esc(d)}</small></button>`; }).join('');
+    const st = $('#sustake');
+    if (mode === 'coins') {
+      const have = PG ? PG.coins : 0;
+      if (!ENTRY.includes(SETUP.stake) || SETUP.stake > have) SETUP.stake = ENTRY.filter(v => v <= have).pop() || ENTRY[0];
+      st.innerHTML = `<div class="entries nrent" role="group" aria-label="Coins each player puts in">${ENTRY.map(v => `<button type="button" class="ent" data-st="${v}" aria-pressed="${v === SETUP.stake}"${v > have ? ' disabled' : ''}><span>${COIN}<b>${v}</b></span></button>`).join('')}</div>
+        <p class="small muted nrnote">Everyone puts in ${SETUP.stake} coins when the game starts. The winner takes the pot.${have < ENTRY[0] ? ' Get a free top-up in your wallet first.' : ''}</p>`;
+    } else st.innerHTML = '';
+    const b = $('#cb');
+    b.innerHTML = `<b>Create room</b><small>${mode === 'coins' ? `Coin table · ${COIN}${SETUP.stake} entry` : 'Friendly · Play now'}</small>`;
+    b.disabled = mode === 'coins' && (!PG || PG.coins < SETUP.stake);
+  };
+  draw();
+  $('#sumodes').onclick = e => {
+    const b = e.target.closest('[data-m]'); if (!b) return;
+    if (b.classList.contains('lk')) return upgradeSheet('Save your progress to play for coins.');
+    if (b.disabled) return;
+    mode = SETUP.mode = b.dataset.m; draw();
+  };
+  $('#sustake').onclick = e => { const b = e.target.closest('[data-st]'); if (!b || b.disabled) return; SETUP.stake = +b.dataset.st; draw(); };
+  $('#nf').onsubmit = async e => {
+    e.preventDefault(); const btn = $('#cb'); if (btn.disabled) return;
+    busy(btn, true, 'Creating…');
+    SETUP.name = $('#rn').value;
+    const {data, error} = await sb.rpc('room_create', {p_game: gid, p_name: $('#rn').value, p_rules: rules()});
+    if (error) { busy(btn, false); draw(); $('#nx').innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
+    const pub = SETUP.pub !== false;
+    if (mode === 'coins' || pub) {
+      const {data: r} = await sb.from('game_rooms').select('id').eq('code', data).maybeSingle();
+      if (mode === 'coins') {
+        const {error: e2} = r ? await sb.rpc('room_set_stake', {p_room: r.id, p_stake: SETUP.stake}) : {error: {message: 'Room not found'}};
+        if (e2) toast(`Room made as a friendly table: ${errMsg(e2)}`, 'err');
+      }
+      // Before 0032 is run, every room stays invite-only.
+      if (pub && r) { const {error: e3} = await sb.rpc('room_set_public', {p_room: r.id, p_public: true}); if (e3 && !missing(e3)) toast(`Room made invite-only: ${errMsg(e3)}`, 'err'); }
+    }
+    go('#/room/' + data, 'replace');
+  };
+  if (!PG) loadProgress().then(() => { if ($('#nf') && parse().a === 'new') { wal(); draw(); } });
 }
 
 /* ---------- rewards: shared bits for activities, the stash and the shop (0029_stash_activities_shop.sql) ---------- */

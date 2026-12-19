@@ -318,3 +318,68 @@
 
 /* Links on the coloured lucky boxes stay white. */
 .bxo .lnk{color:var(--on-felt);opacity:.92}
+
+/* ---------- new room flow: Choose a game (#/play), New room (#/new/<game>), the rules pop-up, the lobby ---------- */
+.pickg{max-width:680px;margin:0 auto;display:grid;gap:12px;padding-bottom:24px}
+.pgsub{margin:0 2px;font-weight:800;opacity:.75}
+.pglist{display:grid;gap:12px}
+.pgc{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 14px;border-radius:22px;background:var(--card);color:var(--ink);text-decoration:none;box-shadow:0 10px 24px rgba(0,0,0,.25),inset 0 0 0 2px transparent;transition:transform .12s,box-shadow .15s}
+.pgc:active{transform:scale(.98)}
+.pgc:focus-visible{outline:3px solid var(--accent)}
+.pgc[aria-current=true]{box-shadow:0 10px 24px rgba(0,0,0,.25),inset 0 0 0 3px var(--accent)}
+.pgart,.nrart{display:grid;place-items:center;overflow:hidden;border-radius:16px;background:var(--soft)}
+.pgart{width:76px;height:76px}
+.pgart svg{height:64px;width:auto;max-width:72px}
+.pgt,.nrt{display:grid;gap:3px;min-width:0}
+.pgt b{font-family:"Lilita One";font-weight:400;font-size:21px;line-height:1.1}
+.pgtags{display:flex;gap:6px;align-items:center}
+.pgtags:not(:has(> :not([hidden]))){display:none}
+.pgtag{background:var(--gold);color:var(--gold-ink);font-weight:900;font-size:11px;line-height:1.6;border-radius:999px;padding:0 8px;text-transform:uppercase;letter-spacing:.03em}
+.pgtag[hidden]{display:none}
+.pgt small,.nrt small{color:var(--muted);font-weight:700;font-size:13px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pgok{width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;display:none;place-items:center}
+.pgok svg{width:16px;height:16px}
+.pgc[aria-current=true] .pgok{display:grid}
+
+.nrg{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--soft);border-radius:18px;padding:10px 12px}
+.nrart{width:64px;height:64px;background:var(--card)}
+.nrart svg{height:54px;width:auto;max-width:60px}
+.nrt b{font-size:17px;font-weight:900;line-height:1.2}
+.nrch,.rrb{min-height:40px;padding:6px 14px;background:color-mix(in srgb,var(--accent) 18%,var(--card));color:var(--accent-text,var(--ink));border:0;font:inherit;font-weight:900;cursor:pointer}
+.nrname{position:relative;display:block;margin:12px 0 0}
+.nrname .in{padding-right:46px;font-weight:800}
+.nrpen{position:absolute;right:14px;top:50%;transform:translateY(-50%);width:20px;height:20px;color:var(--muted);pointer-events:none}
+.nrpen svg{width:20px;height:20px}
+.nr .field{margin-bottom:14px}
+.nrmodes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.nrm{all:unset;box-sizing:border-box;cursor:pointer;display:grid;justify-items:center;text-align:center;gap:2px;padding:12px 8px;border-radius:18px;background:var(--soft);box-shadow:inset 0 0 0 2px transparent;transition:box-shadow .15s,background .15s}
+.nrm .smi{font-size:24px;line-height:1;height:30px;display:grid;place-items:center}
+.nrm .smi svg{width:22px;height:22px}
+.nrm b{font-size:15px;font-weight:900}
+.nrm small{font-size:12px;line-height:1.3;color:var(--muted);font-weight:700}
+.nrm[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--card))}
+.nrm:disabled{opacity:.5;cursor:default}
+.nrm.lk{opacity:.8}
+.nrm:focus-visible{outline:3px solid var(--accent)}
+.nrent{margin-top:10px}
+.nrnote{margin:8px 0 0}
+.rrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--soft);border-radius:16px;padding:10px 12px}
+.rri{width:38px;height:38px;border-radius:12px;background:var(--card);display:grid;place-items:center}
+.rri svg{width:20px;height:20px}
+.rrs{display:grid;min-width:0}
+.rrs small{font-size:12px;color:var(--muted);font-weight:800}
+.rrs b{font-size:14px;font-weight:900;line-height:1.3}
+.sucta .nrgo{flex-direction:column;gap:0;padding-top:10px;padding-bottom:10px;min-height:60px}
+.nrgo b{font-family:"Lilita One";font-weight:400;font-size:21px;line-height:1.1;text-transform:uppercase;letter-spacing:.03em}
+.nrgo small{font-size:12px;font-weight:800;opacity:.8;display:inline-flex;align-items:center;gap:4px}
+
+.rshg{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-weight:900;color:var(--muted)}
+.rsha{width:32px;height:32px;display:grid;place-items:center;overflow:hidden}
+.rsha svg{height:30px;width:auto;max-width:32px}
+.rsx .field:last-child{margin-bottom:0}
+.rsh #rsv{position:sticky;bottom:0;width:100%;margin-top:16px;box-shadow:0 -8px 18px var(--card)}
+
+.lset .rrow{margin-bottom:12px}
+.lset .lvrow{margin-top:14px}
+.lcta{position:sticky;bottom:0;z-index:5;grid-column:1/-1;background:var(--card);color:var(--ink);border-radius:22px 22px 0 0;padding:12px 14px max(12px,env(safe-area-inset-bottom));box-shadow:0 -10px 26px rgba(0,0,0,.28)}
+.lcta .btn{width:100%}
