@@ -31,12 +31,13 @@ function event(kind, seat, data, uid) {
 }
 
 // Double six: one roll, a chase against the highest score so far, and a super over on a tie at the top.
+// Only the last player stops the moment they pass the top score (0057); anyone before them keeps rolling.
 function diceRoll(p) {
   const r = G.room, target = r.rules.results, so = r.state.so || 0;
   const dice = Array.from({length: r.rules.dice}, die), chain = [...(r.state.chain || []), dice], six = dice.every(v => v === 6);
   const results = (p.state.results || []).slice();
   const prior = G.players.filter(q => q.seat < p.seat && (!so || r.state.tied.includes(q.seat)));
-  const chase = prior.length ? Math.max(...prior.map(q => q.score)) : null;
+  const chase = prior.length ? Math.max(...prior.map(q => q.score)) : null, last = !G.players.some(q => q.seat > p.seat);
   let outcome, value = null, passed = false, end = false;
   if (six && chain.length >= 3) { outcome = 'cancel'; value = 0; } else if (six) outcome = 'again';
   else { outcome = 'result'; value = chain.flat().reduce((a, b) => a + b, 0); }
@@ -46,10 +47,10 @@ function diceRoll(p) {
     results.push({rolls: chain, value, cancelled: outcome === 'cancel', ...(so ? {so} : {})});
     p.state = {results}; p.score += value; r.state = rest;
     passed = chase != null && p.score > chase;
-    end = so > 0 || passed || results.filter(x => !x.so).length >= target && !so;
+    end = so > 0 || (passed && last) || results.filter(x => !x.so).length >= target && !so;
   }
   const left = so ? (end ? 0 : 1) : Math.max(target - results.filter(x => !x.so).length, 0);
-  const ev = event('roll', p.seat, {dice, outcome, value, chain, done: results.length, target, name: p.name, auto: false, chase, score: p.score, passed, left, so}, p.user_id);
+  const ev = event('roll', p.seat, {dice, outcome, value, chain, done: results.length, target, name: p.name, auto: false, chase, score: p.score, passed, last, left, so}, p.user_id);
   if (end) advanceDice();
   return ev;
 }
@@ -74,10 +75,16 @@ function snakesRoll(p) {
   const to = JUMPS[land] ?? land, via = JUMPS[land] == null ? null : (JUMPS[land] > land ? 'ladder' : 'snake');
   const sixes = d === 6 ? (r.state.sixes || 0) + 1 : 0, won = to === 100, again = !won && r.rules.six !== false && d === 6 && sixes < 3;
   p.state = {pos: to, results: [...(p.state.results || []), {d, from, land, to, via, over, auto: false}]}; p.score = to;
-  const ev = event('roll', p.seat, {dice: [d], from, land, to, via, over, again, won, sixes, auto: false, name: p.name}, p.user_id);
-  if (won) { r.status = 'finished'; r.turn_seat = null; r.state = {}; }
-  else if (again) r.state = {sixes};
-  else { const ss = G.players.map(x => x.seat).sort((a, b) => a - b); r.turn_seat = ss.find(x => x > r.turn_seat) ?? ss[0]; r.state = {}; }
+  // Reaching 100 gives the next place; with 3 or more players the rest race on until one is left (0058).
+  const racing = () => G.players.filter(q => q.state.place == null);
+  let place = null, end = false;
+  if (won) { place = 1 + G.players.filter(q => q.state.place != null).length; p.state.place = place; end = racing().length <= 1; }
+  const ev = event('roll', p.seat, {dice: [d], from, land, to, via, over, again, won, sixes, auto: false, name: p.name, ...(won ? {place, end} : {})}, p.user_id);
+  if (end) {
+    racing().sort((a, b) => b.score - a.score || a.seat - b.seat).forEach((q, k) => { q.state.place = place + 1 + k; });
+    r.status = 'finished'; r.turn_seat = null; r.state = {};
+  } else if (again) r.state = {sixes};
+  else { const ss = racing().map(x => x.seat).sort((a, b) => a - b); r.turn_seat = ss.find(x => x > r.turn_seat) ?? ss[0]; r.state = {}; }
   return ev;
 }
 
@@ -199,7 +206,8 @@ function finish() {
   const room = G.room, players = G.players, me = G.me.id, done = G.onFinish, hotseat = G.hotseat;
   window.CPU.lastData = G.last && G.last.data;
   G.alive = false; G.game.unmount(); G = null;
-  const ranked = [...players].sort((a, b) => b.score - a.score), top = ranked[0].score, winners = ranked.filter(p => p.score === top);
+  const pl = p => p.state && p.state.place != null ? p.state.place : 999;   // Snakes: the place each player finished in
+  const ranked = [...players].sort((a, b) => pl(a) - pl(b) || b.score - a.score), winners = ranked.filter(p => pl(p) === pl(ranked[0]) && p.score === ranked[0].score);
   const won = winners.some(w => w.user_id === me);   // with a friend on one phone, "me" is the first player
   done && done({won, players: ranked, room, hotseat});
 }

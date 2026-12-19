@@ -1,7 +1,8 @@
 # Double six chase with the stand-in backend: run `python3 -m http.server 8765` in the repo root, then `python3 tests/e2e_chase.py`.
-# Three players, 3 rolls each. Ali sets 22. Sara chases it, passes it on her 2nd roll and stops (34).
-# Omar chases the highest total so far (34), ends level on 34, so Sara and Omar go to a super over
-# (Ali is out of it). Sara rolls 4 (38), Omar needs 5 from 1 roll, rolls 6 and wins on 40.
+# Three players, 3 rolls each. Ali sets 22. Sara chases it and passes it on her 2nd roll (34). She isn't the
+# last player, so she keeps rolling (0057) and ends on 36. Omar, the last player, chases the highest total so
+# far (36), ends level on 36, so Sara and Omar go to a super over (Ali is out of it). Sara rolls 4 (40),
+# Omar needs 5 from 1 roll, rolls 6 and wins on 42.
 import asyncio, os
 from playwright.async_api import async_playwright
 OUT=os.environ.get('OUT','docs/screenshots/')
@@ -58,19 +59,20 @@ async def main():
     await shot(S,'c2-chasing-need-phone.png', wait=100)
     await roll(S,'[6,6]',1500); await S.evaluate("window.__force.push(6,5)"); await S.click('#roll'); await S.wait_for_timeout(1600)
     await shot(S,'c3-target-passed-phone.png', wait=0)
-    msg=await S.inner_text('#msg'); check('passed 22 with 1 roll to spare' in msg, f'Sara is told she passed it: "{msg}"')
-    await S.wait_for_timeout(1500)
+    msg=await S.inner_text('#msg'); check('passed 22! Keep rolling' in msg and '1 roll left' in msg, f'Sara is told she passed it and keeps rolling: "{msg}"')
+    n=await need(S, 'Passed 22 · 13 ahead · 1 roll left'); check(n=='Passed 22 · 13 ahead · 1 roll left', f'Sara is 13 ahead with 1 roll left: "{n}"')
+    await roll(S,'[1,1]',2400)
     db=await A.evaluate("JSON.parse(localStorage.getItem('mockdb'))")
     sara=[p for p in db['players'] if p['name']=='Sara'][0]
-    check(len(sara['state']['results'])==2 and sara['score']==34, f"Sara stopped after 2 rolls on 34 ({len(sara['state']['results'])} rolls, {sara['score']})")
-    # Omar chases the highest so far, 34
+    check(len(sara['state']['results'])==3 and sara['score']==36, f"Sara rolled all 3 and ended on 36 ({len(sara['state']['results'])} rolls, {sara['score']})")
+    # Omar chases the highest so far, 36
     await O.bring_to_front(); await O.wait_for_selector('#roll', timeout=8000); await O.wait_for_timeout(2000)
-    n=await need(O, 'Target 34 · Need 35 from 3 rolls'); check(n=='Target 34 · Need 35 from 3 rolls', f'Omar chases the highest total so far: "{n}"')
+    n=await need(O, 'Target 36 · Need 37 from 3 rolls'); check(n=='Target 36 · Need 37 from 3 rolls', f'Omar chases the highest total so far: "{n}"')
     sb=await O.inner_text('#strip'); print('strip', sb.replace('\n',' | '))
     await roll(O,'[6,4]'); await roll(O,'[6,6]',1500); await roll(O,'[5,5]',2300)
-    n=await need(O, 'Target 34 · Need 3 from 1 roll'); check(n=='Target 34 · Need 3 from 1 roll', f'Omar needs 3 from 1 roll: "{n}"')
-    await roll(O,'[1,1]',2600)
-    # Level on 34: super over for Sara and Omar
+    n=await need(O, 'Target 36 · Need 5 from 1 roll'); check(n=='Target 36 · Need 5 from 1 roll', f'Omar needs 5 from 1 roll: "{n}"')
+    await roll(O,'[2,2]',2600)
+    # Level on 36: super over for Sara and Omar
     msg=await O.inner_text('#msg'); print('Omar msg', msg.replace('\n',' | '))
     await S.bring_to_front(); await S.wait_for_selector('#roll', timeout=8000)
     toast=await S.evaluate("[...document.querySelectorAll('.toast')].map(t=>t.textContent).join(' / ')"); print('toast', toast)
@@ -86,18 +88,17 @@ async def main():
     await roll(O,'[3,3]',1200)
     await O.wait_for_selector('.podium', timeout=8000); await O.wait_for_timeout(1500)
     h=await O.inner_text('.card.mid h2'); lead=await O.inner_text('.card.mid .lead')
-    check(h=='You win!' and 'Won in a super over, 40 in all' in lead, f'Omar wins in the super over: "{h}" / "{lead}"')
+    check(h=='You win!' and 'Won in a super over, 42 in all' in lead, f'Omar wins in the super over: "{h}" / "{lead}"')
     pods=await O.eval_on_selector_all('.pod', "els=>els.map(e=>e.innerText.replace(/\\n/g,' | '))"); print('podium', pods)
-    check('Omar' in pods[0] and '40' in pods[0] and '3 rolls + 1 super over' in pods[0], 'Omar first with 40, 3 rolls + 1 super over')
-    check('Sara' in pods[1] and '38' in pods[1] and '2 rolls + 1 super over' in pods[1], 'Sara second with 38, 2 rolls + 1 super over')
+    check('Omar' in pods[0] and '42' in pods[0] and '3 rolls + 1 super over' in pods[0], 'Omar first with 42, 3 rolls + 1 super over')
+    check('Sara' in pods[1] and '40' in pods[1] and '3 rolls + 1 super over' in pods[1], 'Sara second with 40, 3 rolls + 1 super over')
     check('Ali' in pods[2] and '22' in pods[2], 'Ali third with 22')
     await shot(O,'c6-super-over-winner-phone.png', wait=600)
-    # The scorecard: dashes where Sara stopped, a Super over row
+    # The scorecard: every roll played (nobody stopped early), a Super over row
     await O.wait_for_selector('#fsc:not([hidden])', timeout=8000); await O.click('#fsc'); await O.wait_for_selector('.matrix'); await O.wait_for_timeout(600)
     rows=await O.eval_on_selector_all('.matrix tbody tr', "els=>els.map(e=>e.innerText.replace(/\\s+/g,' ').trim())"); print('rows', rows)
     check(len(rows)==4 and rows[3].startswith('Super over'), 'the scorecard has 3 rolls and a Super over row')
-    check('–' in rows[2], 'Sara has a dash for the roll she did not need')
-    note=await O.inner_text('.card .small.muted'); check('passed the target and stopped early' in note, 'the scorecard explains the dash')
+    check('–' not in ' '.join(rows), 'no dashes: Sara kept rolling after she passed')
     await shot(O,'c7-scorecard-super-over-phone.png', full=True)
     print('ERRORS:', errs or 'none'); print('FAILS:', fails or 'none')
     await b.close()

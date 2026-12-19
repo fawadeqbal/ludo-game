@@ -2980,9 +2980,11 @@ function rsMode({room, tour, match, cpu, local, roomName}) {
 }
 const rsModeTag = m => `<span class="rsmode m-${m.k}">${m.ic}<b>${esc(m.t)}</b>${m.s ? `<i>${esc(m.s)}</i>` : ''}</span>`;
 // Places: equal scores share a place, and anyone who left mid-game comes last.
+// In Snakes with 3 or more players, the places players finished in (state.place) come first, then squares.
 function rsRank(players) {
-  const live = players.filter(p => !p.forfeit);
-  return [...players].map(p => ({...p, rk: p.forfeit ? live.length + 1 : 1 + live.filter(q => q.score > p.score).length}))
+  const live = players.filter(p => !p.forfeit), pl = p => p.state && p.state.place != null ? +p.state.place : null;
+  const above = p => pl(p) != null ? live.filter(q => pl(q) != null && pl(q) < pl(p)).length : live.filter(q => pl(q) != null || q.score > p.score).length;
+  return [...players].map(p => ({...p, rk: p.forfeit ? live.length + 1 : 1 + above(p)}))
     .sort((a, b) => a.rk - b.rk || b.score - a.score || (a.seat || 0) - (b.seat || 0));
 }
 // The podium for the top three (second, first, third) and a short list for everyone else.
@@ -3098,7 +3100,7 @@ function drawResults(celebrate) {
   if (!R.fin || R.fin.key !== key) R.fin = {key, players: R.players.map(p => ({...p}))};
   for (const p of R.players) if (!R.fin.players.some(x => x.user_id === p.user_id)) R.fin.players.push({...p});
   const resPlayers = (R.fin.gr && R.fin.gr.players) || [];
-  for (const p of resPlayers) if (!R.fin.players.some(x => x.user_id === p.user_id)) R.fin.players.push({...p, state: {results: p.results || []}});
+  for (const p of resPlayers) if (!R.fin.players.some(x => x.user_id === p.user_id)) R.fin.players.push({...p, state: {results: p.results || [], ...(room.game === 'snakes' && p.rank && !p.forfeit ? {place: p.rank} : {})}});
   const all = R.fin.players.map(p => { const now = R.players.find(x => x.user_id === p.user_id); return now ? {...now} : {...p, gone: true}; });
   const ranked = rsRank(all), gone = ranked.filter(p => p.gone);
   const top = ranked[0]?.score ?? 0, winners = ranked.filter(p => p.rk === 1 && !p.forfeit);
