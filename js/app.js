@@ -555,7 +555,7 @@ function route() {
   if (a === 'watch') return watchMatch(b);
   if (a === 'history') return renderHistory();
   if (a === 'leaderboard') return renderLeaderboard();
-  if (a === 'play') return renderPickGame();
+  if (a === 'play') return renderPickGame('room');
   if (a === 'rooms') return renderRooms();
   if (a === 'open') return renderOpen(b);
   if (a === 'profile') return renderProfile();
@@ -581,10 +581,10 @@ function route() {
   if (a === 'wallet') return renderWallet();
   if (a === 'inventory') return renderInventory();
   if (a === 'lucky') return renderLucky();
-  if (a === 'quick') return renderQuick(b === 'ranked');
+  if (a === 'quick') return b === 'ranked' ? redirect('#/ranked') : GAMES[b] && !GAMES[b].casual ? renderTables(b) : renderPickGame('quick');
   if (a === 'ranked') return renderRanked(b);
   if (a === 'season') return renderSeason(b);
-  if (a === 'cpu') return b === 'play' ? startCpu() : renderCpu();
+  if (a === 'cpu') return b === 'play' ? startCpu() : GAMES[b] ? renderCpuSetup(b) : renderPickGame('cpu');
   if (a === 'clubs') return renderClubs();
   if (a === 'club') return renderClub(b);
   if (a === 'cj') return renderClubJoin(b.toUpperCase());
@@ -2203,7 +2203,7 @@ function bindGameSwipes(el) {
 }
 
 /* ---------- create a room ---------- */
-function renderNew(gid) { return GAMES[gid] ? renderNewRoom(gid) : renderPickGame(); }
+function renderNew(gid) { return GAMES[gid] ? renderNewRoom(gid) : renderPickGame('room'); }
 
 /* ---------- join by link or code ---------- */
 async function renderJoin(code) {
@@ -2799,7 +2799,7 @@ function drawLobby() {
     </section>
     <section class="card lset">${rulesRow(g, room.rules, host ? 'lrcz' : '')}
       ${room.kind === 'casual' && !room.match_id && 'is_public' in room ? `<div class="field lpub"><b>Who can join?</b>${host ? pubChips(room.is_public, 'lpub') : `<p class="pubtag">${room.is_public ? ICONS.globe + 'Public room' : ICONS.lock + 'Invite only'}</p>`}</div>` : ''}
-      ${room.stake != null && room.kind === 'casual' && !room.match_id ? (host && !isGuest() && !roomBots() ? `<label class="f" style="margin-top:12px">Table stake</label>${stakeChips(room.stake || 0, 'lst')}` : '') + `<p class="small stnote">${room.stake ? `${COIN} Everyone puts in <b>${room.stake} coins</b> when the game starts. The winner takes the pot of ${room.stake * players.length}.` : 'Free table: no coins at stake.'}</p>` : ''}
+      ${room.stake != null && room.kind === 'casual' && !room.match_id ? (host && !isGuest() && !roomBots() ? `<label class="f" style="margin-top:12px">Table stake</label>${stakeChips(room.stake || 0, 'lst', null, [...new Set([...ROOM_STAKES(), room.stake || 0])].sort((x, y) => x - y))}` : '') + `<p class="small stnote">${room.stake ? `${COIN} Everyone puts in <b>${fmtN(room.stake)} coins</b> when the game starts. The winner takes the pot of ${fmtN(room.stake * players.length)}.` : 'Free table: no coins at stake.'}</p>` : ''}
       <div class="row2 lvrow">${host && players.length > 1 ? '<button class="sec" id="lvh" type="button">Leave room</button>' : ''}<button class="danger" id="lv" type="button">${host ? 'Close room' : 'Leave room'}</button></div></section>
     <div class="lcta">
         ${host ? (room.game === 'kat' && players.length < 2 ? `<div class="waiting"><span>Kat is for two players. Waiting for a second player</span><span class="dots"><i></i><i></i><i></i></span></div>` : (sl => `<button class="btn gold" id="st" type="button"${sl && sl.off ? ' disabled' : ''}>${sl ? esc(sl.label) : players.length < 2 ? 'Start game (just you)' : `Start game with ${players.length} players`}</button>`)(g.startLabel && g.startLabel(players.length, room.rules)))
@@ -2915,7 +2915,7 @@ function gameOpts(ctx) {
   q('[data-k]').onclick = s.close;
   q('[data-l]').onclick = e => {
     if (mine) { s.close(); return gameMenu('#/'); }
-    if (cpu) return confirmTap(e.currentTarget, 'Tap again to quit', () => { s.close(); go((ctx && ctx.back) || '#/cpu'); });
+    if (cpu) return confirmTap(e.currentTarget, 'Tap again to quit', () => { s.close(); go((ctx && ctx.back) || '#/cpu/' + CPUSET.game); });
     s.close(); go((ctx && ctx.back) || '#/');
   };
 }
@@ -3058,7 +3058,7 @@ function rmPanel(room, gone, host) {
   const comp = room.kind === 'quick' || room.kind === 'ranked';
   const first = n => esc(String(n || '').split(' ')[0]);
   const names = ps => ps.map(p => first(p.name)).join(' and ');
-  const newMatch = cls => `<a class="btn ${cls}" href="${room.kind === 'ranked' ? '#/ranked' : '#/quick'}">${ICONS.bolt}<span>New match</span></a>`;
+  const newMatch = cls => `<a class="btn ${cls}" href="${room.kind === 'ranked' ? '#/ranked' : '#/quick/' + room.game}">${ICONS.bolt}<span>New match</span></a>`;
   const home = cls => `<a class="btn ${cls}" href="#/">${RS_IC.home}<span>Home</span></a>`;
   const lobby = cls => `<button class="btn ${cls}" id="bl" type="button">${RS_IC.lobby}<span>Lobby</span></button>`;
   const second = comp ? newMatch('soft') : host ? lobby('soft') : home('soft');
@@ -5011,12 +5011,12 @@ function cpuResults({won, players, room, hotseat}) {
   const g = GAMES[room.game], ranked = rsRank(players.map(p => ({...p, bot: !hotseat && p.user_id !== user.id})));
   const {tone, head} = rsHead(ranked, user.id), top = ranked[0].score, winners = ranked.filter(p => p.rk === 1);
   const sub = g.id === 'kat' ? katWhy(CPU.lastData, winners) : winners.length > 1 ? `${esc(winners.map(w => w.name).join(' and '))} share the top score of ${top}.` : g.unit === 'square' ? `${esc(winners[0].name)} reached square 100 first.` : `Top score of ${top}.`;
-  app.innerHTML = `${backLink('#/cpu', 'Vs computer')}<div class="page rsp">
+  app.innerHTML = `${backLink('#/cpu/' + CPUSET.game, 'Vs computer')}<div class="page rsp">
     ${rsHero({game: g, mode: rsMode({cpu: true}), place: room.game === 'kat' ? (hotseat ? 'Two players, one phone' : `Computer: ${KAT_LV[CPUSET.lvl] || 'Medium'}`) : `${CPUSET.bots} computer player${CPUSET.bots === 1 ? '' : 's'}`, tone: hotseat ? 'win' : tone, head: hotseat ? (winners.length > 1 ? 'Draw!' : `${esc(winners[0].name)} wins!`) : head, sub, ranked, enter: true,
       chips: `<button type="button" class="shrl" aria-expanded="false">${SC_IC.info}Rules</button>`, extra: `<p class="shrules" hidden>${esc(g.rulesSummary(room.rules))}</p>`})}
     <section class="card rmp"><button class="btn gold rmbig" id="rm" type="button">${RS_IC.again}<span>Rematch</span></button>
       <p class="small muted">Practice games don't change your coins, level or ranking.</p>
-      <div class="row2"><a class="btn soft" href="#/cpu">${SC_IC.info}<span>Change rules</span></a><a class="btn soft" href="#/play">${RS_IC.lobby}<span>Play friends</span></a></div></section>
+      <div class="row2"><a class="btn soft" href="#/cpu/${CPUSET.game}">${SC_IC.info}<span>Change rules</span></a><a class="btn soft" href="#/play">${RS_IC.lobby}<span>Play friends</span></a></div></section>
     ${rsStats(ranked, g)}</div>`;
   paintAvatars($('.rsp'));
   const rl = $('.rsh .shrl'); if (rl) rl.onclick = () => { const r = $('.rsh .shrules'), o = r.hidden; r.hidden = !o; rl.setAttribute('aria-expanded', o); };
@@ -5184,7 +5184,10 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('mess
 /* ---------- one way to start every game: pick the game, set the rules, then play Friendly or for coins ---------- */
 // The same screen for a new room (#/new/<game>, #/play), quick match and ranked (#/quick, #/quick/ranked) and practice (#/cpu).
 const SETUP = {game: 'double_six', rules: null, mode: 'friendly', stake: 50, name: ''};
-const ENTRY = [25, 50, 100, 250, 500];
+// Coin tables, from 100 up to 5 million coins (0059). Before 0059 only the old ones up to 500 exist.
+const TABLES = [100, 500, 1000, 5000, 25000, 100000, 500000, 1000000, 5000000];
+let ENTRY = TABLES;
+const fmtK = n => n >= 1e6 ? (n / 1e6) + 'M' : n >= 1e3 ? (n / 1e3) + 'K' : String(n);
 const ECO_IC = {
   chest: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10.5h17V19a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19z"/><path d="M3.5 10.5V8a4.5 4.5 0 0 1 4.5-4.5h8A4.5 4.5 0 0 1 20.5 8v2.5"/><rect x="10" y="9" width="4" height="4.5" rx="1"/><path d="M8 3.8v6.7M16 3.8v6.7"/></svg>',
   cart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2.5l2.2 10.5a1.5 1.5 0 0 0 1.5 1.2h8.3a1.5 1.5 0 0 0 1.5-1.1L21 8H6.3"/><circle cx="9.5" cy="19.5" r="1.5"/><circle cx="17.5" cy="19.5" r="1.5"/></svg>',
@@ -5305,11 +5308,13 @@ function popularGame() {
   for (const x of Object.values(GAMES)) { const s = liveStat(x.id); if (s.ready && s.online > n) { n = s.online; best = x.id; } }
   return best;
 }
-// Step 2: one big card per game. Tapping a card opens the New room screen for it.
-function renderPickGame() {
-  const cur = SETUP.game, pop = popularGame();
-  app.innerHTML = `${backLink()}<div class="pickg"><h1 class="sech">Choose a game</h1><p class="pgsub">Pick a game to start</p>
-    <div class="pglist">${Object.values(GAMES).map(x => `<a class="game pgc" href="#/new/${x.id}" data-g="${x.id}" aria-current="${x.id === cur}">
+// Step 2: one big card per game. Tapping a card opens the next screen for it: a new room, quick match tables or practice.
+const PICK = {room: ['#/new/', 'Pick a game to start'], quick: ['#/quick/', 'Pick a game, then a table'], cpu: ['#/cpu/', 'Pick a game to practise']};
+function renderPickGame(kind = 'room') {
+  const cur = kind === 'quick' ? QS.game : kind === 'cpu' ? CPUSET.game : SETUP.game, pop = popularGame(), [to, sub] = PICK[kind];
+  const list = Object.values(GAMES).filter(x => kind !== 'quick' || !x.casual);
+  app.innerHTML = `${backLink()}<div class="pickg"><h1 class="sech">${kind === 'quick' ? 'Quick match' : kind === 'cpu' ? 'Vs computer' : 'Choose a game'}</h1><p class="pgsub">${sub}</p>
+    <div class="pglist">${list.map(x => `<a class="game pgc" href="${to}${x.id}" data-g="${x.id}" aria-current="${x.id === cur}">
       <span class="pgart">${x.art || ''}</span>
       <span class="pgt"><b>${esc(x.title)}</b><span class="pgtags"><span class="pgtag" data-pop="${x.id}"${x.id === pop ? '' : ' hidden'}>Popular</span>${betaTag(x)}</span><small>${esc(x.blurb || '')}</small></span>
       <span class="pgok" aria-hidden="true">${RS_IC.check}</span></a>`).join('')}</div></div>`;
@@ -5355,11 +5360,11 @@ function renderNewRoom(gid) {
     if (mode === 'coins') {
       const have = PG ? PG.coins : 0;
       if (!ENTRY.includes(SETUP.stake) || SETUP.stake > have) SETUP.stake = ENTRY.filter(v => v <= have).pop() || ENTRY[0];
-      st.innerHTML = `<div class="entries nrent" role="group" aria-label="Coins each player puts in">${ENTRY.map(v => `<button type="button" class="ent" data-st="${v}" aria-pressed="${v === SETUP.stake}"${v > have ? ' disabled' : ''}><span>${COIN}<b>${v}</b></span></button>`).join('')}</div>
-        <p class="small muted nrnote">Everyone puts in ${SETUP.stake} coins when the game starts. The winner takes the pot.${have < ENTRY[0] ? ' Get a free top-up in your wallet first.' : ''}</p>`;
+      st.innerHTML = `<div class="entries nrent" role="group" aria-label="Coins each player puts in">${ENTRY.map(v => `<button type="button" class="ent" data-st="${v}" aria-pressed="${v === SETUP.stake}"${v > have ? ' disabled' : ''}><span>${COIN}<b>${fmtK(v)}</b></span></button>`).join('')}</div>
+        <p class="small muted nrnote">Everyone puts in ${fmtN(SETUP.stake)} coins when the game starts. The winner takes the pot.${have < ENTRY[0] ? ' Get a free top-up in your wallet first.' : ''}</p>`;
     } else st.innerHTML = '';
     const b = $('#cb');
-    b.innerHTML = `<b>Create room</b><small>${mode === 'coins' ? `Coin table · ${COIN}${SETUP.stake} entry` : 'Friendly · Play now'}</small>`;
+    b.innerHTML = `<b>Create room</b><small>${mode === 'coins' ? `Coin table · ${COIN}${fmtK(SETUP.stake)} entry` : 'Friendly · Play now'}</small>`;
     b.disabled = mode === 'coins' && (!PG || PG.coins < SETUP.stake);
   };
   draw();
@@ -5389,6 +5394,77 @@ function renderNewRoom(gid) {
     go('#/room/' + data, 'replace');
   };
   if (!PG) loadProgress().then(() => { if ($('#nf') && parse().a === 'new') { wal(); draw(); } });
+}
+
+/* ---------- quick match tables (#/quick/<game>): Ranked, a free table and coin tables up to 5 million ---------- */
+const QT = {counts: {}, ok: true};
+const MEDAL_RK = '🏅';
+function renderTables(gid) {
+  const g = GAMES[gid]; QS.game = gid;
+  if (g.levels && !g.levels.some(l => l[0] === QS.level)) QS.level = g.defaults.level;
+  app.innerHTML = `${backLink('#/quick')}<div class="pickg qtab"><div class="suh"><h1 class="sech">Quick match</h1><a class="wallink" href="#/wallet" id="suw" aria-label="Wallet"></a></div>
+    <div class="nrg qtg"><span class="nrart">${g.art || ''}</span><span class="nrt"><b>${esc(g.title)}${betaTag(g)}</b><small>${esc(g.rulesSummary({...g.defaults, ...(g.levels ? {level: QS.level} : {})}).replace(/ · \d re-rolls?/, ''))}</small></span><a class="tbtn nrch" href="#/quick">Change</a></div>
+    ${g.levels ? `<div class="seg qtlv" role="group" aria-label="Board">${g.levels.map(([v, l]) => `<button type="button" data-lv="${v}" aria-pressed="${v === QS.level}">${l}</button>`).join('')}</div>` : ''}
+    <div class="qtl" id="qtl"></div>
+    <p class="small muted qtn">You only meet players at the same table${g.levels ? ' and board' : ''}. Everyone plays the standard rules. If nobody is free in 30 seconds, you can play the computer instead.</p></div>`;
+  const wal = () => { const w = $('#suw'); if (w) w.innerHTML = PG ? coinsHtml(PG.coins) + (eco() ? gemsHtml(PG.gems) : '') : ''; };
+  const live = v => { const c = QT.counts[gid + ':' + v]; if (!c) return ''; const t = [c.playing ? `${fmtN(c.playing)} playing` : '', c.waiting ? `${fmtN(c.waiting)} waiting` : ''].filter(Boolean).join(' · ');
+    return t ? `<span class="qtlive"><i class="ldot"></i>${t}</span>` : ''; };
+  const draw = () => {
+    wal();
+    const have = PG ? PG.coins : 0, guest = isGuest(), coinsOn = eco() && !featOff('coins');
+    const card = (k, ic, title, sub, extra, attrs) => `<button type="button" class="qtc ${k}" ${attrs}><span class="qti">${ic}</span><span class="qtt"><b>${title}</b><small>${sub}</small>${extra}</span><span class="qtgo">Play</span></button>`;
+    const rk = featOff('ranked') ? '' : card('rk', MEDAL_RK, 'Ranked', guest ? 'Save your progress to play ranked' : 'Free · Win +25 points, lose −15', '', `data-t="ranked"${guest ? ' data-lk="1"' : ''}`);
+    const free = card('fr', '🤝', 'Free table', 'No entry · A win pays 25 coins', live(0), 'data-t="0"');
+    const coins = coinsOn ? ENTRY.map(v => {
+      const lk = guest || have < v;
+      return `<button type="button" class="qtc cn${lk ? ' lk' : ''}" data-t="${v}"${lk ? ' data-lk="1"' : ''}><span class="qti qtamt">${COIN}<b>${fmtK(v)}</b></span><span class="qtt"><b>${fmtK(v)} table</b><small>Entry ${fmtN(v)} · Win ${fmtN(v * 2)}</small>${lk ? `<span class="qtneed">${ECO_IC.lock}${guest ? 'Save your progress first' : `Need ${fmtK(v)} coins`}</span>` : live(v)}</span><span class="qtgo">${lk ? ECO_IC.lock : 'Play'}</span></button>`; }).join('') : '';
+    $('#qtl').innerHTML = rk + free + (coins ? `<h3 class="qth">Coin tables</h3>${coins}` : '');
+  };
+  draw();
+  $('#qtl').onclick = e => {
+    const b = e.target.closest('[data-t]'); if (!b) return;
+    if (b.dataset.lk) {
+      if (isGuest()) return upgradeSheet(b.dataset.t === 'ranked' ? 'Save your progress to play ranked.' : 'Save your progress to play for coins.');
+      return toast(`You need ${fmtN(+b.dataset.t)} coins for this table. Win games, open your stash or get a top-up in your wallet.`);
+    }
+    if (b.dataset.t === 'ranked') return findMatch(gid, true, b.querySelector('.qtgo'));
+    QS.stake = +b.dataset.t; findMatch(gid, false, b.querySelector('.qtgo'));
+  };
+  if ($('.qtlv')) $('.qtlv').onclick = e => { const b = e.target.closest('[data-lv]'); if (b) { QS.level = b.dataset.lv; renderTables(gid); } };
+  if (!PG) loadProgress().then(() => { if ($('#qtl') && parse().b === gid) draw(); });
+  // How many are waiting and playing at each table (0059). Without it, only the old tables up to 500 work.
+  if (QT.ok) sb.rpc('quick_tables', {p_game: gid}).then(({data, error}) => {
+    if (error) { if (missing(error)) { QT.ok = false; ENTRY = [100, 250, 500]; if ($('#qtl') && parse().b === gid) draw(); } return; }
+    for (const k of Object.keys(QT.counts)) if (k.startsWith(gid + ':')) delete QT.counts[k];
+    for (const r of data || []) QT.counts[gid + ':' + r.stake] = r;
+    if ($('#qtl') && parse().b === gid) draw();
+  });
+}
+
+/* ---------- practice against the computer (#/cpu/<game>): the same short screen as a new room ---------- */
+function renderCpuSetup(gid) {
+  const g = GAMES[gid]; CPUSET.game = gid;
+  if (!CPUSET.rules || CPUSET.rules._g !== gid) CPUSET.rules = {...g.defaults, _g: gid};
+  delete CPUSET.rules.reroll;
+  const rules = () => { const {_g, ...r} = CPUSET.rules; return r; };
+  const who = () => gid === 'kat' ? `<div class="field"><b>Play against</b><div class="chips cpul" role="group" aria-label="Play against">${Object.entries(KAT_LV).map(([k, t]) => `<button type="button" data-l="${k}" aria-pressed="${k === CPUSET.lvl}">${k === 'friend' ? 'A friend' : t}</button>`).join('')}</div></div>`
+    : g.cpuBots ? '' : `<div class="field"><b>Computer players</b><div class="chips cpub" role="group" aria-label="Computer players">${[1, 2, 3].map(n => `<button type="button" data-b="${n}" aria-pressed="${n === CPUSET.bots}">${n}</button>`).join('')}</div></div>`;
+  if (gid === 'kat' && !KAT_LV[CPUSET.lvl]) CPUSET.lvl = '2';
+  app.innerHTML = `${backLink('#/cpu')}<form class="setup nr" id="cf" novalidate>
+    <div class="suh"><h1 class="sech">Vs computer</h1></div>
+    <section class="sus"><div class="sush"><i>1</i><b>Selected game</b></div>
+      <div class="nrg"><span class="nrart">${g.art || ''}</span><span class="nrt"><b>${esc(g.title)}${betaTag(g)}</b><small>${esc(g.blurb || '')}</small></span><a class="tbtn nrch" href="#/cpu">Change</a></div></section>
+    <section class="sus"><div class="sush"><i>2</i><b>Fast play settings</b></div><div id="cwho">${who()}</div><div id="nrr"></div></section>
+    <div class="sucta"><button class="btn gold nrgo" id="cs" type="submit"><b>Start practice</b><small>No coins · just for fun</small></button></div></form>`;
+  const drawRules = () => { $('#nrr').innerHTML = rulesRow(g, rules(), 'rcz'); $('#rcz').onclick = () => rulesSheet(g, rules(), r => { CPUSET.rules = {...r, _g: gid}; drawRules(); }, {noReroll: true}); };
+  drawRules();
+  $('#cwho').onclick = e => {
+    const l = e.target.closest('[data-l]'), b = e.target.closest('[data-b]');
+    if (l) CPUSET.lvl = l.dataset.l; else if (b) CPUSET.bots = +b.dataset.b; else return;
+    $('#cwho').innerHTML = who();
+  };
+  $('#cf').onsubmit = e => { e.preventDefault(); go('#/cpu/play'); };
 }
 
 /* ---------- rewards: shared bits for activities, the stash and the shop (0029_stash_activities_shop.sql) ---------- */
@@ -5879,7 +5955,8 @@ async function findMatch(game, ranked, btn) {
 }
 const QS = {game: 'double_six', stake: 0, level: null};
 const STAKES = [0, 25, 50, 100, 250, 500];
-const stakeChips = (cur, id, max) => `<div class="chips stakes" id="${id}" role="group" aria-label="Coins each player puts in">${STAKES.map(v => `<button type="button" class="chip2" data-st="${v}" aria-pressed="${v === cur}"${max != null && v > max ? ' disabled' : ''}>${v ? `${COIN}${v}` : 'Free'}</button>`).join('')}</div>`;
+const ROOM_STAKES = () => [0, ...ENTRY];
+const stakeChips = (cur, id, max, list = STAKES) => `<div class="chips stakes" id="${id}" role="group" aria-label="Coins each player puts in">${list.map(v => `<button type="button" class="chip2" data-st="${v}" aria-pressed="${v === cur}"${max != null && v > max ? ' disabled' : ''}>${v ? `${COIN}${fmtK(v)}` : 'Free'}</button>`).join('')}</div>`;
 function renderQuick(ranked) { return renderSetup('quick', !!ranked); }
 // A quick or ranked room before the second player arrives: a search screen with a timer and a way out.
 function drawSearch() {
@@ -5889,7 +5966,7 @@ function drawSearch() {
   if (!$('#qs')) {
     app.innerHTML = `<div class="center"><div class="card mid searchc" id="qs">
       <div class="radar" aria-hidden="true"><i></i><i></i>${av(0, nameOf(user), user.id)}</div>
-      <h2>Looking for a player</h2><p class="lead">${esc(g.title)}${g.levelName ? ' · ' + esc(g.levelName(room.rules)) : ''} · ${ranked ? 'Ranked' : room.stake ? `${room.stake} coins each` : 'Casual'} · <b id="qt">0:00</b></p>
+      <h2>Looking for a player</h2><p class="lead">${esc(g.title)}${g.levelName ? ' · ' + esc(g.levelName(room.rules)) : ''} · ${ranked ? 'Ranked' : room.stake ? `${fmtK(room.stake)} coins each` : 'Casual'} · <b id="qt">0:00</b></p>
       <div id="qfb" hidden><p class="small muted" style="margin:0 0 10px">Nobody's free right now. You can keep looking or play the computer.</p>
         <button class="btn gold" id="qcpu" type="button">${ICONS.bot} Play the computer</button></div>
       <div class="actions"><button class="btn soft" id="qc" type="button">Cancel</button></div></div></div>`;

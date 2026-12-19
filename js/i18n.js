@@ -21,6 +21,12 @@
     'Friendly · Play now': 'دوستانہ · ابھی کھیلیں',
     'Popular': 'مقبول',
     'You can change the rules in the lobby later.': 'قواعد بعد میں لابی میں بھی بدل سکتے ہیں۔',
+    'Pick a game, then a table': 'گیم چنیں، پھر ٹیبل',
+    'Pick a game to practise': 'پریکٹس کے لیے گیم چنیں',
+    'Free table': 'مفت ٹیبل',
+    'Coin tables': 'سکوں کی ٹیبلیں',
+    'No coins · just for fun': 'کوئی سکے نہیں · صرف مزے کے لیے',
+    'Play against': 'کس کے خلاف کھیلیں',
     // home menu (2026-12-17)
     'Lucky dice': 'لکی ڈائس',
     'Calendar': 'کیلنڈر',
