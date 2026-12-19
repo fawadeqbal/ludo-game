@@ -122,7 +122,7 @@ async def main():
     check(bad==0, f'replaying every stored shot gives the stored board ({bad} differ)')
     await A.wait_for_selector('#fsc:not([hidden])'); await A.click('#fsc'); await A.wait_for_selector('.pcards'); await shot(A,'cr9-scorecard-phone.png')
     await A.goto(BASE+'#/leaderboard'); await A.wait_for_selector('[data-g="carrom"]'); await A.click('[data-g="carrom"]'); await shot(A,'cr10-leaderboard-phone.png', 1500)
-    await A.goto(BASE+'#/tnew'); await A.wait_for_selector('#tg'); await A.click('#tg [data-g="carrom"]'); await shot(A,'cr11-tournament-carrom-phone.png')
+    await A.goto(BASE+'#/tnew/carrom'); await A.wait_for_selector('#tf'); await shot(A,'cr11-tournament-carrom-phone.png')
     # Practice vs computer: the bot shows its aim, then shoots
     await A.goto(BASE+'#/cpu'); await A.wait_for_selector('.cpug'); await A.click('.cpug [data-g="carrom"]'); await A.click('#cs'); await A.wait_for_selector('.cmboard')
     await A.wait_for_timeout(1000)

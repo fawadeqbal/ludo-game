@@ -568,7 +568,7 @@ function route() {
   if (a === 'friends') return renderFriends();
   if (a === 'notifications') return renderNotes(b);
   if (a === 'add') return renderAdd(b.toUpperCase());
-  if (a === 'tnew') return renderTNew();
+  if (a === 'tnew') return GAMES[b] ? renderTNew(b) : renderPickGame('tournament');
   if (a === 'shop') return renderShop();
   // Old address of the daily rewards: open Activities on its Daily tab.
   if (a === 'daily') return redirect('#/activities/daily');
@@ -585,6 +585,7 @@ function route() {
   if (a === 'ranked') return renderRanked(b);
   if (a === 'season') return renderSeason(b);
   if (a === 'cpu') return b === 'play' ? startCpu() : GAMES[b] ? renderCpuSetup(b) : renderPickGame('cpu');
+  if (a === 'offline') return GAMES[b] && modeOn(b, 'cpu') ? renderOfflineSetup(b) : renderPickGame('offline');
   if (a === 'clubs') return renderClubs();
   if (a === 'club') return renderClub(b);
   if (a === 'cj') return renderClubJoin(b.toUpperCase());
@@ -1086,7 +1087,7 @@ function renderHome() {
       <div class="mrow"><button class="mbtn join" id="joinb" type="button">${ICONS.join}<span><b>Join</b></span></button>
       <a class="mbtn cup${isGuest() ? ' lk' : ''}" href="#/tournaments">${ICONS.cup}<span><b>Tournament</b></span><b class="badge" data-badge="tinv" hidden></b></a></div>
       <div class="mrow"><a class="mbtn cpu" href="#/cpu">${ICONS.bot}<span><b>Vs computer</b></span></a>
-      <a class="mbtn off" href="local.html">${ICONS.table}<span><b>Offline</b></span></a></div>
+      <a class="mbtn off" href="#/offline">${ICONS.table}<span><b>Offline</b></span></a></div>
     </nav>
     <a class="refban" href="#/invite"><span class="rbi" aria-hidden="true">${boxSvg('box_gold')}</span><span><b>Invite friends, you both win</b></span><i>Invite</i></a>
     <nav class="tiles dock" aria-label="More">
@@ -3253,32 +3254,37 @@ function planText(n, fmt) {
   return `${n} players · ${b.rounds} round${b.rounds === 1 ? '' : 's'}: ${names.join(', ')}${b.byes ? ` · ${b.byes} bye${b.byes === 1 ? '' : 's'} into round 2` : ''}`;
 }
 
-function renderTNew() {
-  let gid = 'double_six', g = GAMES[gid];
+// A new tournament (#/tnew/<game>): the chosen game, then name, format, players and the rules in the pop-up.
+const TSET = {game: 'double_six', rules: null, fmt: 'knockout', max: 8, name: ''};
+function renderTNew(gid) {
+  const g = GAMES[gid]; TSET.game = gid;
   // Tournaments start with gem re-rolls off; the organiser can turn them on.
-  let rules = {...g.defaults, reroll: 0}, max = 8, fmt = 'knockout';
-  app.innerHTML = `${backLink('#/tournaments', 'Tournaments')}<div class="center" style="min-height:auto"><form class="card mid" id="tf">
-    <div class="thd">${CUP}<div><h2>New tournament</h2><p class="lead" style="margin:0" id="fmd">${FMT.knockout[1]}</p></div></div>
-    <label class="f">Tournament name<input class="in" id="tn" maxlength="40" value="${esc(nameOf(user).slice(0, 30))}'s Cup"></label>
-    <div class="field"><b>Game</b><div class="seg" id="tg" role="group" aria-label="Game">${Object.values(GAMES).map(x => `<button type="button" data-g="${x.id}" aria-pressed="${x.id === gid}">${esc(x.title)}</button>`).join('')}</div></div>
-    <div class="field"><b>Format</b><div class="seg fmts" id="tfm" role="group" aria-label="Format">${['knockout', 'round_robin', 'league'].map(f => `<button type="button" data-f="${f}" aria-pressed="${f === fmt}">${FMT[f][0]}</button>`).join('')}</div></div>
-    <div id="re"></div>
-    <div class="field"><b>Players</b><div class="chips" id="mx">${maxChips(max)}</div><small class="muted" id="mxh">Up to ${max} players can join. ${planText(max, fmt)}</small></div>
-    <p class="small muted" style="margin:0 0 12px">Club against club? Start it from your <a href="#/clubs">club page</a>.</p>
-    <div id="nx"></div><button class="btn gold" id="cb" type="submit">Create tournament</button></form></div>`;
-  g.bindRulesEditor($('#re'), rules, r => { rules = r; });
-  $('#tg').onclick = e => { const b = e.target.closest('[data-g]'); if (!b || b.dataset.g === gid) return; gid = b.dataset.g; g = GAMES[gid]; rules = {...g.defaults, reroll: 0};
-    $('#tg').querySelectorAll('[data-g]').forEach(x => x.setAttribute('aria-pressed', x === b)); g.bindRulesEditor($('#re'), rules, r => { rules = r; }); };
-  const drawMax = () => { $('#mx').innerHTML = maxChips(max, 2, fmtCap(fmt)); $('#mxh').textContent = `Up to ${max} players can join. ${planText(max, fmt)}`; };
-  $('#mx').onclick = e => { const b = e.target.closest('[data-max]'); if (!b) return; max = +b.dataset.max; drawMax(); };
-  $('#tfm').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; fmt = b.dataset.f; max = Math.min(max, fmtCap(fmt));
-    $('#tfm').querySelectorAll('[data-f]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#fmd').textContent = FMT[fmt][1]; drawMax(); };
+  if (!TSET.rules || TSET.rules._g !== gid) TSET.rules = {...g.defaults, reroll: 0, _g: gid};
+  const rules = () => { const {_g, ...r} = TSET.rules; return r; };
+  app.innerHTML = `${backLink('#/tnew', 'Tournaments')}<form class="setup nr" id="tf" novalidate>
+    <div class="suh"><h1 class="sech">New tournament</h1></div>
+    <section class="sus"><div class="sush"><i>1</i><b>Selected game</b></div>
+      <div class="nrg"><span class="nrart">${g.art || ''}</span><span class="nrt"><b>${esc(g.title)}${betaTag(g)}</b><small>${esc(g.blurb || '')}</small></span><a class="tbtn nrch" href="#/tnew">Change</a></div>
+      <label class="nrname"><input class="in" id="tn" maxlength="40" aria-label="Tournament name" value="${esc(TSET.name || nameOf(user).slice(0, 30) + "'s Cup")}"><span class="nrpen">${PEN}</span></label></section>
+    <section class="sus"><div class="sush"><i>2</i><b>Tournament settings</b></div>
+      <div class="field"><b>Format</b><div class="seg fmts" id="tfm" role="group" aria-label="Format">${['knockout', 'round_robin', 'league'].map(f => `<button type="button" data-f="${f}" aria-pressed="${f === TSET.fmt}">${FMT[f][0]}</button>`).join('')}</div><small class="muted" id="fmd">${FMT[TSET.fmt][1]}</small></div>
+      <div class="field"><b>Players</b><div class="chips" id="mx"></div><small class="muted" id="mxh"></small></div>
+      <div id="nrr"></div></section>
+    <div class="sucta"><div id="nx"></div><button class="btn gold nrgo" id="cb" type="submit"><b>Create tournament</b><small>Invite players next</small></button><small class="muted">Club against club? Start it from your <a href="#/clubs">club page</a>.</small></div></form>`;
+  const drawRules = () => { $('#nrr').innerHTML = rulesRow(g, rules(), 'rcz'); $('#rcz').onclick = () => rulesSheet(g, rules(), r => { TSET.rules = {...r, _g: gid}; drawRules(); }); };
+  const drawMax = () => { TSET.max = Math.min(TSET.max, fmtCap(TSET.fmt)); $('#mx').innerHTML = maxChips(TSET.max, 2, fmtCap(TSET.fmt)); $('#mxh').textContent = `Up to ${TSET.max} players can join. ${planText(TSET.max, TSET.fmt)}`; };
+  drawRules(); drawMax();
+  $('#tn').oninput = e => { TSET.name = e.target.value; };
+  $('#mx').onclick = e => { const b = e.target.closest('[data-max]'); if (!b) return; TSET.max = +b.dataset.max; drawMax(); };
+  $('#tfm').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; TSET.fmt = b.dataset.f;
+    $('#tfm').querySelectorAll('[data-f]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#fmd').textContent = FMT[TSET.fmt][1]; drawMax(); };
   $('#tf').onsubmit = async e => {
     e.preventDefault(); const btn = $('#cb'); busy(btn, true, 'Creating…');
-    const args = {p_name: $('#tn').value, p_game: gid, p_rules: rules, p_max: max};
-    let {data, error} = fmt === 'knockout' ? await sb.rpc('tournament_create', args) : await sb.rpc('tournament_new', {...args, p_format: fmt});
+    const args = {p_name: $('#tn').value, p_game: gid, p_rules: rules(), p_max: TSET.max};
+    let {data, error} = TSET.fmt === 'knockout' ? await sb.rpc('tournament_create', args) : await sb.rpc('tournament_new', {...args, p_format: TSET.fmt});
     if (error && error.code === 'PGRST202') error = {message: 'Round robin and league need the latest database update (0016_clubs_leagues.sql).'};
     if (error) { busy(btn, false); $('#nx').innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
+    TSET.name = '';
     go('#/t/' + data, 'replace');
   };
 }
@@ -4593,7 +4599,7 @@ function menuSheet() {
     <div class="mhead"><h2>Menu</h2></div>
     ${meH ? `<a class="mhero" href="#/profile" data-mh="1"><span class="mhme">${meH}</span>${walH ? `<span class="mhw">${walH}</span>` : ''}</a>` : ''}
     ${grp('play', 'Play', [it('#/play', ICONS.play, 'Play'), it('#/quick', ICONS.bolt, 'Quick match'), it('#/ranked', ICONS.medal, 'Ranked', '', lk('ranked')), it('#/season', ICONS.podium, 'Season', '', lk('season')),
-      it('#/tournaments', ICONS.cup, 'Tournaments', 'tinv', lk('tournaments')), it('#/cpu', ICONS.bot, 'Vs computer'), it('local.html', ICONS.table, 'Offline'), bt('join', ICONS.join, 'Join'),
+      it('#/tournaments', ICONS.cup, 'Tournaments', 'tinv', lk('tournaments')), it('#/cpu', ICONS.bot, 'Vs computer'), it('#/offline', ICONS.table, 'Offline'), bt('join', ICONS.join, 'Join'),
       it('#/rooms', ICONS.rooms, 'Rooms', 'rinv'), it('#/open', ICONS.globe, 'Open rooms', '', ' lopen')])}
     ${grp('rew', 'Rewards', [it('#/activities', ECO_IC.goals, 'Activities', 'acts'), it('#/calendar', MENU_IC.cal, 'Calendar', '', '', 'calendar'), it('#/stash', ECO_IC.chest, 'Stash', 'stash'), it('#/lucky', MENU_IC.luck, 'Lucky dice', '', '', 'lucky'), it('#/invite', ICONS.gift, 'Invite')])}
     ${grp('shop', 'Shop', [it('#/store', ECO_IC.cart, 'Shop'), it('#/shop', ICONS.locker, 'Locker'), it('#/inventory', MENU_IC.bag, 'Inventory'), it('#/wallet', MENU_IC.wallet, 'Wallet')])}
@@ -4997,7 +5003,8 @@ function startCpu() {
   if (!window.CPU || !CPUSET.rules) return go('#/cpu', 'replace');
   const g = GAMES[CPUSET.game], {_g, ...rules} = CPUSET.rules;
   if (g.cpuBots) CPUSET.bots = g.cpuBots(rules);
-  CPU.start({game: g, rules, bots: CPUSET.bots, level: +CPUSET.lvl || 2, friend: CPUSET.lvl === 'friend', me: {id: user.id, name: nameOf(user)}, el: app, dice: skinFor(user.id), onFinish: cpuResults});
+  const hot = CPUSET.hot ? CPUSET.hot.slice(0, offlineSeats(g, rules) - 1) : null;
+  CPU.start({game: g, rules, bots: CPUSET.bots, level: +CPUSET.lvl || 2, friend: !hot && CPUSET.lvl === 'friend', friends: hot, back: hot ? '#/offline/' + g.id : null, me: {id: user.id, name: hot ? CPUSET.me || nameOf(user) : nameOf(user)}, el: app, dice: skinFor(user.id), onFinish: cpuResults});
 }
 // Kat: how the game was won (or drawn), from the last move.
 function katWhy(d, winners) {
@@ -5011,12 +5018,13 @@ function cpuResults({won, players, room, hotseat}) {
   const g = GAMES[room.game], ranked = rsRank(players.map(p => ({...p, bot: !hotseat && p.user_id !== user.id})));
   const {tone, head} = rsHead(ranked, user.id), top = ranked[0].score, winners = ranked.filter(p => p.rk === 1);
   const sub = g.id === 'kat' ? katWhy(CPU.lastData, winners) : winners.length > 1 ? `${esc(winners.map(w => w.name).join(' and '))} share the top score of ${top}.` : g.unit === 'square' ? `${esc(winners[0].name)} reached square 100 first.` : `Top score of ${top}.`;
-  app.innerHTML = `${backLink('#/cpu/' + CPUSET.game, 'Vs computer')}<div class="page rsp">
-    ${rsHero({game: g, mode: rsMode({cpu: true}), place: room.game === 'kat' ? (hotseat ? 'Two players, one phone' : `Computer: ${KAT_LV[CPUSET.lvl] || 'Medium'}`) : `${CPUSET.bots} computer player${CPUSET.bots === 1 ? '' : 's'}`, tone: hotseat ? 'win' : tone, head: hotseat ? (winners.length > 1 ? 'Draw!' : `${esc(winners[0].name)} wins!`) : head, sub, ranked, enter: true,
+  const off = !!CPUSET.hot, home = (off ? '#/offline/' : '#/cpu/') + CPUSET.game;
+  app.innerHTML = `${backLink(home, off ? 'One phone' : 'Vs computer')}<div class="page rsp">
+    ${rsHero({game: g, mode: rsMode({cpu: true}), place: hotseat ? `${players.length} players, one phone` : room.game === 'kat' ? `Computer: ${KAT_LV[CPUSET.lvl] || 'Medium'}` : `${CPUSET.bots} computer player${CPUSET.bots === 1 ? '' : 's'}`, tone: hotseat ? 'win' : tone, head: hotseat ? (winners.length > 1 ? 'Draw!' : `${esc(winners[0].name)} wins!`) : head, sub, ranked, enter: true,
       chips: `<button type="button" class="shrl" aria-expanded="false">${SC_IC.info}Rules</button>`, extra: `<p class="shrules" hidden>${esc(g.rulesSummary(room.rules))}</p>`})}
     <section class="card rmp"><button class="btn gold rmbig" id="rm" type="button">${RS_IC.again}<span>Rematch</span></button>
-      <p class="small muted">Practice games don't change your coins, level or ranking.</p>
-      <div class="row2"><a class="btn soft" href="#/cpu/${CPUSET.game}">${SC_IC.info}<span>Change rules</span></a><a class="btn soft" href="#/play">${RS_IC.lobby}<span>Play friends</span></a></div></section>
+      <p class="small muted">${off ? 'Games on one phone' : 'Practice games'} don't change your coins, level or ranking.</p>
+      <div class="row2"><a class="btn soft" href="${home}">${SC_IC.info}<span>Change rules</span></a><a class="btn soft" href="#/play">${RS_IC.lobby}<span>Play friends</span></a></div></section>
     ${rsStats(ranked, g)}</div>`;
   paintAvatars($('.rsp'));
   const rl = $('.rsh .shrl'); if (rl) rl.onclick = () => { const r = $('.rsh .shrules'), o = r.hidden; r.hidden = !o; rl.setAttribute('aria-expanded', o); };
@@ -5317,11 +5325,13 @@ function popularGame() {
   return best;
 }
 // Step 2: one big card per game. Tapping a card opens the next screen for it: a new room, quick match tables or practice.
-const PICK = {room: ['#/new/', 'Pick a game to start'], quick: ['#/quick/', 'Pick a game, then a table'], cpu: ['#/cpu/', 'Pick a game to practise']};
+const PICK = {room: ['#/new/', 'Pick a game to start'], quick: ['#/quick/', 'Pick a game, then a table'], cpu: ['#/cpu/', 'Pick a game to practise'],
+  offline: ['#/offline/', 'Pass one phone around. No internet needed once a game starts.'], tournament: ['#/tnew/', 'Pick the game for your tournament']};
+const PICK_TITLE = {room: 'Choose a game', quick: 'Quick match', cpu: 'Vs computer', offline: 'Play on one phone', tournament: 'New tournament'};
 function renderPickGame(kind = 'room') {
-  const cur = kind === 'quick' ? QS.game : kind === 'cpu' ? CPUSET.game : SETUP.game, pop = popularGame(), [to, sub] = PICK[kind];
-  const list = Object.values(GAMES).filter(x => kind === 'quick' ? !x.casual && (modeOn(x.id, 'quick') || modeOn(x.id, 'ranked')) : modeOn(x.id, kind));
-  app.innerHTML = `${backLink()}<div class="pickg"><h1 class="sech">${kind === 'quick' ? 'Quick match' : kind === 'cpu' ? 'Vs computer' : 'Choose a game'}</h1><p class="pgsub">${list.length ? sub : 'No games are open for this right now. Check back soon.'}</p>
+  const cur = kind === 'quick' ? QS.game : kind === 'cpu' || kind === 'offline' ? CPUSET.game : kind === 'tournament' ? TSET.game : SETUP.game, pop = popularGame(), [to, sub] = PICK[kind];
+  const list = Object.values(GAMES).filter(x => kind === 'quick' ? !x.casual && (modeOn(x.id, 'quick') || modeOn(x.id, 'ranked')) : kind === 'offline' ? modeOn(x.id, 'cpu') : kind === 'tournament' ? true : modeOn(x.id, kind));
+  app.innerHTML = `${backLink()}<div class="pickg"><h1 class="sech">${PICK_TITLE[kind]}</h1><p class="pgsub">${list.length ? sub : 'No games are open for this right now. Check back soon.'}</p>
     <div class="pglist">${list.map(x => `<a class="game pgc" href="${to}${x.id}" data-g="${x.id}" aria-current="${x.id === cur}">
       <span class="pgart">${x.art || ''}</span>
       <span class="pgt"><b>${esc(x.title)}</b><span class="pgtags"><span class="pgtag" data-pop="${x.id}"${x.id === pop ? '' : ' hidden'}>Popular</span>${betaTag(x)}</span><small>${esc(x.blurb || '')}</small></span>
@@ -5456,7 +5466,7 @@ function renderTables(gid) {
 /* ---------- practice against the computer (#/cpu/<game>): the same short screen as a new room ---------- */
 function renderCpuSetup(gid) {
   if (!modeOn(gid, 'cpu')) return renderPickGame('cpu');
-  const g = GAMES[gid]; CPUSET.game = gid;
+  const g = GAMES[gid]; CPUSET.game = gid; CPUSET.hot = null;
   if (!CPUSET.rules || CPUSET.rules._g !== gid) CPUSET.rules = {...g.defaults, _g: gid};
   delete CPUSET.rules.reroll;
   const rules = () => { const {_g, ...r} = CPUSET.rules; return r; };
@@ -5477,6 +5487,41 @@ function renderCpuSetup(gid) {
     $('#cwho').innerHTML = who();
   };
   $('#cf').onsubmit = e => { e.preventDefault(); go('#/cpu/play'); };
+}
+
+/* ---------- play on one phone (#/offline/<game>): pass the phone round, no computer players ---------- */
+// Seats on one phone: Kat is for two, Carrom for 2 or 4 (its rules say which), the dice games for 2 to 4.
+const offlineSeats = (g, rules) => g.id === 'kat' ? 2 : g.cpuBots ? g.cpuBots(rules) + 1 : Math.max(2, Math.min(4, (CPUSET.hot || []).length + 1));
+function renderOfflineSetup(gid) {
+  const g = GAMES[gid]; CPUSET.game = gid;
+  if (!CPUSET.rules || CPUSET.rules._g !== gid) CPUSET.rules = {...g.defaults, _g: gid};
+  delete CPUSET.rules.reroll;
+  if (!CPUSET.hot) CPUSET.hot = ['Player 2'];
+  const rules = () => { const {_g, ...r} = CPUSET.rules; return r; };
+  const fixed = gid === 'kat' || !!g.cpuBots, want = () => fixed ? offlineSeats(g, rules()) : CPUSET.hot.length + 1;
+  const fit = () => { const n = want() - 1; while (CPUSET.hot.length < n) CPUSET.hot.push('Player ' + (CPUSET.hot.length + 2)); CPUSET.hot.length = n; };
+  fit();
+  app.innerHTML = `${backLink('#/offline')}<form class="setup nr" id="of" novalidate>
+    <div class="suh"><h1 class="sech">Play on one phone</h1></div>
+    <section class="sus"><div class="sush"><i>1</i><b>Selected game</b></div>
+      <div class="nrg"><span class="nrart">${g.art || ''}</span><span class="nrt"><b>${esc(g.title)}${betaTag(g)}</b><small>${esc(g.blurb || '')}</small></span><a class="tbtn nrch" href="#/offline">Change</a></div></section>
+    <section class="sus"><div class="sush"><i>2</i><b>Players</b></div><div id="ofp"></div><div id="nrr"></div></section>
+    <div class="sucta"><button class="btn gold nrgo" id="os" type="submit"><b>Start game</b><small>Pass the phone on each turn</small></button></div></form>`;
+  const drawPlayers = () => {
+    fit();
+    $('#ofp').innerHTML = `${fixed ? '' : `<div class="field"><b>How many players?</b><div class="chips ofn" role="group" aria-label="Players">${[2, 3, 4].map(n => `<button type="button" data-n="${n}" aria-pressed="${n === want()}">${n}</button>`).join('')}</div></div>`}
+      <div class="field ofnames"><b>Names</b>${[CPUSET.me || nameOf(user), ...CPUSET.hot].map((nm, i) => `<label class="ofname"><span class="ofav">${i + 1}</span><input class="in" data-i="${i}" maxlength="20" aria-label="Player ${i + 1}" value="${esc(nm)}"></label>`).join('')}</div>`;
+  };
+  const drawRules = () => { $('#nrr').innerHTML = rulesRow(g, rules(), 'rcz'); $('#rcz').onclick = () => rulesSheet(g, rules(), r => { CPUSET.rules = {...r, _g: gid}; drawRules(); drawPlayers(); }, {noReroll: true}); };
+  drawPlayers(); drawRules();
+  $('#ofp').onclick = e => { const b = e.target.closest('[data-n]'); if (!b) return; const n = +b.dataset.n; while (CPUSET.hot.length < n - 1) CPUSET.hot.push('Player ' + (CPUSET.hot.length + 2)); CPUSET.hot.length = n - 1; drawPlayers(); };
+  $('#ofp').oninput = e => { const i = e.target.dataset.i; if (i == null) return; const v = e.target.value.slice(0, 20); if (+i === 0) CPUSET.me = v; else CPUSET.hot[+i - 1] = v; };
+  $('#of').onsubmit = e => {
+    e.preventDefault();
+    CPUSET.me = (CPUSET.me || '').trim() || nameOf(user);
+    CPUSET.hot = CPUSET.hot.map((n, i) => n.trim() || 'Player ' + (i + 2));
+    go('#/cpu/play');
+  };
 }
 
 /* ---------- rewards: shared bits for activities, the stash and the shop (0029_stash_activities_shop.sql) ---------- */
