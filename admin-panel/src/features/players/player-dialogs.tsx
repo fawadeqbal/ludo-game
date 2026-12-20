@@ -176,7 +176,7 @@ export function WalletDialog({ player, open, onOpenChange }: DialogProps) {
           />
           <div className="grid grid-cols-2 gap-3">
             <Field label="Coins">
-              <Input type="number" min={0} max={1_000_000} inputMode="numeric" value={coins} onChange={(e) => setCoins(e.target.value)} placeholder="0" />
+              <Input type="number" min={0} inputMode="numeric" value={coins} onChange={(e) => setCoins(e.target.value)} placeholder="0" />
             </Field>
             <Field label="Gems">
               <Input type="number" min={0} max={100_000} inputMode="numeric" value={gems} onChange={(e) => setGems(e.target.value)} placeholder="0" />
