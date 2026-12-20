@@ -5,6 +5,9 @@
 (() => {
   const UR = {
     // replays on the game board (2026-12-20)
+    'Clip not available': 'کلپ دستیاب نہیں', 'The game plays again on its own board, full screen. Your phone\'s screen recorder makes the video.': 'گیم اپنے بورڈ پر پوری اسکرین پر دوبارہ چلتی ہے۔ ویڈیو آپ کے فون کا اسکرین ریکارڈر بناتا ہے۔',
+    'Speed': 'رفتار', 'Start your screen recording.': 'اسکرین ریکارڈنگ شروع کریں۔', 'Tap Start below.': 'نیچے اسٹارٹ دبائیں۔', 'Stop the recording at the end.': 'آخر میں ریکارڈنگ بند کریں۔',
+    'Record again': 'دوبارہ ریکارڈ کریں', 'Stop the screen recording now': 'اب اسکرین ریکارڈنگ بند کریں',
     'Slow': 'آہستہ', 'Fast': 'تیز', 'Watch again': 'دوبارہ دیکھیں', 'Replay over': 'ری پلے ختم',
     'Carrom games can be played back from the games played after replays came in.': 'کیرم کی وہ گیمیں دوبارہ دیکھی جا سکتی ہیں جو ری پلے آنے کے بعد کھیلی گئیں۔',
     // new room flow (2026-12-19)
