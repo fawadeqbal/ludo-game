@@ -4,6 +4,9 @@
 // Add a line to UR to translate more of the app.
 (() => {
   const UR = {
+    // named tables and finding a player (2026-12-20)
+    'Opponent found!': 'مخالف مل گیا!', 'Prize': 'انعام', 'points': 'پوائنٹس', 'Free table': 'مفت ٹیبل', 'Win +25 points': 'جیت پر +25 پوائنٹس',
+    'Nobody\'s free right now. You can keep looking or play the computer.': 'ابھی کوئی فارغ نہیں۔ آپ ڈھونڈتے رہیں یا کمپیوٹر سے کھیلیں۔',
     // quick match tables (2026-12-20)
     'Choose a table': 'ٹیبل چنیں', 'Play ranked': 'رینکڈ کھیلیں', 'Tap to choose': 'چننے کے لیے دبائیں',
     'No entry · A win pays 25 coins': 'کوئی داخلہ نہیں · جیت پر 25 سکے', 'Free · Win +25 points': 'مفت · جیت پر +25 پوائنٹس',

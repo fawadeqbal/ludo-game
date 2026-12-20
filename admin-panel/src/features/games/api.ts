@@ -97,3 +97,72 @@ export function parseCoins(raw: string): number | null {
 
 export const gameKeys = { all: ["games", "settings"] as const };
 export const useGameSettings = () => useQuery({ queryKey: gameKeys.all, queryFn: ({ signal }) => rpc<GameSettings[]>("admin_game_settings", {}, { signal }) });
+
+/** A named table (0066): every coin table from `coins` up to the next named one wears this name, tagline, colours and emblem. */
+export interface TableLook {
+  coins: number;
+  name: string;
+  tagline: string;
+  c1: string;
+  c2: string;
+  icon: string;
+  updatedAt?: string;
+  updatedBy?: string | null;
+}
+
+export const looksKeys = { all: ["games", "looks"] as const };
+export const useTableLooks = () => useQuery({ queryKey: looksKeys.all, queryFn: ({ signal }) => rpc<TableLook[]>("admin_table_looks", {}, { signal }) });
+
+/** The look a table of `coins` wears: the named table with the biggest start at or below it, or the first one. */
+export function lookFor(looks: TableLook[], coins: number): TableLook | undefined {
+  const sorted = [...looks].sort((a, b) => a.coins - b.coins);
+  let pick = sorted[0];
+  for (const l of sorted) if (coins >= l.coins) pick = l;
+  return pick;
+}
+
+export const HEX = /^#[0-9a-f]{6}$/i;
+
+/** What's wrong with a list before it goes to the database (same checks as admin_table_looks_save), or null. */
+export function looksProblem(looks: TableLook[]): string | null {
+  if (looks.length < 1) return "Keep at least one named table.";
+  if (looks.length > 40) return "Keep it to 40 named tables or fewer.";
+  const starts = new Set<number>();
+  const names = new Set<string>();
+  for (const l of looks) {
+    const name = l.name.trim().replace(/\s+/g, " ");
+    if (!Number.isInteger(l.coins) || l.coins < 1 || l.coins > 100_000_000) return `Every table starts at 1 to 100 million coins.`;
+    if (starts.has(l.coins)) return `Two tables start at ${shortCoins(l.coins)}.`;
+    starts.add(l.coins);
+    if (name.length < 1 || name.length > 24) return `Give the ${shortCoins(l.coins)} table a name of 1 to 24 letters.`;
+    if (names.has(name.toLowerCase())) return `Two tables are called ${name}.`;
+    names.add(name.toLowerCase());
+    if (l.tagline.trim().length > 60) return `Keep the ${name} tagline to 60 letters.`;
+    if (!HEX.test(l.c1) || !HEX.test(l.c2)) return `Pick both colours for ${name}.`;
+    if ([...l.icon.trim()].length > 8 || /[<>&"'\\]/.test(l.icon)) return `The emblem for ${name} is one emoji.`;
+  }
+  return null;
+}
+
+/**
+ * Where each named table shows today: the coin tables and tournament fees of every game that wear it.
+ * Also flags a game with two open tables (or two fees) under one name, which players would see as twins.
+ */
+export function looksInUse(looks: TableLook[], games: GameSettings[]) {
+  const use = new Map<number, { game: string; what: "table" | "fee"; coins: number }[]>();
+  const twins: string[] = [];
+  for (const g of games) {
+    for (const [what, list] of [["table", g.tables], ["fee", g.tfees ?? []]] as const) {
+      const seen = new Map<number, number>();
+      for (const t of list.filter((x) => x.on)) {
+        const l = lookFor(looks, t.coins);
+        if (!l) continue;
+        use.set(l.coins, [...(use.get(l.coins) ?? []), { game: g.title, what, coins: t.coins }]);
+        const before = seen.get(l.coins);
+        if (before != null) twins.push(`${g.title}: the ${shortCoins(before)} and ${shortCoins(t.coins)} ${what === "table" ? "tables" : "entry fees"} are both ${l.name}.`);
+        else seen.set(l.coins, t.coins);
+      }
+    }
+  }
+  return { use, twins };
+}

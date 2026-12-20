@@ -429,19 +429,76 @@
 .qtk.lk{filter:grayscale(.8) brightness(.78)}
 .qtk.lk .qtkpile{opacity:.7}
 .qtn{margin:12px 2px 0}
-.qspot{display:inline-grid;justify-items:center;gap:2px;margin:0 auto 10px;padding:8px 18px;border-radius:18px;color:#fff;background:linear-gradient(160deg,var(--t1),var(--t2));box-shadow:0 8px 18px rgba(0,0,0,.25)}
-.qspot small{font-size:12px;font-weight:900;opacity:.9}
-.qspot b{display:inline-flex;align-items:center;gap:5px;font-family:"Lilita One";font-weight:400;font-size:28px;line-height:1;text-shadow:0 2px 0 rgba(0,0,0,.25)}
-.qspot .coin{width:22px;height:22px}
 .ttf{--t1:#5a6b7d;--t2:#2c3644}
 .qtkfree{display:grid;place-items:center;width:64px;height:58px;font-size:38px;filter:drop-shadow(0 3px 3px rgba(0,0,0,.3))}
 .qtk:disabled{cursor:not-allowed}
 #sustake .qtgrid,.lset .qtgrid,.tfees.qtgrid,#tfw .qtgrid{margin-top:4px}
-.tt0{--t1:#4cc27a;--t2:#1d7444}.tt1{--t1:#3fc1a8;--t2:#146e66}.tt2{--t1:#d4925a;--t2:#874620}.tt3{--t1:#e07a52;--t2:#8f3417}
-.tt4{--t1:#aab6c6;--t2:#56637a}.tt5{--t1:#f4bb3f;--t2:#a8620c}.tt6{--t1:#55c6d6;--t2:#1b6f88}.tt7{--t1:#6f8cff;--t2:#2f3fbd}
-.tt8{--t1:#b26cff;--t2:#5a28ad}.tt9{--t1:#ff9a3d;--t2:#b24a0c}.tt10{--t1:#ff6b8b;--t2:#a71f44}
-.tt11{--t1:#34344a;--t2:#0f0f1a}.tt11,.tt12{box-shadow:0 8px 18px rgba(0,0,0,.3),inset 0 0 0 2px #ffc94d}
-.tt12{--t1:#ffcc55;--t2:#b8233f;background:linear-gradient(150deg,#ffcc55,#ff7a3d 45%,#b8233f)}
+/* The grandest tables (the top two on the ladder) get a gold rim. Colours come from each table's look (0066). */
+.qtk.ttx,.mm.ttx{box-shadow:0 8px 18px rgba(0,0,0,.3),inset 0 0 0 2px #ffc94d}
+.qtk.ttx[aria-pressed=true]{box-shadow:0 0 0 3px var(--gold),0 12px 24px rgba(0,0,0,.34),inset 0 0 0 2px #ffc94d}
+.qtkem{position:absolute;top:7px;left:8px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.22);font-size:14px;line-height:1}
+.qtktag{max-width:100%;margin-top:-3px;padding:0 6px;font-size:11px;font-weight:800;opacity:.88;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qtk .qtkh{padding:0 18px}
+
+/* ---------- finding a player (quick match and ranked): two cards facing off, like the big mobile games ---------- */
+.mmwrap{max-width:520px;margin:0 auto;padding:6px 4px 18px}
+.mm{--t1:#5a6b7d;--t2:#2c3644;position:relative;overflow:hidden;display:grid;justify-items:center;gap:14px;padding:18px 14px 16px;border-radius:26px;color:#fff;text-align:center;
+  background:radial-gradient(120% 70% at 50% 0%,rgba(255,255,255,.22),transparent 60%),linear-gradient(165deg,var(--t1),var(--t2));box-shadow:0 14px 30px rgba(0,0,0,.3),inset 0 0 0 2px rgba(255,255,255,.14)}
+.mm::before{content:"";position:absolute;inset:auto -30% -40%;height:70%;background:radial-gradient(closest-side,rgba(0,0,0,.28),transparent);pointer-events:none}
+.mm>*{position:relative}
+.mm.mmrk{--t1:#7b5cff;--t2:#2a1a6e}
+.mm.mmfree{--t1:#4f8f6b;--t2:#1f3f30}
+.mmtop{display:grid;justify-items:center;gap:2px}
+.mmtop b{font-family:"Lilita One";font-weight:400;font-size:28px;line-height:1.05;letter-spacing:.3px;text-shadow:0 3px 0 rgba(0,0,0,.25)}
+.mmtop small{font-size:13px;font-weight:800;opacity:.9}
+.mmem{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:26px;background:rgba(0,0,0,.22);box-shadow:inset 0 0 0 2px rgba(255,255,255,.25);margin-bottom:4px}
+.mmvs{width:100%;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px}
+.mmp{display:grid;justify-items:center;gap:5px;min-width:0;padding:14px 8px 12px;border-radius:20px;background:rgba(0,0,0,.24);box-shadow:inset 0 0 0 2px rgba(255,255,255,.12)}
+.mmp.mine{animation:mmin-l .45s ease-out both}
+.mmp.them{animation:mmin-r .45s ease-out both}
+.mmp>b{max-width:100%;font-size:15px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mmp .av{width:72px;height:72px;font-size:32px;box-shadow:0 0 0 3px #fff,0 6px 14px rgba(0,0,0,.35)}
+.mmlv{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:99px;background:rgba(255,255,255,.18);font-size:12px;font-weight:900}
+.mmlv svg{width:12px;height:12px}
+.mmx{display:grid;place-items:center;width:50px;height:50px;border-radius:50%;font-family:"Lilita One";font-size:22px;color:var(--gold-ink,#3a2600);
+  background:radial-gradient(circle at 35% 30%,#fff3c4,#ffc94d 55%,#c98a12);box-shadow:0 6px 14px rgba(0,0,0,.35),inset 0 -3px 0 rgba(0,0,0,.18);animation:mmpulse 1.4s ease-in-out infinite}
+.mmslot{position:relative;width:72px;height:72px;border-radius:50%;overflow:hidden;box-shadow:0 0 0 3px rgba(255,255,255,.75),0 6px 14px rgba(0,0,0,.35)}
+.mmslot .av{width:72px;height:72px;border-radius:0;box-shadow:none;display:grid}
+.mmreel{position:absolute;inset:0 0 auto;display:grid;animation:mmreel 1.6s linear infinite;filter:blur(.6px)}
+.mmq{position:absolute;inset:0;display:none!important;background:rgba(255,255,255,.2)!important;color:#fff;font-size:34px}
+.mmwait{opacity:.85;animation:mmfade 1.2s ease-in-out infinite}
+.mmpot{display:grid;justify-items:center}
+.mmpz{display:grid;justify-items:center;gap:1px;padding:10px 26px 12px;border-radius:22px;background:rgba(0,0,0,.26);box-shadow:inset 0 0 0 2px rgba(255,201,77,.55)}
+.mmpz svg{width:58px;height:52px;margin-bottom:2px;filter:drop-shadow(0 3px 3px rgba(0,0,0,.3))}
+.mmpz small{font-size:11px;font-weight:900;letter-spacing:1.2px;text-transform:uppercase;opacity:.9}
+.mmpz b{display:inline-flex;align-items:center;gap:5px;font-family:"Lilita One";font-weight:400;font-size:36px;line-height:1;color:#ffe08a;text-shadow:0 3px 0 rgba(0,0,0,.3)}
+.mmpz b .coin{width:28px;height:28px}
+.mmpz i{font-style:normal;font-size:12px;font-weight:800;opacity:.9}
+.mmpz i .coin{width:12px;height:12px}
+.mmst{margin:0;font-size:15px;font-weight:900}
+.mmlook::after{content:"";display:inline-block;width:1.2em;text-align:left;animation:mmdots 1.2s steps(4) infinite}
+.mm .lead.mmg{margin:-8px 0 0;font-size:13px;font-weight:800;color:#fff;opacity:.85}
+.mmwrap #qfb{margin-top:12px;text-align:center}
+.mmfb{margin:0 0 10px;color:var(--muted)}
+.mmwrap .actions{justify-content:center;margin-top:12px}
+.mmcancel{min-width:160px}
+.mm.found .mmx{animation:mmbang .5s cubic-bezier(.2,1.6,.4,1) both}
+.mm.found .them .av{animation:mmlock .45s cubic-bezier(.2,1.6,.4,1) both}
+.mm.found .mmst b{color:#ffe08a;font-size:18px}
+.mmin{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:16px;background:rgba(8,8,16,.55);backdrop-filter:blur(3px);animation:mmfadein .2s ease-out both}
+.mmin .mmwrap{width:100%}
+.mmin.out{opacity:0;transition:opacity .28s}
+@keyframes mmreel{to{transform:translateY(-50%)}}
+@keyframes mmpulse{50%{transform:scale(1.1)}}
+@keyframes mmfade{50%{opacity:.45}}
+@keyframes mmdots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+@keyframes mmin-l{from{transform:translateX(-40px);opacity:0}}
+@keyframes mmin-r{from{transform:translateX(40px);opacity:0}}
+@keyframes mmbang{from{transform:scale(1.8);opacity:0}}
+@keyframes mmlock{from{transform:scale(.4) rotate(-20deg);opacity:0}}
+@keyframes mmfadein{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.mmreel{display:none}.mmq{display:grid!important}.mmx,.mmwait,.mmp,.mm.found .mmx,.mm.found .them .av{animation:none}.mmlook::after{content:"…";animation:none}}
+@media (max-width:360px){.mmp .av,.mmslot,.mmslot .av{width:60px;height:60px;font-size:27px}.mmtop b{font-size:24px}.mmpz b{font-size:30px}}
 .nrent.entries{grid-template-columns:repeat(auto-fill,minmax(64px,1fr))}
 
 /* ---------- play on one phone (#/offline/<game>) ---------- */

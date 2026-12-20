@@ -159,6 +159,8 @@ function katDo(db,r,p,mv,auto,ch){const K=window.GAMES.kat,E=K.engine,ru=K.clean
 function katFin(db,r,win,ch){const w=r.state.w;db.players.filter(q=>q.room_id===r.id).forEach(q=>{const c=q.seat===w?1:2;q.score=!win?1:c===win?2:0;ch.push({table:'room_players',event:'UPDATE',row:q})});
   r.status='finished';r.turn_seat=null;r.state={};r.turn_deadline=null;saveResult(db,r,ch);ev(db,r,null,null,'finish',{},ch);if(r.match_id)matchFinished(db,r,ch);r.updated_at=now();ch.push({table:'game_rooms',event:'UPDATE',row:r})}
 const RPC={
+ // Same shape as public.app_config() (0048, 0060, 0066): only when a test puts one in localStorage 'mockctl'.
+ app_config(){const c=localStorage.getItem('mockctl');if(!c)throw 'Could not find the function public.app_config';return JSON.parse(c)},
  referral_info(db,u){db.refs=db.refs||[];refCheck(db,u.id);db.refs.filter(r=>r.inviter===u.id).forEach(r=>refCheck(db,r.invitee));profile(db,u.id);const by=db.refs.find(r=>r.invitee===u.id),me=db.users.find(x=>x.id===u.id),pf=id=>profile(db,id);
   return{code:db.codes[u.id],guest:!!(me&&me.guest),invited_by:by?{user_id:by.inviter,name:pf(by.inviter).name,code:db.codes[by.inviter],at:by.at,played:!!by.played,leveled:!!by.leveled}:null,can_redeem:!by&&!(me&&me.guest)&&!window.__oldAccount,redeem_until:new Date(Date.now()+12*864e5).toISOString(),steps:REFSTEPS,
    friends:db.refs.filter(r=>r.inviter===u.id).map(r=>({user_id:r.invitee,name:pf(r.invitee).name,at:r.at,games:Math.min(3,actMetric(db,r.invitee,'games','0')),level:myProg(db,r.invitee).level,played:!!r.played,leveled:!!r.leveled})),joined:db.refs.filter(r=>r.inviter===u.id).length,qualified:db.refs.filter(r=>r.inviter===u.id&&r.played).length,max:100}},
@@ -234,6 +236,7 @@ const RPC={
  quick_match(db,u,{p_game,p_ranked,p_level,p_stake},ch){const kind=p_ranked?'ranked':'quick',st=p_ranked?0:(p_stake||0);const lv=p_game==='snakes'?(p_level||'hard'):null;const mine=db.rooms.find(r=>r.kind===kind&&r.game===p_game&&r.status==='lobby'&&member(db,r.id,u.id));if(mine)return mine.code;
   const r=db.rooms.find(x=>x.kind===kind&&x.game===p_game&&x.status==='lobby'&&(!lv||(x.rules.level||'hard')===lv)&&(x.stake||0)===st&&x.host_id!==u.id&&Date.now()-Date.parse(x.created_at)<180000&&db.players.filter(p=>p.room_id===x.id).length<x.max_players);
   if(r){db.players.push({room_id:r.id,user_id:u.id,name:pname(u),seat:1,score:0,state:{},joined_at:now()});ev(db,r,u.id,1,'join',null,ch);const ps=db.players.filter(p=>p.room_id===r.id);ps.forEach(p=>{p.score=0;p.state={}});ch.push({table:'room_players',event:'INSERT',row:ps[1]});
+   if(r.stake){ps.forEach(p=>wlog(db,p.user_id,-r.stake,0,'stake:'+r.code));r.pot=(r.pot||0)+r.stake*ps.length}
    r.status='playing';r.round++;r.state={};r.turn_seat=0;r.turn_deadline=dl(r);ev(db,r,null,null,'start',{},ch);ch.push({table:'game_rooms',event:'UPDATE',row:r});return r.code}
   const code=newCode(db),room={id:uuid(),code,match_id:null,game:p_game,name:p_ranked?'Ranked match':'Quick match',host_id:u.id,rules:clean(lv?{level:lv}:{},p_game),kind,stake:st,status:'lobby',turn_seat:null,state:{},round:0,max_players:2,created_at:now(),updated_at:now()};
   db.rooms.push(room);db.players.push({room_id:room.id,user_id:u.id,name:pname(u),seat:0,score:0,state:{},joined_at:now()});ch.push({table:'game_rooms',event:'INSERT',row:room});return code},
