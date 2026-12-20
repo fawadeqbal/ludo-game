@@ -433,10 +433,15 @@
 .qspot small{font-size:12px;font-weight:900;opacity:.9}
 .qspot b{display:inline-flex;align-items:center;gap:5px;font-family:"Lilita One";font-weight:400;font-size:28px;line-height:1;text-shadow:0 2px 0 rgba(0,0,0,.25)}
 .qspot .coin{width:22px;height:22px}
-.tt0{--t1:#4cc27a;--t2:#1d7444}.tt1{--t1:#d4925a;--t2:#874620}.tt2{--t1:#aab6c6;--t2:#56637a}.tt3{--t1:#f4bb3f;--t2:#a8620c}
-.tt4{--t1:#55c6d6;--t2:#1b6f88}.tt5{--t1:#6f8cff;--t2:#2f3fbd}.tt6{--t1:#b26cff;--t2:#5a28ad}.tt7{--t1:#ff6b8b;--t2:#a71f44}
-.tt8{--t1:#34344a;--t2:#0f0f1a}.tt8,.tt9{box-shadow:0 8px 18px rgba(0,0,0,.3),inset 0 0 0 2px #ffc94d}
-.tt9{--t1:#ffcc55;--t2:#b8233f;background:linear-gradient(150deg,#ffcc55,#ff7a3d 45%,#b8233f)}
+.ttf{--t1:#5a6b7d;--t2:#2c3644}
+.qtkfree{display:grid;place-items:center;width:64px;height:58px;font-size:38px;filter:drop-shadow(0 3px 3px rgba(0,0,0,.3))}
+.qtk:disabled{cursor:not-allowed}
+#sustake .qtgrid,.lset .qtgrid,.tfees.qtgrid,#tfw .qtgrid{margin-top:4px}
+.tt0{--t1:#4cc27a;--t2:#1d7444}.tt1{--t1:#3fc1a8;--t2:#146e66}.tt2{--t1:#d4925a;--t2:#874620}.tt3{--t1:#e07a52;--t2:#8f3417}
+.tt4{--t1:#aab6c6;--t2:#56637a}.tt5{--t1:#f4bb3f;--t2:#a8620c}.tt6{--t1:#55c6d6;--t2:#1b6f88}.tt7{--t1:#6f8cff;--t2:#2f3fbd}
+.tt8{--t1:#b26cff;--t2:#5a28ad}.tt9{--t1:#ff9a3d;--t2:#b24a0c}.tt10{--t1:#ff6b8b;--t2:#a71f44}
+.tt11{--t1:#34344a;--t2:#0f0f1a}.tt11,.tt12{box-shadow:0 8px 18px rgba(0,0,0,.3),inset 0 0 0 2px #ffc94d}
+.tt12{--t1:#ffcc55;--t2:#b8233f;background:linear-gradient(150deg,#ffcc55,#ff7a3d 45%,#b8233f)}
 .nrent.entries{grid-template-columns:repeat(auto-fill,minmax(64px,1fr))}
 
 /* ---------- play on one phone (#/offline/<game>) ---------- */
