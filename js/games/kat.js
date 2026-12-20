@@ -255,6 +255,7 @@ const SVG = {
   menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
   trophy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>',
+  flag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>',
   hand: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11V6.5a1.5 1.5 0 0 1 3 0V11M10 10V5a1.5 1.5 0 0 1 3 0v5M13 10.5V6a1.5 1.5 0 0 1 3 0v6.5"/><path d="M16 9.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-.5a6 6 0 0 1-5-2.7L4 14.5a1.6 1.6 0 0 1 2.6-1.9L8 14"/></svg>'
 };
 
@@ -668,7 +669,7 @@ function update(ctx) {
   const playing = room.status === 'playing' && !ctx.watch;
   H($('#hr', el)).innerHTML = (offerIn ? `<div class="koffer"><span>${esc(ctx.players.find(p => p.seat === offer)?.name || 'They')} offers a draw</span><button class="btn gold" id="kyes" type="button">Accept</button><button class="sec" id="kno" type="button">No</button></div>` : '')
     + (playing && ctx.onDraw && !offerIn && view.pos.n >= 10 ? `<button class="gb wide" id="kdraw" type="button"${offer != null ? ' disabled' : ''}>${SVG.hand}<span>${offer != null ? 'Draw offered' : 'Offer draw'}</span></button>` : '')
-    + (playing && ctx.onResign ? `<button class="gb wide" id="kresign" type="button"><span>Resign</span></button>` : '')
+    + (playing && ctx.onResign ? `<button class="gb wide" id="kresign" type="button" aria-label="Resign">${SVG.flag}<span>Resign</span></button>` : '')
     + (ctx.isHost && !ctx.myTurn && !ctx.room.match_id && !ctx.hotseat && ctx.onSkip && room.id !== 'cpu' ? `<button class="gb wide" id="skip" type="button">Skip</button>` : '')
     + `<button class="gb wide sco" id="gsc2" type="button">${SVG.trophy}<span>Scores</span></button>`;
   H($('#sb', el)).innerHTML = scoreboard(ctx);

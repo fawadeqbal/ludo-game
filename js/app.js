@@ -6577,7 +6577,7 @@ function drawChat() {
 // It is part of the layout, so it never floats over the board. Emotes, stickers and cheers show up in its
 // middle for a moment instead of flying across the board. Outside a game (the lobby) it sits under the top bar.
 function rstripHtml(c, smile) {
-  return `<div class="rstrip" id="rstrip"><div class="rsl" id="rsl"></div><div class="rsm"><button class="wct" id="wct" type="button" hidden></button><div class="rsfx" id="rsfx" aria-live="polite"></div></div>${c && c.onEmote ? `<button class="rb rsemo" id="gem" type="button" aria-label="Send an emote" aria-haspopup="dialog">${smile || '☺'}</button>` : ''}</div>`;
+  return `<div class="rstrip${c && c.room && c.room.id !== 'cpu' && !c.replay ? ' keep' : ''}" id="rstrip"><div class="rsl" id="rsl"></div><div class="rsm"><button class="wct" id="wct" type="button" hidden></button><div class="rsfx" id="rsfx" aria-live="polite"></div></div>${c && c.onEmote ? `<button class="rb rsemo" id="gem" type="button" aria-label="Send an emote" aria-haspopup="dialog">${smile || '☺'}</button>` : ''}</div>`;
 }
 // Show an emote, sticker or cheer in the strip for a moment. False when there's no strip on screen.
 function stripFx(html, cls) {
