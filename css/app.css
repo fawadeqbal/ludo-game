@@ -421,13 +421,13 @@ body.ingame{overflow:hidden;overscroll-behavior:none}
 .turn.mine{background:var(--accent);color:var(--accent-ink);padding:6px 16px;font-family:"Lilita One";font-weight:400;font-size:18px;letter-spacing:.02em}
 .felt .stage{min-height:0;margin:clamp(6px,2dvh,18px) 0}
 .felt .dwrap{--s:clamp(78px,min(30vw,17dvh),134px)}
-.felt .chain{min-height:36px;margin:4px 0}
+.felt .chain{min-height:36px;height:36px;margin:4px 0;display:flex;align-items:center;justify-content:center;max-width:100%}
 .felt .chip{font-size:15px;padding:4px 10px}
-.felt .msg{min-height:26px;margin:6px auto 0;font-size:clamp(15px,2.2vw,19px)}
+.felt .msg{--ml:1.3em;line-height:var(--ml);height:calc(2 * var(--ml));margin:6px auto 0;font-size:clamp(15px,2.2vw,19px);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;align-content:center}
 .felt .msg small{font-size:13px}
 .felt>:not(.fx){flex-shrink:0}
 .felt .chain .op{max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media(max-height:700px){.felt{padding:8px}.felt .dwrap{--s:clamp(60px,min(24vw,13dvh),104px)}.felt .stage{margin:2px 0 12px}.felt .stage .hit{padding:6px}.felt .chain{min-height:30px;margin:2px 0}.felt .msg{margin-top:2px;font-size:15px}.turn{font-size:14px}.turn.mine{font-size:16px;padding:4px 14px}.hud{min-height:96px;padding-top:8px}.rollb{width:84px;height:84px;font-size:24px}.strip{padding-bottom:6px}}
+@media(max-height:700px){.felt{padding:8px}.felt .dwrap{--s:clamp(60px,min(24vw,13dvh),104px)}.felt .stage{margin:2px 0 12px}.felt .stage .hit{padding:6px}.felt .chain{min-height:30px;height:30px;margin:2px 0}.felt .msg{margin-top:2px;font-size:15px}.turn{font-size:14px}.turn.mine{font-size:16px;padding:4px 14px}.hud{min-height:96px;padding-top:8px}.rollb{width:84px;height:84px;font-size:24px}.strip{padding-bottom:6px}}
 /* The dice take what's left of the table after the turn pill, target, chain and message, so nothing gets cut off. */
 @supports (height:1cqh){.felt .stage{container-type:size;flex:1 1 0;min-height:64px;width:100%;margin:clamp(2px,1.2dvh,14px) 0}.felt .dwrap{--s:clamp(44px,min(30vw,68cqh),134px)}}
 .fx{position:absolute;inset:0;pointer-events:none;display:grid;place-items:center;z-index:10;transform:translateZ(300px)}
@@ -808,7 +808,7 @@ button.wct{cursor:pointer;min-height:0;font-family:Nunito}
 a.fbtn{text-decoration:none;justify-content:center}
 
 /* ---------- roll timer and ready check ---------- */
-.trow{display:flex;align-items:center;justify-content:center;gap:8px;max-width:100%}
+.trow{display:flex;align-items:center;justify-content:center;gap:8px;max-width:100%;height:38px;flex:none}
 .trow .turn{min-width:0}
 .trow .turn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tmr{flex:none;display:inline-flex;align-items:center;gap:5px;background:rgba(0,0,0,.25);border-radius:99px;padding:4px 11px 4px 4px;font-weight:900;font-size:16px;line-height:1;font-variant-numeric:tabular-nums;color:#fff}
@@ -953,9 +953,10 @@ button.cb:active,.bd:active,.kp:active,.trl li.tap:active{transform:scale(.97)}
 .tlink{all:unset;cursor:pointer;font-weight:800;text-decoration:underline;text-underline-offset:3px}
 
 /* ---------- double six chase: target, need, super over ---------- */
-.need{display:inline-block;margin:8px auto 0;padding:4px 14px;border-radius:18px;background:rgba(0,0,0,.28);color:#fff;font-weight:800;font-size:15px;line-height:1.35;max-width:100%;text-align:center;text-wrap:balance}
-.need:empty{display:none}
-.need b{color:var(--gold);font-family:"Lilita One";font-weight:400;font-size:20px;line-height:1;margin:0 1px;vertical-align:-1px}
+/* One line, always there (empty it just keeps its place), so the dice above keep their size whatever it says. */
+.need{display:inline-block;box-sizing:border-box;height:calc(1.35em + 8px);margin:8px auto 0;padding:4px 14px;border-radius:18px;background:rgba(0,0,0,.28);color:#fff;font-weight:800;font-size:15px;line-height:1.35;max-width:100%;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.need:empty{visibility:hidden}
+.need b{color:var(--gold);font-family:"Lilita One";font-weight:400;font-size:20px;line-height:0;margin:0 1px;vertical-align:-1px}
 .need.set{background:rgba(255,255,255,.14)}
 .need.so{background:var(--gold);color:var(--gold-ink)}.need.so b{color:var(--gold-ink)}
 .need.hard b{color:#ffb3a8}
@@ -1373,9 +1374,9 @@ h2+.ptitle{margin:-4px 0 8px}
 .rpage{max-width:520px;margin:0 auto}
 /* Replays on the game's own board: the bar sits where the cheers sit when watching live. */
 .rpbar{grid-column:1/-1;display:grid;gap:8px;margin-bottom:2px}
-.rpprog{height:5px;border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden}
+.rpprog{height:5px;margin:8.5px 0;border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden}
 .rpprog i{display:block;height:100%;background:var(--gold);border-radius:inherit;transition:width .3s ease}
-.rprow{display:flex;align-items:center;gap:8px;justify-content:center}
+.rprow{display:flex;align-items:center;gap:8px;justify-content:center;height:44px}
 .rpb{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:44px;padding:0 10px;border-radius:14px;background:rgba(255,255,255,.14);color:#fff;font-weight:800;text-decoration:none;box-shadow:inset 0 -3px 0 rgba(0,0,0,.18)}
 .rpb svg{width:22px;height:22px;flex:none}
 .rpb.main{background:var(--gold);color:var(--gold-ink);min-width:52px;box-shadow:inset 0 -3px 0 var(--gold-edge)}
@@ -1385,8 +1386,9 @@ h2+.ptitle{margin:-4px 0 8px}
 .rpsp button{min-height:38px;padding:0 10px;border-radius:11px;color:rgba(255,255,255,.8);font-weight:800;font-size:14px;background:none}
 .rpsp button.on{background:#fff;color:#2a1418}
 .rpn{font-weight:800;font-size:13px;opacity:.8;min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
-.rpend{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}
-.rpend b{font-family:"Lilita One";font-weight:400;font-size:22px}
+/* The bar keeps one height while playing and at the end (one line on top, one row of buttons), so the board doesn't move. */
+.rpend{display:flex;align-items:baseline;justify-content:center;gap:8px;height:22px;line-height:22px;text-align:center;white-space:nowrap;overflow:hidden}
+.rpend b{font-family:"Lilita One";font-weight:400;font-size:19px}
 .rpend span{opacity:.85;font-weight:700}
 @media(max-width:360px){.rpsp button{padding:0 7px;font-size:13px}.rpn{display:none}}
 /* Share a clip: the replay full screen with nothing to press, for the phone's screen recorder. */
@@ -1986,7 +1988,8 @@ button:active:not(:disabled),a.btn:active,a.sec:active{transform:scale(.96);filt
 /* ---------- the room strip: chat, voice, mic and emotes in a row between the players and the board ---------- */
 .rstrip{display:flex;align-items:center;gap:6px;min-height:48px;margin:0 12px 8px;padding:4px;border-radius:16px;background:rgba(0,0,0,.24);
   border:1px solid rgba(255,255,255,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.06);color:#fff;min-width:0}
-.rstrip:not(:has(.rsl>*,.wct:not([hidden]),.rsemo,.rsfx>*)){display:none}
+/* In an online game the strip keeps its place for the whole match, so a watcher or an emote showing up doesn't move the board. */
+.rstrip:not(.keep):not(:has(.rsl>*,.wct:not([hidden]),.rsemo,.rsfx>*)){display:none}
 .rsl{display:flex;align-items:center;gap:4px;flex:none}
 .rsl:empty{display:none}
 .vgrp{display:flex;align-items:center;gap:2px;padding-left:4px;margin-left:2px;border-left:1px solid rgba(255,255,255,.14)}
