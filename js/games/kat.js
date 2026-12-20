@@ -649,8 +649,11 @@ function update(ctx) {
   const {room} = ctx, el = view.el, pos = posOf(ctx);
   const id = ctx.last && ctx.last.round === room.round ? ctx.last.id : 0;
   // A new position from the server that hasn't been animated (a reload, or catching up): draw it as it is.
-  if (!view.anim && (id !== view.lastId || pos.b !== view.pos.b)) { view.lastId = id; view.pos = pos; view.pend = null; view.sel = -1; drawPieces(pos.b); }
-  if (!view.anim && !view.pend) view.pos = pos;
+  // Never go back to an older position: a context made before the last move (practice games and replays pass one)
+  // would otherwise put the old board back for a moment and show the wrong colour to move.
+  const fresh = id >= view.lastId;
+  if (!view.anim && fresh && (id !== view.lastId || pos.b !== view.pos.b)) { view.lastId = id; view.pos = pos; view.pend = null; view.sel = -1; drawPieces(pos.b); }
+  if (!view.anim && !view.pend && fresh) view.pos = pos;
   const s = sides(ctx, view.pos), cur = ctx.players.find(p => p.seat === room.turn_seat);
   H($('#ktop', el)).innerHTML = tray(ctx, view.pos, s.top, 'top');
   H($('#kbot', el)).innerHTML = tray(ctx, view.pos, s.bottom, 'bot');

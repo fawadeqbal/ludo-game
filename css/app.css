@@ -1374,9 +1374,9 @@ h2+.ptitle{margin:-4px 0 8px}
 .rpage{max-width:520px;margin:0 auto}
 /* Replays on the game's own board: the bar sits where the cheers sit when watching live. */
 .rpbar{grid-column:1/-1;display:grid;gap:8px;margin-bottom:2px}
-.rpprog{height:5px;border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden}
+.rpprog{height:5px;margin:8.5px 0;border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden}
 .rpprog i{display:block;height:100%;background:var(--gold);border-radius:inherit;transition:width .3s ease}
-.rprow{display:flex;align-items:center;gap:8px;justify-content:center}
+.rprow{display:flex;align-items:center;gap:8px;justify-content:center;height:44px}
 .rpb{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:44px;padding:0 10px;border-radius:14px;background:rgba(255,255,255,.14);color:#fff;font-weight:800;text-decoration:none;box-shadow:inset 0 -3px 0 rgba(0,0,0,.18)}
 .rpb svg{width:22px;height:22px;flex:none}
 .rpb.main{background:var(--gold);color:var(--gold-ink);min-width:52px;box-shadow:inset 0 -3px 0 var(--gold-edge)}
@@ -1386,8 +1386,9 @@ h2+.ptitle{margin:-4px 0 8px}
 .rpsp button{min-height:38px;padding:0 10px;border-radius:11px;color:rgba(255,255,255,.8);font-weight:800;font-size:14px;background:none}
 .rpsp button.on{background:#fff;color:#2a1418}
 .rpn{font-weight:800;font-size:13px;opacity:.8;min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
-.rpend{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}
-.rpend b{font-family:"Lilita One";font-weight:400;font-size:22px}
+/* The bar keeps one height while playing and at the end (one line on top, one row of buttons), so the board doesn't move. */
+.rpend{display:flex;align-items:baseline;justify-content:center;gap:8px;height:22px;line-height:22px;text-align:center;white-space:nowrap;overflow:hidden}
+.rpend b{font-family:"Lilita One";font-weight:400;font-size:19px}
 .rpend span{opacity:.85;font-weight:700}
 @media(max-width:360px){.rpsp button{padding:0 7px;font-size:13px}.rpn{display:none}}
 /* Share a clip: the replay full screen with nothing to press, for the phone's screen recorder. */
