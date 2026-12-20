@@ -4,6 +4,17 @@
 // Add a line to UR to translate more of the app.
 (() => {
   const UR = {
+    // quick match tables (2026-12-20)
+    'Choose a table': 'ٹیبل چنیں', 'Play ranked': 'رینکڈ کھیلیں', 'Tap to choose': 'چننے کے لیے دبائیں',
+    'No entry · A win pays 25 coins': 'کوئی داخلہ نہیں · جیت پر 25 سکے', 'Free · Win +25 points': 'مفت · جیت پر +25 پوائنٹس',
+    'Free · Win +25 points, lose −15': 'مفت · جیت پر +25، ہار پر −15', 'Free table · No entry': 'مفت ٹیبل · کوئی داخلہ نہیں',
+    'Save your progress first': 'پہلے اپنی پیش رفت محفوظ کریں', 'Save your progress': 'پیش رفت محفوظ کریں',
+    'Save your progress to play for coins.': 'سکوں کے لیے کھیلنے کو اپنی پیش رفت محفوظ کریں۔',
+    'Every coin table is open to you.': 'ہر سکوں والی ٹیبل آپ کے لیے کھلی ہے۔',
+    'If nobody is free in 30 seconds, you can play the computer instead.': 'اگر 30 سیکنڈ میں کوئی نہ ملے تو آپ کمپیوٹر سے کھیل سکتے ہیں۔',
+    'No tables are open for this game right now. Check back soon.': 'اس گیم کی ابھی کوئی ٹیبل کھلی نہیں۔ کچھ دیر بعد دیکھیں۔',
+    'Starter table': 'اسٹارٹر ٹیبل', 'Bronze table': 'برانز ٹیبل', 'Silver table': 'سلور ٹیبل', 'Gold table': 'گولڈ ٹیبل', 'Platinum table': 'پلاٹینم ٹیبل',
+    'Diamond table': 'ڈائمنڈ ٹیبل', 'Master table': 'ماسٹر ٹیبل', 'Legend table': 'لیجنڈ ٹیبل', 'Royal table': 'رائل ٹیبل', 'Emperor table': 'ایمپرر ٹیبل',
     // replays on the game board (2026-12-20)
     'Clip not available': 'کلپ دستیاب نہیں', 'The game plays again on its own board, full screen. Your phone\'s screen recorder makes the video.': 'گیم اپنے بورڈ پر پوری اسکرین پر دوبارہ چلتی ہے۔ ویڈیو آپ کے فون کا اسکرین ریکارڈر بناتا ہے۔',
     'Speed': 'رفتار', 'Start your screen recording.': 'اسکرین ریکارڈنگ شروع کریں۔', 'Tap Start below.': 'نیچے اسٹارٹ دبائیں۔', 'Stop the recording at the end.': 'آخر میں ریکارڈنگ بند کریں۔',

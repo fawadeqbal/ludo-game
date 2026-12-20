@@ -384,32 +384,59 @@
 .lcta{position:sticky;bottom:0;z-index:5;grid-column:1/-1;background:var(--card);color:var(--ink);border-radius:22px 22px 0 0;padding:12px 14px max(12px,env(safe-area-inset-bottom));box-shadow:0 -10px 26px rgba(0,0,0,.28)}
 .lcta .btn{width:100%}
 
-/* ---------- quick match tables (#/quick/<game>) ---------- */
-.qtab .qtg{background:var(--card);color:var(--ink);box-shadow:0 10px 24px rgba(0,0,0,.25)}
-.qtab .qtg .nrart{background:var(--soft)}
-.qtlv{background:var(--card);border-radius:16px;padding:4px}
-.qtl{display:grid;gap:10px}
-.qth{margin:8px 2px 0;font-size:20px}
-.qtc{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 12px;border-radius:20px;background:var(--card);color:var(--ink);box-shadow:0 8px 20px rgba(0,0,0,.22);transition:transform .12s}
-.qtc:active{transform:scale(.98)}
-.qtc:focus-visible{outline:3px solid var(--accent)}
-.qti{width:64px;height:56px;border-radius:16px;display:grid;place-items:center;font-size:28px;background:var(--soft)}
-.qtc.rk .qti{background:color-mix(in srgb,var(--accent) 22%,var(--card))}
-.qti.qtamt{background:color-mix(in srgb,var(--gold) 26%,var(--card));display:flex;align-items:center;justify-content:center;gap:2px;font-family:"Lilita One";font-size:19px;color:var(--gold-ink)}
-.qti.qtamt .coin{width:16px;height:16px}
-.qti.qtamt b{font-weight:400}
-.qtt{display:grid;gap:2px;min-width:0}
-.qtt b{font-size:16px;font-weight:900;line-height:1.2}
-.qtt small{font-size:12.5px;font-weight:700;color:var(--muted)}
+/* ---------- quick match tables (#/quick/<game>): the New room steps, Ranked and Free tiles, then coin table cards ---------- */
+.qtlvf{margin:12px 0 0}
+.qtlv{display:flex;width:100%;box-sizing:border-box}
+.qtlv button{flex:1;justify-content:center}
+.qtmodes{margin-bottom:4px}
+.qtmodes.one{grid-template-columns:1fr}
+.qtm.lk{opacity:.75}
+.qtm .qtlive{margin-top:4px}
+.qth{margin:16px 2px 8px;font-family:"Lilita One";font-weight:400;font-size:19px}
+.qtgoal{display:grid;gap:7px;padding:10px 12px;margin-bottom:10px;border-radius:16px;background:var(--soft);font-size:13px;font-weight:800}
+.qtgoal:has(>svg){grid-template-columns:18px 1fr;align-items:center}
+.qtgoal>svg{width:16px;height:16px;color:var(--muted)}
+.qtgt b{color:var(--accent-text,var(--accent))}
+.qtbar{display:block;height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+.qtbar i{display:block;height:100%;border-radius:99px;background:var(--gold)}
+.qtgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(min-width:560px){.qtgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.qtk{all:unset;box-sizing:border-box;cursor:pointer;position:relative;overflow:hidden;display:grid;justify-items:center;text-align:center;gap:4px;padding:12px 8px 10px;border-radius:20px;color:#fff;
+  background:linear-gradient(160deg,var(--t1),var(--t2));box-shadow:0 8px 18px rgba(0,0,0,.28),inset 0 0 0 2px rgba(255,255,255,.16);transition:transform .12s,box-shadow .15s;-webkit-tap-highlight-color:transparent}
+.qtk::before{content:"";position:absolute;inset:-40% -20% auto;height:80%;background:radial-gradient(closest-side,rgba(255,255,255,.28),transparent);pointer-events:none}
+.qtk>*{position:relative}
+.qtk:active{transform:scale(.97)}
+.qtk:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.qtk[aria-pressed=true]{transform:translateY(-2px);box-shadow:0 0 0 3px var(--gold),0 12px 24px rgba(0,0,0,.34),inset 0 0 0 2px rgba(255,255,255,.3)}
+.qtk[aria-pressed=true]::after{content:"✓";position:absolute;top:8px;right:8px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--gold);color:var(--gold-ink);font-weight:900;font-size:13px}
+.qtkh{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;min-height:22px}
+.qtkh b{font-family:"Lilita One";font-weight:400;font-size:16px;letter-spacing:.2px;text-shadow:0 2px 0 rgba(0,0,0,.25)}
+.qtkpop{padding:1px 7px;border-radius:99px;background:#fff;color:#1d1d26;font-size:10.5px;font-weight:900;text-transform:uppercase}
+.qtkpile svg{width:64px;height:58px;display:block;filter:drop-shadow(0 3px 3px rgba(0,0,0,.3))}
+.qtkwin{display:grid;justify-items:center;line-height:1}
+.qtkwin small{font-size:11px;font-weight:900;letter-spacing:1px;text-transform:uppercase;opacity:.9}
+.qtkwin b{display:inline-flex;align-items:center;gap:4px;font-family:"Lilita One";font-weight:400;font-size:30px;text-shadow:0 2px 0 rgba(0,0,0,.28)}
+.qtkwin .coin{width:24px;height:24px}
+.qtkent{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:99px;background:rgba(0,0,0,.26);font-size:13px;font-weight:900}
+.qtkent .coin{width:14px;height:14px}
+.qtkst{min-height:18px;display:grid;place-items:center}
 .qtlive,.qtneed{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:900;color:var(--accent-text,var(--accent))}
 .qtlive .ldot{width:7px;height:7px}
 .qtneed{color:var(--muted)}
 .qtneed svg{width:13px;height:13px}
-.qtgo{min-width:64px;min-height:38px;padding:0 12px;border-radius:999px;display:grid;place-items:center;background:var(--gold);color:var(--gold-ink);font-weight:900;font-size:14px}
-.qtgo svg{width:16px;height:16px}
-.qtc.lk{opacity:.72}
-.qtc.lk .qtgo{background:var(--soft);color:var(--muted)}
-.qtn{margin:4px 2px 0}
+.qtk .qtlive,.qtk .qtneed{color:#fff}
+.qtk .qtq{opacity:.8}
+.qtk.lk{filter:grayscale(.8) brightness(.78)}
+.qtk.lk .qtkpile{opacity:.7}
+.qtn{margin:12px 2px 0}
+.qspot{display:inline-grid;justify-items:center;gap:2px;margin:0 auto 10px;padding:8px 18px;border-radius:18px;color:#fff;background:linear-gradient(160deg,var(--t1),var(--t2));box-shadow:0 8px 18px rgba(0,0,0,.25)}
+.qspot small{font-size:12px;font-weight:900;opacity:.9}
+.qspot b{display:inline-flex;align-items:center;gap:5px;font-family:"Lilita One";font-weight:400;font-size:28px;line-height:1;text-shadow:0 2px 0 rgba(0,0,0,.25)}
+.qspot .coin{width:22px;height:22px}
+.tt0{--t1:#4cc27a;--t2:#1d7444}.tt1{--t1:#d4925a;--t2:#874620}.tt2{--t1:#aab6c6;--t2:#56637a}.tt3{--t1:#f4bb3f;--t2:#a8620c}
+.tt4{--t1:#55c6d6;--t2:#1b6f88}.tt5{--t1:#6f8cff;--t2:#2f3fbd}.tt6{--t1:#b26cff;--t2:#5a28ad}.tt7{--t1:#ff6b8b;--t2:#a71f44}
+.tt8{--t1:#34344a;--t2:#0f0f1a}.tt8,.tt9{box-shadow:0 8px 18px rgba(0,0,0,.3),inset 0 0 0 2px #ffc94d}
+.tt9{--t1:#ffcc55;--t2:#b8233f;background:linear-gradient(150deg,#ffcc55,#ff7a3d 45%,#b8233f)}
 .nrent.entries{grid-template-columns:repeat(auto-fill,minmax(64px,1fr))}
 
 /* ---------- play on one phone (#/offline/<game>) ---------- */
