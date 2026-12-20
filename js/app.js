@@ -539,6 +539,7 @@ function route() {
   if (!(a === 't' && T && T.code === b.toUpperCase())) leaveTView();
   if (a !== 'cpu' || b !== 'play') window.CPU?.stop();
   if (a !== 'replay' && a !== 'clip' && RP) { RP.stop(); RP = null; }
+  document.body.classList.remove('rpclip');
   if (!sb) return renderNoBackend();
   if (inMaint() && a !== 'login' && a !== 'reset' && !inMyGame()) return renderMaint();
   if (a === 'reset') return user ? renderReset() : go('#/login', 'replace');
@@ -1814,7 +1815,7 @@ async function renderScorecard(id) {
       ${rules ? `<p class="shrules" hidden>${esc(rules)}</p>` : ''}
       ${g.match ? `<button type="button" class="tlink" data-t="${esc(g.match.tournament_id)}">${ICONS.trophy}${esc(g.match.tournament)} · ${esc(stageName(g.match.rounds, g.match.round, g.match.format))} ›</button>` : ''}
     </section>
-    ${canReplay(g) ? `<div class="${canClip(g) ? 'row2 ' : ''}rpbtns"><a class="btn gold" href="#/replay/${esc(g.id || id)}">${ICONS.play} Watch the replay</a>${canClip(g) ? `<a class="btn soft" href="#/clip/${esc(g.id || id)}">${waIcon} Share a clip</a>` : ''}</div>` : ''}
+    ${canReplay(g) ? `<div class="row2 rpbtns"><a class="btn gold" href="#/replay/${esc(g.id || id)}">${ICONS.play} Watch the replay</a><a class="btn soft" href="#/clip/${esc(g.id || id)}">${waIcon} Share a clip</a></div>` : ''}
     ${game.scorecard(g)}
   </div>`;
   const tl = $('.schero .tlink'); if (tl) tl.onclick = () => tournamentSheet(tl.dataset.t);
@@ -1840,8 +1841,6 @@ function scPlayerTabs(g, me) {
 // Double six, Snakes and Kat can from each player's own rolls and moves; Carrom can't.
 const canReplay = g => !!(g && window.CPU?.replay && GAMES[g.game] && ((Array.isArray(g.moves) && g.moves.some(m => m.k === 'roll'))
   || (g.game !== 'carrom' && (g.players || []).some(p => (p.results || []).length))));
-// The short video clip (js/replay.js) shows dice, so only the dice games have one.
-const canClip = g => !!(window.REPLAY && g && ['double_six', 'snakes'].includes(g.game) && (g.players || []).some(p => (p.results || []).length));
 
 const RP_SPEED = [['slow', 'Slow'], ['medium', 'Medium'], ['fast', 'Fast']];
 const RP_IC = {play: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>',
@@ -1869,7 +1868,7 @@ async function renderReplay(id) {
     const pct = st.n ? Math.round(st.i / st.n * 100) : 0;
     el.innerHTML = st.over
       ? `<div class="rpend"><b>Replay over</b><span>${winners ? esc(winners) + ' won' : 'A draw'}</span></div>
-        <div class="rprow"><button type="button" class="rpb wide" data-rp="again">${RP_IC.again}<span>Watch again</span></button><a class="rpb wide soft" href="#/game/${esc(g.id || id)}"><span>Scorecard</span></a></div>`
+        <div class="rprow"><button type="button" class="rpb wide" data-rp="again">${RP_IC.again}<span>Watch again</span></button><a class="rpb wide" href="#/clip/${esc(g.id || id)}">${waIcon}<span>Share a clip</span></a></div>`
       : `<div class="rpprog" role="progressbar" aria-label="Moves played" aria-valuemin="0" aria-valuemax="${st.n}" aria-valuenow="${st.i}"><i style="width:${pct}%"></i></div>
         <div class="rprow"><button type="button" class="rpb" data-rp="again" aria-label="From the start">${RP_IC.again}</button>
         <button type="button" class="rpb main" data-rp="toggle" aria-label="${st.paused ? 'Play' : 'Pause'}">${st.paused ? RP_IC.play : RP_IC.pause}</button>
@@ -1893,45 +1892,70 @@ async function renderReplay(id) {
   start();
 }
 
-// A short video clip of a dice game to share (js/replay.js), from the scorecard.
+// Share a clip: the replay on the game's real board, full screen at the speed you pick, with nothing to press on it,
+// so the phone's own screen recorder makes the video. A phone's browser can't record its own screen.
 async function renderClip(id) {
   if (RP) { RP.stop(); RP = null; }
+  window.CPU?.stop();
   app.innerHTML = `<div class="loading" role="status"><div class="dload" aria-hidden="true"><i></i><i></i></div><p>Loading the replay…</p></div>`;
   const r = await sb.rpc('game_card', {p_id: id});
   let g = r.data;
   if (r.error) { const q = await sb.from('game_results').select('*').eq('id', id).maybeSingle(); g = q.data; }
-  if (parse().a !== 'clip') return;
+  const here = () => parse().a === 'clip' && parse().b === id;
+  if (!here()) return;
   const back = backLink('#/game/' + id, 'Scorecard');
-  if (!g || !canClip(g)) { app.innerHTML = `${back}<div class="center"><div class="card narrow"><h2>Replay not available</h2><p class="lead">This game can't be played back.</p></div></div>`; return; }
-  const game = GAMES[g.game] || {title: g.game};
-  const link = shareUrl('game/' + id, 'game/' + id);
-  app.innerHTML = `${back}<div class="page rpage"><div class="rpwrap" id="rpw"></div>
-    <div class="row2 rpctl"><button class="btn soft" id="rpp" type="button">Pause</button><button class="btn soft" id="rpr" type="button">From the start</button></div>
-    <section class="card"><h3>Share it</h3><p class="small muted" style="margin:0 0 10px">Make a short video of this replay, then send it to WhatsApp or anywhere else from your phone's share menu.</p>
-      <div id="rpx"></div><button class="btn gold" id="rpc" type="button">${waIcon} Make a clip</button>
-      <a class="btn soft" style="display:grid;place-items:center;text-decoration:none;margin-top:10px" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`${(g.winner_names || []).join(' and ')} won "${g.room_name}" on Game Night. See the scorecard: ${link}`)}">Send the scorecard link instead</a></section></div>`;
-  // Each player's dice skin and your own board, fresh from the server, so the clip looks like the game did.
-  await Promise.race([Promise.all([loadCos((g.players || []).map(p => p.user_id)), PG ? null : loadProgress()]), new Promise(r => setTimeout(r, 1500))]);
-  if (parse().a !== 'clip' || !$('#rpw')) return;
-  const skins = Object.fromEntries((g.players || []).map(p => [p.user_id, skinFor(p.user_id)]));
-  const ctl = RP = REPLAY.mount($('#rpw'), g, {title: game.title, skins, board: PG?.equipped?.theme || 'classic'});
-  ctl.onEnd = () => { const b = $('#rpp'); if (b) b.textContent = 'Play again'; };
-  $('#rpp').onclick = e => { const p = ctl.toggle(); e.currentTarget.textContent = p ? 'Play' : 'Pause'; };
-  $('#rpr').onclick = () => { ctl.restart(); $('#rpp').textContent = 'Pause'; };
-  const cb = $('#rpc');
-  if (!ctl.canRecord) { cb.disabled = true; cb.textContent = "This browser can't make clips"; }
-  cb.onclick = async () => {
-    busy(cb, true, 'Recording the clip…'); $('#rpp').textContent = 'Pause';
-    let file;
-    try { file = await ctl.record(); } catch (e) { busy(cb, false); $('#rpx').innerHTML = `<div class="err">${esc(errMsg(e))}</div>`; return; }
-    if (!$('#rpx')) return;
-    busy(cb, false); cb.innerHTML = `${waIcon} Make it again`;
-    const url = URL.createObjectURL(file), canShare = navigator.canShare && navigator.canShare({files: [file]});
-    $('#rpx').innerHTML = `<div class="rpdone"><b>Your clip is ready</b>${canShare ? '<button class="btn gold" id="rps" type="button">Share the clip</button>' : ''}
-      <a class="btn soft" style="display:grid;place-items:center;text-decoration:none" href="${url}" download="${file.name}">Save the clip</a>
-      ${canShare ? '' : `<p class="small muted" style="margin:0">Save it, then attach it in WhatsApp.${file.type.includes('webm') ? ' This browser saves .webm videos, which some phones cannot play. Chrome on Android or Safari on iPhone make .mp4 clips.' : ''}</p>`}</div>`;
-    const sh = $('#rps'); if (sh) sh.onclick = () => navigator.share({files: [file], title: 'Game Night replay', text: `${g.room_name} on Game Night`}).catch(() => {});
+  const none = why => { app.innerHTML = `${back}<div class="center"><div class="card narrow"><h2>Clip not available</h2><p class="lead">${why}</p></div></div>`; };
+  if (!g || !canReplay(g)) return none(g && g.game === 'carrom' ? 'Carrom games can be played back from the games played after replays came in.' : "This game can't be played back.");
+  await Promise.race([loadCos((g.players || []).map(p => p.user_id)), new Promise(res => setTimeout(res, 1500))]);
+  if (!here()) return;
+  const game = GAMES[g.game], winners = (g.winner_names || []).join(' and '), gid = g.id || id;
+  let speed = RP_SPEED.some(x => x[0] === PREF.get('rpspeed', '')) ? PREF.get('rpspeed', '') : 'medium';
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const setup = () => {
+    document.body.classList.remove('rpclip');
+    app.innerHTML = `${back}<div class="page rpage clipset">
+      <section class="card"><p class="kick">${esc(game.title)} · ${esc(g.room_name)}</p><h2>Share a clip</h2>
+        <p class="lead">The game plays again on its own board, full screen. Your phone's screen recorder makes the video.</p>
+        <h3>Speed</h3><div class="chips rpspc" role="group" aria-label="Speed">${RP_SPEED.map(([k, l]) => `<button type="button" class="chip2" data-sp="${k}" aria-pressed="${k === speed}">${l}</button>`).join('')}</div>
+        <ol class="clipsteps">
+          <li><b>Start your screen recording.</b> ${ios ? 'Swipe down from the top-right corner and tap the record button.' : 'Swipe down from the top twice and tap Screen record.'}</li>
+          <li><b>Tap Start below.</b> After 3, 2, 1 the game plays by itself.</li>
+          <li><b>Stop the recording at the end.</b> The video is in your ${ios ? 'Photos' : 'Gallery'}, ready for WhatsApp.</li>
+        </ol>
+        <button class="btn gold" id="clgo" type="button">${RP_IC.play} Start</button></section></div>`;
+    $('.rpspc').onclick = e => { const b = e.target.closest('[data-sp]'); if (!b) return; speed = b.dataset.sp; PREF.set('rpspeed', speed); $('.rpspc').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); };
+    $('#clgo').onclick = play;
   };
+  const mark = (s = {}) => {
+    const el = $('#rpbar'); if (!el) return;
+    const pct = s.n ? Math.round(s.i / s.n * 100) : 0;
+    el.innerHTML = s.over
+      ? `<div class="rpwm end"><b>${winners ? esc(winners) + ' won' : 'A draw'}</b><span>Game Night · ${esc(g.room_name)}</span></div>`
+      : `<div class="rpprog" aria-hidden="true"><i style="width:${pct}%"></i></div><div class="rpwm"><b>Game Night</b><span>Replay · ${esc(g.room_name)}</span></div>`;
+  };
+  const play = () => {
+    document.body.classList.add('rpclip');
+    let shown = false;
+    const ctl = window.CPU.replay({game: g, me: {id: user.id}, el: app, back: '#/game/' + gid, speed, skin: skinFor, onState: s => {
+      mark(s);
+      if (s.over && !shown) { shown = true; setTimeout(() => { if (here() && document.body.classList.contains('rpclip')) done(); }, 3500); }
+    }});
+    if (!ctl) { document.body.classList.remove('rpclip'); return none("This game can't be played back."); }
+    ctl.toggle();   // hold still for the countdown
+    mark({i: 0, n: 1});
+    const cd = document.createElement('div'); cd.className = 'clipcd'; cd.setAttribute('aria-live', 'polite'); $('#gv').append(cd);
+    let n = 3;
+    const tick = () => { if (!here() || !cd.isConnected) return; if (!n) { cd.remove(); ctl.toggle(); return; } cd.innerHTML = `<b>${n}</b>`; beep('roll'); n--; setTimeout(tick, 1000); };
+    tick();
+  };
+  const done = () => {
+    const d = document.createElement('div'); d.className = 'clipdone';
+    d.innerHTML = `<b>Stop the screen recording now</b><span>Then share the video from your ${ios ? 'Photos' : 'Gallery'}.</span>
+      <div class="rprow"><button type="button" class="rpb wide" data-c="again">${RP_IC.again}<span>Record again</span></button><a class="rpb wide" href="#/game/${esc(gid)}"><span>Scorecard</span></a></div>`;
+    d.onclick = e => { if (e.target.closest('[data-c="again"]')) { window.CPU.stop(); setup(); } };
+    document.body.classList.remove('rpclip'); $('#gv')?.append(d);
+  };
+  setup();
 }
 
 const LB = {period: 'all', scope: 'all', sort: 'wins', game: 'double_six', results: null};
@@ -2956,7 +2980,7 @@ const NOTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 const EMO_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><path d="M9 9.5h.01M15 9.5h.01"/></svg>';
 function gameOpts(ctx) {
   if ($('.overlay .gopts')) return;
-  const mine = inMyGame(), cpu = parse().a === 'cpu', watch = !!(R && R.watch);
+  const mine = inMyGame(), cpu = parse().a === 'cpu', watch = !!(R && R.watch) || !!(ctx && ctx.replay);
   const chips = (id, attr, cur, opts) => `<div class="chips" id="${id}" role="group">${opts.map(([k, l]) => `<button type="button" class="chip2" data-${attr}="${k}" aria-pressed="${k === cur}">${l}</button>`).join('')}</div>`;
   const s = sheet(`<div class="gopts"><h2>Menu</h2>
     <div class="gorow"><span>${ICONS.spk}Sound</span>${chips('gos', 's', sound ? 'on' : 'off', [['on', 'On'], ['off', 'Off']])}</div>
