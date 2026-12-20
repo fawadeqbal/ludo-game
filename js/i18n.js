@@ -15,6 +15,10 @@
     'No tables are open for this game right now. Check back soon.': 'اس گیم کی ابھی کوئی ٹیبل کھلی نہیں۔ کچھ دیر بعد دیکھیں۔',
     'Starter table': 'اسٹارٹر ٹیبل', 'Rookie table': 'روکی ٹیبل', 'Copper table': 'کاپر ٹیبل', 'Champion table': 'چیمپئن ٹیبل', 'Pot': 'کل رقم', 'No coins': 'کوئی سکے نہیں', 'No entry': 'کوئی داخلہ نہیں', 'Table': 'ٹیبل', 'Bronze table': 'برانز ٹیبل', 'Silver table': 'سلور ٹیبل', 'Gold table': 'گولڈ ٹیبل', 'Platinum table': 'پلاٹینم ٹیبل',
     'Diamond table': 'ڈائمنڈ ٹیبل', 'Master table': 'ماسٹر ٹیبل', 'Legend table': 'لیجنڈ ٹیبل', 'Royal table': 'رائل ٹیبل', 'Emperor table': 'ایمپرر ٹیبل',
+    // coin tables: the pot on the board and the payout (2026-12-20)
+    'in the pot': 'انعام میں', 'Winner takes': 'جیتنے والے کو ملیں گے', 'You won the pot!': 'آپ نے انعام جیت لیا!',
+    'Pot split!': 'انعام بٹ گیا!', 'Collect': 'لے لیں', 'You won the pot': 'آپ نے انعام جیتا', 'Your share of the pot': 'انعام میں آپ کا حصہ',
+    'A tie splits the pot. If you leave during the game, your entry stays in the pot.': 'برابری پر انعام بٹ جاتا ہے۔ گیم کے دوران چھوڑنے پر آپ کا داخلہ انعام میں رہتا ہے۔',
     // replays on the game board (2026-12-20)
     'Clip not available': 'کلپ دستیاب نہیں', 'The game plays again on its own board, full screen. Your phone\'s screen recorder makes the video.': 'گیم اپنے بورڈ پر پوری اسکرین پر دوبارہ چلتی ہے۔ ویڈیو آپ کے فون کا اسکرین ریکارڈر بناتا ہے۔',
     'Speed': 'رفتار', 'Start your screen recording.': 'اسکرین ریکارڈنگ شروع کریں۔', 'Tap Start below.': 'نیچے اسٹارٹ دبائیں۔', 'Stop the recording at the end.': 'آخر میں ریکارڈنگ بند کریں۔',
@@ -360,6 +364,7 @@
     [/^(\d+) of (\d+) want a rematch$/, '$2 میں سے $1 دوبارہ کھیلنا چاہتے ہیں'],
     [/^Round (\d+)$/, 'راؤنڈ $1'], [/^Matchday (\d+)$/, 'میچ ڈے $1'], [/^(\d+) players?$/, '$1 کھلاڑی'], [/^(\d+) games?$/, '$1 گیمز'],
     [/^Starts (.+)$/, 'شروع: $1'], [/^(.+)'s turn$/, '$1 کی باری'], [/^(.+) wins!?$/, '$1 جیت گئے!'], [/^(\d+) coins$/, '$1 سکے'],
+    [/^(.+) won the pot$/, '$1 نے انعام جیتا'], [/^(.+) split the pot$/, '$1 نے انعام بانٹ لیا'], [/^Shared with (.+)$/, '$1 کے ساتھ بانٹا'],
     [/^Day (\d+)$/, 'دن $1'], [/^\+(\d+) XP$/, '+$1 XP']
   ];
   const orig = new WeakMap();           // the English, to put back

@@ -517,3 +517,100 @@ html.lite .tcst.live i{animation:none}
 .tcjoin{align-self:center;min-width:72px;height:40px;padding:0 16px;border:0;border-radius:12px;background:var(--accent);color:var(--accent-ink);font:inherit;font-weight:900;font-size:15px;cursor:pointer}
 .tcjoin:disabled{opacity:.6;cursor:default}
 .tpubf .pubtag{margin-top:4px}
+
+/* ---------- coin tables: the pot on the board, the entries going in, and the payout (2026-12-20) ---------- */
+.cpile{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))}
+.cpile .spk{transform-box:fill-box;transform-origin:center;animation:cptw 1.6s ease-in-out infinite}
+.cpile .spk.s2{animation-delay:.8s}
+@keyframes cptw{0%,100%{opacity:0;transform:scale(.3)}50%{opacity:1;transform:scale(1)}}
+.ptglow{position:absolute;inset:-18%;border-radius:50%;background:radial-gradient(circle,rgba(255,214,102,.55),rgba(255,201,77,0) 68%);animation:ptgl 2s ease-in-out infinite;pointer-events:none}
+@keyframes ptgl{0%,100%{opacity:.7;transform:scale(.92)}50%{opacity:1;transform:scale(1.06)}}
+.fcoin{position:fixed;z-index:90;width:26px;height:26px;margin:-13px 0 0 -13px;pointer-events:none;animation:fcfly .72s cubic-bezier(.45,0,.6,1) both}
+.fcoin svg{width:100%;height:100%;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
+@keyframes fcfly{0%{opacity:0;transform:translate(0,0) scale(.5)}12%{opacity:1}50%{transform:translate(calc(var(--dx)*.5),calc(var(--dy)*.5 + var(--arc))) scale(1.15) rotate(180deg)}100%{opacity:1;transform:translate(var(--dx),var(--dy)) scale(.75) rotate(360deg)}}
+
+/* The pot on the board, in the strip under the game's top bar. */
+.rpot{all:unset;box-sizing:border-box;flex:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 12px 0 6px;border-radius:12px;
+  background:linear-gradient(180deg,#ffe08a,#ffc94d 55%,#f0a92a);color:#3a2206;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 2px 0 #b8862a,0 0 14px rgba(255,201,77,.35);position:relative;overflow:hidden}
+.rpot::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.55) 50%,transparent 65%);transform:translateX(-120%);animation:rpsh 3.6s ease-in-out infinite}
+@keyframes rpsh{0%,62%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+.rpot .coin{width:26px;height:26px;flex:none}
+.rpot span{display:grid;line-height:1;text-align:left}
+.rpot small{font-size:9.5px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;opacity:.7}
+.rpot b{font-family:"Lilita One";font-weight:400;font-size:18px}
+.rpot:focus-visible{outline:3px solid var(--accent)}
+.rpot:active{transform:scale(.95)}
+.potsh{display:grid;justify-items:center;text-align:center;gap:6px;padding-top:6px}
+.potsh .pwpile{width:120px;height:92px;position:relative}
+.potsh .potbig{display:inline-flex;align-items:center;gap:8px;font-family:"Lilita One";font-weight:400;font-size:40px;line-height:1;color:color-mix(in srgb,var(--gold-edge) 75%,var(--ink))}
+.potsh .potbig .coin{width:34px;height:34px}
+.potsh>.muted{margin:0}
+.potfacts{list-style:none;margin:8px 0 4px;padding:0;width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.potfacts li{display:grid;gap:4px;padding:10px 6px;border-radius:14px;background:var(--soft)}
+.potfacts span{font-size:12px;font-weight:800;color:var(--muted)}
+.potfacts b{display:inline-flex;align-items:center;justify-content:center;gap:4px;font-weight:900}
+.potfacts .coin{width:16px;height:16px}
+.pttag{display:inline-block;padding:4px 12px;border-radius:99px;background:#3a2206;color:#ffd666;font-size:12px;font-weight:900;letter-spacing:.1em;text-transform:uppercase}
+
+/* The entries going into the pot as the game starts. */
+.ptin{position:fixed;inset:0;z-index:64;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 50% 45%,rgba(40,16,4,.55),rgba(10,4,2,.78));animation:fade .25s;cursor:pointer}
+.ptin.out{animation:ptout .3s forwards}
+@keyframes ptout{to{opacity:0}}
+.ptcard{display:grid;justify-items:center;gap:12px;color:#fff;text-align:center;animation:ptpop .45s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes ptpop{from{opacity:0;transform:scale(.7)}}
+.ptpot{position:relative;width:150px;height:116px;display:grid;justify-items:center;align-content:end}
+.ptpot .cpile{position:absolute;inset:0 0 26px}
+.ptpot>b{position:relative;display:inline-flex;align-items:center;gap:6px;font-family:"Lilita One";font-weight:400;font-size:40px;line-height:1;color:#ffd666;text-shadow:0 3px 0 #8a5a12,0 8px 18px rgba(0,0,0,.5);margin-top:6px}
+.ptpot>b .ptc .coin{width:30px;height:30px}
+.ptpot>small{position:relative;font-weight:900;opacity:.85}
+.ptpot.bump .cpile{animation:ptb .22s}
+@keyframes ptb{50%{transform:scale(1.08)}}
+.ptin.full .ptpot>b{animation:ptb .35s 2}
+.ptppl{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;margin-top:6px}
+.ptp{display:grid;justify-items:center;gap:4px;min-width:64px}
+.ptp .av{width:52px;height:52px;box-shadow:0 0 0 3px rgba(255,214,102,.8)}
+.ptp small{font-weight:900;font-size:13px;max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ptp i{font-style:normal;display:inline-flex;align-items:center;gap:3px;padding:3px 10px 3px 4px;border-radius:99px;background:linear-gradient(#ffe08a,#f0a92a);color:#3a2206;font-weight:900;font-size:13px;transition:opacity .3s,transform .3s}
+.ptp i .coin{width:18px;height:18px}
+.ptp i.gone{opacity:.25;transform:translateY(-4px) scale(.9)}
+.ptwin{margin:4px 0 0;font-weight:900;font-size:17px;opacity:0;animation:ptpop .4s 1.6s cubic-bezier(.2,1.4,.4,1) forwards}
+.ptwin b{display:inline-flex;align-items:center;gap:4px;color:#ffd666;font-size:20px}
+.ptwin .coin{width:22px;height:22px}
+
+/* You won the pot: rays, the amount running up, then Collect sends the coins to your wallet. */
+.pwin{position:fixed;inset:0;z-index:75;display:grid;place-items:center;padding:20px;overflow:hidden;background:radial-gradient(circle at 50% 46%,rgba(70,30,6,.7),rgba(8,3,2,.9));animation:fade .25s}
+.pwin.out{animation:ptout .38s forwards}
+.pwrays{position:absolute;left:50%;top:46%;width:180vmax;height:180vmax;margin:-90vmax 0 0 -90vmax;pointer-events:none;opacity:.5;
+  background:repeating-conic-gradient(from 0deg,rgba(255,214,102,.28) 0 9deg,rgba(255,214,102,0) 9deg 22.5deg);-webkit-mask:radial-gradient(circle,#000 8%,transparent 42%);mask:radial-gradient(circle,#000 8%,transparent 42%);animation:pwspin 14s linear infinite}
+@keyframes pwspin{to{transform:rotate(360deg)}}
+.pwbal{position:absolute;top:max(16px,env(safe-area-inset-top));right:16px;display:inline-flex;align-items:center;gap:6px;padding:6px 14px 6px 6px;border-radius:99px;background:rgba(0,0,0,.45);box-shadow:inset 0 0 0 2px rgba(255,214,102,.5);color:#fff}
+.pwbal[hidden]{display:none}
+.pwbal .coin{width:28px;height:28px}
+.pwbal b{font-family:"Lilita One";font-weight:400;font-size:20px;min-width:3ch}
+.pwbal.bump{animation:pwbmp .2s}
+@keyframes pwbmp{50%{transform:scale(1.12);box-shadow:inset 0 0 0 2px #ffd666,0 0 22px rgba(255,214,102,.7)}}
+.pwcard{position:relative;display:grid;justify-items:center;gap:6px;color:#fff;text-align:center;animation:pwpop .6s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes pwpop{0%{opacity:0;transform:scale(.4) translateY(30px)}}
+.pwtag{font-family:"Lilita One";font-weight:400;font-size:clamp(28px,8vw,40px);line-height:1.05;color:#ffd666;text-shadow:0 3px 0 #8a5a12,0 10px 24px rgba(0,0,0,.5);animation:pwpop .6s .1s cubic-bezier(.2,1.5,.4,1) both}
+.pwin .pwpile{position:relative;width:min(210px,56vw);aspect-ratio:120/96;margin:4px 0 -4px}
+.pwin.took .pwpile .cpile{animation:pwdrain .9s ease-in forwards}
+@keyframes pwdrain{to{transform:scale(.6);opacity:.25}}
+.pwamt{font-family:"Lilita One";font-weight:400;font-size:clamp(52px,15vw,76px);line-height:1;color:#fff;text-shadow:0 4px 0 #b8862a,0 0 30px rgba(255,201,77,.8)}
+.pwsub{font-weight:900;font-size:15px;opacity:.85;max-width:300px}
+.pwgo{margin-top:12px;min-width:200px;font-size:20px;padding:14px 34px;display:inline-flex;align-items:center;justify-content:center;gap:8px;animation:pwpulse 1.4s 1.4s ease-in-out infinite}
+.pwgo .coin{width:24px;height:24px}
+.pwgo:disabled{animation:none;opacity:.8}
+@keyframes pwpulse{50%{transform:scale(1.06)}}
+
+/* The pot on the results screen. */
+.rsh .potw{display:inline-flex;align-items:center;gap:10px;padding:8px 18px 8px 8px;border-radius:18px;text-align:left;background:color-mix(in srgb,var(--gold) 22%,var(--card));color:var(--ink)}
+.rsh .potw[hidden]{display:none}
+.potw .pwico .coin{width:34px;height:34px;display:block}
+.potw .pwtx{display:grid;line-height:1.1}
+.potw .pwtx b{font-family:"Lilita One";font-weight:400;font-size:24px}
+.potw .pwtx small{font-size:12.5px;font-weight:800;opacity:.8}
+.rsh .potw.won{background:linear-gradient(180deg,#ffe08a,#ffc94d 55%,#f0a92a);color:#3a2206;box-shadow:0 4px 0 #b8862a,0 0 24px rgba(255,201,77,.45);position:relative;overflow:hidden}
+.rsh .potw.won::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.6) 50%,transparent 65%);transform:translateX(-120%);animation:rpsh 3s ease-in-out infinite}
+
+html.lite .rpot::after,html.lite .rsh .potw.won::after,html.lite .pwrays,html.lite .ptglow,html.lite .cpile .spk{animation:none}
+@media(prefers-reduced-motion:reduce){.rpot::after,.rsh .potw.won::after,.pwrays,.ptglow,.cpile .spk,.pwcard,.pwtag,.pwgo,.ptcard,.ptwin,.fcoin{animation:none!important}.ptwin{opacity:1}}

@@ -2678,7 +2678,132 @@ function queue(fn) {
 
 // Who took a table's pot. Plain text for a toast, with the coin for the results screen.
 const potText = d => { const nm = d.names || [], me = nameOf(user); return nm.length > 1 ? `${nm.join(' and ')} split the pot: ${d.each} coins each` : `${nm[0] === me ? 'You' : nm[0] || 'The winner'} won the pot: ${d.pot} coins!`; };
-const potLine = d => `${COIN} ${esc(potText(d))}`;
+// The results card for the pot: what you won, or who took it.
+const potWonBy = d => (d && d.names || []).includes(nameOf(user));
+const potLine = d => {
+  const nm = d.names || [], split = nm.length > 1;
+  return potWonBy(d)
+    ? `<span class="pwico">${COIN}</span><span class="pwtx"><b>+${fmtN(split ? d.each : d.pot)}</b><small>${split ? 'Your share of the pot' : 'You won the pot'}</small></span>`
+    : `<span class="pwico">${COIN}</span><span class="pwtx"><b>${fmtN(d.pot)}</b><small>${esc(split ? `${nm.join(' and ')} split the pot` : `${nm[0] || 'The winner'} won the pot`)}</small></span>`;
+};
+function paintPot(d) {
+  const w = $('#potw'); if (!w || !d) return;
+  w.className = 'potw' + (potWonBy(d) ? ' won' : ''); w.innerHTML = potLine(d); w.hidden = false;
+}
+
+/* ---------- coin tables: the pot on the board, the entries going in, and the payout ---------- */
+const potOn = room => !!room && room.id !== 'cpu' && !room.match_id && (room.pot || 0) > 0;
+const noMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const cpStack = (x, y, n) => Array.from({length: n}, (_, i) => { const cy = y - i * 7; return `<ellipse cx="${x}" cy="${cy + 2.6}" rx="20" ry="7" fill="#b8862a"/><ellipse cx="${x}" cy="${cy}" rx="20" ry="7" fill="#ffc94d" stroke="#e0a92c" stroke-width="1.4"/><path d="M${x - 9} ${cy - 1.5}h8" stroke="#fff3c4" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>`; }).join('');
+const COIN_PILE = `<svg class="cpile" viewBox="0 0 120 96" aria-hidden="true">${cpStack(33, 80, 5)}${cpStack(87, 82, 4)}${cpStack(60, 86, 8)}<g fill="#fff"><path d="M100 18l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" class="spk"/><path d="M18 34l1.5 4.5 4.5 1.5-4.5 1.5-1.5 4.5-1.5-4.5-4.5-1.5 4.5-1.5z" class="spk s2"/></g></svg>`;
+// A number that runs up to its new value, with a soft tick now and then.
+function countUp(el, from, to, ms, fmt = fmtN, tick) {
+  if (!el) return;
+  if (noMotion() || ms <= 0) { el.textContent = fmt(to); return; }
+  const t0 = performance.now(); let at = 0;
+  const step = now => {
+    if (!el.isConnected) return;
+    const k = Math.min(1, (now - t0) / ms), v = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)));
+    el.textContent = fmt(v);
+    if (tick && now - at > 85 && k < 1) { at = now; beep('tick'); }
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+// Coins that fly in an arc from one thing on screen to another. onHit runs as each one lands.
+function flyCoins(from, to, n, gap, onHit) {
+  if (!from || !to) return;
+  const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+  const x0 = a.left + a.width / 2, y0 = a.top + a.height / 2;
+  for (let i = 0; i < n; i++) {
+    const c = document.createElement('i'); c.className = 'fcoin'; c.innerHTML = COIN;
+    const x1 = b.left + b.width / 2 + (Math.random() - .5) * 14, y1 = b.top + b.height / 2 + (Math.random() - .5) * 8;
+    c.style.cssText = `left:${x0 + (Math.random() - .5) * 18}px;top:${y0 + (Math.random() - .5) * 12}px;--dx:${x1 - x0}px;--dy:${y1 - y0}px;--arc:${-36 - Math.random() * 60}px;animation-delay:${i * gap}ms`;
+    document.body.appendChild(c);
+    let done = false; const hit = () => { if (done) return; done = true; c.remove(); if (onHit) onHit(i); };
+    c.addEventListener('animationend', hit, {once: true}); setTimeout(hit, 1400 + i * gap);
+  }
+}
+// The pot on the board while the game is played. Tap it to see the table.
+const potPill = room => potOn(room) ? `<button class="rpot" id="rpot" type="button" aria-label="Pot: ${fmtN(room.pot)} coins. Tap to see the table">${COIN}<span><small>Pot</small><b>${fmtShort(room.pot)}</b></span></button>` : '';
+function potSheet() {
+  const room = R && R.room; if (!potOn(room)) return;
+  const n = room.stake ? Math.round(room.pot / room.stake) : (R.players || []).length;
+  sheet(`<div class="potsh"><div class="pwpile"><span class="ptglow"></span>${COIN_PILE}</div><span class="pttag">Coin table</span>
+    <b class="potbig">${COIN}<span>${fmtN(room.pot)}</span></b><p class="muted">in the pot</p>
+    <ul class="potfacts"><li><span>Entry</span><b>${COIN}${fmtN(room.stake)}</b></li><li><span>Players</span><b>${n}</b></li><li><span>Winner takes</span><b>${COIN}${fmtN(room.pot)}</b></li></ul>
+    <p class="small muted">A tie splits the pot. If you leave during the game, your entry stays in the pot.</p></div>`);
+}
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#rpot')) potSheet(); });
+// The game starts: everyone's entry goes into the pot, and the board shows what's at stake.
+function potIntro(room, players) {
+  const ppl = [...(players || [])].sort((a, b) => a.seat - b.seat);
+  if (noMotion() || !ppl.length) return toast(`${fmtN(room.pot)} coins in the pot. Winner takes it all!`);
+  $('.ptin')?.remove();
+  const first = n => esc(String(n || '').split(' ')[0]);
+  const el = document.createElement('div'); el.className = 'ptin'; el.setAttribute('role', 'status'); el.setAttribute('aria-label', `Coin table. ${room.pot} coins in the pot. Winner takes it all.`);
+  el.innerHTML = `<div class="ptcard"><span class="pttag">Coin table</span>
+    <div class="ptpot"><span class="ptglow"></span>${COIN_PILE}<b><i class="ptc">${COIN}</i><span id="ptn">0</span></b><small>in the pot</small></div>
+    <div class="ptppl">${ppl.map(p => `<span class="ptp">${av(p.seat, p.name, p.user_id)}<small>${p.user_id === user.id ? 'You' : first(p.name)}</small><i>${COIN}<span>${fmtShort(room.stake || Math.round(room.pot / ppl.length))}</span></i></span>`).join('')}</div>
+    <p class="ptwin"><span>Winner takes</span> <b>${COIN}${fmtN(room.pot)}</b></p></div>`;
+  document.body.appendChild(el); paintAvatars(el);
+  let closed = false;
+  const close = () => { if (closed) return; closed = true; el.classList.add('out'); setTimeout(() => el.remove(), 320); };
+  el.onclick = close;
+  const pot = $('.ptpot', el), n = $('#ptn', el), each = LITE.on() ? 2 : 4, total = ppl.length * each;
+  let got = 0;
+  setTimeout(() => {
+    if (closed) return;
+    el.querySelectorAll('.ptp i').forEach((chip, k) => setTimeout(() => {
+      if (closed) return;
+      chip.classList.add('gone');
+      flyCoins(chip, pot, each, 70, () => { got++; n.textContent = fmtN(Math.round(room.pot * got / total)); pot.classList.remove('bump'); void pot.offsetWidth; pot.classList.add('bump'); if (got % 2) beep('tick'); if (got === total) { el.classList.add('full'); beep('ok'); } });
+    }, k * 160));
+  }, 420);
+  setTimeout(close, 3000 + ppl.length * 160);
+}
+// You took the pot: the amount runs up, then Collect sends the coins into your wallet, like the big mobile games.
+function potWin(d) {
+  if (!d || !R || R.watch || !potWonBy(d)) return false;
+  const key = rwKey(); if (R.potWon === key) return true; R.potWon = key;
+  const nm = d.names || [], split = nm.length > 1, amt = split ? d.each : d.pot, me = nameOf(user);
+  const start = R.coins0 != null ? R.coins0 : PG ? PG.coins : null;
+  $('.pwin')?.remove();
+  const el = document.createElement('div'); el.className = 'pwin';
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', split ? 'You split the pot' : 'You won the pot');
+  el.innerHTML = `<div class="pwrays" aria-hidden="true"></div>
+    <div class="pwbal" id="pwbal"${start == null ? ' hidden' : ''}>${COIN}<b id="pwb">${start == null ? '' : fmtShort(start)}</b></div>
+    <div class="pwcard">
+      <span class="pwtag">${split ? 'Pot split!' : 'You won the pot!'}</span>
+      <div class="pwpile"><span class="ptglow"></span>${COIN_PILE}</div>
+      <b class="pwamt">+<span id="pwa">0</span></b>
+      <small class="pwsub">${split ? `Shared with ${esc(nm.filter(x => x !== me).join(' and '))}` : `${fmtN(amt)} coins`}</small>
+      <button class="btn gold pwgo" id="pwgo" type="button">${COIN}<span>Collect</span></button>
+    </div>`;
+  document.body.appendChild(el);
+  const go = $('#pwgo', el), bal = $('#pwbal', el), wb = $('#pwb', el);
+  setTimeout(() => go.focus({preventScroll: true}), 60);
+  countUp($('#pwa', el), 0, amt, 1300, fmtN, true);
+  setTimeout(() => { if (el.isConnected) { beep('six'); buzz([40, 30, 80]); } }, noMotion() ? 0 : 1300);
+  let closed = false, took = false, auto;
+  const close = () => { if (closed) return; closed = true; clearTimeout(auto); el.classList.add('out'); setTimeout(() => el.remove(), 380); };
+  const collect = () => {
+    if (took) return close();
+    took = true; clearTimeout(auto); go.disabled = true; el.classList.add('took');
+    if (noMotion() || start == null) { if (wb && start != null) wb.textContent = fmtShort(start + amt); setTimeout(close, 900); return; }
+    const n = LITE.on() ? 8 : 16;
+    flyCoins($('.pwpile', el), bal, n, 55, i => {
+      wb.textContent = fmtShort(start + Math.round(amt * (i + 1) / n));
+      bal.classList.remove('bump'); void bal.offsetWidth; bal.classList.add('bump');
+      if (i % 2 === 0) beep('tick');
+      if (i === n - 1) { beep('ok'); setTimeout(close, 750); }
+    });
+  };
+  go.onclick = collect;
+  el.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  auto = setTimeout(collect, 5200);
+  return true;
+}
 function onEvent(ev) {
   if (!R) return;
   if (ev.kind === 'roll') {
@@ -2695,7 +2820,7 @@ function onEvent(ev) {
   if (ev.kind === 'leave') toast(ev.data?.bot ? `${ev.data.name} left the room` : `${ev.data?.name || 'A player'} left the room`);
   if (ev.kind === 'join' && ev.data?.bot && ev.data.for) { toast(`${ev.data.name} is playing for ${ev.data.for}`); beep('join'); }
   if (ev.kind === 'stake' && ev.user_id !== user.id) toast(ev.data?.stake ? `The host set the stake to ${ev.data.stake} coins each` : 'The host made this a free table');
-  if (ev.kind === 'pot' && ev.data) { const nm = ev.data.names || [], me = nameOf(user); R.pot = ev.data; toast(potText(ev.data)); beep('win'); const w = $('#potw'); if (w) { w.innerHTML = potLine(ev.data); w.hidden = false; } if (nm.includes(me)) loadProgress(); }
+  if (ev.kind === 'pot' && ev.data) { const mine = potWonBy(ev.data); R.pot = ev.data; paintPot(ev.data); if (!potWin(ev.data)) { toast(potText(ev.data)); beep('win'); } if (mine) loadProgress(); }
   if (ev.kind === 'forfeit' && ev.user_id !== user.id) toast(ev.data?.why === 'away' ? `${ev.data?.name || 'A player'} was away too long` : ev.data?.why === 'removed' ? `The host removed ${ev.data?.name || 'a player'}` : `${ev.data?.name || 'A player'} left the game`);
   if (ev.kind === 'kick' && ev.user_id === user.id) { toast('The host removed you from this room'); renderClosed(); return; }
   if (ev.kind === 'kick' && ev.user_id !== user.id && ev.data?.name) toast(`${ev.data.name} was removed`);
@@ -2767,7 +2892,7 @@ function apply(d) {
     if (R.mode === 'playing') R.game.unmount();
     R.mode = st;
     if (st === 'lobby') R.match ? drawMatchLobby() : drawLobby();
-    else if (st === 'playing') { if (prev && prev.status === 'finished' && !d.room.match_id) rmSplash(d.room.round); app.innerHTML = '<div id="gv"></div>'; R.game.mount($('#gv'), ctx()); LITE.watch(); if (prev && prev.status !== 'playing') { beep('turn'); R.pot = null; if (d.room.pot > 0) { toast(`${d.room.pot} coins in the pot. Winner takes it all!`); loadProgress(); } } if (!PG) loadProgress(); }
+    else if (st === 'playing') { if (prev && prev.status === 'finished' && !d.room.match_id) rmSplash(d.room.round); app.innerHTML = '<div id="gv"></div>'; R.game.mount($('#gv'), ctx()); LITE.watch(); if (prev && prev.status !== 'playing') { beep('turn'); R.pot = null; R.coins0 = null; if (potOn(d.room)) { potIntro(d.room, d.players); loadProgress().then(p => { if (R && p && R.mode === 'playing') R.coins0 = p.coins; }); } } if (!PG) loadProgress(); }
     else R.match ? drawMatchResults(prev && prev.status === 'playing') : drawResults(prev && prev.status === 'playing');
   } else if (st === 'lobby') R.match ? drawMatchLobby() : drawLobby();
   else if (st === 'playing') R.game.update(ctx());
@@ -3122,6 +3247,8 @@ function rwHtml(rw) {
 function rwPaint() {
   const el = $('#rwd'); if (!el || !R || R.rwKey !== rwKey()) return;
   el.outerHTML = rwHtml(R.rw || 'wait');
+  const b = $('#rwd .rw.c b[data-n]');
+  if (b && R.rw && R.rwAnim !== R.rwKey) { R.rwAnim = R.rwKey; countUp(b, 0, +b.dataset.n, 900, v => '+' + fmtShort(v)); }
 }
 
 // When a finished room goes back to playing because of a rematch: a quick "Rematch!" before the board.
@@ -3199,7 +3326,7 @@ function drawResults(celebrate) {
   const gr = R.fin.gr, mins = gr && gr.started_at ? Math.max(1, Math.round((parseTs(gr.finished_at) - parseTs(gr.started_at)) / 60000)) : null;
   const rules = g.rulesSummary(room.rules);
   const chips = `${mins ? `<span>${SC_IC.clock}${mins} min</span>` : ''}${room.code ? `<span>${SC_IC.hash}${esc(room.code)}</span>` : ''}${rules ? `<button type="button" class="shrl" aria-expanded="false">${SC_IC.info}Rules</button>` : ''}`;
-  const pot = `<p class="potw" id="potw"${R.pot ? '' : ' hidden'}>${R.pot ? potLine(R.pot) : ''}</p>`;
+  const pot = `<p class="potw${R.pot && potWonBy(R.pot) ? ' won' : ''}" id="potw"${R.pot ? '' : ' hidden'}>${R.pot ? potLine(R.pot) : ''}</p>`;
   const place = `${room.name}${room.round > 1 ? ` · Game ${room.round}` : ''}`;
   const ggRow = canEmote() && !R.watch ? `<div class="ggrow" role="group" aria-label="Quick emotes">${['p_gg', 'e_clap', 'p_close', 'e_cry'].map(id => emoteOf(id)).filter(Boolean).map(x => `<button type="button" data-e="${esc(x.id)}">${esc(x.value)}</button>`).join('')}</div>` : '';
   if (celebrate && !R.watch) { R.rwKey = key; R.rw = null; R.rwWait = true; }
@@ -3250,11 +3377,23 @@ function drawResults(celebrate) {
   if ($('#rmno')) $('#rmno').onclick = e => confirmTap(e.currentTarget, 'Tap again to leave the room', () => leave(false, 'No rematch. You left the room'));
   if ($('#rmlv')) $('#rmlv').onclick = e => confirmTap(e.currentTarget, 'Tap again to leave', () => leave(false));
   if ($('.ggrow')) $('.ggrow').onclick = e => { const b = e.target.closest('[data-e]'); if (b) sendEmote(b.dataset.e); };
+  if (celebrate && room.stake > 0 && !room.match_id) potLate(room, key);
   if (celebrate) { afterGame(); guestAfterGame(iWon); const code = room.code; setTimeout(() => { if (R && R.code === code && R.room?.status === 'finished') pushAsk(); }, 4500); }
   if ($('#bl')) $('#bl').onclick = e => rpc('room_reopen', {p_room: room.id}, e.currentTarget);
   $('#lv').onclick = e => confirmTap(e.currentTarget, host ? 'Tap again to close for everyone' : 'Tap again to leave', () => leave(host));
   if ($('#lvh')) $('#lvh').onclick = e => confirmTap(e.currentTarget, 'Tap again: the next player becomes host', () => leave(false));
   if (celebrate && !(quit && quit.user_id === user.id)) { if (iWon) confetti(); beep(iWon ? 'win' : 'ok'); }
+}
+
+// The pot's message didn't come through live (a weak connection): read it once from the room's events.
+function potLate(room, key) {
+  setTimeout(() => {
+    if (!R || R.pot || !R.room || R.room.id + ':' + R.room.round !== key) return;
+    sb.from('room_events').select('data').eq('room_id', room.id).eq('round', room.round).eq('kind', 'pot').order('id', {ascending: false}).limit(1).maybeSingle().then(({data}) => {
+      if (!R || R.pot || !data || !data.data || !R.room || R.room.id + ':' + R.room.round !== key) return;
+      R.pot = data.data; paintPot(R.pot); potWin(R.pot);
+    }, () => {});
+  }, 1800);
 }
 
 /* ---------- tournaments: knockout cups with fixtures and stages ---------- */
@@ -4698,8 +4837,11 @@ async function afterGame() {
   const before = PG; const now = await loadProgress();
   const mine = () => R && R.rwKey === key && key === rwKey();
   if (!before || !now) { if (mine()) { R.rwWait = false; R.rw = {tiles: [], lines: []}; rwPaint(); } return; }
-  const msgs = [], tiles = [], lines = [], dc = now.coins - before.coins, dg = (now.gems || 0) - (before.gems || 0), up = now.level > before.level;
-  if (dc > 0) { msgs.push(`+${dc} coins${before.boost_games > 0 ? ' (boosted)' : ''}`); tiles.push(`<span class="rw c">${COIN}<b>+${fmtShort(dc)}</b><small>coins${before.boost_games > 0 ? ' · boosted' : ''}</small></span>`); }
+  // On a coin table the pot can land (and the balance be read again) before this runs: count from the balance
+  // during the game, after the entry went in.
+  const base = R && R.coins0 != null && R.rwKey === key ? R.coins0 : before.coins;
+  const msgs = [], tiles = [], lines = [], dc = now.coins - base, dg = (now.gems || 0) - (before.gems || 0), up = now.level > before.level;
+  if (dc > 0) { msgs.push(`+${dc} coins${before.boost_games > 0 ? ' (boosted)' : ''}`); tiles.push(`<span class="rw c">${COIN}<b data-n="${dc}">+${fmtShort(dc)}</b><small>coins${before.boost_games > 0 ? ' · boosted' : ''}</small></span>`); }
   if (dg > 0) { msgs.push(`+${dg} gems`); tiles.push(`<span class="rw g">${GEM}<b>+${dg}</b><small>gems</small></span>`); }
   tiles.push(`<span class="rw lv${up ? ' up' : ''}"><b>Lv ${now.level}</b><i class="xpb" style="--f:${up ? 0 : before.into || 0}%;--w:${now.into || 0}%"><i></i></i><small>${up ? 'Level up!' : `${Math.round(now.into || 0)}% to Lv ${now.level + 1}`}</small></span>`);
   for (const c of now.challenges || []) if (c.done && !(before.challenges || []).some(b => b.id === c.id && b.done)) { const t = `Challenge done: ${CH[c.id]?.[1] || c.id} · +${c.xp} XP`; msgs.push(t); lines.push(esc(t)); }
@@ -6639,7 +6781,7 @@ function drawChat() {
 // It is part of the layout, so it never floats over the board. Emotes, stickers and cheers show up in its
 // middle for a moment instead of flying across the board. Outside a game (the lobby) it sits under the top bar.
 function rstripHtml(c, smile) {
-  return `<div class="rstrip${c && c.room && c.room.id !== 'cpu' && !c.replay ? ' keep' : ''}" id="rstrip"><div class="rsl" id="rsl"></div><div class="rsm"><button class="wct" id="wct" type="button" hidden></button><div class="rsfx" id="rsfx" aria-live="polite"></div></div>${c && c.onEmote ? `<button class="rb rsemo" id="gem" type="button" aria-label="Send an emote" aria-haspopup="dialog">${smile || '☺'}</button>` : ''}</div>`;
+  return `<div class="rstrip${c && c.room && c.room.id !== 'cpu' && !c.replay ? ' keep' : ''}" id="rstrip">${c && c.room && !c.replay ? potPill(c.room) : ''}<div class="rsl" id="rsl"></div><div class="rsm"><button class="wct" id="wct" type="button" hidden></button><div class="rsfx" id="rsfx" aria-live="polite"></div></div>${c && c.onEmote ? `<button class="rb rsemo" id="gem" type="button" aria-label="Send an emote" aria-haspopup="dialog">${smile || '☺'}</button>` : ''}</div>`;
 }
 // Show an emote, sticker or cheer in the strip for a moment. False when there's no strip on screen.
 function stripFx(html, cls) {
