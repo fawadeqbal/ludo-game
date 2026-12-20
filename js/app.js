@@ -475,7 +475,7 @@ async function ctlLoad() {
   try {
     const {data, error} = await sb.rpc('app_config');
     if (error || !data) return;   // a database without 0048 yet: everything stays on
-    const key = c => JSON.stringify([c?.maintenance, c?.staff, c?.features, c?.games]);
+    const key = c => JSON.stringify([c?.maintenance, c?.staff, c?.features, c?.games, c?.looks]);
     const changed = key(CTL.c) !== key(data), annChanged = JSON.stringify(CTL.c?.announcements) !== JSON.stringify(data.announcements);
     CTL.c = data; CTL.at = Date.now();
     try { localStorage.setItem('gn_ctl', JSON.stringify(data)); } catch (e) {}
@@ -2892,7 +2892,9 @@ function apply(d) {
     if (R.mode === 'playing') R.game.unmount();
     R.mode = st;
     if (st === 'lobby') R.match ? drawMatchLobby() : drawLobby();
-    else if (st === 'playing') { if (prev && prev.status === 'finished' && !d.room.match_id) rmSplash(d.room.round); app.innerHTML = '<div id="gv"></div>'; R.game.mount($('#gv'), ctx()); LITE.watch(); if (prev && prev.status !== 'playing') { beep('turn'); R.pot = null; R.coins0 = null; if (potOn(d.room)) { potIntro(d.room, d.players); loadProgress().then(p => { if (R && p && R.mode === 'playing') R.coins0 = p.coins; }); } } if (!PG) loadProgress(); }
+    else if (st === 'playing') { if (prev && prev.status === 'finished' && !d.room.match_id) rmSplash(d.room.round); app.innerHTML = '<div id="gv"></div>'; R.game.mount($('#gv'), ctx()); LITE.watch(); const matched = (d.room.kind === 'quick' || d.room.kind === 'ranked') && !R.watch && (prev ? prev.status === 'lobby' : QS.found && (QS.found === d.room.code || QS.found === d.room.id));
+      if (!prev || prev.status !== 'playing') QS.found = null;
+      if ((prev && prev.status !== 'playing') || matched) { beep('turn'); R.pot = null; R.coins0 = null; const wait = matched ? vsFound(d.room, d.players) : 0; if (potOn(d.room)) { setTimeout(() => { if (R && R.room?.id === d.room.id && R.mode === 'playing') potIntro(R.room, R.players); }, wait); loadProgress().then(p => { if (R && p && R.mode === 'playing') R.coins0 = p.coins; }); } } if (!PG) loadProgress(); }
     else R.match ? drawMatchResults(prev && prev.status === 'playing') : drawResults(prev && prev.status === 'playing');
   } else if (st === 'lobby') R.match ? drawMatchLobby() : drawLobby();
   else if (st === 'playing') R.game.update(ctx());
@@ -5524,7 +5526,7 @@ function feeTiles(g, cur, id, have) {
   const list = [...(tfreeOn(g) ? [0] : []), ...tfeesOf(g)];
   if (cur != null && !list.includes(cur)) list.push(cur);
   list.sort((a, b) => a - b);
-  return coinGrid(id, list.map(v => coinCard(v, {sel: v === cur, name: v ? TTIER[tierIx(v)][1] : 'Free', big: ['Entry', v], line: '', dis: v > have && v !== cur,
+  return coinGrid(id, list.map(v => coinCard(v, {sel: v === cur, name: v ? tableName(v) : 'Free', big: ['Entry', v], line: '', dis: v > have && v !== cur,
     st: v > have && v !== cur ? `<span class="qtneed">${ECO_IC.lock}Need ${fmtShort(v)}</span>` : ''})), 'Entry fee');
 }
 // The server cleans these rules, so they're complete. Without settings: the standard rules, which have no gem re-rolls.
@@ -5746,10 +5748,36 @@ function renderNewRoom(gid) {
 /* ---------- quick match tables (#/quick/<game>): the same steps as a new room, with Ranked, a free table and coin tables ---------- */
 const QT = {counts: {}, ok: true};
 const MEDAL_RK = '🏅';
-// Every coin table gets a name and a colour from its entry, so the bigger tables look grander.
-const TTIER = [[0, 'Starter'], [50, 'Rookie'], [100, 'Bronze'], [250, 'Copper'], [500, 'Silver'], [1e3, 'Gold'], [5e3, 'Platinum'], [25e3, 'Diamond'], [1e5, 'Master'], [5e5, 'Champion'], [1e6, 'Legend'], [5e6, 'Royal'], [5e7, 'Emperor']];
-const tierIx = v => TTIER.reduce((i, t, k) => v >= t[0] ? k : i, 0);
-const tableName = v => TTIER[tierIx(v)][1] + ' table';
+// Named tables (0066, app_config -> looks, set on Games and tables in the admin panel). Each one starts at an entry, and every
+// table from there up to the next named one wears its name, tagline, colours and emblem, in every game, the lobby and tournament fees.
+// LOOKS0 is the starting set, used until the database sends its own (same as the 0066 seed).
+const LOOKS0 = [[50, 'Garden Café', 'Easy start, quick wins', '#4cc27a', '#1d7444', '☕'], [100, 'Harbour Club', 'Your first real stakes', '#3fc1a8', '#146e66', '⚓'],
+  [250, 'Lantern Lounge', 'A cosy table, a warm pot', '#f0a04b', '#9a4a12', '🏮'], [500, 'Marble Hall', 'Smooth tables, bigger pots', '#9fb0c8', '#4a5873', '🏛️'],
+  [1e3, 'Velvet Room', 'Where the regulars play', '#e2546f', '#85173a', '🌹'], [5e3, 'Skyline Terrace', 'High above the city', '#6f8cff', '#2f3fbd', '🌆'],
+  [25e3, 'Sapphire Suite', 'Only sharp players', '#3fa9f5', '#123e8c', '💎'], [1e5, 'Emerald Palace', 'A palace-sized pot', '#2fd69a', '#0b6b4f', '🏰'],
+  [5e5, 'Golden Arena', 'Champions only', '#ffc94d', '#a8620c', '🏆'], [1e6, 'Diamond Club', "The millionaires' table", '#7fdcff', '#1f6f99', '💠'],
+  [5e6, 'Royal Court', 'For kings and queens', '#b26cff', '#4a1d8f', '👑'], [5e7, "Emperor's Throne", 'The biggest table there is', '#ffcc55', '#b8233f', '🐉']]
+  .map(([coins, name, tagline, c1, c2, icon]) => ({coins, name, tagline, c1, c2, icon}));
+const HEX6 = /^#[0-9a-f]{6}$/i;
+const LKS = {src: undefined, list: LOOKS0};
+function LOOKS() {
+  const c = CTL.c?.looks;
+  if (c !== LKS.src) {
+    LKS.src = c;
+    const ok = Array.isArray(c) ? c.filter(l => l && +l.coins > 0 && typeof l.name === 'string' && l.name.trim() && HEX6.test(l.c1) && HEX6.test(l.c2))
+      .map(l => ({coins: +l.coins, name: l.name.trim(), tagline: String(l.tagline || ''), c1: l.c1, c2: l.c2, icon: String(l.icon || '').slice(0, 8)})).sort((a, b) => a.coins - b.coins) : [];
+    LKS.list = ok.length ? ok : LOOKS0;
+  }
+  return LKS.list;
+}
+const lookIx = v => LOOKS().reduce((i, l, k) => v >= l.coins ? k : i, 0);
+const lookOf = v => LOOKS()[lookIx(v)];
+// Where a table sits on the ladder, 0 (the first named table) to 12 (the last), for the size of its coin pile and the gold rim.
+const tierIx = v => { const n = LOOKS().length; return n < 2 ? 0 : Math.round(lookIx(v) * 12 / (n - 1)); };
+const tableName = v => lookOf(v).name;
+// The colours of a table, for a style attribute, and the class that gives the grandest tables their gold rim.
+const lookVars = v => { const l = lookOf(v); return `--t1:${l.c1};--t2:${l.c2}`; };
+const lookCls = v => tierIx(v) >= 11 ? 'ttx' : '';
 // A pile of coins that grows with the table: one stack for the small tables, a star from Diamond, four stacks and a crown for Royal and up.
 function coinPile(ix) {
   const n = Math.min(4, 1 + Math.floor(ix / 3)), stacks = [[], [[32, 5]], [[22, 4], [42, 5]], [[14, 3], [32, 6], [50, 4]], [[10, 3], [26, 5], [42, 6], [56, 3]]][n];
@@ -5762,14 +5790,15 @@ function coinPile(ix) {
 // v: coins each player puts in (0 = free). o: at ('t' or 'st': the data attribute), sel, lk (locked), lkText, big ([label, coins]),
 // name (heading), line (the entry pill), plus (the pot can grow), pop (Popular tag), st (status line), dis (disabled instead of locked).
 function coinCard(v, o = {}) {
-  const ix = tierIx(v), at = o.at || 'st', lk = !!o.lk, name = o.name || (v ? tableName(v) : 'Free table');
+  const ix = tierIx(v), L = v ? lookOf(v) : null, at = o.at || 'st', lk = !!o.lk, name = o.name || (v ? L.name : 'Free table');
   const [bl, bv] = o.big || ['Win', v * 2];
   const art = v ? coinPile(ix) : '<span class="qtkfree" aria-hidden="true">🤝</span>';
   const big = v ? `<span class="qtkwin"><small>${bl}</small><b>${COIN}${fmtShort(bv)}${o.plus ? '+' : ''}</b></span>` : '<span class="qtkwin"><small>No coins</small><b>Free</b></span>';
   const line = o.line != null ? o.line : v ? `<span class="qtkent">Entry ${COIN}<b>${fmtShort(v)}</b></span>` : '<span class="qtkent">No entry</span>';
   const st = lk ? `<span class="qtneed">${ECO_IC.lock}${esc(o.lkText || `Need ${fmtShort(v)}`)}</span>` : o.st || '';
-  return `<button type="button" class="qtk ${v ? 'tt' + ix : 'ttf'}${lk || o.dis ? ' lk' : ''}" data-${at}="${v}"${lk ? ' data-lk="1"' : ''}${o.dis ? ' disabled' : ''} aria-pressed="${!!o.sel}">
-    <span class="qtkh"><b>${esc(name)}</b>${o.pop && !lk ? '<span class="qtkpop">Popular</span>' : ''}</span>
+  const tag = L && L.tagline && o.tag !== false ? `<span class="qtktag">${esc(L.tagline)}</span>` : '';
+  return `<button type="button" class="qtk ${v ? lookCls(v) : 'ttf'}${lk || o.dis ? ' lk' : ''}"${v ? ` style="${lookVars(v)}"` : ''} data-${at}="${v}"${lk ? ' data-lk="1"' : ''}${o.dis ? ' disabled' : ''} aria-pressed="${!!o.sel}">
+    ${L && L.icon ? `<span class="qtkem" aria-hidden="true">${esc(L.icon)}</span>` : ''}<span class="qtkh"><b>${esc(name)}</b>${o.pop && !lk ? '<span class="qtkpop">Popular</span>' : ''}</span>${tag}
     <span class="qtkpile">${art}</span>${big}${line}<span class="qtkst">${st}</span></button>`;
 }
 const coinGrid = (id, cards, label = 'Coins each player puts in') => `<div class="qtgrid" id="${id}" role="group" aria-label="${label}">${cards.join('')}</div>`;
@@ -6394,6 +6423,7 @@ async function findMatch(game, ranked, btn) {
   // A database without the boards (before 0056) doesn't know p_level: match on the classic board instead.
   if (error && error.code === 'PGRST202' && args.p_level) { delete args.p_level; ({data, error} = await sb.rpc('quick_match', args)); }
   if (error) { if (btn && btn.isConnected) busy(btn, false); return toast(error.code === 'PGRST202' ? 'Quick match needs the latest database update (0014_ranked_seasons.sql).' : errMsg(error)); }
+  QS.found = data;
   go('#/room/' + data, parse().a === 'quick' ? 'replace' : undefined);
 }
 const QS = {game: 'double_six', stake: 0, level: null};
@@ -6401,19 +6431,42 @@ const STAKES = [0, 25, 50, 100, 250, 500];
 const ROOM_STAKES = g => [0, ...tablesOf(g)];
 const stakeChips = (cur, id, max, list = STAKES) => `<div class="chips stakes" id="${id}" role="group" aria-label="Coins each player puts in">${list.map(v => `<button type="button" class="chip2" data-st="${v}" aria-pressed="${v === cur}"${max != null && v > max ? ' disabled' : ''}>${v ? `${COIN}${fmtK(v)}` : 'Free'}</button>`).join('')}</div>`;
 function renderQuick(ranked) { return renderSetup('quick', !!ranked); }
-// A quick or ranked room before the second player arrives: a search screen with a timer and a way out.
+// A quick or ranked room before the second player arrives, like the big mobile games' matchmaking: your card and a rolling
+// opponent card facing off, the table's name and colours, the prize in the middle, a timer and a way out.
+// mmHtml draws it; drawSearch shows it while looking, and vsFound shows it again with the opponent once they sit down.
+function mmLevel(uid) { const l = uid === user.id ? PG?.level : COS.get(uid)?.level; return l ? `<span class="mmlv">${ICONS.star}Level ${l}</span>` : ''; }
+function mmHtml(room, opp) {
+  const ranked = room.kind === 'ranked', g = GAMES[room.game] || R?.game || {}, stake = !ranked && room.stake ? room.stake : 0, L = stake ? lookOf(stake) : null;
+  const head = ranked ? `<span class="mmem" aria-hidden="true">${MEDAL_RK}</span><b>Ranked</b><small>${RK ? esc(TIERS[RK.tier]?.[0] || '') + ' · ' : ''}Win +25 points</small>`
+    : L ? `${L.icon ? `<span class="mmem" aria-hidden="true">${esc(L.icon)}</span>` : ''}<b>${esc(L.name)}</b>${L.tagline ? `<small>${esc(L.tagline)}</small>` : ''}`
+    : '<span class="mmem" aria-hidden="true">🤝</span><b>Free table</b><small>No entry · A win pays 25 coins</small>';
+  const prize = ranked ? `<span class="mmpz"><small>Win</small><b>+25</b><i>points</i></span>`
+    : stake ? `<span class="mmpz">${coinPile(tierIx(stake))}<small>Prize</small><b>${COIN}${fmtShort(stake * 2)}</b><i>Entry ${COIN}${fmtShort(stake)} each</i></span>`
+    : `<span class="mmpz"><small>Win</small><b>${COIN}25</b><i>Free table</i></span>`;
+  const me = `<div class="mmp mine">${av(0, nameOf(user), user.id)}<b>${esc(nameOf(user))}</b>${mmLevel(user.id)}</div>`;
+  // While looking, the opponent's photo spins through faces like a slot machine.
+  const faces = 'ADKMRSZBHNTJ'.split('').map((c, k) => `<span class="av" style="background:${COLORS[(k * 5) % COLORS.length]}">${c}</span>`).join('');
+  const them = opp ? `<div class="mmp them got">${av(opp.seat, opp.name, opp.user_id)}<b>${esc(opp.name || 'Player')}</b>${mmLevel(opp.user_id)}</div>`
+    : `<div class="mmp them"><span class="mmslot" aria-hidden="true"><span class="mmreel">${faces}${faces}</span><span class="av mmq">?</span></span><b class="mmwait">Searching…</b></div>`;
+  const where = `${esc(g.title || '')}${g.levelName ? ' · ' + esc(g.levelName(room.rules)) : ''} · ${ranked ? 'Ranked' : stake ? `${fmtK(stake)} coins each` : 'Casual'}`;
+  return `<div class="mm${opp ? ' found' : ''}${ranked ? ' mmrk' : stake ? '' : ' mmfree'}${stake ? ' ' + lookCls(stake) : ''}"${stake ? ` style="${lookVars(stake)}"` : ''}>
+    <div class="mmtop">${head}</div>
+    <div class="mmvs">${me}<span class="mmx" aria-hidden="true">VS</span>${them}</div>
+    <div class="mmpot">${prize}</div>
+    <p class="mmst">${opp ? '<b>Opponent found!</b>' : `<span class="mmlook">Looking for a player</span> · <b id="qt">0:00</b>`}</p>
+    <p class="lead mmg">${where}</p></div>`;
+}
 function drawSearch() {
-  const room = R.room, ranked = room.kind === 'ranked', g = R.game;
+  const room = R.room, ranked = room.kind === 'ranked';
   if (!R.searchAt) R.searchAt = Date.now();
   if (ranked && !RK) loadRanked();
+  if (!PG) loadProgress().then(() => { const lv = $('#qs .mine'); if (lv && PG && !$('.mmlv', lv)) lv.insertAdjacentHTML('beforeend', mmLevel(user.id)); });
   if (!$('#qs')) {
-    app.innerHTML = `<div class="center"><div class="card mid searchc" id="qs">
-      <div class="radar" aria-hidden="true"><i></i><i></i>${av(0, nameOf(user), user.id)}</div>
-      ${room.stake && !ranked ? `<div class="qspot tt${tierIx(room.stake)}"><small>${esc(tableName(room.stake))} · Win</small><b>${COIN}${fmtShort(room.stake * 2)}</b></div>` : ''}
-      <h2>Looking for a player</h2><p class="lead">${esc(g.title)}${g.levelName ? ' · ' + esc(g.levelName(room.rules)) : ''} · ${ranked ? 'Ranked' : room.stake ? `${fmtK(room.stake)} coins each` : 'Casual'} · <b id="qt">0:00</b></p>
-      <div id="qfb" hidden><p class="small muted" style="margin:0 0 10px">Nobody's free right now. You can keep looking or play the computer.</p>
+    app.innerHTML = `<div class="mmwrap" id="qs" role="status" aria-label="Looking for a player">${mmHtml(room, null)}
+      <div id="qfb" hidden><p class="small mmfb">Nobody's free right now. You can keep looking or play the computer.</p>
         <button class="btn gold" id="qcpu" type="button">${ICONS.bot} Play the computer</button></div>
-      <div class="actions"><button class="btn soft" id="qc" type="button">Cancel</button></div></div></div>`;
+      <div class="actions"><button class="btn soft mmcancel" id="qc" type="button">Cancel</button></div></div>`;
+    paintAvatars($('#qs'));
     $('#qc').onclick = async e => {
       const b = e.currentTarget; busy(b, true, 'Cancelling…');
       const id = room.id; leaveRoomView();
@@ -6430,6 +6483,23 @@ function drawSearch() {
     };
     const t = setInterval(tick, 1000); tick();
   }
+}
+// The opponent sat down: the same screen with their card filled in, for a moment over the board, then the pot (if any) fills.
+// Returns how long it shows, so the pot can wait for it.
+function vsFound(room, players) {
+  const opp = (players || []).find(p => p.user_id !== user.id);
+  if (!opp || R?.watch) return 0;
+  $('.mmin')?.remove();
+  const el = document.createElement('div'); el.className = 'mmin'; el.setAttribute('role', 'status');
+  el.setAttribute('aria-label', `Opponent found: ${opp.name || 'a player'}`);
+  el.innerHTML = `<div class="mmwrap">${mmHtml(room, opp)}</div>`;
+  document.body.appendChild(el); paintAvatars(el); beep('ok'); buzz([60, 40, 60]);
+  if (!COS.has(opp.user_id)) loadCos([opp.user_id]).then(() => { const c = $('.them', el); if (c && !$('.mmlv', c)) c.insertAdjacentHTML('beforeend', mmLevel(opp.user_id)); }, () => {});
+  const ms = noMotion() ? 1200 : 1700;
+  let closed = false;
+  const close = () => { if (closed) return; closed = true; el.classList.add('out'); setTimeout(() => el.remove(), 300); };
+  el.onclick = close; setTimeout(close, ms);
+  return ms;
 }
 /* ---------- ranked: season standings, rewards and past seasons (0026_tier_rewards.sql) ---------- */
 // Before 0026 is run, the page shows the old top-50 board and no rewards or past seasons.

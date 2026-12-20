@@ -17,7 +17,8 @@ import { useAction } from "@/hooks/use-action";
 import { rpc } from "@/lib/api/client";
 import { P } from "@/lib/permissions";
 
-import { gameKeys, MODES, NO_MATCHMAKING, parseCoins, RULE_FIELDS, shortCoins, useGameSettings, type GameSettings, type GameTable, type Mode, type Rules } from "./api";
+import { gameKeys, lookFor, MODES, NO_MATCHMAKING, parseCoins, RULE_FIELDS, shortCoins, useGameSettings, useTableLooks, type GameSettings, type GameTable, type Mode, type Rules, type TableLook } from "./api";
+import { TableLooksCard } from "./looks-card";
 
 /**
  * Each game's ways to play, coin tables and quick match and ranked rules. The game reads them when it opens and
@@ -25,18 +26,21 @@ import { gameKeys, MODES, NO_MATCHMAKING, parseCoins, RULE_FIELDS, shortCoins, u
  */
 export function GamesPage() {
   const q = useGameSettings();
+  const looks = useTableLooks().data ?? [];
   const can = useCan();
   return (
     <div>
       <PageHeader
         title="Games and tables"
-        description="Show or hide each game in Friends' rooms, Quick match, Ranked, Vs computer and Tournaments. Add, open or close coin tables and tournament entry fees, and set the rules of quick match and ranked. Changes reach players within a few minutes, and games already being played keep what they started with."
+        description="Name and colour the coin tables once for every game, then show or hide each game in Friends' rooms, Quick match, Ranked, Vs computer and Tournaments. Add, open or close coin tables and tournament entry fees, and set the rules of quick match and ranked. Changes reach players within a few minutes, and games already being played keep what they started with."
       />
       {q.error ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
       ) : !q.data ? (
         <Skeleton className="h-96" />
       ) : (
+        <div className="space-y-5">
+        <TableLooksCard games={q.data} canEdit={can(P.OpsSettings)} />
         <Tabs defaultValue={q.data[0]?.game}>
           <TabsList>
             {q.data.map((g) => (
@@ -48,11 +52,12 @@ export function GamesPage() {
           <div className="pt-4">
             {q.data.map((g) => (
               <TabsContent key={g.game} value={g.game}>
-                <GameForm key={g.updatedAt} g={g} canEdit={can(P.OpsSettings)} />
+                <GameForm key={g.updatedAt} g={g} canEdit={can(P.OpsSettings)} looks={looks} />
               </TabsContent>
             ))}
           </div>
         </Tabs>
+        </div>
       )}
     </div>
   );
@@ -60,7 +65,7 @@ export function GamesPage() {
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-function GameForm({ g, canEdit }: { g: GameSettings; canEdit: boolean }) {
+function GameForm({ g, canEdit, looks }: { g: GameSettings; canEdit: boolean; looks: TableLook[] }) {
   const confirm = useConfirm();
   const [modes, setModes] = React.useState(g.modes);
   const [free, setFree] = React.useState(g.free);
@@ -142,6 +147,7 @@ function GameForm({ g, canEdit }: { g: GameSettings; canEdit: boolean }) {
             rowText={(c) => `Entry ${c.toLocaleString("en-US")} · Win ${(c * 2).toLocaleString("en-US")}`}
             noun="table"
             canEdit={canEdit}
+            looks={looks}
           />
         )}
         <CoinListCard
@@ -158,6 +164,7 @@ function GameForm({ g, canEdit }: { g: GameSettings; canEdit: boolean }) {
           rowText={(c) => `Every player pays ${c.toLocaleString("en-US")} to join`}
           noun="entry fee"
           canEdit={canEdit}
+          looks={looks}
           warning={feesOpen ? undefined : "Keep free tournaments or at least one entry fee open."}
         />
         {!noMatch && (
@@ -209,6 +216,7 @@ function CoinListCard({
   noun,
   canEdit,
   warning,
+  looks,
 }: {
   title: string;
   description: string;
@@ -224,6 +232,7 @@ function CoinListCard({
   noun: string;
   canEdit: boolean;
   warning?: string;
+  looks: TableLook[];
 }) {
   const [raw, setRaw] = React.useState("");
   const amount = parseCoins(raw);
@@ -249,9 +258,19 @@ function CoinListCard({
         </li>
         {list.map((t) => {
           const busy = use[String(t.coins)] ?? 0;
+          const look = lookFor(looks, t.coins);
           return (
             <li key={t.coins} className="flex items-center gap-3 px-4 py-3">
               <span className="w-16 font-mono text-sm font-semibold text-text tabular-nums">{shortCoins(t.coins)}</span>
+              {look && (
+                <span
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold text-white"
+                  style={{ background: `linear-gradient(160deg, ${look.c1}, ${look.c2})` }}
+                  title="The named table this wears. Change it under Table names and looks."
+                >
+                  {look.icon} {look.name}
+                </span>
+              )}
               <span className="min-w-0 flex-1 text-xs text-muted">
                 {rowText(t.coins)}
                 {busy > 0 && (
