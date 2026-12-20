@@ -16,7 +16,7 @@
     'Starter table': 'اسٹارٹر ٹیبل', 'Rookie table': 'روکی ٹیبل', 'Copper table': 'کاپر ٹیبل', 'Champion table': 'چیمپئن ٹیبل', 'Pot': 'کل رقم', 'No coins': 'کوئی سکے نہیں', 'No entry': 'کوئی داخلہ نہیں', 'Table': 'ٹیبل', 'Bronze table': 'برانز ٹیبل', 'Silver table': 'سلور ٹیبل', 'Gold table': 'گولڈ ٹیبل', 'Platinum table': 'پلاٹینم ٹیبل',
     'Diamond table': 'ڈائمنڈ ٹیبل', 'Master table': 'ماسٹر ٹیبل', 'Legend table': 'لیجنڈ ٹیبل', 'Royal table': 'رائل ٹیبل', 'Emperor table': 'ایمپرر ٹیبل',
     // coin tables: the pot on the board and the payout (2026-12-20)
-    'Pot': 'انعام', 'in the pot': 'انعام میں', 'Winner takes': 'جیتنے والے کو ملیں گے', 'You won the pot!': 'آپ نے انعام جیت لیا!',
+    'in the pot': 'انعام میں', 'Winner takes': 'جیتنے والے کو ملیں گے', 'You won the pot!': 'آپ نے انعام جیت لیا!',
     'Pot split!': 'انعام بٹ گیا!', 'Collect': 'لے لیں', 'You won the pot': 'آپ نے انعام جیتا', 'Your share of the pot': 'انعام میں آپ کا حصہ',
     'A tie splits the pot. If you leave during the game, your entry stays in the pot.': 'برابری پر انعام بٹ جاتا ہے۔ گیم کے دوران چھوڑنے پر آپ کا داخلہ انعام میں رہتا ہے۔',
     // replays on the game board (2026-12-20)
