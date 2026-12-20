@@ -241,7 +241,9 @@ const $ = (s, r = document) => r.querySelector(s);
 const H = e => ({set innerHTML(v) { if (e && e.__h !== v) { e.__h = v; e.innerHTML = v; } }});
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const fast = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const sleep = ms => new Promise(r => setTimeout(r, fast() ? Math.min(ms, 60) : ms));
+// A replay can run the animations slower or faster (js/cpu.js); everything else plays at 1.
+const pace = ms => ms * (window.CPU && CPU.pace ? CPU.pace() : 1);
+const sleep = ms => new Promise(r => setTimeout(r, fast() ? Math.min(ms, 60) : pace(ms)));
 const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 const NAMES = {1: 'Light', 2: 'Dark'};
 const END_TEXT = {two: 'down to two pieces', block: 'no move left', mill3: 'three in a row', full: 'the board filled up',
@@ -431,7 +433,7 @@ function mount(el, ctx) {
   document.body.classList.add('ingame');
   el.innerHTML = `<div class="gs kat">
     <header class="gbar"><a class="gb" href="${ctx.back || '#/'}" aria-label="${ctx.back ? 'Back' : 'Back to the menu'}">${SVG.back}</a>
-      <div class="gt"><b>${esc(room.name)}</b><span>Kat · ${esc(BOARDS[r.v].name)}${ctx.watch ? ' · Watching live' : room.match_id ? ' · Tournament match' : room.id === 'cpu' ? (ctx.hotseat ? ' · Two players, one phone' : ' · Practice vs computer') : ' · Room ' + esc(room.code)}</span></div>
+      <div class="gt"><b>${esc(room.name)}</b><span>Kat · ${esc(BOARDS[r.v].name)}${ctx.replay ? ' · Replay' : ctx.watch ? ' · Watching live' : room.match_id ? ' · Tournament match' : room.id === 'cpu' ? (ctx.hotseat ? ' · Two players, one phone' : ' · Practice vs computer') : ' · Room ' + esc(room.code)}</span></div>
       <button class="gb sco" id="gsc" type="button" aria-label="Scores">${SVG.trophy}</button><button class="gb" id="gmn" type="button" aria-label="Menu" aria-haspopup="dialog">${SVG.menu}</button></header>
     <div class="strip" id="strip"></div>
     ${GN.rstrip ? GN.rstrip(ctx, SVG.smile) : ''}
@@ -441,7 +443,7 @@ function mount(el, ctx) {
       <div id="kbot"></div>
       <div class="skmsg kmsg" id="kmsg"></div>
     </section>
-    <footer class="hud khud${ctx.watch ? ' watching' : ''}">${ctx.watch ? `<div class="cheers" role="group" aria-label="Cheer the players">${ctx.cheers.map(c => `<button type="button" data-cheer="${c}" aria-label="Send ${c}">${c}</button>`).join('')}</div>` : ''}
+    <footer class="hud khud${ctx.watch ? ' watching' : ''}">${ctx.replay ? '<div class="rpbar" id="rpbar"></div>' : ctx.watch ? `<div class="cheers" role="group" aria-label="Cheer the players">${ctx.cheers.map(c => `<button type="button" data-cheer="${c}" aria-label="Send ${c}">${c}</button>`).join('')}</div>` : ''}
       <div class="khint" id="khint"></div><div class="hr" id="hr"></div></footer>
     <aside class="side"><h3>Kat</h3><div class="rl">${esc(rulesSummary(room.rules))}</div><div class="sb" id="sb"></div>
       <details class="krules"><summary>How to play</summary>${rulesHtml(room.rules)}</details></aside>
@@ -485,7 +487,7 @@ function tween(ms, fn) {
   return new Promise(res => {
     if (fast()) { fn(1); return res(); }
     const t0 = performance.now();
-    const step = now => { const t = Math.min(1, (now - t0) / ms); fn(t); if (t < 1 && view) requestAnimationFrame(step); else res(); };
+    const len = pace(ms), step = now => { const t = Math.min(1, (now - t0) / len); fn(t); if (t < 1 && view) requestAnimationFrame(step); else res(); };
     requestAnimationFrame(step);
   });
 }

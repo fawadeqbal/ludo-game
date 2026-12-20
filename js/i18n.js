@@ -4,6 +4,9 @@
 // Add a line to UR to translate more of the app.
 (() => {
   const UR = {
+    // replays on the game board (2026-12-20)
+    'Slow': 'آہستہ', 'Fast': 'تیز', 'Watch again': 'دوبارہ دیکھیں', 'Replay over': 'ری پلے ختم',
+    'Carrom games can be played back from the games played after replays came in.': 'کیرم کی وہ گیمیں دوبارہ دیکھی جا سکتی ہیں جو ری پلے آنے کے بعد کھیلی گئیں۔',
     // new room flow (2026-12-19)
     'Pick a game to start': 'شروع کرنے کے لیے گیم چنیں',
     'Selected game': 'چنی ہوئی گیم',

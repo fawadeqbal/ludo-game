@@ -70,6 +70,8 @@ function carromPass(db,r,p,ch){const S=r.state,seats=cSeats(db,r),out=CRU().pass
  p.state={...p.state,results:[...(p.state.results||[]),{pass:true,auto:true,q:out.q}]};ch.push({table:'room_players',event:'UPDATE',row:p});
  const e=ev(db,r,p.user_id,p.seat,'roll',{pass:true,before:S.pos,board:pos,potted:[],q:out.q,ret:out.ret,next:out.next,n:S.n,auto:true,name:p.name,score:p.score},ch);
  r.state={...out.s,pos,f:e.id};r.turn_seat=out.next;r.turn_deadline=dl(r);r.updated_at=now();ch.push({table:'game_rooms',event:'UPDATE',row:r});return{...e.data,id:e.id,seat:p.seat,user_id:p.user_id}}
+// Same as private.keep_moves() in 0063: the round's moves go with the saved result, so it can be replayed.
+function keepMoves(db,room){const m=db.events.filter(e=>e.room_id===room.id&&e.round===room.round&&['roll','skip','forfeit','draw'].includes(e.kind)).sort((a,b)=>a.id-b.id).map(e=>{const d={...(e.data||{})};if(room.game==='carrom')delete d.before;return{k:e.kind,s:e.seat,u:e.user_id,d}});return m.length?m:null}
 function dropRoom(db,id){(db.results||[]).forEach(g=>{if(g.room_id===id)g.room_id=null});db.rooms=db.rooms.filter(x=>x.id!==id);db.players=db.players.filter(x=>x.room_id!==id);db.events=db.events.filter(x=>x.room_id!==id)}
 // Same as 0018: one on one, the game ends and the other player wins; with three or more, they're out and the rest play on.
 function forfeit(db,r,p,why,ch){const act=db.players.filter(x=>x.room_id===r.id&&!x.forfeit);ev(db,r,p.user_id,p.seat,'forfeit',{name:p.name,why},ch);
@@ -82,7 +84,7 @@ function snFinish(db,r,ch){const ps=db.players.filter(p=>p.room_id===r.id);let n
 function saveResult(db,room){const ps=db.players.filter(p=>p.room_id===room.id);if(!ps.length)return;const pl=p=>room.game==='snakes'&&p.state&&p.state.place!=null?p.state.place:1000;const rk=p=>p.forfeit?ps.length:1+ps.filter(q=>!q.forfeit&&(pl(q)<pl(p)||pl(q)===pl(p)&&q.score>p.score)).length;
  const start=db.events.filter(e=>e.room_id===room.id&&e.round===room.round&&e.kind==='start').pop();
  const players=ps.map(p=>({user_id:p.user_id,name:p.name,seat:p.seat,score:p.score,rank:rk(p),...(p.forfeit?{forfeit:true}:{}),results:(p.state||{}).results||[]})).sort((a,b)=>a.rank-b.rank||a.seat-b.seat);
- db.results=db.results||[];db.results.push({id:crypto.randomUUID(),room_id:room.id,room_code:room.code,room_name:room.name,game:room.game,round:room.round,rules:room.rules,players,player_ids:ps.map(p=>p.user_id),winner_names:players.filter(p=>p.rank===1).sort((a,b)=>a.seat-b.seat).map(p=>p.name),top_score:Math.max(...ps.map(p=>p.score)),started_at:start?start.created_at:null,finished_at:new Date().toISOString()});reward(db,db.results[db.results.length-1]);rankGame(db,db.results[db.results.length-1]);ps.forEach(p=>refCheck(db,p.user_id))}
+ db.results=db.results||[];db.results.push({id:crypto.randomUUID(),room_id:room.id,room_code:room.code,room_name:room.name,game:room.game,round:room.round,rules:room.rules,players,player_ids:ps.map(p=>p.user_id),winner_names:players.filter(p=>p.rank===1).sort((a,b)=>a.seat-b.seat).map(p=>p.name),top_score:Math.max(...ps.map(p=>p.score)),started_at:start?start.created_at:null,finished_at:new Date().toISOString(),moves:keepMoves(db,room)});reward(db,db.results[db.results.length-1]);rankGame(db,db.results[db.results.length-1]);ps.forEach(p=>refCheck(db,p.user_id))}
 
 // Same idea as 0013_rewards.sql: coins, streaks, challenges and the locker (simplified for UI tests).
 const today=()=>new Date().toISOString().slice(0,10);

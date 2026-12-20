@@ -29,7 +29,9 @@ const $ = (s, r = document) => r.querySelector(s);
 const H = e => ({set innerHTML(v) { if (e && e.__h !== v) { e.__h = v; e.innerHTML = v; } }});
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const fast = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+// A replay can run the animations slower or faster (js/cpu.js); everything else plays at 1.
+const pace = ms => ms * (window.CPU && CPU.pace ? CPU.pace() : 1);
+const sleep = ms => new Promise(r => setTimeout(r, pace(ms)));
 const r1 = n => Math.round(n * 10) / 10;
 const r2 = n => Math.round(n * 100) / 100;
 
@@ -514,7 +516,7 @@ function mount(el, ctx) {
   const mode = ctx.players.length > 2 ? 'Doubles' : 'Singles';
   el.innerHTML = `<div class="gs cmg">
     <header class="gbar"><a class="gb" href="${ctx.back || '#/'}" aria-label="${ctx.back ? 'Back to the tournament' : 'Back to the menu'}">${SVG.back}</a>
-      <div class="gt"><b>${esc(room.name)}</b><span>Carrom ${mode}${ctx.watch ? ' · Watching live' : room.match_id ? ' · Tournament match' : room.id === 'cpu' ? ' · Practice vs computer' : ' · Room ' + esc(room.code)}</span></div>
+      <div class="gt"><b>${esc(room.name)}</b><span>Carrom ${mode}${ctx.replay ? ' · Replay' : ctx.watch ? ' · Watching live' : room.match_id ? ' · Tournament match' : room.id === 'cpu' ? ' · Practice vs computer' : ' · Room ' + esc(room.code)}</span></div>
       <button class="gb sco" id="gsc" type="button" aria-label="Scores">${SVG.trophy}</button><button class="gb" id="gmn" type="button" aria-label="Menu" aria-haspopup="dialog">${SVG.menu}</button></header>
     <div class="strip" id="strip"></div>
     ${GN.rstrip(ctx, SVG.smile)}
@@ -525,7 +527,7 @@ function mount(el, ctx) {
         <div class="fx" id="fx" aria-hidden="true"></div></div>
       <div class="cmrail" id="cmrail"><input type="range" id="cmpos" min="0" max="1000" value="500" aria-label="Move the striker along your baseline"><span class="cmlbl">Slide to place the striker on your baseline</span></div>
     </section>
-    <footer class="hud cmhud${ctx.watch ? ' watching' : ''}">${ctx.watch ? `<div class="cheers" role="group" aria-label="Cheer the players">${ctx.cheers.map(c => `<button type="button" data-cheer="${c}" aria-label="Send ${c}">${c}</button>`).join('')}</div>` : ''}
+    <footer class="hud cmhud${ctx.watch ? ' watching' : ''}">${ctx.replay ? '<div class="rpbar" id="rpbar"></div>' : ctx.watch ? `<div class="cheers" role="group" aria-label="Cheer the players">${ctx.cheers.map(c => `<button type="button" data-cheer="${c}" aria-label="Send ${c}">${c}</button>`).join('')}</div>` : ''}
       <div class="hl skhl"><div class="cmicon" aria-hidden="true"><svg viewBox="-40 -40 80 80"><use href="#cmS"/></svg></div><div class="skme" id="cmme"></div></div>
       <div class="hc" id="act"></div><div class="hr" id="hr"></div></footer>
     <aside class="side"><h3>Carrom</h3><div class="rl">${esc(rulesSummary(room.rules))}</div><div class="sb" id="sb"></div></aside>
@@ -702,7 +704,7 @@ function play(res, before, shot) {
     const t0 = performance.now();
     const step = now => {
       if (!view) return resolve();
-      const k = Math.max(0, Math.floor((now - t0) / (1000 / 60)));
+      const k = Math.min(res.frames.length - 1, Math.max(0, Math.floor((now - t0) / pace(1000 / 60))));
       frameAt(k);
       if (k < res.frames.length - 1) requestAnimationFrame(step); else resolve();
     };
@@ -939,6 +941,18 @@ const local = {
       ...o, gp: N.gp, bs: N.bs, qc: N.qc, qp: N.qp, due2: N.due, score: p.score});
     if (out.over) { room.status = 'finished'; room.turn_seat = null; room.state = {}; }
     else { room.state = {...N, pos: out.newb ? RACK.map(b => b.slice()) : board, f: ev.id}; room.turn_seat = out.next; }
+    return ev;
+  },
+  // No stroke this turn (time ran out or a skip): the turn passes, as public.carrom_pass does. board: the board the
+  // server wrote, when there is one (a replay); otherwise any piece that comes back goes to the middle.
+  pass(room, players, p, mkEvent, board) {
+    const S = room.state, seats = players.filter(q => !q.forfeit).map(q => q.seat), out = RU.pass(S, p.seat, seats), N = out.s;
+    const after = Array.isArray(board) ? board : placeBack(S.pos, (out.ret || []).filter(id => !S.pos.some(b => b[0] === id)));
+    p.state = {...p.state, results: [...(p.state.results || []), {pass: true, auto: true, q: out.q}]};
+    players.forEach(q => { q.score = N.gp[RU.teamOf(N, q.seat)] || 0; });
+    const {s: _s, left: _l, ...o} = out;
+    const ev = mkEvent({pass: true, before: S.pos, board: after, potted: [], n: S.n, auto: true, name: p.name, ...o, gp: N.gp, bs: N.bs, qc: N.qc, qp: N.qp, due2: N.due, score: p.score});
+    room.state = {...N, pos: after, f: ev.id}; room.turn_seat = out.next;
     return ev;
   },
   async botShot(room, players, p, skill) {

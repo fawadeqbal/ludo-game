@@ -172,7 +172,7 @@ const crown = `<svg class="crown" viewBox="0 0 84 60" aria-hidden="true"><path d
 const waIcon = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3z"/></svg>`;
 
 // Titles for screens whose page has no big heading of its own.
-const SCREEN_TITLE = {profile: 'Profile', new: 'New room', join: 'Join a game', room: 'Room', u: 'Player', game: 'Scorecard', replay: 'Replay', tnew: 'New tournament',
+const SCREEN_TITLE = {profile: 'Profile', new: 'New room', join: 'Join a game', room: 'Room', u: 'Player', game: 'Scorecard', replay: 'Replay', clip: 'Share a clip', tnew: 'New tournament',
   t: 'Tournament', cpu: 'Vs computer', quick: 'Quick match', add: 'Add friend', save: 'Your account', club: 'Club', cj: 'Join club', watch: 'Watching',
   play: 'Choose a game', leaderboard: 'Leaderboard', reset: 'New password', ranked: 'Ranked', season: 'Season', fair: 'Fair dice'};
 // Runs after every screen draws: the full top bar shows on home only, and the page's heading and coins move up into the slim bar.
@@ -411,7 +411,7 @@ document.addEventListener('pointerdown', e => {
   if (PREF.get('tapsound', 'off') === 'on') beep('tap');
 }, {passive: true});
 // Offline: a banner at the top, and actions that need the server wait. Practice and offline games still work.
-const OFFLINE_OK = () => ['cpu', 'replay'].includes(parse().a) || document.body.dataset.screen === 'cpu';
+const OFFLINE_OK = () => ['cpu', 'replay', 'clip'].includes(parse().a) || document.body.dataset.screen === 'cpu';
 function netBanner() {
   let el = $('#net'); const off = navigator.onLine === false;
   if (!el) { el = document.createElement('div'); el.id = 'net'; el.className = 'net'; el.setAttribute('role', 'status'); document.body.append(el); }
@@ -538,7 +538,7 @@ function route() {
   }
   if (!(a === 't' && T && T.code === b.toUpperCase())) leaveTView();
   if (a !== 'cpu' || b !== 'play') window.CPU?.stop();
-  if (a !== 'replay' && RP) { RP.stop(); RP = null; }
+  if (a !== 'replay' && a !== 'clip' && RP) { RP.stop(); RP = null; }
   if (!sb) return renderNoBackend();
   if (inMaint() && a !== 'login' && a !== 'reset' && !inMyGame()) return renderMaint();
   if (a === 'reset') return user ? renderReset() : go('#/login', 'replace');
@@ -564,6 +564,7 @@ function route() {
   if (a === 'u') return renderPlayer(b);
   if (a === 'game') return renderScorecard(b);
   if (a === 'replay') return renderReplay(b);
+  if (a === 'clip') return renderClip(b);
   if (a === 'tournaments') return renderTournaments();
   if (a === 'friends') return renderFriends();
   if (a === 'notifications') return renderNotes(b);
@@ -1813,7 +1814,7 @@ async function renderScorecard(id) {
       ${rules ? `<p class="shrules" hidden>${esc(rules)}</p>` : ''}
       ${g.match ? `<button type="button" class="tlink" data-t="${esc(g.match.tournament_id)}">${ICONS.trophy}${esc(g.match.tournament)} · ${esc(stageName(g.match.rounds, g.match.round, g.match.format))} ›</button>` : ''}
     </section>
-    ${window.REPLAY && g.players.some(p => (p.results || []).length) ? `<div class="row2 rpbtns"><a class="btn gold" href="#/replay/${esc(g.id || id)}">${ICONS.play} Watch the replay</a><a class="btn soft" href="#/replay/${esc(g.id || id)}">${waIcon} Share a clip</a></div>` : ''}
+    ${canReplay(g) ? `<div class="${canClip(g) ? 'row2 ' : ''}rpbtns"><a class="btn gold" href="#/replay/${esc(g.id || id)}">${ICONS.play} Watch the replay</a>${canClip(g) ? `<a class="btn soft" href="#/clip/${esc(g.id || id)}">${waIcon} Share a clip</a>` : ''}</div>` : ''}
     ${game.scorecard(g)}
   </div>`;
   const tl = $('.schero .tlink'); if (tl) tl.onclick = () => tournamentSheet(tl.dataset.t);
@@ -1835,16 +1836,73 @@ function scPlayerTabs(g, me) {
   paintAvatars(tabs);
 }
 
-// A finished game played back roll by roll, and a short video clip of it to share.
+// Can this saved game be played back on its board? Games saved with their moves (0063) always can. Before that,
+// Double six, Snakes and Kat can from each player's own rolls and moves; Carrom can't.
+const canReplay = g => !!(g && window.CPU?.replay && GAMES[g.game] && ((Array.isArray(g.moves) && g.moves.some(m => m.k === 'roll'))
+  || (g.game !== 'carrom' && (g.players || []).some(p => (p.results || []).length))));
+// The short video clip (js/replay.js) shows dice, so only the dice games have one.
+const canClip = g => !!(window.REPLAY && g && ['double_six', 'snakes'].includes(g.game) && (g.players || []).some(p => (p.results || []).length));
+
+const RP_SPEED = [['slow', 'Slow'], ['medium', 'Medium'], ['fast', 'Fast']];
+const RP_IC = {play: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>',
+  again: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg>'};
+// A finished game played back on the same board as the live game, move by move, at slow, medium or fast speed.
 async function renderReplay(id) {
+  if (RP) { RP.stop(); RP = null; }
+  window.CPU?.stop();
+  app.innerHTML = `<div class="loading" role="status"><div class="dload" aria-hidden="true"><i></i><i></i></div><p>Loading the replay…</p></div>`;
+  const r = await sb.rpc('game_card', {p_id: id});
+  let g = r.data;
+  if (r.error) { const q = await sb.from('game_results').select('*').eq('id', id).maybeSingle(); g = q.data; }
+  if (parse().a !== 'replay' || parse().b !== id) return;
+  const back = backLink('#/game/' + id, 'Scorecard');
+  const none = why => { app.innerHTML = `${back}<div class="center"><div class="card narrow"><h2>Replay not available</h2><p class="lead">${why}</p></div></div>`; };
+  if (!g || !canReplay(g)) return none(g && g.game === 'carrom' ? 'Carrom games can be played back from the games played after replays came in.' : "This game can't be played back.");
+  // Each player's dice skin, fresh from the server, so the dice look the way they did.
+  await Promise.race([loadCos((g.players || []).map(p => p.user_id)), new Promise(res => setTimeout(res, 1500))]);
+  if (parse().a !== 'replay' || parse().b !== id) return;
+  const winners = (g.winner_names || []).join(' and ');
+  let st = {i: 0, n: 0, paused: false, over: false, speed: RP_SPEED.some(x => x[0] === PREF.get('rpspeed', '')) ? PREF.get('rpspeed', '') : 'medium'}, ctl = null;
+  const bar = () => {
+    const el = $('#rpbar'); if (!el) return;
+    const pct = st.n ? Math.round(st.i / st.n * 100) : 0;
+    el.innerHTML = st.over
+      ? `<div class="rpend"><b>Replay over</b><span>${winners ? esc(winners) + ' won' : 'A draw'}</span></div>
+        <div class="rprow"><button type="button" class="rpb wide" data-rp="again">${RP_IC.again}<span>Watch again</span></button><a class="rpb wide soft" href="#/game/${esc(g.id || id)}"><span>Scorecard</span></a></div>`
+      : `<div class="rpprog" role="progressbar" aria-label="Moves played" aria-valuemin="0" aria-valuemax="${st.n}" aria-valuenow="${st.i}"><i style="width:${pct}%"></i></div>
+        <div class="rprow"><button type="button" class="rpb" data-rp="again" aria-label="From the start">${RP_IC.again}</button>
+        <button type="button" class="rpb main" data-rp="toggle" aria-label="${st.paused ? 'Play' : 'Pause'}">${st.paused ? RP_IC.play : RP_IC.pause}</button>
+        <div class="rpsp" role="group" aria-label="Speed">${RP_SPEED.map(([k, l]) => `<button type="button" data-sp="${k}" aria-pressed="${st.speed === k}"${st.speed === k ? ' class="on"' : ''}>${l}</button>`).join('')}</div>
+        <span class="rpn">${st.i}/${st.n}</span></div>`;
+  };
+  const start = () => {
+    st.over = false; st.paused = false;
+    ctl = window.CPU.replay({game: g, me: {id: user.id}, el: app, back: '#/game/' + (g.id || id), speed: st.speed, skin: skinFor,
+      onState: s => { st = {...st, ...s}; bar(); }});
+    if (!ctl) return none("This game can't be played back.");
+    const gv = $('#gv');
+    if (gv) gv.addEventListener('click', e => {
+      const b = e.target.closest('[data-rp],[data-sp]'); if (!b || !b.closest('#rpbar')) return;
+      if (b.dataset.sp) { st.speed = b.dataset.sp; PREF.set('rpspeed', st.speed); ctl.speed(st.speed); bar(); return; }
+      if (b.dataset.rp === 'toggle') { ctl.toggle(); return; }
+      if (b.dataset.rp === 'again') start();
+    });
+    bar();
+  };
+  start();
+}
+
+// A short video clip of a dice game to share (js/replay.js), from the scorecard.
+async function renderClip(id) {
   if (RP) { RP.stop(); RP = null; }
   app.innerHTML = `<div class="loading" role="status"><div class="dload" aria-hidden="true"><i></i><i></i></div><p>Loading the replay…</p></div>`;
   const r = await sb.rpc('game_card', {p_id: id});
   let g = r.data;
   if (r.error) { const q = await sb.from('game_results').select('*').eq('id', id).maybeSingle(); g = q.data; }
-  if (parse().a !== 'replay') return;
+  if (parse().a !== 'clip') return;
   const back = backLink('#/game/' + id, 'Scorecard');
-  if (!g || !window.REPLAY) { app.innerHTML = `${back}<div class="center"><div class="card narrow"><h2>Replay not available</h2><p class="lead">This game can't be played back.</p></div></div>`; return; }
+  if (!g || !canClip(g)) { app.innerHTML = `${back}<div class="center"><div class="card narrow"><h2>Replay not available</h2><p class="lead">This game can't be played back.</p></div></div>`; return; }
   const game = GAMES[g.game] || {title: g.game};
   const link = shareUrl('game/' + id, 'game/' + id);
   app.innerHTML = `${back}<div class="page rpage"><div class="rpwrap" id="rpw"></div>
@@ -1854,7 +1912,7 @@ async function renderReplay(id) {
       <a class="btn soft" style="display:grid;place-items:center;text-decoration:none;margin-top:10px" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`${(g.winner_names || []).join(' and ')} won "${g.room_name}" on Game Night. See the scorecard: ${link}`)}">Send the scorecard link instead</a></section></div>`;
   // Each player's dice skin and your own board, fresh from the server, so the clip looks like the game did.
   await Promise.race([Promise.all([loadCos((g.players || []).map(p => p.user_id)), PG ? null : loadProgress()]), new Promise(r => setTimeout(r, 1500))]);
-  if (parse().a !== 'replay' || !$('#rpw')) return;
+  if (parse().a !== 'clip' || !$('#rpw')) return;
   const skins = Object.fromEntries((g.players || []).map(p => [p.user_id, skinFor(p.user_id)]));
   const ctl = RP = REPLAY.mount($('#rpw'), g, {title: game.title, skins, board: PG?.equipped?.theme || 'classic'});
   ctl.onEnd = () => { const b = $('#rpp'); if (b) b.textContent = 'Play again'; };
@@ -2197,7 +2255,7 @@ function bindGameSwipes(el) {
   if (!swOk() || !el) return;
   SWIPE.bind(el, '.gitem', row => {
     const id = row.getAttribute('href').split('/').pop();
-    const lead = window.REPLAY ? [{label: 'Replay', icon: SWI.replay, tone: 'purple', run: () => go('#/replay/' + id)}] : [];
+    const lead = window.CPU?.replay ? [{label: 'Replay', icon: SWI.replay, tone: 'purple', run: () => go('#/replay/' + id)}] : [];
     return {lead, trail: [{label: 'Share', icon: SWI.share, tone: 'blue', run: () => shareLink(shareUrl('game/' + id, 'game/' + id), 'Game Night scorecard', 'See the scorecard on Game Night')}]};
   });
   swipeHint(el, 'game');
@@ -3138,13 +3196,13 @@ function drawResults(celebrate) {
   const links = gr => {
     if (!gr) return;
     const a = $('#fsc'); if (a) { a.href = '#/game/' + gr.id; a.hidden = false; }
-    const r = $('#frp'); if (r && window.REPLAY && (gr.players || []).some(p => (p.results || []).length)) { r.href = '#/replay/' + gr.id; r.hidden = false; }
+    const r = $('#frp'); if (r && canReplay({game: room.game, ...gr})) { r.href = '#/replay/' + gr.id; r.hidden = false; }
     const s = $('#fsh'); if (s) { s.hidden = false; s.onclick = () => shareLink(shareUrl('game/' + gr.id, 'game/' + gr.id), 'Game Night scorecard', `${(winners.map(w => w.name)).join(' and ')} won "${room.name}" on Game Night`); }
   };
   if (gr) links(gr);
   else if (!R.fin.grAsk) {
     R.fin.grAsk = true;
-    sb.from('game_results').select('id,started_at,finished_at,players').eq('room_id', room.id).eq('round', room.round).maybeSingle().then(({data}) => {
+    sb.from('game_results').select('*').eq('room_id', room.id).eq('round', room.round).maybeSingle().then(({data}) => {
       if (!R || !R.fin || R.fin.key !== key || !data) return;
       R.fin.gr = data;
       // Someone who left before this phone saw the result: draw once more with them on the podium.
