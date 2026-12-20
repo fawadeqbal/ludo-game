@@ -38,8 +38,10 @@ const CQ = window.CSS && CSS.supports('width', '1cqw');
 const H = e => ({set innerHTML(v) { if (e && e.__h !== v) { e.__h = v; e.innerHTML = v; } }});
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const fast = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// A replay can run the animations slower or faster (js/cpu.js); everything else plays at 1.
+const pace = ms => ms * (window.CPU && CPU.pace ? CPU.pace() : 1);
 const f1 = n => Math.round(n * 10) / 10;
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+const sleep = ms => new Promise(r => setTimeout(r, pace(ms)));
 
 // Centre of square n (1-100) in board units (the board is 1000 x 1000). 0 is the start, just off square 1.
 function sq(n) {
@@ -259,7 +261,7 @@ function tween(ms, fn) {
   return new Promise(res => {
     if (fast()) { fn(1); return res(); }
     const t0 = performance.now();
-    const step = now => { const t = Math.min(1, (now - t0) / ms); fn(t); if (t < 1 && view) requestAnimationFrame(step); else res(); };
+    const len = pace(ms), step = now => { const t = Math.min(1, (now - t0) / len); fn(t); if (t < 1 && view) requestAnimationFrame(step); else res(); };
     requestAnimationFrame(step);
   });
 }
@@ -408,7 +410,7 @@ function mount(el, ctx) {
   document.body.classList.add('ingame');
   el.innerHTML = `<div class="gs snk">
     <header class="gbar"><a class="gb" href="${ctx.back || '#/'}" aria-label="${ctx.back ? 'Back to the tournament' : 'Back to the menu'}">${SVG.back}</a>
-      <div class="gt"><b>${esc(room.name)}</b><span>Snakes and ladders · <i id="sklvl" style="font-style:normal">${levelName(room.rules)}</i>${ctx.watch ? ' · Watching live' : room.match_id ? ' · Tournament match' : room.id === 'cpu' ? ' · Practice vs computer' : ' · Room ' + esc(room.code)}</span></div>
+      <div class="gt"><b>${esc(room.name)}</b><span>Snakes and ladders · <i id="sklvl" style="font-style:normal">${levelName(room.rules)}</i>${ctx.replay ? ' · Replay' : ctx.watch ? ' · Watching live' : room.match_id ? ' · Tournament match' : room.id === 'cpu' ? ' · Practice vs computer' : ' · Room ' + esc(room.code)}</span></div>
       <button class="gb sco" id="gsc" type="button" aria-label="Scores">${SVG.trophy}</button><button class="gb" id="gmn" type="button" aria-label="Menu" aria-haspopup="dialog">${SVG.menu}</button></header>
     <div class="strip" id="strip"></div>
     ${GN.rstrip(ctx, SVG.smile)}
@@ -417,7 +419,7 @@ function mount(el, ctx) {
       <div class="skboard" id="skboard"><div class="skin">${boardSvg(levelOf(room.rules))}<div class="pawns" id="pawns"></div>
         <div class="fx" id="fx" aria-hidden="true"></div></div></div>
     </section>
-    <footer class="hud skhud${ctx.watch ? ' watching' : ''}">${ctx.watch ? `<div class="cheers" role="group" aria-label="Cheer the players">${ctx.cheers.map(c => `<button type="button" data-cheer="${c}" aria-label="Send ${c}">${c}</button>`).join('')}</div>` : ''}
+    <footer class="hud skhud${ctx.watch ? ' watching' : ''}">${ctx.replay ? '<div class="rpbar" id="rpbar"></div>' : ctx.watch ? `<div class="cheers" role="group" aria-label="Cheer the players">${ctx.cheers.map(c => `<button type="button" data-cheer="${c}" aria-label="Send ${c}">${c}</button>`).join('')}</div>` : ''}
       <div class="hl skhl"><div class="skme" id="skme"></div></div>
       <div class="hc skhc" id="act"><button class="skdie" id="hit" type="button" aria-label="Roll the die">${cube(ctx.last && ctx.last.round === room.round ? ctx.last.data.dice[0] : 5)}</button><span class="sklbl" id="sklbl"></span></div><div class="hr" id="hr"></div></footer>
     <aside class="side"><h3>Race to 100</h3><div class="rl">${esc(rulesSummary(room.rules))}</div><div class="sb" id="sb"></div></aside>

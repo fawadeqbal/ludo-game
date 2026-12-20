@@ -10,6 +10,8 @@ const $ = (s, r = document) => r.querySelector(s);
 const H = e => ({set innerHTML(v) { if (e && e.__h !== v) { e.__h = v; e.innerHTML = v; } }});
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fast = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// A replay can run the animations slower or faster (js/cpu.js); everything else plays at 1.
+const pace = ms => ms * (window.CPU && CPU.pace ? CPU.pace() : 1);
 const sum = chain => chain.flat().reduce((a, b) => a + b, 0);
 const isSix = r => r.every(v => v === 6);
 const dieIcon = n => `<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="1" y="1" width="14" height="14" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.6"/>${n === 1 ? '<circle cx="8" cy="8" r="1.8"/>' : '<circle cx="5" cy="5" r="1.6"/><circle cx="11" cy="11" r="1.6"/>'}</svg>`;
@@ -186,7 +188,7 @@ function mount(el, ctx) {
   const lastDice = ctx.last && ctx.last.round === room.round ? ctx.last.data.dice : [];
   el.innerHTML = `<div class="gs">
     <header class="gbar"><a class="gb" href="${ctx.back || '#/'}" aria-label="${ctx.back ? 'Back to the tournament' : 'Back to the menu'}">${SVG.back}</a>
-      <div class="gt"><b>${esc(room.name)}</b><span>${esc(rulesSummary(room.rules))}${ctx.watch ? ' · Watching live' : room.match_id ? ' · Tournament match' : room.id === 'cpu' ? ' · Practice vs computer' : ' · Room ' + esc(room.code)}</span></div>
+      <div class="gt"><b>${esc(room.name)}</b><span>${esc(rulesSummary(room.rules))}${ctx.replay ? ' · Replay' : ctx.watch ? ' · Watching live' : room.match_id ? ' · Tournament match' : room.id === 'cpu' ? ' · Practice vs computer' : ' · Room ' + esc(room.code)}</span></div>
       <button class="gb sco" id="gsc" type="button" aria-label="Scores">${SVG.trophy}</button><button class="gb" id="gmn" type="button" aria-label="Menu" aria-haspopup="dialog">${SVG.menu}</button></header>
     <div class="strip" id="strip"></div>
     ${GN.rstrip(ctx, SVG.smile)}
@@ -198,7 +200,7 @@ function mount(el, ctx) {
       <div class="msg" id="msg"></div>
       <div class="fx" id="fx" aria-hidden="true"></div>
     </section>
-    <footer class="hud${ctx.watch ? ' watching' : ''}">${ctx.watch ? `<div class="cheers" role="group" aria-label="Cheer the players">${ctx.cheers.map(c => `<button type="button" data-cheer="${c}" aria-label="Send ${c}">${c}</button>`).join('')}</div>` : ''}<div class="hl"><div class="prog" id="prog" aria-label="Rolls"></div><span id="pl"></span></div><div class="hc" id="act"></div><div class="hr" id="hr"></div></footer>
+    <footer class="hud${ctx.watch ? ' watching' : ''}">${ctx.replay ? '<div class="rpbar" id="rpbar"></div>' : ctx.watch ? `<div class="cheers" role="group" aria-label="Cheer the players">${ctx.cheers.map(c => `<button type="button" data-cheer="${c}" aria-label="Send ${c}">${c}</button>`).join('')}</div>` : ''}<div class="hl"><div class="prog" id="prog" aria-label="Rolls"></div><span id="pl"></span></div><div class="hc" id="act"></div><div class="hr" id="hr"></div></footer>
     <aside class="side"><h3>Scoreboard</h3><div class="rl">${esc(rulesSummary(room.rules))}</div><div class="sb" id="sb"></div></aside>
   </div>`;
   view = {el, msgFor: null, msg: '', ctx, turnSeat: room.turn_seat + ':' + ((room.state && room.state.so) || 0), sheet: null, anim: false, beepAt: null};
@@ -320,8 +322,8 @@ function animate(ev, ctx) {
       else if (d.passed && d.last === false && !d.so) { GN.beep('win'); GN.buzz([60, 40, 120]); fx(`Target passed!<small>Keep rolling · ${d.score} so far</small>`, 'big6 pass', 1600); }
       else if (d.passed) { GN.beep('win'); GN.buzz([60, 40, 120]); fx(`Target passed!<small>+${d.value} · ${d.score} in all</small>`, 'big6 pass', 1600); }
       else { GN.beep(d.chain.length > 1 ? 'six' : 'ok'); fx('+' + d.value, d.chain.length > 1 ? 'plus gold' : 'plus', 1300); }
-      setTimeout(() => { t.classList.remove('shake', 'flash'); if (view) view.anim = false; res(); }, d.outcome === 'again' ? 700 : 1000);
-    }, fast() ? 200 : 1080);
+      setTimeout(() => { t.classList.remove('shake', 'flash'); if (view) view.anim = false; res(); }, pace(d.outcome === 'again' ? 700 : 1000));
+    }, fast() ? 200 : pace(1080));
   });
 }
 
