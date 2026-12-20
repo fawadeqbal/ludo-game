@@ -13,7 +13,7 @@
     'Every coin table is open to you.': 'ہر سکوں والی ٹیبل آپ کے لیے کھلی ہے۔',
     'If nobody is free in 30 seconds, you can play the computer instead.': 'اگر 30 سیکنڈ میں کوئی نہ ملے تو آپ کمپیوٹر سے کھیل سکتے ہیں۔',
     'No tables are open for this game right now. Check back soon.': 'اس گیم کی ابھی کوئی ٹیبل کھلی نہیں۔ کچھ دیر بعد دیکھیں۔',
-    'Starter table': 'اسٹارٹر ٹیبل', 'Bronze table': 'برانز ٹیبل', 'Silver table': 'سلور ٹیبل', 'Gold table': 'گولڈ ٹیبل', 'Platinum table': 'پلاٹینم ٹیبل',
+    'Starter table': 'اسٹارٹر ٹیبل', 'Rookie table': 'روکی ٹیبل', 'Copper table': 'کاپر ٹیبل', 'Champion table': 'چیمپئن ٹیبل', 'Pot': 'کل رقم', 'No coins': 'کوئی سکے نہیں', 'No entry': 'کوئی داخلہ نہیں', 'Table': 'ٹیبل', 'Bronze table': 'برانز ٹیبل', 'Silver table': 'سلور ٹیبل', 'Gold table': 'گولڈ ٹیبل', 'Platinum table': 'پلاٹینم ٹیبل',
     'Diamond table': 'ڈائمنڈ ٹیبل', 'Master table': 'ماسٹر ٹیبل', 'Legend table': 'لیجنڈ ٹیبل', 'Royal table': 'رائل ٹیبل', 'Emperor table': 'ایمپرر ٹیبل',
     // replays on the game board (2026-12-20)
     'Clip not available': 'کلپ دستیاب نہیں', 'The game plays again on its own board, full screen. Your phone\'s screen recorder makes the video.': 'گیم اپنے بورڈ پر پوری اسکرین پر دوبارہ چلتی ہے۔ ویڈیو آپ کے فون کا اسکرین ریکارڈر بناتا ہے۔',

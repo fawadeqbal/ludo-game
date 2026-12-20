@@ -2882,7 +2882,7 @@ function drawLobby() {
     </section>
     <section class="card lset">${rulesRow(g, room.rules, host ? 'lrcz' : '')}
       ${room.kind === 'casual' && !room.match_id && 'is_public' in room ? `<div class="field lpub"><b>Who can join?</b>${host ? pubChips(room.is_public, 'lpub') : `<p class="pubtag">${room.is_public ? ICONS.globe + 'Public room' : ICONS.lock + 'Invite only'}</p>`}</div>` : ''}
-      ${room.stake != null && room.kind === 'casual' && !room.match_id ? (host && !isGuest() && !roomBots() ? `<label class="f" style="margin-top:12px">Table stake</label>${stakeChips(room.stake || 0, 'lst', null, [...new Set([...ROOM_STAKES(room.game), room.stake || 0])].sort((x, y) => x - y))}` : '') + `<p class="small stnote">${room.stake ? `${COIN} Everyone puts in <b>${fmtN(room.stake)} coins</b> when the game starts. The winner takes the pot of ${fmtN(room.stake * players.length)}.` : 'Free table: no coins at stake.'}</p>` : ''}
+      ${room.stake != null && room.kind === 'casual' && !room.match_id ? (host && !isGuest() && !roomBots() ? `<label class="f" style="margin-top:12px">Table</label>${coinGrid('lst', [...new Set([...ROOM_STAKES(room.game), room.stake || 0])].sort((x, y) => x - y).map(v => coinCard(v, {sel: v === (room.stake || 0), big: ['Pot', v * Math.max(2, players.length)], plus: players.length < room.max_players})))}` : '') + `<p class="small stnote">${room.stake ? `${COIN} Everyone puts in <b>${fmtN(room.stake)} coins</b> when the game starts. The winner takes the pot of ${fmtN(room.stake * players.length)}.` : 'Free table: no coins at stake.'}</p>` : ''}
       <div class="row2 lvrow">${host && players.length > 1 ? '<button class="sec" id="lvh" type="button">Leave room</button>' : ''}<button class="danger" id="lv" type="button">${host ? 'Close room' : 'Leave room'}</button></div></section>
     <div class="lcta">
         ${host ? (room.game === 'kat' && players.length < 2 ? `<div class="waiting"><span>Kat is for two players. Waiting for a second player</span><span class="dots"><i></i><i></i><i></i></span></div>` : (sl => `<button class="btn gold" id="st" type="button"${sl && sl.off ? ' disabled' : ''}>${sl ? esc(sl.label) : players.length < 2 ? 'Start game (just you)' : `Start game with ${players.length} players`}</button>`)(g.startLabel && g.startLabel(players.length, room.rules)))
@@ -5382,7 +5382,8 @@ function feeTiles(g, cur, id, have) {
   const list = [...(tfreeOn(g) ? [0] : []), ...tfeesOf(g)];
   if (cur != null && !list.includes(cur)) list.push(cur);
   list.sort((a, b) => a - b);
-  return `<div class="entries nrent tfees" id="${id}" role="group" aria-label="Entry fee">${list.map(v => `<button type="button" class="ent" data-st="${v}" aria-pressed="${v === cur}"${v > have && v !== cur ? ' disabled' : ''}><span>${v ? COIN + `<b>${fmtK(v)}</b>` : '<b>Free</b>'}</span></button>`).join('')}</div>`;
+  return coinGrid(id, list.map(v => coinCard(v, {sel: v === cur, name: v ? TTIER[tierIx(v)][1] : 'Free', big: ['Entry', v], line: '', dis: v > have && v !== cur,
+    st: v > have && v !== cur ? `<span class="qtneed">${ECO_IC.lock}Need ${fmtShort(v)}</span>` : ''})), 'Entry fee');
 }
 // The server cleans these rules, so they're complete. Without settings: the standard rules, which have no gem re-rolls.
 const matchRules = (g, kind) => { const s = GSET(g), r = s && s[kind]; if (r && Object.keys(r).length) return r; const {reroll, ...d} = GAMES[g].defaults; return d; };
@@ -5562,7 +5563,7 @@ function renderNewRoom(gid) {
     if (mode === 'coins') {
       const have = PG ? PG.coins : 0;
       if (!ENTRY.includes(SETUP.stake) || SETUP.stake > have) SETUP.stake = ENTRY.filter(v => v <= have).pop() || ENTRY[0];
-      st.innerHTML = `<div class="entries nrent" role="group" aria-label="Coins each player puts in">${ENTRY.map(v => `<button type="button" class="ent" data-st="${v}" aria-pressed="${v === SETUP.stake}"${v > have ? ' disabled' : ''}><span>${COIN}<b>${fmtK(v)}</b></span></button>`).join('')}</div>
+      st.innerHTML = `${coinGrid('nrtg', ENTRY.map(v => coinCard(v, {sel: v === SETUP.stake, lk: v > have, plus: gid !== 'kat', st: v > have ? '' : '<span class="qtlive qtq">Tap to choose</span>'})))}
         <p class="small muted nrnote">Everyone puts in ${fmtN(SETUP.stake)} coins when the game starts. The winner takes the pot.${have < ENTRY[0] ? ' Get a free top-up in your wallet first.' : ''}</p>`;
     } else st.innerHTML = '';
     const b = $('#cb');
@@ -5576,7 +5577,9 @@ function renderNewRoom(gid) {
     if (b.disabled) return;
     mode = SETUP.mode = b.dataset.m; draw();
   };
-  $('#sustake').onclick = e => { const b = e.target.closest('[data-st]'); if (!b || b.disabled) return; SETUP.stake = +b.dataset.st; draw(); };
+  $('#sustake').onclick = e => { const b = e.target.closest('[data-st]'); if (!b || b.disabled) return;
+    if (b.dataset.lk) return toast(`You need ${fmtN(+b.dataset.st)} coins for this table. Win games, open your stash or get a top-up in your wallet.`);
+    SETUP.stake = +b.dataset.st; draw(); };
   $('#nf').onsubmit = async e => {
     e.preventDefault(); const btn = $('#cb'); if (btn.disabled) return;
     busy(btn, true, 'Creating…');
@@ -5602,17 +5605,32 @@ function renderNewRoom(gid) {
 const QT = {counts: {}, ok: true};
 const MEDAL_RK = '🏅';
 // Every coin table gets a name and a colour from its entry, so the bigger tables look grander.
-const TTIER = [[0, 'Starter'], [500, 'Bronze'], [1e3, 'Silver'], [5e3, 'Gold'], [25e3, 'Platinum'], [1e5, 'Diamond'], [5e5, 'Master'], [1e6, 'Legend'], [5e6, 'Royal'], [5e7, 'Emperor']];
+const TTIER = [[0, 'Starter'], [50, 'Rookie'], [100, 'Bronze'], [250, 'Copper'], [500, 'Silver'], [1e3, 'Gold'], [5e3, 'Platinum'], [25e3, 'Diamond'], [1e5, 'Master'], [5e5, 'Champion'], [1e6, 'Legend'], [5e6, 'Royal'], [5e7, 'Emperor']];
 const tierIx = v => TTIER.reduce((i, t, k) => v >= t[0] ? k : i, 0);
 const tableName = v => TTIER[tierIx(v)][1] + ' table';
-// A pile of coins that grows with the table: one stack for the small tables, up to four with a crown for the biggest.
+// A pile of coins that grows with the table: one stack for the small tables, a star from Diamond, four stacks and a crown for Royal and up.
 function coinPile(ix) {
-  const n = Math.min(4, 1 + Math.floor(ix / 2.5)), stacks = [[], [[32, 5]], [[22, 4], [42, 5]], [[14, 3], [32, 6], [50, 4]], [[10, 3], [26, 5], [42, 6], [56, 3]]][n];
+  const n = Math.min(4, 1 + Math.floor(ix / 3)), stacks = [[], [[32, 5]], [[22, 4], [42, 5]], [[14, 3], [32, 6], [50, 4]], [[10, 3], [26, 5], [42, 6], [56, 3]]][n];
   const coin = (x, y) => `<ellipse cx="${x}" cy="${y + 2}" rx="9" ry="3.6" fill="#b8862a"/><ellipse cx="${x}" cy="${y}" rx="9" ry="3.6" fill="#ffc94d" stroke="#b8862a" stroke-width="1.2"/>`;
   const body = stacks.map(([x, h]) => Array.from({length: h}, (_, k) => coin(x, 50 - k * 5)).join('')).join('');
-  const crown = ix >= 8 ? '<path d="M24 12l5 5 3-8 3 8 5-5-2 11H26z" fill="#ffe08a" stroke="#b8862a" stroke-width="1.4" stroke-linejoin="round"/>' : ix >= 5 ? '<path d="M32 6l2.2 5 5.3.4-4 3.4 1.3 5.2L32 17.2 27.2 20l1.3-5.2-4-3.4 5.3-.4z" fill="#fff" opacity=".92"/>' : '';
+  const crown = ix >= 11 ? '<path d="M24 12l5 5 3-8 3 8 5-5-2 11H26z" fill="#ffe08a" stroke="#b8862a" stroke-width="1.4" stroke-linejoin="round"/>' : ix >= 7 ? '<path d="M32 6l2.2 5 5.3.4-4 3.4 1.3 5.2L32 17.2 27.2 20l1.3-5.2-4-3.4 5.3-.4z" fill="#fff" opacity=".92"/>' : '';
   return `<svg viewBox="0 0 64 58" aria-hidden="true">${crown}${body}</svg>`;
 }
+// One look for every coin table choice: Quick match, New room, the room lobby and tournament entry fees.
+// v: coins each player puts in (0 = free). o: at ('t' or 'st': the data attribute), sel, lk (locked), lkText, big ([label, coins]),
+// name (heading), line (the entry pill), plus (the pot can grow), pop (Popular tag), st (status line), dis (disabled instead of locked).
+function coinCard(v, o = {}) {
+  const ix = tierIx(v), at = o.at || 'st', lk = !!o.lk, name = o.name || (v ? tableName(v) : 'Free table');
+  const [bl, bv] = o.big || ['Win', v * 2];
+  const art = v ? coinPile(ix) : '<span class="qtkfree" aria-hidden="true">🤝</span>';
+  const big = v ? `<span class="qtkwin"><small>${bl}</small><b>${COIN}${fmtShort(bv)}${o.plus ? '+' : ''}</b></span>` : '<span class="qtkwin"><small>No coins</small><b>Free</b></span>';
+  const line = o.line != null ? o.line : v ? `<span class="qtkent">Entry ${COIN}<b>${fmtShort(v)}</b></span>` : '<span class="qtkent">No entry</span>';
+  const st = lk ? `<span class="qtneed">${ECO_IC.lock}${esc(o.lkText || `Need ${fmtShort(v)}`)}</span>` : o.st || '';
+  return `<button type="button" class="qtk ${v ? 'tt' + ix : 'ttf'}${lk || o.dis ? ' lk' : ''}" data-${at}="${v}"${lk ? ' data-lk="1"' : ''}${o.dis ? ' disabled' : ''} aria-pressed="${!!o.sel}">
+    <span class="qtkh"><b>${esc(name)}</b>${o.pop && !lk ? '<span class="qtkpop">Popular</span>' : ''}</span>
+    <span class="qtkpile">${art}</span>${big}${line}<span class="qtkst">${st}</span></button>`;
+}
+const coinGrid = (id, cards, label = 'Coins each player puts in') => `<div class="qtgrid" id="${id}" role="group" aria-label="${label}">${cards.join('')}</div>`;
 function renderTables(gid) {
   const qOn = modeOn(gid, 'quick'), rOn = modeOn(gid, 'ranked');
   if (!qOn && !rOn) return renderPickGame('quick');
@@ -5654,14 +5672,8 @@ function renderTables(gid) {
       const goal = o.guest ? `<div class="qtgoal">${ECO_IC.lock}<span>Save your progress to play for coins.</span></div>`
         : next ? `<div class="qtgoal"><span class="qtgt">Win <b>${fmtN(next - o.have)}</b> more coins to open the ${esc(tableName(next))}</span><span class="qtbar"><i style="width:${Math.max(4, Math.min(100, Math.round(o.have / next * 100)))}%"></i></span></div>`
         : `<div class="qtgoal"><span class="qtgt">Every coin table is open to you.</span></div>`;
-      coins = `<h3 class="qth">Coin tables</h3>${goal}<div class="qtgrid">${o.coins.map(v => {
-        const lk = o.guest || o.have < v, ix = tierIx(v);
-        return `<button type="button" class="qtk tt${ix}${lk ? ' lk' : ''}" data-t="${v}"${lk ? ' data-lk="1"' : ''} ${sel(v)}>
-          <span class="qtkh"><b>${esc(tableName(v))}</b>${popOn && v === pop && !lk ? '<span class="qtkpop">Popular</span>' : ''}</span>
-          <span class="qtkpile">${coinPile(ix)}</span>
-          <span class="qtkwin"><small>Win</small><b>${COIN}${fmtShort(v * 2)}</b></span>
-          <span class="qtkent">Entry ${COIN}<b>${fmtShort(v)}</b></span>
-          <span class="qtkst">${lk ? `<span class="qtneed">${ECO_IC.lock}${o.guest ? 'Save your progress' : `Need ${fmtShort(v)}`}</span>` : live(v) || '<span class="qtlive qtq">Tap to choose</span>'}</span></button>`; }).join('')}</div>`;
+      coins = `<h3 class="qth">Coin tables</h3>${goal}${coinGrid('qtgr', o.coins.map(v => { const lk = o.guest || o.have < v;
+        return coinCard(v, {at: 't', sel: v === cur, lk, lkText: o.guest ? 'Save your progress' : '', pop: popOn && v === pop, st: live(v) || '<span class="qtlive qtq">Tap to choose</span>'}); }), 'Coin tables')}`;
     }
     $('#qtl').innerHTML = (tiles.length ? `<div class="nrmodes qtmodes${tiles.length === 1 ? ' one' : ''}">${tiles.join('')}</div>` : '') + coins
       || '<p class="muted">No tables are open for this game right now. Check back soon.</p>';
