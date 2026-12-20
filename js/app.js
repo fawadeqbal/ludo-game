@@ -5598,32 +5598,77 @@ function renderNewRoom(gid) {
   if (!PG) loadProgress().then(() => { if ($('#nf') && parse().a === 'new') { wal(); draw(); } });
 }
 
-/* ---------- quick match tables (#/quick/<game>): Ranked, a free table and coin tables up to 5 million ---------- */
+/* ---------- quick match tables (#/quick/<game>): the same steps as a new room, with Ranked, a free table and coin tables ---------- */
 const QT = {counts: {}, ok: true};
 const MEDAL_RK = '🏅';
+// Every coin table gets a name and a colour from its entry, so the bigger tables look grander.
+const TTIER = [[0, 'Starter'], [500, 'Bronze'], [1e3, 'Silver'], [5e3, 'Gold'], [25e3, 'Platinum'], [1e5, 'Diamond'], [5e5, 'Master'], [1e6, 'Legend'], [5e6, 'Royal'], [5e7, 'Emperor']];
+const tierIx = v => TTIER.reduce((i, t, k) => v >= t[0] ? k : i, 0);
+const tableName = v => TTIER[tierIx(v)][1] + ' table';
+// A pile of coins that grows with the table: one stack for the small tables, up to four with a crown for the biggest.
+function coinPile(ix) {
+  const n = Math.min(4, 1 + Math.floor(ix / 2.5)), stacks = [[], [[32, 5]], [[22, 4], [42, 5]], [[14, 3], [32, 6], [50, 4]], [[10, 3], [26, 5], [42, 6], [56, 3]]][n];
+  const coin = (x, y) => `<ellipse cx="${x}" cy="${y + 2}" rx="9" ry="3.6" fill="#b8862a"/><ellipse cx="${x}" cy="${y}" rx="9" ry="3.6" fill="#ffc94d" stroke="#b8862a" stroke-width="1.2"/>`;
+  const body = stacks.map(([x, h]) => Array.from({length: h}, (_, k) => coin(x, 50 - k * 5)).join('')).join('');
+  const crown = ix >= 8 ? '<path d="M24 12l5 5 3-8 3 8 5-5-2 11H26z" fill="#ffe08a" stroke="#b8862a" stroke-width="1.4" stroke-linejoin="round"/>' : ix >= 5 ? '<path d="M32 6l2.2 5 5.3.4-4 3.4 1.3 5.2L32 17.2 27.2 20l1.3-5.2-4-3.4 5.3-.4z" fill="#fff" opacity=".92"/>' : '';
+  return `<svg viewBox="0 0 64 58" aria-hidden="true">${crown}${body}</svg>`;
+}
 function renderTables(gid) {
   const qOn = modeOn(gid, 'quick'), rOn = modeOn(gid, 'ranked');
   if (!qOn && !rOn) return renderPickGame('quick');
   const g = GAMES[gid]; QS.game = gid;
   if (g.levels && !g.levels.some(l => l[0] === QS.level)) QS.level = g.defaults.level;
-  app.innerHTML = `${backLink('#/quick')}<div class="pickg qtab"><div class="suh"><h1 class="sech">Quick match</h1><a class="wallink" href="#/wallet" id="suw" aria-label="Wallet"></a></div>
-    <div class="nrg qtg"><span class="nrart">${g.art || ''}</span><span class="nrt"><b>${esc(g.title)}${betaTag(g)}</b><small>${esc(g.rulesSummary({...matchRules(gid, qOn ? 'quick' : 'ranked'), ...(g.levels ? {level: QS.level} : {})}))}</small></span><a class="tbtn nrch" href="#/quick">Change</a></div>
-    ${g.levels ? `<div class="seg qtlv" role="group" aria-label="Board">${g.levels.map(([v, l]) => `<button type="button" data-lv="${v}" aria-pressed="${v === QS.level}">${l}</button>`).join('')}</div>` : ''}
-    <div class="qtl" id="qtl"></div>
-    <p class="small muted qtn">You only meet players at the same table${g.levels ? ' and board' : ''}. Everyone plays the standard rules. If nobody is free in 30 seconds, you can play the computer instead.</p></div>`;
+  app.innerHTML = `${backLink('#/quick')}<form class="setup nr qtab" id="qf" novalidate>
+    <div class="suh"><h1 class="sech">Quick match</h1><a class="wallink" href="#/wallet" id="suw" aria-label="Wallet"></a></div>
+    <section class="sus"><div class="sush"><i>1</i><b>Selected game</b></div>
+      <div class="nrg"><span class="nrart">${g.art || ''}</span><span class="nrt"><b>${esc(g.title)}${betaTag(g)}</b><small>${esc(g.rulesSummary({...matchRules(gid, qOn ? 'quick' : 'ranked'), ...(g.levels ? {level: QS.level} : {})}))}</small></span><a class="tbtn nrch" href="#/quick">Change</a></div>
+      ${g.levels ? `<div class="field qtlvf"><b>Board</b><div class="seg qtlv" role="group" aria-label="Board">${g.levels.map(([v, l]) => `<button type="button" data-lv="${v}" aria-pressed="${v === QS.level}">${l}</button>`).join('')}</div></div>` : ''}</section>
+    <section class="sus"><div class="sush"><i>2</i><b>Choose a table</b></div><div id="qtl"></div>
+      <p class="small muted qtn">You only meet players at the same table${g.levels ? ' and board' : ''}. Everyone plays the standard rules.</p></section>
+    <div class="sucta"><button class="btn gold nrgo" id="qgo" type="submit"></button><small class="muted">If nobody is free in 30 seconds, you can play the computer instead.</small></div></form>`;
   const wal = () => { const w = $('#suw'); if (w) w.innerHTML = PG ? coinsHtml(PG.coins) + (eco() ? gemsHtml(PG.gems) : '') : ''; };
+  const busyAt = v => { const c = QT.counts[gid + ':' + v]; return c ? (c.playing || 0) + (c.waiting || 0) : 0; };
   const live = v => { const c = QT.counts[gid + ':' + v]; if (!c) return ''; const t = [c.playing ? `${fmtN(c.playing)} playing` : '', c.waiting ? `${fmtN(c.waiting)} waiting` : ''].filter(Boolean).join(' · ');
     return t ? `<span class="qtlive"><i class="ldot"></i>${t}</span>` : ''; };
+  // What can be played here right now: 'ranked', 0 for the free table, or the entry of a coin table.
+  const opts = () => {
+    const have = PG ? PG.coins : 0, guest = isGuest(), quickOn = qOn && !featOff('quick');
+    return {have, guest, rk: rOn && !featOff('ranked'), free: quickOn && freeOn(gid), coins: quickOn && eco() ? [...tablesOf(gid)].sort((a, b) => a - b) : []};
+  };
+  const canPick = (o, p) => p === 'ranked' ? o.rk && !o.guest : p === 0 ? o.free : o.coins.includes(p) && !o.guest && o.have >= p;
+  // The table chosen last stays chosen while it can be played; otherwise the free table, Ranked or the biggest coin table you can afford.
+  let cur = null;
+  const pickOf = o => { const want = QS.pick ?? QS.stake ?? 0; if (canPick(o, want)) return want;
+    return o.free ? 0 : o.rk && !o.guest ? 'ranked' : o.coins.filter(v => o.have >= v && !o.guest).pop() ?? null; };
   const draw = () => {
     wal();
-    const have = PG ? PG.coins : 0, guest = isGuest(), coinsOn = qOn && eco(), ENTRY = tablesOf(gid);
-    const card = (k, ic, title, sub, extra, attrs) => `<button type="button" class="qtc ${k}" ${attrs}><span class="qti">${ic}</span><span class="qtt"><b>${title}</b><small>${sub}</small>${extra}</span><span class="qtgo">Play</span></button>`;
-    const rk = featOff('ranked') || !rOn ? '' : card('rk', MEDAL_RK, 'Ranked', guest ? 'Save your progress to play ranked' : 'Free · Win +25 points, lose −15', '', `data-t="ranked"${guest ? ' data-lk="1"' : ''}`);
-    const free = qOn && freeOn(gid) && !featOff('quick') ? card('fr', '🤝', 'Free table', 'No entry · A win pays 25 coins', live(0), 'data-t="0"') : '';
-    const coins = coinsOn && !featOff('quick') ? ENTRY.map(v => {
-      const lk = guest || have < v;
-      return `<button type="button" class="qtc cn${lk ? ' lk' : ''}" data-t="${v}"${lk ? ' data-lk="1"' : ''}><span class="qti qtamt">${COIN}<b>${fmtK(v)}</b></span><span class="qtt"><b>${fmtK(v)} table</b><small>Entry ${fmtN(v)} · Win ${fmtN(v * 2)}</small>${lk ? `<span class="qtneed">${ECO_IC.lock}${guest ? 'Save your progress first' : `Need ${fmtK(v)} coins`}</span>` : live(v)}</span><span class="qtgo">${lk ? ECO_IC.lock : 'Play'}</span></button>`; }).join('') : '';
-    $('#qtl').innerHTML = rk + free + (coins ? `<h3 class="qth">Coin tables</h3>${coins}` : '');
+    const o = opts(); cur = pickOf(o);
+    const sel = p => `aria-pressed="${p === cur}"`;
+    const tiles = [
+      o.free ? `<button type="button" class="nrm qtm" data-t="0" ${sel(0)}><span class="smi">🤝</span><b>Free table</b><small>No entry · A win pays 25 coins</small>${live(0)}</button>` : '',
+      o.rk ? `<button type="button" class="nrm qtm${o.guest ? ' lk' : ''}" data-t="ranked"${o.guest ? ' data-lk="1"' : ''} ${sel('ranked')}><span class="smi">${o.guest ? ECO_IC.lock : MEDAL_RK}</span><b>Ranked</b><small>${o.guest ? 'Save your progress first' : 'Free · Win +25 points'}</small></button>` : ''].filter(Boolean);
+    let coins = '';
+    if (o.coins.length) {
+      const pop = o.coins.reduce((b, v) => busyAt(v) > busyAt(b) ? v : b, o.coins[0]), popOn = busyAt(pop) > 0;
+      const next = o.guest ? null : o.coins.find(v => v > o.have);
+      const goal = o.guest ? `<div class="qtgoal">${ECO_IC.lock}<span>Save your progress to play for coins.</span></div>`
+        : next ? `<div class="qtgoal"><span class="qtgt">Win <b>${fmtN(next - o.have)}</b> more coins to open the ${esc(tableName(next))}</span><span class="qtbar"><i style="width:${Math.max(4, Math.min(100, Math.round(o.have / next * 100)))}%"></i></span></div>`
+        : `<div class="qtgoal"><span class="qtgt">Every coin table is open to you.</span></div>`;
+      coins = `<h3 class="qth">Coin tables</h3>${goal}<div class="qtgrid">${o.coins.map(v => {
+        const lk = o.guest || o.have < v, ix = tierIx(v);
+        return `<button type="button" class="qtk tt${ix}${lk ? ' lk' : ''}" data-t="${v}"${lk ? ' data-lk="1"' : ''} ${sel(v)}>
+          <span class="qtkh"><b>${esc(tableName(v))}</b>${popOn && v === pop && !lk ? '<span class="qtkpop">Popular</span>' : ''}</span>
+          <span class="qtkpile">${coinPile(ix)}</span>
+          <span class="qtkwin"><small>Win</small><b>${COIN}${fmtShort(v * 2)}</b></span>
+          <span class="qtkent">Entry ${COIN}<b>${fmtShort(v)}</b></span>
+          <span class="qtkst">${lk ? `<span class="qtneed">${ECO_IC.lock}${o.guest ? 'Save your progress' : `Need ${fmtShort(v)}`}</span>` : live(v) || '<span class="qtlive qtq">Tap to choose</span>'}</span></button>`; }).join('')}</div>`;
+    }
+    $('#qtl').innerHTML = (tiles.length ? `<div class="nrmodes qtmodes${tiles.length === 1 ? ' one' : ''}">${tiles.join('')}</div>` : '') + coins
+      || '<p class="muted">No tables are open for this game right now. Check back soon.</p>';
+    const b = $('#qgo'), p = cur;
+    b.innerHTML = p === null ? '<b>Play</b><small>Choose a table</small>' : p === 'ranked' ? `<b>Play ranked</b><small>Free · Win +25 points, lose −15</small>`
+      : p === 0 ? '<b>Play</b><small>Free table · No entry</small>' : `<b>Play</b><small>${esc(tableName(p))} · Entry ${COIN}${fmtShort(p)} · Win ${COIN}${fmtShort(p * 2)}</small>`;
+    b.disabled = p === null;
   };
   draw();
   $('#qtl').onclick = e => {
@@ -5632,8 +5677,12 @@ function renderTables(gid) {
       if (isGuest()) return upgradeSheet(b.dataset.t === 'ranked' ? 'Save your progress to play ranked.' : 'Save your progress to play for coins.');
       return toast(`You need ${fmtN(+b.dataset.t)} coins for this table. Win games, open your stash or get a top-up in your wallet.`);
     }
-    if (b.dataset.t === 'ranked') return findMatch(gid, true, b.querySelector('.qtgo'));
-    QS.stake = +b.dataset.t; findMatch(gid, false, b.querySelector('.qtgo'));
+    QS.pick = b.dataset.t === 'ranked' ? 'ranked' : +b.dataset.t; draw();
+  };
+  $('#qf').onsubmit = e => {
+    e.preventDefault(); const btn = $('#qgo'); if (btn.disabled || cur === null) return;
+    if (cur === 'ranked') return findMatch(gid, true, btn);
+    QS.stake = cur; findMatch(gid, false, btn);
   };
   if ($('.qtlv')) $('.qtlv').onclick = e => { const b = e.target.closest('[data-lv]'); if (b) { QS.level = b.dataset.lv; renderTables(gid); } };
   if (!PG) loadProgress().then(() => { if ($('#qtl') && parse().b === gid) draw(); });
@@ -6206,6 +6255,7 @@ function drawSearch() {
   if (!$('#qs')) {
     app.innerHTML = `<div class="center"><div class="card mid searchc" id="qs">
       <div class="radar" aria-hidden="true"><i></i><i></i>${av(0, nameOf(user), user.id)}</div>
+      ${room.stake && !ranked ? `<div class="qspot tt${tierIx(room.stake)}"><small>${esc(tableName(room.stake))} · Win</small><b>${COIN}${fmtShort(room.stake * 2)}</b></div>` : ''}
       <h2>Looking for a player</h2><p class="lead">${esc(g.title)}${g.levelName ? ' · ' + esc(g.levelName(room.rules)) : ''} · ${ranked ? 'Ranked' : room.stake ? `${fmtK(room.stake)} coins each` : 'Casual'} · <b id="qt">0:00</b></p>
       <div id="qfb" hidden><p class="small muted" style="margin:0 0 10px">Nobody's free right now. You can keep looking or play the computer.</p>
         <button class="btn gold" id="qcpu" type="button">${ICONS.bot} Play the computer</button></div>
