@@ -41,7 +41,7 @@ async def shot(p, name, wait=300):
 async def my_turn(p, t=15000):
   await p.wait_for_function("window.GAMES.carrom._test.can()", timeout=t)
 async def scores(p):
-  return await p.evaluate("[...document.querySelectorAll('#strip .sp')].map(s=>[s.querySelector('b').textContent,+s.querySelector(':scope>span').textContent])")
+  return await p.evaluate("[...document.querySelectorAll('#strip .sp')].map(s=>[s.querySelector('b').textContent,parseInt(s.querySelector(':scope>span').textContent)])")
 async def best_shot(p):
   return await p.evaluate("window.GAMES.carrom._test.best()")
 async def main():
@@ -77,10 +77,12 @@ async def main():
     await my_turn(A)
     await A.evaluate("document.querySelector('#cmpos').value=420; document.querySelector('#cmpos').dispatchEvent(new Event('input'))")
     await A.evaluate("window.GAMES.carrom._test.aim(.42,-88,.85)"); await shot(A,'cr4-aiming-phone.png', 200)
-    # A real drag on the board: pull back from the striker and let go
+    # A real aim and shot, 8 Ball Pool style: drag on the board to point the line, then pull the power bar and let go
     box=await A.evaluate("(()=>{const b=document.querySelector('#cmboard').getBoundingClientRect();return [b.left,b.top,b.width]})()")
     u=box[2]/1116; sx=box[0]+(58+0.42*600+200)*u; sy=box[1]+(58+860)*u
-    await A.mouse.move(sx, sy+30*u); await A.mouse.down(); await A.mouse.move(sx+4*u, sy+250*u, steps=6)
+    await A.mouse.move(sx, sy-300*u); await A.mouse.down(); await A.mouse.move(sx-4*u, sy-420*u, steps=6); await A.mouse.up()
+    pw=await A.evaluate("(()=>{const r=document.querySelector('#cmpow').getBoundingClientRect();return [r.left+r.width/2,r.top+20,r.height]})()")
+    await A.mouse.move(pw[0], pw[1]); await A.mouse.down(); await A.mouse.move(pw[0], pw[1]+pw[2]*.8, steps=6)
     await shot(A,'cr4b-pull-back-phone.png', 100)
     await A.mouse.up()
     await A.wait_for_timeout(600); await shot(A,'cr5-break-phone.png', 0)
