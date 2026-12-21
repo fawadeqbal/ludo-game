@@ -83,19 +83,24 @@ export const RULE_FIELDS: Record<string, RuleField[]> = {
 
 /** 1,000 -> 1K, 5,000,000 -> 5M, like the game shows them. */
 export function shortCoins(n: number): string {
+  if (n >= 1_000_000_000_000 && n % 100_000_000_000 === 0) return `${n / 1_000_000_000_000}T`;
+  if (n >= 1_000_000_000 && n % 100_000_000 === 0) return `${n / 1_000_000_000}B`;
   if (n >= 1_000_000 && n % 100_000 === 0) return `${n / 1_000_000}M`;
   if (n >= 1_000 && n % 100 === 0) return `${n / 1_000}K`;
   return n.toLocaleString("en-US");
 }
 
-/** "2,500", "2.5k", "1m", "5 million" -> coins. Null when it isn't an amount from 1 to 100 million. */
+/** The biggest amount of coins anywhere in the game (the same ceiling as balances, tables and entry fees in the database). */
+export const MAX_COINS = Number.MAX_SAFE_INTEGER;
+
+/** "2,500", "2.5k", "1m", "5 million", "2b", "1 trillion" -> coins. Null when it isn't a whole amount from 1 to MAX_COINS. */
 export function parseCoins(raw: string): number | null {
   const s = raw.trim().toLowerCase().replace(/,/g, "").replace(/\s+/g, "");
-  const m = s.match(/^(\d+(?:\.\d+)?)(k|thousand|m|million)?$/);
+  const m = s.match(/^(\d+(?:\.\d+)?)(k|thousand|m|million|b|bn|billion|t|trillion)?$/);
   if (!m) return null;
-  const mult = m[2] === "k" || m[2] === "thousand" ? 1_000 : m[2] === "m" || m[2] === "million" ? 1_000_000 : 1;
+  const mult = { k: 1e3, thousand: 1e3, m: 1e6, million: 1e6, b: 1e9, bn: 1e9, billion: 1e9, t: 1e12, trillion: 1e12 }[m[2] ?? ""] ?? 1;
   const n = Math.round(Number(m[1]) * mult);
-  return Number.isFinite(n) && n >= 1 && n <= 100_000_000 ? n : null;
+  return Number.isSafeInteger(n) && n >= 1 && n <= MAX_COINS ? n : null;
 }
 
 export const gameKeys = { all: ["games", "settings"] as const };
@@ -134,7 +139,7 @@ export function looksProblem(looks: TableLook[]): string | null {
   const names = new Set<string>();
   for (const l of looks) {
     const name = l.name.trim().replace(/\s+/g, " ");
-    if (!Number.isInteger(l.coins) || l.coins < 1 || l.coins > 100_000_000) return `Every table starts at 1 to 100 million coins.`;
+    if (!Number.isSafeInteger(l.coins) || l.coins < 1) return `Every table starts at 1 coin or more.`;
     if (starts.has(l.coins)) return `Two tables start at ${shortCoins(l.coins)}.`;
     starts.add(l.coins);
     if (name.length < 1 || name.length > 24) return `Give the ${shortCoins(l.coins)} table a name of 1 to 24 letters.`;

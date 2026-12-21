@@ -10,7 +10,12 @@ describe("coin amounts", () => {
     expect(parseCoins("1M")).toBe(1_000_000);
     expect(parseCoins("5 million")).toBe(5_000_000);
     expect(parseCoins("0")).toBeNull();
-    expect(parseCoins("200m")).toBeNull();
+    expect(parseCoins("200m")).toBe(200_000_000);
+    expect(parseCoins("5b")).toBe(5_000_000_000);
+    expect(parseCoins("2.5 billion")).toBe(2_500_000_000);
+    expect(parseCoins("1t")).toBe(1_000_000_000_000);
+    expect(parseCoins("9007199254740991")).toBe(Number.MAX_SAFE_INTEGER);
+    expect(parseCoins("9007199254740992")).toBeNull();
     expect(parseCoins("abc")).toBeNull();
   });
   it("writes short amounts like the game", () => {

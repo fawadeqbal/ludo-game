@@ -9,7 +9,7 @@ insert into auth.users (id, email) select ('00000000-0000-0000-0000-00000000000'
 do $$
 declare v_code text; v_c2 text; v_rid uuid; v_err text; v_n int;
 begin
-  perform pg_temp.ok(private.stake_ok(5000000) and private.stake_ok(0) and not private.stake_ok(-5) and not private.stake_ok(200000000), 'stake range');
+  perform pg_temp.ok(private.stake_ok(5000000) and private.stake_ok(0) and not private.stake_ok(-5) and not private.stake_ok(9007199254740992), 'stake range');
   -- Two rich players meet at the 1M table and the pot is taken from both.
   perform pg_temp.as_user('a'); perform private.ensure_progress(auth.uid());
   perform pg_temp.as_user('b'); perform private.ensure_progress(auth.uid());

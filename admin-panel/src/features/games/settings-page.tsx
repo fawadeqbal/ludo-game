@@ -303,7 +303,7 @@ function CoinListCard({
               add();
             }}
           >
-            <Field label={`Add ${noun === "entry fee" ? "an" : "a"} ${noun}`} className="flex-1" hint={raw && amount == null ? "Type an amount from 1 to 100 million, like 2500, 50k or 2m." : twice ? `That ${noun} is already in the list.` : amount ? `${amount.toLocaleString("en-US")} coins` : "Type the amount, like 2500, 50k or 2m."}>
+            <Field label={`Add ${noun === "entry fee" ? "an" : "a"} ${noun}`} className="flex-1" hint={raw && amount == null ? "Type a whole amount of 1 coin or more, like 2500, 50k, 2m or 5b." : twice ? `That ${noun} is already in the list.` : amount ? `${amount.toLocaleString("en-US")} coins` : "Type the amount, like 2500, 50k, 2m or 5b."}>
               <Input value={raw} onChange={(e) => setRaw(e.target.value)} placeholder="50k" inputMode="decimal" />
             </Field>
             <Button type="submit" disabled={amount == null || twice || list.length >= 20}>
