@@ -1526,7 +1526,9 @@ function tourListSheet(p, kind) {
 
 async function playerGames(p) {
   if (p._games) return p._games;
-  const {data, error} = await sb.rpc('player_games', {p_user: p.user_id, p_limit: 200});
+  // player_games2 (0070) adds how each game was played; before it, player_games.
+  let {data, error} = await sb.rpc('player_games2', {p_user: p.user_id, p_limit: 200});
+  if (error && error.code === 'PGRST202') ({data, error} = await sb.rpc('player_games', {p_user: p.user_id, p_limit: 200}));
   if (error) throw error;
   const list = data || [];
   // Who played in each game, for the "vs" part of the card. Your own games come straight from your history;

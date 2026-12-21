@@ -383,6 +383,7 @@ const RPC={
  // Same as 0011: a player's games, any game's scorecard (2+ players), and a tournament summary once it has started.
  player_games(db,u,{p_user,p_limit}){return (db.results||[]).filter(g=>g.player_ids.includes(p_user)&&g.players.length>=2).sort((a,b)=>a.finished_at<b.finished_at?1:-1).slice(0,p_limit||60)
   .map(g=>{const me=g.players.find(p=>p.user_id===p_user);return{id:g.id,game:g.game,room_name:g.room_name,mode:g.mode||null,stake:g.stake||0,finished_at:g.finished_at,rank:me.rank,score:me.score,players:g.players.length,winners:g.winner_names,...dfacts(g.game,me.results)}})},
+ player_games2(db,u,a){return RPC.player_games(db,u,a)},
  game_card(db,u,{p_id}){const g=(db.results||[]).find(x=>x.id===p_id);if(!g||(g.players.length<2&&!g.player_ids.includes(u.id)))return null;const m=g.room_id&&db.tmatches.find(x=>x.room_id===g.room_id);const t=m&&db.tours.find(x=>x.id===m.tournament_id);
   return{...g,room_code:g.player_ids.includes(u.id)?g.room_code:null,match:t?{tournament_id:t.id,tournament:t.name,round:m.round,rounds:t.rounds}:null}},
  tournament_card(db,u,{p_t}){const t=db.tours.find(x=>x.id===p_t);if(!t)return null;const mem=tmember(db,t.id,u.id);if(t.status==='registration'&&!mem)return null;

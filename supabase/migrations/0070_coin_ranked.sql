@@ -50,8 +50,7 @@ begin
   return new;
 end;
 $$;
-drop trigger if exists game_results_mode on public.game_results;
-create trigger game_results_mode before insert on public.game_results for each row execute function private.game_mode();
+create or replace trigger game_results_mode before insert on public.game_results for each row execute function private.game_mode();
 update public.game_results set mode = 'ranked', stake = 0 where mode is null and room_name = 'Ranked match';
 update public.game_results set mode = 'friendly', stake = 0 where mode is null and room_name = 'Quick match';
 update public.game_results set mode = 'coins', stake = substring(room_name from '^Quick match · ([0-9]+) coins$')::bigint
@@ -59,9 +58,8 @@ update public.game_results set mode = 'coins', stake = substring(room_name from 
 update public.game_results g set mode = 'tournament', stake = 0 where mode is null and exists (
   select 1 from public.tournament_matches m where m.room_id = g.room_id);
 
--- player_games (0011) with the same two fields, for other players' profiles.
-drop function if exists public.player_games(uuid, integer);
-create function public.player_games(p_user uuid, p_limit integer default 60)
+-- player_games (0011) with the same two fields, for other players' profiles. A new name, so 0011's stays as it is.
+create or replace function public.player_games2(p_user uuid, p_limit integer default 60)
 returns table(id uuid, game text, room_name text, finished_at timestamptz, rank integer, score integer, players integer, winners text[],
   best_result integer, longest_chain integer, chains integer, cancels integer, mode text, stake bigint)
 language sql stable security definer set search_path = '' as $$
@@ -72,5 +70,5 @@ language sql stable security definer set search_path = '' as $$
   order by g.finished_at desc
   limit least(greatest(coalesce(p_limit, 60), 1), 200);
 $$;
-revoke all on function public.player_games(uuid, integer) from public, anon;
-grant execute on function public.player_games(uuid, integer) to authenticated;
+revoke all on function public.player_games2(uuid, integer) from public, anon;
+grant execute on function public.player_games2(uuid, integer) to authenticated;
