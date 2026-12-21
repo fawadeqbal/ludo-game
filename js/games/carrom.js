@@ -370,6 +370,8 @@ function scoreboard(ctx) {
 function say(html, cls = '') {
   if (!view) return;
   const m = $('#cmmsg', view.el); if (!m) return;
+  // Only when it changed: the aim calls this on every move.
+  const k = cls + '|' + html; if (m.__say === k) return; m.__say = k;
   m.className = 'skmsg cmmsg ' + cls + (html ? '' : ' empty'); m.innerHTML = html || '&nbsp;';
 }
 function fx(html, cls, ms = 1500) {
@@ -442,14 +444,18 @@ function strikerAt(ctx) {
   return spotFor(ctx.cur && ctx.cur.user_id === ctx.me ? view.t : .5, side);
 }
 
-// The aim guide: a dotted line to the first thing the striker meets, a ghost striker there, and where a disc would go.
-// A direct hit on a piece on or behind the shooter's baseline is a foul, so that aim shows red.
-// The guide is drawn on a canvas over the board, cleared and drawn whole each time. Drawing it as SVG made it blink
-// on some Android phones while a finger moved, because the phone redrew the board layers on every move.
-function aimGuide(x, y, dx, dy, pow, side = view ? view.side : 0) {
+// The aim guide, drawn the way real carrom games do it: one solid line from the striker to the first thing it meets,
+// a ghost striker where it touches, and short solid lines for where that piece and the striker go next (or which way
+// the striker comes off a cushion). A direct hit on a piece on or behind the shooter's baseline is a foul, so that aim
+// shows red. While you pull back, a ring round the striker fills with the power.
+// rest: the line without power, shown between pulls so it stays on the board the whole time you aim.
+// It's a canvas over the board, drawn again only when something in it changed (at most once a frame for a finger).
+// Solid lines only: the old dotted ones seemed to crawl and blink while the aim moved.
+function aimGuide(x, y, dx, dy, pow, side = view ? view.side : 0, rest = false) {
   const cv = view && $('#cmaim', view.el); if (!cv || !cv.getContext) return null;
   const off = () => { if (cv.__key) { cv.__key = ''; cv.dataset.on = ''; cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); } return null; };
-  if (!pow) return off();
+  if ((!pow && !rest) || (!dx && !dy)) return off();
+  pow = Math.min(1, Math.max(0, pow || 0));
   let t = 2000, hit = null;
   for (const [, bx, by] of view.board) {
     const fx0 = x - bx, fy0 = y - by, b = fx0 * dx + fy0 * dy, c = fx0 * fx0 + fy0 * fy0 - (SR + DR) * (SR + DR), disc = b * b - c;
@@ -466,7 +472,7 @@ function aimGuide(x, y, dx, dy, pow, side = view ? view.side : 0) {
   const dpr = Math.min(3, window.devicePixelRatio || 1), px = Math.round(css * dpr);
   // The board turns so the viewer's own line is at the bottom, whoever is aiming. (side is the shooter's, for fouls.)
   const turn = view.side;
-  const key = [px, turn, side, r1(x), r1(y), r2(dx), r2(dy), r2(pow), hit ? hit.join() : '', back].join('|');
+  const key = [px, turn, side, r1(x), r1(y), Math.round(dx * 1000), Math.round(dy * 1000), r2(pow), rest ? 1 : 0, hit ? hit.join() : '', back].join('|');
   if (cv.__key === key) return back ? 'back' : null;
   cv.__key = key; cv.dataset.on = '1';
   if (cv.width !== px || cv.height !== px) { cv.width = px; cv.height = px; }
@@ -475,42 +481,58 @@ function aimGuide(x, y, dx, dy, pow, side = view ? view.side : 0) {
   // Board units, turned like the board (the viewBox starts at -58, and the board turns about its centre).
   g.setTransform(k, 0, 0, k, 58 * k, 58 * k);
   g.translate(500, 500); g.rotate(-turn * Math.PI / 2); g.translate(-500, -500);
-  g.lineCap = 'round';
-  const ex = x + dx * t, ey = y + dy * t, line = back ? '#ff6b5b' : '#fff';
-  const seg = (ax, ay, bx, by, col, w, dash, a = 1) => {
-    g.globalAlpha = a; g.strokeStyle = col; g.lineWidth = w; g.setLineDash(dash || []);
+  g.lineCap = 'round'; g.lineJoin = 'round'; g.setLineDash([]);
+  const ex = x + dx * t, ey = y + dy * t, line = back ? '#ff5a4a' : '#ffffff', edge = 'rgba(46,22,6,.5)';
+  const seg = (ax, ay, bx, by, col, w, a = 1) => {
+    g.globalAlpha = a; g.strokeStyle = col; g.lineWidth = w;
     g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
   };
-  const ring = (cx, cy, r, col, w, dash, fill, from = 0, to = Math.PI * 2) => {
-    g.globalAlpha = 1; g.setLineDash(dash || []); g.beginPath(); g.arc(cx, cy, r, from, to);
+  // A line with a dark edge, so it reads on the light wood and on the dark pieces.
+  const path = (ax, ay, bx, by, col, w, a = 1) => { seg(ax, ay, bx, by, edge, w + 6, a); seg(ax, ay, bx, by, col, w, a); };
+  const arrow = (bx, by, ux, uy, col, s, a = 1) => {
+    g.globalAlpha = a; g.beginPath();
+    g.moveTo(bx + ux * s, by + uy * s); g.lineTo(bx - uy * s * .7, by + ux * s * .7); g.lineTo(bx + uy * s * .7, by - ux * s * .7); g.closePath();
+    g.lineWidth = 5; g.strokeStyle = edge; g.stroke(); g.fillStyle = col; g.fill();
+  };
+  const ring = (cx, cy, r, col, w, fill, from = 0, to = Math.PI * 2, a = 1) => {
+    g.globalAlpha = a; g.beginPath(); g.arc(cx, cy, r, from, to);
     if (fill) { g.fillStyle = fill; g.fill(); }
     if (col) { g.strokeStyle = col; g.lineWidth = w; g.stroke(); }
   };
+  // The path to the first thing it meets, and a ghost striker there.
   const sx = x + dx * SR, sy = y + dy * SR;
-  // The path to the first thing it meets, with a soft shadow, and a ghost striker there.
-  seg(sx + 3, sy + 4, ex + 3, ey + 4, 'rgba(0,0,0,.35)', 7, [2, 14]);
-  seg(sx, sy, ex, ey, line, 5, [2, 14]);
-  ring(ex, ey, SR, line, 3, [6, 6], back ? 'rgba(255,107,91,.2)' : 'rgba(255,255,255,.18)');
+  if (t > SR) path(sx, sy, ex - dx * SR, ey - dy * SR, line, 9);
+  ring(ex, ey, SR, edge, 11);
+  ring(ex, ey, SR, line, 5, back ? 'rgba(255,90,74,.22)' : 'rgba(255,255,255,.24)');
   if (back) {
     // A direct hit on a piece on or behind your baseline: a red cross on it.
-    ring(hit[0], hit[1], DR + 8, '#ff6b5b', 5);
-    seg(hit[0] - 14, hit[1] - 14, hit[0] + 14, hit[1] + 14, '#ff6b5b', 5);
-    seg(hit[0] + 14, hit[1] - 14, hit[0] - 14, hit[1] + 14, '#ff6b5b', 5);
+    ring(hit[0], hit[1], DR + 8, '#ff5a4a', 5);
+    path(hit[0] - 14, hit[1] - 14, hit[0] + 14, hit[1] + 14, '#ff5a4a', 5);
+    path(hit[0] + 14, hit[1] - 14, hit[0] - 14, hit[1] + 14, '#ff5a4a', 5);
   } else if (hit) {
-    // Where the piece it hits would go.
-    const nx = hit[0] - ex, ny = hit[1] - ey, nl = Math.sqrt(nx * nx + ny * ny) || 1;
-    seg(hit[0], hit[1], hit[0] + nx / nl * 150, hit[1] + ny / nl * 150, '#fff', 4, [2, 12], .85);
+    // Where the piece goes: straight on from the point of contact. And where the striker goes after it (the striker
+    // is heavier, so it keeps some of its way).
+    const nx = hit[0] - ex, ny = hit[1] - ey, nl = Math.sqrt(nx * nx + ny * ny) || 1, ux = nx / nl, uy = ny / nl;
+    const bx = hit[0] + ux * (DR + 150), by = hit[1] + uy * (DR + 150);
+    path(hit[0] + ux * DR, hit[1] + uy * DR, bx, by, '#fff', 7, .95);
+    arrow(bx, by, ux, uy, '#fff', 26, .95);
+    const vn = dx * ux + dy * uy, j = (1 + ED) * vn / (1 / MS + 1);
+    let ax = dx - j / MS * ux, ay = dy - j / MS * uy;
+    const al = Math.sqrt(ax * ax + ay * ay);
+    if (al > .12) { ax /= al; ay /= al; path(ex + ax * SR, ey + ay * SR, ex + ax * (SR + 30 + 90 * al), ey + ay * (SR + 30 + 90 * al), '#fff', 5, .65); }
   } else {
-    // Off a cushion: which way it comes back.
+    // Off a cushion: which way the striker comes back.
     const rx = (walls[0] <= walls[1]) ? -dx : dx, ry = (walls[0] <= walls[1]) ? dy : -dy;
-    seg(ex, ey, ex + rx * 110, ey + ry * 110, '#fff', 3, [2, 12], .5);
+    path(ex + rx * SR, ey + ry * SR, ex + rx * (SR + 100), ey + ry * (SR + 100), '#fff', 5, .65);
   }
-  // The pull behind the striker and the power ring round it: green, then yellow, then red as you pull harder.
-  const heat = pow < .45 ? '#7be08a' : pow < .78 ? '#ffd54d' : '#ff6b5b', pull = 60 + pow * 150;
-  seg(x - dx * (SR + 9), y - dy * (SR + 9), x - dx * pull, y - dy * pull, heat, 10 + pow * 8, null, .9);
-  ring(x, y, SR + 9, 'rgba(0,0,0,.25)', 7);
-  ring(x, y, SR + 9, heat, 7, null, null, -Math.PI / 2, -Math.PI / 2 + Math.max(.02, pow) * Math.PI * 2);
-  g.globalAlpha = 1; g.setLineDash([]);
+  if (!rest || pow > 0) {
+    // The pull behind the striker and the power ring round it: green, then yellow, then red as you pull harder.
+    const heat = pow < .45 ? '#6fe07f' : pow < .78 ? '#ffd23f' : '#ff5a4a', pull = SR + 20 + pow * 150;
+    path(x - dx * (SR + 9), y - dy * (SR + 9), x - dx * pull, y - dy * pull, heat, 9, .9);
+    ring(x, y, SR + 10, 'rgba(0,0,0,.3)', 9);
+    ring(x, y, SR + 10, heat, 9, null, -Math.PI / 2, -Math.PI / 2 + Math.max(.02, pow) * Math.PI * 2);
+  }
+  g.globalAlpha = 1;
   return back ? 'back' : null;
 }
 
@@ -532,7 +554,7 @@ function mount(el, ctx) {
       <div class="hc cmhc"><div class="cmrail off" id="cmrail"><input type="range" id="cmpos" min="0" max="1000" value="500" aria-label="Move the striker along your baseline"><span class="cmlbl">Slide to place · pull back on the board to shoot</span></div><div class="cmact" id="act"></div></div><div class="hr" id="hr"></div></footer>
     <aside class="side"><h3>Carrom</h3><div class="rl">${esc(rulesSummary(room.rules))}</div><div class="sb" id="sb"></div></aside>
   </div>`;
-  view = {el, ctx, side: meSide, turnSeat: room.turn_seat, board: boardOf(ctx), els: {}, anim: false, live: null, t: .5, aim: null, peer: null, timer: null, ro: null, aimSent: 0, boardN: stOf(ctx) ? stOf(ctx).n : 1};
+  view = {el, ctx, side: meSide, turnSeat: room.turn_seat, board: boardOf(ctx), els: {}, anim: false, live: null, t: .5, aim: null, rest: null, peer: null, pa: null, pt: null, praf: 0, timer: null, ro: null, aimSent: 0, boardN: stOf(ctx) ? stOf(ctx).n : 1};
   // Turn the board so your own line is at the bottom (watchers see it from side 0).
   ['#cmw0', '#cmw'].forEach(id => $(id, el)?.setAttribute('transform', `rotate(${-meSide * 90} 500 500)`));
   drawBoard(view.board);
@@ -564,12 +586,12 @@ function canShoot() {
 function myStriker() { return spotFor(view.t, view.side); }
 function bindInput() {
   const el = view.el, svg = $('.cmsvg', el), w = $('#cmw', el), rng = $('#cmpos', el);
-  rng.oninput = () => {
-    if (!canShoot()) return;
-    view.t = +rng.value / 1000;
-    const [x, y] = myStriker(); placeStriker(x, y, overlaps(view.board, x, y));
-    sendAim(true);
+  // The striker moves along the line and the aim line moves with it.
+  const moveTo = t => {
+    view.t = Math.min(1, Math.max(0, t)); rng.value = Math.round(view.t * 1000);
+    const [sx, sy] = myStriker(); placeStriker(sx, sy, overlaps(view.board, sx, sy)); showRest();
   };
+  rng.oninput = () => { if (!canShoot()) return; moveTo(+rng.value / 1000); sendAim(true); };
   const toWorld = e => { const m = w.getScreenCTM(); if (!m) return null; const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()); return [p.x, p.y]; };
   svg.addEventListener('pointerdown', e => {
     if (!canShoot()) return;
@@ -578,8 +600,7 @@ function bindInput() {
     // Touching near your own line moves the striker there; anywhere else starts the aim.
     const [lx, ly] = unrot(p[0], p[1], view.side);
     if (Math.abs(ly - BY) < 45 && Math.abs(lx - spotX(view.t)) > SR + 10 && lx > BX0 - 30 && lx < BX1 + 30) {
-      view.t = Math.min(1, Math.max(0, (lx - BX0) / (BX1 - BX0))); rng.value = Math.round(view.t * 1000);
-      const [sx, sy] = myStriker(); placeStriker(sx, sy, overlaps(view.board, sx, sy)); sendAim(true);
+      moveTo((lx - BX0) / (BX1 - BX0)); sendAim(true);
       view.aim = {drag: true, start: p, move: true}; svg.setPointerCapture(e.pointerId); return;
     }
     if (overlaps(view.board, x, y)) { say('Move the striker off the piece first', 'warn'); return; }
@@ -589,74 +610,119 @@ function bindInput() {
   svg.addEventListener('pointermove', e => {
     if (!view || !view.aim || !canShoot()) return;
     const p = toWorld(e); if (!p) return;
-    if (view.aim.move) {
-      const [lx] = unrot(p[0], p[1], view.side);
-      view.t = Math.min(1, Math.max(0, (lx - BX0) / (BX1 - BX0))); rng.value = Math.round(view.t * 1000);
-      const [sx, sy] = myStriker(); placeStriker(sx, sy, overlaps(view.board, sx, sy)); sendAim(); return;
-    }
     // Draw at most once a frame, with the newest finger position: phones send several moves a frame.
     view.aim.p = p;
-    if (!view.aim.raf) view.aim.raf = requestAnimationFrame(() => { const a = view && view.aim; if (a && a.raf) { a.raf = 0; if (a.p) aimFrom(a.p); } });
+    if (!view.aim.raf) view.aim.raf = requestAnimationFrame(() => {
+      const a = view && view.aim; if (!a || !a.raf) return; a.raf = 0;
+      if (!a.p) return;
+      if (a.move) { const [lx] = unrot(a.p[0], a.p[1], view.side); moveTo((lx - BX0) / (BX1 - BX0)); sendAim(); } else aimFrom(a.p);
+    });
   });
   const end = e => {
     if (!view || !view.aim) return;
     const a = view.aim;
     if (a.raf) { cancelAnimationFrame(a.raf); a.raf = 0; if (a.p && !a.move && canShoot()) aimFrom(a.p); }
     view.aim = null;
-    if (a.move || !canShoot()) { aimGuide(0, 0, 0, 0, 0); return; }
-    if (a.wrong) { aimGuide(0, 0, 0, 0, 0); sendAim(true); say('Shots go up the board, away from you', 'warn'); return; }
-    if (e.type === 'pointercancel' || !a.pow || a.pow < .06) { aimGuide(0, 0, 0, 0, 0); sendAim(true); if (a.dx) say('Pull back further to shoot', 'mine'); return; }
+    if (!canShoot()) { aimGuide(0, 0, 0, 0, 0); return; }
+    // No shot: the line stays where it was, without the power.
+    if (a.move || a.ahead || e.type === 'pointercancel' || !a.pow || a.pow < .06) {
+      showRest(); sendAim(true);
+      if (!a.move && a.ahead) say('Pull back behind the striker to shoot', 'warn');
+      else if (!a.move && a.dx && e.type !== 'pointercancel') say('Pull back further to shoot', 'mine');
+      return;
+    }
     shoot(a.dx, a.dy, a.pow);
   };
   svg.addEventListener('pointerup', end);
   svg.addEventListener('pointercancel', end);
 }
+// A direction on the real board as the shooter sees it (side 0 is the bottom), and back.
+function ownDir(dx, dy, s) { const [x, y] = unrot(500 + dx * 100, 500 + dy * 100, s); return [(x - 500) / 100, (y - 500) / 100]; }
+function boardDir(dx, dy, s) { const [x, y] = rot(500 + dx * 100, 500 + dy * 100, s); return [(x - 500) / 100, (y - 500) / 100]; }
+// The flattest aim there is: a little above straight across the board.
+const LIM = .06;
+// The line between pulls: where you last aimed, or straight up the board at the start of your turn.
+function showRest() {
+  if (!view || !canShoot()) return null;
+  const [x, y] = myStriker(), r = view.rest || (() => { const [dx, dy] = boardDir(0, -1, view.side); return {dx, dy}; })();
+  return aimGuide(x, y, r.dx, r.dy, 0, view.side, true);
+}
 // Pull back from the striker like a slingshot: the shot goes the other way, harder the further you pull.
-// Pulling up the board (a shot back towards yourself) isn't allowed: the guide hides and says so.
-// The guide stays up the whole time the finger is down, even on a short pull (it shows almost no power then), so it
-// doesn't blink on and off near the striker.
+// The line never goes away while your finger is down. Close to the striker it keeps the last direction; with the
+// finger in front of the striker (a shot back towards yourself) it stops at the flattest aim allowed and shows no
+// power, so letting go there doesn't shoot.
 function aimFrom(p) {
-  const [x, y] = myStriker();
+  const a = view.aim, [x, y] = myStriker();
   let dx = x - p[0], dy = y - p[1];
   const len = Math.sqrt(dx * dx + dy * dy);
-  if (len < 8) {
-    // Too close to tell a direction: keep the last one, with no power.
-    view.aim.pow = 0;
-    if (view.aim.dx && !view.aim.wrong) aimGuide(x, y, view.aim.dx, view.aim.dy, .01); else aimGuide(0, 0, 0, 0, 0);
-    return;
-  }
+  if (len < 14) { a.pow = 0; showRest(); return; }
   dx /= len; dy /= len;
-  const pow = Math.min(1, Math.max(0, (len - 25) / 330));
-  if (!forward(dx, dy, view.side)) {
-    Object.assign(view.aim, {dx, dy, pow: 0, wrong: true}); aimGuide(0, 0, 0, 0, 0);
-    if (pow > .06) say('Pull back towards yourself: shots go up the board', 'warn');
-    return;
+  let [ox, oy] = ownDir(dx, dy, view.side), ahead = false;
+  if (oy > -LIM) {
+    ahead = true;
+    if (Math.abs(ox) < .3) { Object.assign(a, {pow: 0, ahead}); showRest(); say('Pull back behind the striker to shoot', 'warn'); sendAim(); return; }
+    ox = Math.sign(ox) * Math.sqrt(1 - LIM * LIM); oy = -LIM; [dx, dy] = boardDir(ox, oy, view.side);
   }
-  Object.assign(view.aim, {dx, dy, pow, wrong: false});
-  const bad = aimGuide(x, y, dx, dy, Math.max(pow, .01));
-  if (bad !== view.aim.bad) {
-    view.aim.bad = bad;
-    say(bad ? 'Foul if you hit that piece directly: it sits on or behind your baseline. Bank off a cushion instead' : hintLine(view.ctx), bad ? 'bad' : 'mine');
+  const pow = ahead ? 0 : Math.min(1, Math.max(0, (len - 25) / 330));
+  Object.assign(a, {dx, dy, pow, ahead}); view.rest = {dx, dy};
+  const bad = aimGuide(x, y, dx, dy, pow, view.side, true);
+  const msg = ahead ? 'warn' : bad ? 'bad' : 'mine';
+  if (msg !== a.msg) {
+    a.msg = msg;
+    say(ahead ? 'Pull back behind the striker to shoot' : bad ? 'Foul if you hit that piece directly: it sits on or behind your baseline. Bank off a cushion instead' : hintLine(view.ctx), msg);
   }
   sendAim();
 }
 // Others in the room see where you put the striker and where you're aiming (a few times a second).
+// p is 0 between pulls: they see the line without the power.
 function sendAim(now) {
   const c = view && view.ctx; if (!c || !c.onAim) return;
-  const t = Date.now(); if (!now && t - view.aimSent < 120) return; view.aimSent = t;
-  const [x, y] = myStriker(), a = view.aim;
-  c.onAim({seat: c.mine && c.mine.seat, x: r1(x), y: r1(y), dx: a && a.dx ? r2(a.dx) : 0, dy: a && a.dy ? r2(a.dy) : 0, p: a && a.pow ? r2(a.pow) : 0});
+  const t = Date.now(); if (!now && t - view.aimSent < 100) return; view.aimSent = t;
+  const [x, y] = myStriker(), a = view.aim, d = a && a.dx ? a : view.rest;
+  c.onAim({seat: c.mine && c.mine.seat, x: r1(x), y: r1(y), dx: d && d.dx ? r2(d.dx) : 0, dy: d && d.dy ? r2(d.dy) : 0, p: a && a.pow ? r2(a.pow) : 0});
 }
 // A direction on the shooter's own view of the board, as a direction on the real board.
-function dirFor(deg) { const a = deg * Math.PI / 180, [x, y] = rot(500 + Math.cos(a) * 100, 500 + Math.sin(a) * 100, view.side); return [(x - 500) / 100, (y - 500) / 100]; }
+function dirFor(deg) { const a = deg * Math.PI / 180; return boardDir(Math.cos(a), Math.sin(a), view.side); }
+// Someone else's aim (another phone, or the computer): it glides to each new place instead of jumping, since it comes
+// only a few times a second.
 function peerAim(m) {
   if (!view || !m || view.anim) return;
   const c = view.ctx; if (!c.cur || m.seat !== c.cur.seat || c.cur.user_id === c.me) return;
   const x = +m.x, y = +m.y; if (!(x >= 0 && x <= 1000 && y >= 0 && y <= 1000)) return;
+  const side = sideFor(c, c.cur.seat);
+  let dx = +m.dx || 0, dy = +m.dy || 0;
+  const l = Math.sqrt(dx * dx + dy * dy);
+  // (forward() takes a speed, so the direction is scaled up for it.)
+  if (Math.abs(l - 1) < .1 && forward(dx * 100, dy * 100, side)) { dx /= l; dy /= l; } else dx = dy = 0;
+  const tg = {seat: m.seat, x, y, dx, dy, p: dx ? Math.min(1, Math.max(0, +m.p || 0)) : 0, side};
   view.peer = {seat: m.seat, x, y};
-  placeStriker(x, y);
-  const dx = +m.dx || 0, dy = +m.dy || 0, p = Math.min(1, Math.max(0, +m.p || 0));
-  aimGuide(x, y, dx, dy, p && Math.abs(dx * dx + dy * dy - 1) < .1 ? p : 0, sideFor(c, c.cur.seat));
+  const a = view.pa;
+  if (!a || a.seat !== tg.seat || !a.dx || !dx || fast()) { view.pt = null; view.pa = tg; drawPeer(); return; }
+  view.pt = tg;
+  if (!view.praf) view.praf = requestAnimationFrame(peerStep);
+}
+function drawPeer() {
+  const a = view && view.pa; if (!a) return;
+  placeStriker(a.x, a.y);
+  aimGuide(a.x, a.y, a.dx, a.dy, a.p, a.side, !!a.dx);
+}
+function peerStep() {
+  if (!view) return;
+  view.praf = 0;
+  const a = view.pa, t = view.pt; if (!a || !t || view.anim) return;
+  const k = .3, mix = (u, v) => u + (v - u) * k;
+  a.x = mix(a.x, t.x); a.y = mix(a.y, t.y); a.p = mix(a.p, t.p);
+  let dx = mix(a.dx, t.dx), dy = mix(a.dy, t.dy); const l = Math.sqrt(dx * dx + dy * dy) || 1; a.dx = dx / l; a.dy = dy / l;
+  const near = Math.abs(a.x - t.x) < .5 && Math.abs(a.y - t.y) < .5 && Math.abs(a.p - t.p) < .01 && Math.abs(a.dx - t.dx) < .002 && Math.abs(a.dy - t.dy) < .002;
+  if (near) { Object.assign(a, t); view.pt = null; }
+  drawPeer();
+  if (!near) view.praf = requestAnimationFrame(peerStep);
+}
+// Stop showing someone else's aim (their shot is starting, or the turn moved on).
+function dropPeer() {
+  if (!view) return;
+  if (view.praf) cancelAnimationFrame(view.praf);
+  view.praf = 0; view.pa = view.pt = view.peer = null;
 }
 
 async function shoot(dx, dy, pow) {
@@ -664,7 +730,7 @@ async function shoot(dx, dy, pow) {
   if (!S) { say('This game started before the new Carrom rules. Start a new game to play on', 'bad'); return; }
   const shot = {x: r1(x), y: r1(y), vx: r2(dx * VMAX * pow), vy: r2(dy * VMAX * pow)};
   if (!forward(shot.vx, shot.vy, view.side)) { say('Shots go up the board, away from you', 'warn'); return; }
-  aimGuide(0, 0, 0, 0, 0);
+  aimGuide(0, 0, 0, 0, 0); view.rest = null;
   const before = view.board, res = simulate(before, shot, true), {st, board} = settle(S, c.mine.seat, seatsOf(c), before, res, view.side);
   const key = JSON.stringify(shot);
   view.lock = true;
@@ -678,6 +744,7 @@ function play(res, before, shot) {
   return new Promise(resolve => {
     if (!view) return resolve();
     view.anim = true;
+    dropPeer(); aimGuide(0, 0, 0, 0, 0);
     const ids = [-1, ...before.map(b => b[0])], st = $('#cmst', view.el);
     drawBoard(before);
     placeStriker(shot.x, shot.y);
@@ -743,7 +810,16 @@ async function animate(ev, ctx) {
   } else {
     const key = JSON.stringify({x: d.shot.x, y: d.shot.y, vx: d.shot.vx, vy: d.shot.vy});
     if (view.live && view.live.key === key) await view.live.p;
-    else { const res = simulate(d.before || view.board, d.shot, true); await play(res, d.before || view.board, d.shot); }
+    else {
+      // A replay shows the line the shooter took for a moment, then the shot.
+      const sp = Math.sqrt(d.shot.vx * d.shot.vx + d.shot.vy * d.shot.vy);
+      if (ctx.replay && sp && !fast() && ctx.cur) {
+        if (Array.isArray(d.before)) { view.board = d.before; drawBoard(d.before); }
+        placeStriker(d.shot.x, d.shot.y); aimGuide(d.shot.x, d.shot.y, d.shot.vx / sp, d.shot.vy / sp, sp / VMAX, sideFor(ctx, ctx.cur.seat), true);
+        await sleep(700); if (!view) return;
+      }
+      const res = simulate(d.before || view.board, d.shot, true); await play(res, d.before || view.board, d.shot);
+    }
     if (!view) return;
     const [msg, cls] = strokeNews({...d, t: d.t ?? true}, ctx, who, mine);
     if (d.foul || d.ill) { fx(`Foul!<small>${d.pen >= 0 ? 'Penalty piece back' : d.due ? 'One piece owed' : 'Turn over'}</small>`, 'stamp', 1500); GN.beep('bust'); }
@@ -755,7 +831,7 @@ async function animate(ev, ctx) {
   }
   if (!view) return;
   view.board = d.newb ? RACK : Array.isArray(d.board) ? d.board : view.board;
-  view.live = null; view.lock = false; view.peer = null;
+  view.live = null; view.lock = false; dropPeer();
   drawBoard(view.board);
   view.anim = false;
   const m = $('#cmmsg', view.el); if (m) m.dataset.keep = '1';
@@ -796,7 +872,7 @@ function update(ctx) {
   const mine = cur.user_id === ctx.me, partner = !mine && ctx.mine && teamOf(ctx, cur.seat) === myTeam(ctx);
   if (view.turnSeat !== room.turn_seat || (S && S.n !== view.boardN)) {
     const nb = S && S.n !== view.boardN;
-    view.turnSeat = room.turn_seat; view.boardN = S ? S.n : 1; view.peer = null; if (mine) view.t = .5;
+    view.turnSeat = room.turn_seat; view.boardN = S ? S.n : 1; dropPeer(); view.rest = null; if (mine) view.t = .5;
     banner(nb ? `Board ${S.n}` : mine ? 'Your turn!' : esc(cur.name) + "'s turn",
       nb ? `${mine ? 'You break' : esc(cur.name) + ' breaks'} · white` : S ? `${partner ? 'Your partner · ' : ''}${NAMES[colourOf(ctx, teamOf(ctx, cur.seat))]}` : '', mine);
   }
@@ -814,7 +890,9 @@ function update(ctx) {
   $('#hr', el).innerHTML = (ctx.isHost && !mine && !room.match_id && room.id !== 'cpu' ? `<button class="gb wide" id="skip" type="button">Skip</button>` : '') + `<button class="gb wide sco" id="gsc2" type="button" aria-label="Scores">${SVG.trophy}<span>Scores</span></button>`;
   if (!view.anim) {
     const [x, y] = strikerAt(ctx); placeStriker(x, y, mine && overlaps(view.board, x, y));
-    if (!view.aim && !view.peer) aimGuide(0, 0, 0, 0, 0);
+    // Your turn: the aim line is up the whole time (straight up the board until you aim). Someone else's: their line
+    // while they aim.
+    if (canShoot()) { if (!view.aim) showRest(); } else if (!view.peer) aimGuide(0, 0, 0, 0, 0);
     if (!$('#cmmsg', el).dataset.keep) say(mine ? hintLine(ctx) : '', mine ? 'mine' : '');
   }
   fit();
@@ -832,7 +910,7 @@ function stopTumble(remote) {
 }
 
 function unmount() {
-  if (view) { clearInterval(view.timer); view.ro?.disconnect(); }
+  if (view) { clearInterval(view.timer); view.ro?.disconnect(); if (view.praf) cancelAnimationFrame(view.praf); }
   removeEventListener('resize', fit);
   view = null; document.body.classList.remove('ingame');
 }
@@ -986,7 +1064,7 @@ window.GAMES.carrom = {
     // Show the aim for a screenshot, or take a shot, without a finger: t is the slider (0..1), deg the direction
     // as the shooter sees it (-90 is straight up the board), pow 0..1.
     can: () => canShoot(),
-    aim(t, deg, pow) { if (!canShoot()) return false; view.t = t; const [x, y] = myStriker(); placeStriker(x, y); const [dx, dy] = dirFor(deg); view.aim = null; aimGuide(x, y, dx, dy, pow); return true; },
+    aim(t, deg, pow) { if (!canShoot()) return false; view.t = t; const [x, y] = myStriker(); placeStriker(x, y); const [dx, dy] = dirFor(deg); view.aim = null; view.rest = {dx, dy}; aimGuide(x, y, dx, dy, pow, view.side, true); return true; },
     shoot(t, deg, pow) { if (!canShoot()) return false; view.t = t; view.aim = null; const [dx, dy] = dirFor(deg); shoot(dx, dy, pow); return true; },
     async best() { if (!canShoot()) return null; const c = view.ctx, S = stOf(c); return bestShot(view.board, view.side, 1, S && {S, seat: c.mine.seat, seats: seatsOf(c)}); },
     shootRaw(s) { if (!canShoot()) return false; const [lx] = unrot(s.x, s.y, view.side); view.t = (lx - BX0) / (BX1 - BX0); const sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy); shoot(s.vx / sp, s.vy / sp, sp / VMAX); return true; },
