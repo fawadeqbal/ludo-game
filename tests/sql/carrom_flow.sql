@@ -39,6 +39,7 @@ select pg_temp.as_user('d'); select public.room_join(:'code') is not null;
 select pg_temp.as_user('e');
 select pg_temp.fails($$ select public.room_join('$$ || :'code' || $$') $$, 'a fifth player cannot join doubles');
 select pg_temp.as_user('a'); select 1 from (select public.room_start(:'rid')) x;
+update public.game_rooms set load_until = null where load_until is not null; -- boards loaded (0073)
 select pg_temp.ok(status = 'playing' and turn_seat = 0 and state ->> 'v' = '2' and state -> 'tm' = '{"0": 0, "1": 1, "2": 0, "3": 1}'
   and state -> 'sd' = '{"0": 0, "1": 3, "2": 2, "3": 1}' and jsonb_array_length(state -> 'pos') = 19 and (state ->> 'w')::int = 0, 'doubles game starts') from public.game_rooms where id = :'rid';
 
@@ -80,6 +81,7 @@ select pg_temp.as_user('d'); select public.room_forfeit(:'rid');
 select pg_temp.ok(status = 'finished' and state = '{}', 'a side with nobody left: game over') from public.game_rooms where id = :'rid';
 -- A rematch with the two who stayed: a fresh singles game, one on each side.
 select pg_temp.as_user('a'); select 1 from (select public.room_rematch(:'rid')) x;
+update public.game_rooms set load_until = null where load_until is not null; -- boards loaded (0073)
 select pg_temp.ok(status = 'playing' and state -> 'tm' = '{"0": 0, "2": 1}' and state -> 'sd' = '{"0": 0, "2": 2}' and state -> 'gp' = '[0, 0]', 'rematch starts a new game')
   from public.game_rooms where id = :'rid';
 \echo carrom flow: ok

@@ -190,7 +190,7 @@ function chrome() {
     if (box && box !== app && !box.children.length && !box.textContent.trim()) box.remove();
     // What's left beside the heading is the page's actions: one tidy row of equal buttons.
     else if (box && box !== app && !box.classList.contains('page') && [...box.children].every(x => x.matches('a,button'))) { box.removeAttribute('style'); box.classList.add('pacts'); }
-  } else if (a === 'room' && R && stepsOn(R.room)) slot.textContent = R.room.kind === 'ranked' ? 'Ranked' : 'Quick match';
+  } else if (a === 'room' && R && quickOn(R.room)) slot.textContent = R.room.kind === 'ranked' ? 'Ranked' : 'Quick match';
   else if (SCREEN_TITLE[a]) slot.textContent = SCREEN_TITLE[a];
   app.querySelectorAll(':scope > [data-bar]').forEach(x => acts.appendChild(x));
   bar.classList.toggle('t', !!(h || SCREEN_TITLE[a]));
@@ -2435,7 +2435,7 @@ function lockRoll(id) {
 const seenMax = () => { let m = 0; if (R) for (const id of R.seen) if (id > m) m = id; return m || null; };
 // Can this phone roll right now? Every check uses what the server last told us, never an old screen.
 function rollReady() {
-  if (!R || R.mode !== 'playing' || R.watch || R.rolling || R.busy || R.autoBusy || R.lockEv || !R.room) return false;
+  if (!R || R.mode !== 'playing' || R.watch || R.rolling || R.busy || R.autoBusy || R.lockEv || !R.room || R.room.load_until) return false;
   const cur = (R.players || []).find(p => p.seat === R.room.turn_seat);
   return !!cur && cur.user_id === user.id && R.room.status === 'playing';
 }
@@ -2871,6 +2871,13 @@ function onEvent(ev) {
   if (ev.kind === 'stake' && ev.user_id !== user.id) toast(ev.data?.stake ? `The host set the stake to ${ev.data.stake} coins each` : 'The host made this a free table');
   if (ev.kind === 'pot' && ev.data) { const mine = potWonBy(ev.data); R.pot = ev.data; paintPot(ev.data); if (!stepsOn(R.room) || R.mode === 'finished' && !R.ending) { if (!potWin(ev.data)) { toast(potText(ev.data)); beep('win'); } } if (mine) loadProgress(); }
   if (ev.kind === 'forfeit' && ev.user_id !== user.id && !(stepsOn(R.room) && (R.players || []).filter(p => !p.forfeit).length <= 2)) toast(ev.data?.why === 'away' ? `${ev.data?.name || 'A player'} was away too long` : ev.data?.why === 'removed' ? `The host removed ${ev.data?.name || 'a player'}` : `${ev.data?.name || 'A player'} left the game`);
+  if (ev.kind === 'nostart') {
+    const d = ev.data || {}, me = (d.users || []).includes(user.id), nm = (d.names || []).map(n => String(n).split(' ')[0]).join(' and ');
+    const back = d.refund ? ' Your coins are back.' : '';
+    if (!me) toast(d.why === 'left' ? `${nm || 'A player'} left before the start, so the match didn't start.${back}` : `${nm || 'The other player'}'s game didn't load, so the match didn't start.${back}`);
+    else if (d.why !== 'left') toast(`Your game didn't load in time, so the match didn't start.${back}`);
+    if (d.refund) loadProgress();
+  }
   if (ev.kind === 'kick' && ev.user_id === user.id) { toast('The host removed you from this room'); renderClosed(); return; }
   if (ev.kind === 'kick' && ev.user_id !== user.id && ev.data?.name) toast(`${ev.data.name} was removed`);
   if (ev.kind === 'host') toast(ev.user_id === user.id ? "You're the host now" : `${ev.data?.name || 'Someone'} is the host now`);
@@ -2934,6 +2941,10 @@ function apply(d) {
   const playing = R.players.some(p => p.user_id === user.id);
   // Tournament members who aren't playing watch the match read-only. So do friends of a player in a
   // friendly or quick game (0025): the server only shows them the room while it's being played.
+  if (!playing && !R.match && d.room.status === 'lobby' && prev && prev.status === 'playing' && quickOn(d.room) && !R.watch) {
+    toast(`Your game didn't load in time, so the match didn't start.${d.room.stake ? ' Your coins are back.' : ''}`);
+    loadProgress(); const g = d.room.game; leaveRoomView(); return go(`#/quick/${g}`);
+  }
   if (!playing && !R.match && d.room.status === 'lobby') return renderClosed();
   const wasWatch = R.watch; R.watch = !playing;
   if (R.watch && !wasWatch && R.channel && R.live) { try { R.channel.track({w: true, n: nameOf(user)}); } catch (e) {} }
@@ -2966,6 +2977,11 @@ function apply(d) {
     const cur = d.players.find(p => p.seat === d.room.turn_seat);
     if (cur && cur.user_id === user.id) { beep('turn'); buzz([100, 50, 100]); }
   }
+  if (st === 'playing' && prev && prev.id === d.room.id && prev.status === 'playing' && prev.load_until && !d.room.load_until && R.mounted) {
+    const cur = d.players.find(p => p.seat === d.room.turn_seat);
+    if (cur && cur.user_id === user.id) { beep('turn'); buzz([100, 50, 100]); }
+  }
+  paintLoadWait(); boardLoaded();
   R.shownReady = rollReady();
   paintWatchers(); roomBar(); awayCheck(prevPlayers);
   liveTrack();
@@ -3393,7 +3409,7 @@ function drawResults(celebrate) {
   const sub = (quit ? (quit.user_id === user.id ? 'You left the game. ' : `${esc(quit.name)} left the game. `) : '') + (quit && ranked.filter(p => !p.forfeit).length < 2 ? '' : why);
   const gr = R.fin.gr, mins = gr && gr.started_at ? Math.max(1, Math.round((parseTs(gr.finished_at) - parseTs(gr.started_at)) / 60000)) : null;
   const rules = g.rulesSummary(room.rules);
-  const chips = `${mins ? `<span>${SC_IC.clock}${mins} min</span>` : ''}${room.code && !stepsOn(room) ? `<span>${SC_IC.hash}${esc(room.code)}</span>` : ''}${rules ? `<button type="button" class="shrl" aria-expanded="false">${SC_IC.info}Rules</button>` : ''}`;
+  const chips = `${mins ? `<span>${SC_IC.clock}${mins} min</span>` : ''}${room.code && !quickOn(room) ? `<span>${SC_IC.hash}${esc(room.code)}</span>` : ''}${rules ? `<button type="button" class="shrl" aria-expanded="false">${SC_IC.info}Rules</button>` : ''}`;
   const pot = `<p class="potw${R.pot && potWonBy(R.pot) ? ' won' : ''}" id="potw"${R.pot ? '' : ' hidden'}>${R.pot ? potLine(R.pot) : ''}</p>`;
   const place = `${room.name}${room.round > 1 ? ` · Game ${room.round}` : ''}`;
   const ggRow = canEmote() && !R.watch ? `<div class="ggrow" role="group" aria-label="Quick emotes">${['p_gg', 'e_clap', 'p_close', 'e_cry'].map(id => emoteOf(id)).filter(Boolean).map(x => `<button type="button" data-e="${esc(x.id)}">${esc(x.value)}</button>`).join('')}</div>` : '';
@@ -3408,7 +3424,7 @@ function drawResults(celebrate) {
     <div class="rsacts"><a class="rsa" id="fsc" hidden href="#/history">${RS_IC.card}<span>Scorecard</span></a><a class="rsa" id="frp" hidden href="#/history">${ICONS.play}<span>Replay</span></a><button class="rsa" id="fsh" hidden type="button">${RS_IC.share}<span>Share</span></button></div>
     ${ranked.length > 1 ? rsStats(ranked, g) : ''}
     ${room.kind && !R.watch ? `<p class="small muted rclose" id="rclose"></p>` : ''}
-    ${R.watch ? '' : stepsOn(room) ? '<div class="actions rsfoot"><button class="danger" id="lv" type="button">Leave</button></div>' : `<div class="actions rsfoot">${host && R.players.length > 1 ? '<button class="sec" id="lvh" type="button">Leave room</button>' : ''}<button class="danger" id="lv" type="button">${host ? 'Close room' : 'Leave room'}</button></div>`}
+    ${R.watch ? '' : quickOn(room) ? '<div class="actions rsfoot"><button class="danger" id="lv" type="button">Leave</button></div>' : `<div class="actions rsfoot">${host && R.players.length > 1 ? '<button class="sec" id="lvh" type="button">Leave room</button>' : ''}<button class="danger" id="lv" type="button">${host ? 'Close room' : 'Leave room'}</button></div>`}
     <div id="eg"></div></div>`;
   paintAvatars($('.rsp'));
   // The saved result: its scorecard, replay and share link, and the game's length. Read once per game.
@@ -3448,7 +3464,7 @@ function drawResults(celebrate) {
   if (celebrate && room.stake > 0 && !room.match_id) potLate(room, key);
   if (celebrate) { afterGame(); guestAfterGame(iWon); const code = room.code; setTimeout(() => { if (R && R.code === code && R.room?.status === 'finished') pushAsk(); }, 4500); }
   if ($('#bl')) $('#bl').onclick = e => rpc('room_reopen', {p_room: room.id}, e.currentTarget);
-  $('#lv').onclick = e => confirmTap(e.currentTarget, host && !stepsOn(room) ? 'Tap again to close for everyone' : 'Tap again to leave', () => leave(host && !stepsOn(room)));
+  $('#lv').onclick = e => confirmTap(e.currentTarget, host && !quickOn(room) ? 'Tap again to close for everyone' : 'Tap again to leave', () => leave(host && !quickOn(room)));
   if ($('#lvh')) $('#lvh').onclick = e => confirmTap(e.currentTarget, 'Tap again: the next player becomes host', () => leave(false));
   // After a quick or ranked game the Game over screen has already cheered.
   if (celebrate && !(quit && quit.user_id === user.id) && R.stepsDone !== key) { if (iWon) confetti(); beep(iWon ? 'win' : 'ok'); }
@@ -6790,10 +6806,42 @@ function playCpu(room) { CPUSET.game = room.game; CPUSET.bots = 1; CPUSET.rules 
    Play → Looking for a player → Player found → Coins into the pot (coin tables) → Get ready → the board
    → Game over → You won the pot (coin tables, the winner) → Results.
    Each step is its own full screen, shown in turn, so nothing is ever drawn over the board. A tap moves on. */
-const stepsOn = room => !!room && (room.kind === 'quick' || room.kind === 'ranked') && !room.match_id;
+// Every match a player starts, whatever the room, goes through the same screens (0073).
+const stepsOn = room => !!room && room.id !== 'cpu';
+// Quick match and Ranked only: no room code, a Leave button instead of Close room, the screen's title.
+const quickOn = room => !!room && (room.kind === 'quick' || room.kind === 'ranked') && !room.match_id;
 const pause = ms => new Promise(r => setTimeout(r, ms));
 function mountBoard() { app.innerHTML = '<div id="gv"></div>'; R.game.mount($('#gv'), ctx()); R.mounted = true; LITE.watch(); }
-function unmountBoard() { if (R && R.mounted) { R.game.unmount(); R.mounted = false; } }
+function unmountBoard() { if (R && R.mounted) { R.game.unmount(); R.mounted = false; } $('.ldwait')?.remove(); }
+// The board is on this phone's screen: tell the server (0073). Nobody rolls and no turn clock runs until every
+// player's board is up. Asks again every 2.5 s while others are still loading; the server calls the match off
+// (coins back) if a board isn't up within 30 seconds.
+function boardLoaded() {
+  const r = R;
+  if (!r || r.watch || r.mode !== 'playing' || !r.mounted || !r.room?.load_until || r.loadOn) return;
+  r.loadOn = true;
+  const ping = async () => {
+    if (R !== r || !r.alive || r.mode !== 'playing' || !r.room?.load_until) { r.loadOn = false; return; }
+    const {data, error} = await sb.rpc('room_loaded', {p_room: r.room.id});
+    if (R !== r || !r.alive) return;
+    if (error?.code === 'PGRST202') { r.loadOn = false; return; }
+    if (data === 'go' || data === 'cancelled' || error) refresh();
+    if (data === 'wait' || error) setTimeout(ping, 2500); else r.loadOn = false;
+  };
+  ping();
+}
+// While the boards load: who we're waiting for, over the board.
+function paintLoadWait() {
+  let el = $('.ldwait');
+  const on = R && R.mode === 'playing' && R.mounted && R.room?.load_until;
+  if (!on) { el?.remove(); return; }
+  const miss = (R.players || []).filter(p => !p.forfeit && !isBot(p.user_id) && p.user_id !== user.id && !(R.room.loaded || []).includes(p.user_id));
+  const names = miss.map(p => esc(String(p.name || 'Player').split(' ')[0]));
+  const txt = R.watch ? 'The game is about to start' : names.length ? `Waiting for ${names.join(' and ')} to load the game` : 'Starting the game';
+  if (!el) { el = document.createElement('div'); el.className = 'ldwait'; el.setAttribute('role', 'status'); app.appendChild(el); }
+  const html = `<span class="ldspin" aria-hidden="true"></span><b>${txt}…</b>`;
+  if (el.innerHTML !== html) el.innerHTML = html;
+}
 function stepShow(cls, html, label) {
   app.innerHTML = `<div class="qstep ${cls}" role="status" aria-label="${esc(label)}">${html}</div>`;
   const el = app.firstElementChild; paintAvatars(el); return el;
@@ -6813,7 +6861,8 @@ async function introSteps(r) {
   if (potOn(room)) { await coinStep(room, players); if (!alive()) return; }
   await readyStep(room, players, r.introAgain);
   if (!alive()) return;
-  r.intro = false; r.stepped = room.id + ':' + room.round; mountBoard(); beep('turn'); roomBar(); paintWatchers();
+  r.intro = false; r.stepped = room.id + ':' + room.round; mountBoard(); roomBar(); paintWatchers(); paintLoadWait(); boardLoaded();
+  if (!r.room.load_until) beep('turn');
 }
 // Everyone's entry goes into the pot, on a screen of its own.
 function coinStep(room, players) {
@@ -6835,12 +6884,12 @@ function coinStep(room, players) {
 // Get ready: the game, the two of you, and who goes first.
 function readyStep(room, players, again) {
   const g = GAMES[room.game] || R.game, firstP = players.find(p => p.seat === room.turn_seat), first = n => esc(String(n || '').split(' ')[0]);
-  const ranked = room.kind === 'ranked', L = !ranked && room.stake ? lookOf(room.stake) : null;
-  const what = ranked ? 'Ranked' : L ? `${esc(L.name)} · ${COIN}${fmtShort(room.pot)} pot · Ranked` : 'Free table';
+  const ranked = room.kind === 'ranked', L = !ranked && room.stake && !room.match_id ? lookOf(room.stake) : null, quick = quickOn(room);
+  const what = room.match_id ? esc(room.name || 'Tournament match') : ranked ? 'Ranked' : L ? `${esc(L.name)} · ${COIN}${fmtShort(room.pot)} pot${quick ? ' · Ranked' : ''}` : quick ? 'Free table' : 'Friendly game';
   const me = firstP && firstP.user_id === user.id, nm = firstP ? first(firstP.name) : '';
   const who = !firstP ? '' : room.game === 'carrom' ? `${me ? 'You break' : nm + ' breaks'} · ${me ? 'you play' : 'plays'} white` : room.game === 'kat' ? `${me ? 'You go' : nm + ' goes'} first with Light` : me ? 'You go first' : `${nm} goes first`;
   const card = p => `<div class="gsp${p.user_id === user.id ? ' mine' : ''}${firstP && p.seat === firstP.seat ? ' first' : ''}">${av(p.seat, p.name, p.user_id)}<b>${p.user_id === user.id ? 'You' : esc(p.name || 'Player')}</b></div>`;
-  const look = ranked ? ' gsrk' : L ? ' ' + lookCls(room.stake) : ' gsfree';
+  const look = ranked || room.match_id ? ' gsrk' : L ? ' ' + lookCls(room.stake) : ' gsfree';
   const el = stepShow('gsready', `<div class="gscard${look}"${L ? ` style="${lookVars(room.stake)}"` : ''}>
     <span class="gsart">${g.art || ''}</span><b class="gsgame">${esc(g.title || '')}</b><small class="gswhat">${what}${g.levelName ? ' · ' + esc(g.levelName(room.rules)) : ''}</small>
     <div class="gsvs">${players.map(card).join('<span class="mmx" aria-hidden="true">VS</span>')}</div>
@@ -6857,7 +6906,7 @@ async function endSteps(r) {
   await overStep(r);
   if (alive() && r.room.stake > 0) await potStep(r);
   r.ending = false; r.stepsDone = r.room.id + ':' + r.room.round;
-  if (alive()) { drawResults(true); roomBar(); paintWatchers(); }
+  if (alive()) { r.match ? drawMatchResults(true) : drawResults(true); roomBar(); paintWatchers(); }
 }
 function overStep(r) {
   const room = r.room, g = r.game, all = [...r.players.map(p => ({...p}))];

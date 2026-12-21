@@ -25,6 +25,7 @@ begin
   select id into v_rid from public.game_rooms where code = v_code;
   for i in 1 .. n - 1 loop perform pg_temp.as_user(chr(97 + i)); perform public.room_join(v_code); end loop;
   perform pg_temp.as_user('a'); perform public.room_start(v_rid);
+  update public.game_rooms set load_until = null where load_until is not null; -- boards loaded (0073)
   return v_rid;
 end $$;
 
