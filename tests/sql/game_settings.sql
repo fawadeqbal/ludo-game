@@ -13,11 +13,12 @@ insert into public.admin_staff (user_id, role_id) select '00000000-0000-0000-000
 do $$
 declare v_code text; v_c2 text; v_rid uuid; v_e text; v jsonb;
 begin
-  -- Defaults: every game is in app_config, with the 9 tables open.
+  -- Defaults: every game is in app_config, with the 12 named tables open (0067).
   perform pg_temp.as_user('a');
   v := public.app_config() -> 'games';
-  perform pg_temp.ok(jsonb_array_length(v -> 'double_six' -> 'tables') = 9 and (v -> 'snakes' -> 'modes' ->> 'quick')::boolean, 'defaults in app_config');
-  perform pg_temp.ok(not (v -> 'carrom' -> 'modes' ->> 'quick')::boolean, 'carrom has no quick match');
+  perform pg_temp.ok(jsonb_array_length(v -> 'double_six' -> 'tables') = 12 and (v -> 'snakes' -> 'modes' ->> 'quick')::boolean, 'defaults in app_config');
+  perform pg_temp.ok((v -> 'carrom' -> 'modes' ->> 'quick')::boolean and (v -> 'carrom' -> 'modes' ->> 'ranked')::boolean
+    and jsonb_array_length(v -> 'carrom' -> 'tables') = 12, 'carrom has quick match, ranked and the named tables (0067)');
   -- A player can't change settings.
   v_e := pg_temp.err($q$select public.admin_game_settings_save('double_six', '{"free": false}')$q$);
   perform pg_temp.ok(v_e like 'You don''t have access%', 'players are refused: ' || v_e);
@@ -30,8 +31,9 @@ begin
   perform pg_temp.ok((select count(*) from public.admin_audit where action = 'game.settings') = 2, 'two audit entries');
   v_e := pg_temp.err($q$select public.admin_game_settings_save('double_six', '{"tables": [{"coins": 100}, {"coins": 100}]}')$q$);
   perform pg_temp.ok(v_e like 'The 100 table is in the list twice', 'duplicate table refused: ' || v_e);
-  v_e := pg_temp.err($q$select public.admin_game_settings_save('carrom', '{"modes": {"quick": true}}')$q$);
-  perform pg_temp.ok(v_e like 'Carrom has no quick%', 'carrom quick refused');
+  perform public.admin_game_settings_save('carrom', '{"modes": {"quick": true}, "quickRules": {"players": 4, "to": 12}}', null);
+  perform pg_temp.ok((select quick_rules ->> 'players' = '2' and quick_rules ->> 'to' = '12' from public.game_settings where game = 'carrom'),
+    'carrom quick match stays singles');
   v_e := pg_temp.err($q$select public.admin_game_settings_save('double_six', '{"quickRules": {"dice": 3}}')$q$);
   perform pg_temp.ok(v_e = 'Choose 1 or 2 dice', 'bad rules refused: ' || v_e);
   v := public.app_config() -> 'games' -> 'double_six';
