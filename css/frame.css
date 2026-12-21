@@ -129,9 +129,9 @@
 .gs.gf .dctl{position:relative;display:grid;place-items:center}
 .gs.gf .dctl .rring{border-radius:22px}
 .gs.gf .dctl .rring.on::before{inset:-6px;border-radius:24px;padding:4px;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
-.gs.gf .dctl .rollb{width:156px;height:54px;border-radius:18px;display:flex;align-items:center;justify-content:center;gap:9px;font-size:25px;
+.gs.gf .dctl .rollb{width:174px;height:58px;border-radius:19px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:28px;
   box-shadow:0 5px 0 #a8761f,0 10px 20px rgba(0,0,0,.35),inset 0 3px 0 rgba(255,255,255,.6)}
-.gs.gf .dctl .rollb svg{width:26px;height:26px;flex:none}
+.gs.gf .dctl .rollb svg{width:32px;height:32px;flex:none}
 .gs.gf .dctl .rollb::after{border-radius:18px;box-shadow:0 0 0 8px rgba(255,201,77,.2)}
 .gs.gf .dctl .rollb:active:not(:disabled){transform:translateY(4px);box-shadow:0 1px 0 #a8761f,inset 0 3px 0 rgba(255,255,255,.6)}
 .rerb2{all:unset;box-sizing:border-box;cursor:pointer;position:absolute;right:-22px;top:-18px;z-index:2;width:44px;height:44px;border-radius:50%;
@@ -144,9 +144,13 @@
 .rerb2.arm{background:var(--gold);color:var(--gold-ink)}
 
 /* Snakes: the die in the middle of the bar; the status line says what to do */
+/* The die is the biggest thing in the bar and rises out of its top edge into the free space under the status line
+   (snakes.js lift() sets --dlift from the room there, 0 to 30px), so it never takes room from the board. */
+.gs.gf{--dlift:0px}
 .gs.gf .skhc{gap:0}
-.gs.gf .skhc .skdie{width:60px;height:60px;border-radius:17px}
-.gs.gf .skhc .skdie .dwrap{--s:42px}
+.gs.gf .skhc .skdie{--d:calc(62px + var(--dlift));width:var(--d);height:var(--d);margin-top:calc(-1 * var(--dlift));border-radius:calc(var(--d) * .28);
+  background:radial-gradient(circle at 50% 38%,rgba(255,235,190,.22),rgba(0,0,0,.35));box-shadow:inset 0 0 0 2px rgba(255,220,170,.2),0 6px 16px rgba(0,0,0,.35)}
+.gs.gf .skhc .skdie .dwrap{--s:calc(var(--d) * .74)}
 .gs.gf .skhc .skdie .dwrap::after{bottom:-10px;height:8px}
 .gs.gf .sklbl{display:none}
 
@@ -167,7 +171,8 @@
 /* Tall phones: chunkier rows, like the design, while the board stays as wide as the screen. */
 @media(min-height:800px){.gs.gf{--gf-bar:56px;--gf-chips:30px;--gf-ply:62px;--gf-room:44px;--gf-hud:74px}
   .gs.gf .sp .ring{width:48px;height:48px}.gs.gf .sp b{font-size:15px}
-  .gs.gf>.rstrip .rb{width:36px;height:36px;min-width:36px;min-height:36px}.gs.gf>.rstrip .rsm{height:36px}.gs.gf .gchips .coins{font-size:15px}}
+  .gs.gf>.rstrip .rb{width:36px;height:36px;min-width:36px;min-height:36px}.gs.gf>.rstrip .rsm{height:36px}.gs.gf .gchips .coins{font-size:15px}
+  .gs.gf .dctl .rollb{width:188px;height:62px;font-size:30px}.gs.gf .dctl .rollb svg{width:34px;height:34px}}
 /* Shorter phones: every row a little lower, so the board stays big. */
 @media(max-height:760px){.gs.gf{--gf-bar:48px;--gf-chips:26px;--gf-ply:50px;--gf-room:38px;--gf-hud:64px}
   .gs.gf .gbar .gb{width:40px;min-width:40px;height:40px}
@@ -175,8 +180,8 @@
   .gs.gf .gchips{margin-bottom:6px}.gs.gf .strip,.gs.gf>.rstrip{margin-bottom:6px}
   .gs.gf>.rstrip .rb{width:30px;height:30px;min-width:30px;min-height:30px}
   .gs.gf .skmsg,.gs.gf .darea>.need{height:30px;padding-top:5px;padding-bottom:5px}
-  .gs.gf .dctl .rollb{height:48px;width:144px;font-size:23px}
-  .gs.gf .skhc .skdie{width:54px;height:54px}.gs.gf .skhc .skdie .dwrap{--s:38px}
+  .gs.gf .dctl .rollb{height:54px;width:164px;font-size:26px}.gs.gf .dctl .rollb svg{width:30px;height:30px}
+  .gs.gf .skhc .skdie{--d:calc(56px + var(--dlift))}
   .gs.gf .khud .khb{height:46px}
   .gs.gf .felt .dwrap{--s:clamp(44px,min(24vw,13dvh),104px)}}
 @media(max-height:640px){.gs.gf{--gf-bar:44px;--gf-chips:24px;--gf-ply:44px;--gf-room:34px;--gf-hud:58px}
@@ -186,8 +191,8 @@
   .gs.gf>.rstrip{padding:2px}.gs.gf>.rstrip .rb{width:28px;height:28px;min-width:28px;min-height:28px}.gs.gf>.rstrip .rsm{height:28px}
   .gs.gf .skarea,.gs.gf .darea{gap:6px;padding-bottom:6px}
   .gs.gf .skmsg,.gs.gf .darea>.need{height:28px;font-size:13px;padding-top:4px;padding-bottom:4px}
-  .gs.gf .dctl .rollb{height:44px;width:132px;font-size:21px}
-  .gs.gf .skhc .skdie{width:48px;height:48px}.gs.gf .skhc .skdie .dwrap{--s:34px}
+  .gs.gf .dctl .rollb{height:48px;width:150px;font-size:24px}.gs.gf .dctl .rollb svg{width:27px;height:27px}
+  .gs.gf .skhc .skdie{--d:calc(50px + var(--dlift))}
   .gs.gf .khud .khb{height:42px}.gs.gf .khud .khb b{font-size:15px}
   .gs.gf .hr .gb{height:36px;min-width:36px}.gs.gf .hr .gb.wide:has(svg){width:36px}
   .gs.gf .skme b{font-size:20px}}
@@ -195,7 +200,7 @@
 @media(max-width:380px){.gs.gf{--gf-pad:10px}
   .gs.gf .strip:not(:has(>.sp:nth-child(2):last-child)) .ring{width:30px;height:30px}
   .gs.gf .strip:not(:has(>.sp:nth-child(2):last-child)) .sp{column-gap:5px;padding-right:6px}
-  .gs.gf .dctl .rollb{width:128px;justify-content:flex-start;padding-left:22px}
+  .gs.gf .dctl .rollb{width:148px;justify-content:flex-start;padding-left:20px}
   .rerb2{width:40px;height:40px;right:-18px}
   .rstrip.solo .rsnd span{font-size:12px}
   .gs.gf .gchips .wct .wn{display:none}

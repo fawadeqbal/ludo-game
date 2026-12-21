@@ -220,11 +220,33 @@ function pawnSvg(color, i) {
     <ellipse cx="25.5" cy="23.5" rx="4" ry="1.6" fill="#fff" opacity=".18" transform="rotate(-38 25.5 23.5)"/>
     <path d="M13 39.5c.6-2.6 1.6-5 2.3-7.6" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity=".45" fill="none"/></svg>`;
 }
+// Every pawn carries a tag above its head and a ring under its base, both hidden until tag() shows them: your own
+// pawn says "You" (with friends on one phone, every pawn shows its player's name instead), so nobody has to guess.
+// The same pawn, flat, for the player cards: each card shows the pawn that player moves.
+const PAWN_ICON = '<svg viewBox="0 0 40 60" aria-hidden="true"><circle cx="20" cy="17" r="11.3"/><path d="M11.3 30.6c0-1.7 3.9-3 8.7-3s8.7 1.3 8.7 3v.8c0 1.7-3.9 3-8.7 3s-8.7-1.3-8.7-3zM10 49.6c1.6-7.5 5-11.5 6.1-19.2h7.8c1.1 7.7 4.5 11.7 6.1 19.2-2.4 1.5-6.1 2.4-10 2.4s-7.6-.9-10-2.4zM5 52.5v-3.2c0-2.4 6.7-4.3 15-4.3s15 1.9 15 4.3v3.2c0 2.4-6.7 4.3-15 4.3S5 54.9 5 52.5z"/></svg>';
 function makePawn(p, me) {
-  const d = document.createElement('div'); d.className = 'pawn' + (p.user_id === me ? ' me' : ''); d.title = p.name;
-  d.innerHTML = `<i class="psh"></i><div class="pbody">${pawnSvg(COLORS[p.seat % COLORS.length], p.seat)}</div>`;
+  const d = document.createElement('div'); d.className = 'pawn'; d.title = p.name; d.dataset.seat = p.seat;
+  const c = COLORS[p.seat % COLORS.length];
+  d.style.setProperty('--pc', c);
+  d.innerHTML = `<i class="psh"></i><i class="pme"></i><div class="pbody">${pawnSvg(c, p.seat)}<b class="ptag"></b></div>`;
   return d;
 }
+// Marks your own pawn: "You" on a tag over it, a ring in your colour round its base, pulsing on your turn.
+function tag(ctx) {
+  if (!view) return;
+  const hot = !!ctx.hotseat;
+  ctx.players.forEach(p => {
+    const d = view.pawns[p.user_id]; if (!d) return;
+    const mine = !hot && p.user_id === ctx.me;
+    const text = mine ? 'You' : hot ? short(p.name) : '';
+    d.classList.toggle('me', mine);
+    d.classList.toggle('named', !!text);
+    const t = d.querySelector('.ptag'); if (t && t.textContent !== text) t.textContent = text;
+    d.setAttribute('aria-label', mine ? 'Your pawn' : p.name + "'s pawn");
+  });
+}
+// A name short enough for a tag over a pawn ("Player 2" stays whole, so two players never get the same tag).
+function short(name) { const f = String(name || '').trim().replace(/\s+/g, ' ') || '?'; return f.length > 9 ? f.slice(0, 8).trim() + '…' : f; }
 
 let view = null;
 let spin = [0, 0];
@@ -255,7 +277,8 @@ function setPawn(id, x, y, lift, tilt = 0) {
   if (CQ) { el.style.setProperty('--px', x / 10); el.style.setProperty('--py', y / 10); }
   else { el.style.left = x / 10 + '%'; el.style.top = y / 10 + '%'; }
   el.style.setProperty('--lift', -lift + '%'); el.style.setProperty('--tilt', tilt + 'deg'); el.style.setProperty('--sh', String(1 - Math.min(.55, lift / 120)));
-  el.style.zIndex = String(10 + Math.round(y / 10));
+  el.style.zIndex = String(10 + Math.round(y / 10) + (el.classList.contains('me') ? 1 : 0));
+  el.classList.toggle('low', y < 130);
 }
 function tween(ms, fn) {
   return new Promise(res => {
@@ -355,7 +378,7 @@ function strip(ctx) {
   const {room, players} = ctx;
   return players.map(p => {
     const on = p.seat === room.turn_seat, at = view && view.shown[p.user_id] != null ? view.shown[p.user_id] : posOf(p);
-    return `<div class="sp${on ? ' on' : ''}${p.user_id === ctx.me ? ' me' : ''}" style="--p:${at}"><div class="ring">${GN.av(p.seat, p.name, p.user_id)}<i class="pc" style="background:${COLORS[p.seat % COLORS.length]}"></i></div><b>${p.user_id === ctx.me ? 'You' : esc(p.name)}</b><span>${placeOf(p) != null && at >= 100 ? GN.ordinal(placeOf(p)) + ' place' : at ? 'Square ' + at : 'Start'}</span></div>`;
+    return `<div class="sp${on ? ' on' : ''}${p.user_id === ctx.me ? ' me' : ''}" style="--p:${at}"><div class="ring">${GN.av(p.seat, p.name, p.user_id)}<i class="pc" style="--pc:${COLORS[p.seat % COLORS.length]}">${PAWN_ICON}</i></div><b>${p.user_id === ctx.me ? 'You' : esc(p.name)}</b><span>${placeOf(p) != null && at >= 100 ? GN.ordinal(placeOf(p)) + ' place' : at ? 'Square ' + at : 'Start'}</span></div>`;
   }).join('');
 }
 
@@ -398,6 +421,17 @@ function fit() {
   const cs = getComputedStyle(w), m = $('#skmsg', view.el);
   const s = Math.floor(Math.min(w.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), w.clientHeight - (m ? m.offsetHeight + 8 : 0)));
   b.style.width = b.style.height = Math.max(200, s) + 'px';
+  lift();
+}
+// The die sits in the bottom bar and grows up out of it into the empty space under the status line, so it's big and
+// easy to hit without taking any room from the board. With no space to spare (a short or wide screen) it stays the
+// size the bar allows. --dlift is how far it may rise, in px.
+function lift() {
+  if (!view) return;
+  const w = $('#skarea', view.el), m = $('#skmsg', view.el), g = $('.gs', view.el); if (!w || !m || !g) return;
+  const free = w.getBoundingClientRect().bottom - m.getBoundingClientRect().bottom - 10;
+  const v = Math.max(0, Math.min(30, Math.floor(free))) + 'px';
+  if (g.style.getPropertyValue('--dlift') !== v) g.style.setProperty('--dlift', v);
 }
 function trail(from, to) {
   if (!view) return;
@@ -486,6 +520,7 @@ function update(ctx) {
     if (!view.anim) view.shown[p.user_id] = posOf(p);
   });
   Object.keys(view.pawns).forEach(id => { if (!players.some(p => p.user_id === id)) { view.pawns[id].remove(); delete view.pawns[id]; delete view.shown[id]; } });
+  tag(ctx);
   if (!view.anim) placeAll();
   if (!cur) return;
   const mine = cur.user_id === ctx.me;
