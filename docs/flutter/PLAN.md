@@ -11,7 +11,7 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 | F0 | Decisions and reference capture | ◐ | 5 / 6 |
 | F1 | Foundation: repo, packages, CI | ☑ | 8 / 8 |
 | F2 | Design system, pixel perfect | ◐ | 11 / 12 |
-| F3 | Data layer, offline first | ☐ | 0 / 13 |
+| F3 | Data layer, offline first | ◐ | 2 / 13 |
 | F4 | App shell: sign-in, home, navigation | ☐ | 0 / 10 |
 | F5 | First game end to end: Double six | ☐ | 0 / 11 |
 | F6 | Snakes, Kat, Carrom, offline and nearby play | ☐ | 0 / 14 |
@@ -145,9 +145,9 @@ So a new game or mode gets the right words, rewards and celebration for free, an
 
 **In the web app too.** Fawad chose to fix these three on the live web app as well. They are the one exception to "the web stays as it is", and each goes live only when he approves it:
 
-- ◐ **W1** A team win reads as a win on the result, Game over screen, scorecard, history and shared text.
-- ☐ **W2** Champion moment after a final, with the prizes shown.
-- ☐ **W3** Choose teams in the lobby of a 4-player Carrom room, with the additive RPC that F6.14 also uses.
+- ☑ **W1** A team win reads as a win on the result, Game over screen, scorecard, history and shared text.
+- ☑ **W2** Champion moment after a final, with the prizes shown.
+- ☑ **W3** Choose teams in the lobby of a 4-player Carrom room, with the additive RPC that F6.14 also uses.
 
 ## 2. Architecture
 
@@ -205,7 +205,7 @@ tools/
 | Models | freezed + json_serializable | Immutable models, unions for game states, no hand-written JSON |
 | Offline store | Drift (SQLite) | Typed queries, reactive streams for the UI, migrations, works on iOS and Android |
 | Connectivity | connectivity_plus + a real ping to Supabase | The radio being on doesn't mean the internet works |
-| Backend | supabase_flutter | Auth (email code, guests), RPC, realtime, storage |
+| Backend | supabase (pure Dart) | Auth (email code, guests), RPC, realtime, storage |
 | Boards | Flame for Snakes and Carrom; plain widgets for Double six and Kat | Smooth 60 fps animation and physics only where it's needed |
 | Errors | One `Failure` sealed class + `Result<T>` | No raw exceptions crossing layers |
 | Fonts | Bundled Lilita One + Nunito (500, 700, 800, 900) | Same look offline, no network font flash |
@@ -283,8 +283,8 @@ tools/
 - ☐ **F2.12** Shared end-of-game pieces: `ResultScaffold`, `CelebrationMoment` (trophy, team and level-up versions) and rewards that count up, built on the F2.9 results pieces. Done when: goldens cover win, team win, tie, place, loss and champion on all 12 boards, and reduced motion shows the same facts without movement.
 
 ### F3. Data layer
-- ☐ **F3.1** Supabase client wrapper + a typed RPC helper (`rpc<T>(name, params, decode)`) with mapped failures.
-- ☐ **F3.2** Auth repository: email code, guest, guest upgrade, sign-out, session restore.
+- ☑ **F3.1** Supabase client wrapper + a typed RPC helper (`rpc<T>(name, params, decode)`) with mapped failures.
+- ☑ **F3.2** Auth repository: email code, guest, guest upgrade, sign-out, session restore.
 - ☐ **F3.3** Rooms repository: create, join, leave, start, rules, stake, bots, rematch, events stream.
 - ☐ **F3.4** Realtime: one `RoomChannel` per room (state, rolls, chat, presence, emotes), with reconnect and resync from `room_events`.
 - ☐ **F3.5** Profile, progress, wallet, history repositories.
@@ -404,6 +404,8 @@ Each screen needs a reference shot (F0.3) and a passing diff.
 | 2026-12-21 | Voice chat works in nearby play, directly between the phones (F6.13) | Fawad's call: friends offline should be able to talk too |
 | 2026-12-22 | Players choose their teams in 4-player games (F6.14) | Fawad's call: partners shouldn't be random |
 | 2026-12-22 | W1 to W3 also fix teams, team wins and the champion moment in the web app | Fawad's call: its players see these problems today |
+| 2026-12-22 | W1 to W3 are live, with migration 0075 on the live database | Approved by Fawad |
+| 2026-12-22 | The data layer uses the `supabase` package, not `supabase_flutter` | It keeps `packages/data` pure Dart, so its tests run fast and without a phone. Saving the session is one small class of our own |
 | 2026-12-22 | One shared outcome, result, rewards and celebration for every game and mode (section 1f) | Fawad's call: a team win read as a tie, a tournament win had no moment, and states must be consistent and written once |
 
 ## Design changes log
