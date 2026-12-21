@@ -1,6 +1,8 @@
 -- Carrom in quick match, ranked and coin tables (0067), on a local Postgres.
 -- psql -X -v ON_ERROR_STOP=1 -f tests/sql/carrom_everywhere.sql   (after tests/sql/supabase-stub.sql and supabase/migrations/*.sql)
 -- Every check raises an error when it fails; the last line prints "carrom everywhere: ok".
+-- 0070 closes the free quick table and free Ranked; these checks are about the settings before that, so open them again first.
+update public.game_settings set free_table = true, modes = modes || '{"ranked": true}'::jsonb;
 create or replace function pg_temp.as_user(c text) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-0000-0000-00000000040' || c, 'role', 'authenticated')::text, false)::text is not null $$;
 create or replace function pg_temp.ok(b boolean, what text) returns void language plpgsql as $$

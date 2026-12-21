@@ -5,7 +5,7 @@ create or replace function pg_temp.as_user(c text) returns void language sql as 
 do $$ declare a uuid := gen_random_uuid(); b uuid := gen_random_uuid(); rid uuid; r text; st text; begin
   insert into auth.users (id) values (a), (b);
   insert into public.game_rooms (code, game, name, host_id, rules, max_players, kind, stake, status, round)
-  values ('RMTST1', 'double_six', 'Quick match', a, private.clean_rules('double_six','{}'::jsonb), 2, 'quick', 0, 'finished', 1) returning id into rid;
+  values ('RMTST1', 'double_six', 'Friends', a, private.clean_rules('double_six','{}'::jsonb), 2, 'casual', 0, 'finished', 1) returning id into rid;
   insert into public.room_players (room_id, user_id, name, seat) values (rid, a, 'A', 0), (rid, b, 'B', 1);
   perform pg_temp.as_user(a::text);
   r := public.room_rematch(rid); select status into st from public.game_rooms where id = rid;

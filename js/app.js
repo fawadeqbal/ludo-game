@@ -787,7 +787,7 @@ function renderReset() {
 //   guest  -> (code emailed: user.new_email)  -> code entered: saved, upgrade: 'pending'  -> name -> upgrade: 'done'
 function isGuest() { return !!(user && user.is_anonymous); }
 const GUEST_NAME = /^Guest \d{4}$/;
-const GUEST_GATES = {ranked: 'play ranked', season: 'join the ranked season', tournaments: 'play tournaments', tnew: 'make a tournament', t: 'play tournaments',
+const GUEST_GATES = {quick: 'play Quick match for coins', ranked: 'play ranked', season: 'join the ranked season', tournaments: 'play tournaments', tnew: 'make a tournament', t: 'play tournaments',
   clubs: 'join a club', club: 'join a club', cj: 'join a club', friends: 'add friends', add: 'add friends'};
 const upMeta = () => (user && user.user_metadata) || {};
 // Saved, but the name is still to choose.
@@ -1717,6 +1717,20 @@ async function setPhoto(file) {
 /* ---------- history and scorecards ---------- */
 // One game result card, used wherever a game is listed: Your games, a profile's games, a badge's games.
 // uid: whose side the card is told from (you, or the player whose profile it is).
+// How a saved game was played, labelled like the big games do: Coin table with its entry, Friendly, Ranked or Tournament.
+// Games saved since 0070 carry mode and stake; older ones are read from the room's name where it says.
+function playedAs(g, short) {
+  let m = g.mode, st = +g.stake || 0;
+  const qn = /^Quick match · (\d+) coins$/.exec(g.room_name || '');
+  if (!m) m = qn ? 'coins' : g.room_name === 'Ranked match' ? 'ranked' : g.room_name === 'Quick match' ? 'friendly'
+    : / · (Final|Semi-final|Quarter-final|Round \d+|Matchday \d+)$/.test(g.room_name || '') ? 'tournament' : null;
+  if (m === 'coins' && !st && qn) st = +qn[1];
+  return m === 'coins' && st ? {m, st, html: `<span class="pltag pc" title="Coin table">${COIN}<b>${fmtShort(st)}</b>${short ? '' : '<span>Coin table</span>'}</span>`}
+    : m === 'friendly' ? {m, html: '<span class="pltag pf">Friendly</span>'} : m === 'ranked' ? {m, html: '<span class="pltag pr">Ranked</span>'}
+    : m === 'tournament' ? {m, html: '<span class="pltag pt">Tournament</span>'} : {m: null, html: ''};
+}
+// A quick match's saved name carries the raw entry ("Quick match · 100000000 coins"): the label shows it instead.
+const gameName = g => /^Quick match · \d+ coins$/.test(g.room_name || '') ? 'Quick match' : g.room_name || '';
 function gameItem(g, uid = user.id) {
   const me = g.players.find(p => p.user_id === uid) || {};
   const gm = GAMES[g.game] || {title: g.game};
@@ -1733,7 +1747,7 @@ function gameItem(g, uid = user.id) {
   return `<a class="gitem mh ${res}" href="#/game/${esc(g.id)}" aria-label="${esc(label)}">
     <span class="mhres" aria-hidden="true"><b>${tag}</b>${n > 2 && me.rank ? `<small>${ordinal(me.rank)} of ${n}</small>` : ''}</span>
     <span class="mhmid"><span class="mhg"><span class="mhart" aria-hidden="true">${gm.art || ''}</span><span>${esc(MH_SHORT[g.game] || gm.title)}</span><i>·</i><span>${esc(when)}</span></span>
-      <span class="mhvs"><em class="mvs" aria-hidden="true">vs</em>${avs}<span class="mhn">${names}</span></span></span>
+      <span class="mhvs">${playedAs(g, true).html}<em class="mvs" aria-hidden="true">vs</em>${avs}<span class="mhn">${names}</span></span></span>
     <span class="mhsc" aria-hidden="true"><span><b class="me">${me.score ?? '–'}</b>${best ? `<i>–</i><b>${best.score}</b>` : ''}</span><small>${sq ? 'squares' : esc(gm.unit || 'points')}</small></span></a>`;
 }
 const MH_SHORT = {double_six: 'Double six', snakes: 'Snakes', carrom: 'Carrom', kat: 'Kat'};
@@ -1838,11 +1852,11 @@ async function renderScorecard(id) {
   const rules = game.rulesSummary(g.rules);
   app.innerHTML = `${back}<div class="page scp">
     <section class="schero sc-${tone}">
-      <div class="shtop"><span class="shart">${game.art || ''}</span><span class="shnm"><b>${esc(game.title)}</b><span>${esc(g.room_name)}${g.round > 1 ? ` · Game ${g.round}` : ''}</span></span>${rsModeTag(rsMode({match: g.match, tour: g.match ? {name: g.match.tournament, rounds: g.match.rounds, format: g.match.format} : null, roomName: g.room_name}))}</div>
+      <div class="shtop"><span class="shart">${game.art || ''}</span><span class="shnm"><b>${esc(game.title)}</b><span>${esc(gameName(g))}${g.round > 1 ? ` · Game ${g.round}` : ''}</span>${playedAs(g).html}</span>${rsModeTag(rsMode({match: g.match, tour: g.match ? {name: g.match.tournament, rounds: g.match.rounds, format: g.match.format} : null, roomName: g.room_name}))}</div>
       <h2 class="shres">${head}</h2>
       <div class="podium3 scpod n${top.length}">${order.map(pd).join('')}</div>
       ${rest ? `<ol class="screst">${rest}</ol>` : ''}
-      <div class="shchips">${chip(SC_IC.cal, esc(fmtDate(g.finished_at)))}${mins ? chip(SC_IC.clock, mins + ' min') : ''}${g.room_code ? chip(SC_IC.hash, esc(g.room_code)) : ''}${rules ? `<button type="button" class="shrl" aria-expanded="false">${SC_IC.info}Rules</button>` : ''}</div>
+      <div class="shchips">${chip(SC_IC.cal, esc(fmtDate(g.finished_at)))}${mins ? chip(SC_IC.clock, mins + ' min') : ''}${g.room_code && !/^(Quick|Ranked) match/.test(g.room_name || '') ? chip(SC_IC.hash, esc(g.room_code)) : ''}${rules ? `<button type="button" class="shrl" aria-expanded="false">${SC_IC.info}Rules</button>` : ''}</div>
       ${rules ? `<p class="shrules" hidden>${esc(rules)}</p>` : ''}
       ${g.match ? `<button type="button" class="tlink" data-t="${esc(g.match.tournament_id)}">${ICONS.trophy}${esc(g.match.tournament)} · ${esc(stageName(g.match.rounds, g.match.round, g.match.format))} ›</button>` : ''}
     </section>
@@ -4900,7 +4914,7 @@ async function afterGame() {
   tiles.push(`<span class="rw lv${up ? ' up' : ''}"><b>Lv ${now.level}</b><i class="xpb" style="--f:${up ? 0 : before.into || 0}%;--w:${now.into || 0}%"><i></i></i><small>${up ? 'Level up!' : `${Math.round(now.into || 0)}% to Lv ${now.level + 1}`}</small></span>`);
   for (const c of now.challenges || []) if (c.done && !(before.challenges || []).some(b => b.id === c.id && b.done)) { const t = `Challenge done: ${CH[c.id]?.[1] || c.id} · +${c.xp} XP`; msgs.push(t); lines.push(esc(t)); }
   if (up) msgs.push(`Level up! You're level ${now.level}`);
-  if (R && R.room && R.room.kind === 'ranked') {
+  if (R && R.room && (R.room.kind === 'ranked' || (R.room.kind === 'quick' && R.room.stake > 0))) {
     const was = RK; await loadRanked();
     if (RK) {
       const d = was ? RK.points - was.points : 0;
@@ -5964,17 +5978,18 @@ function tableRow(v, o = {}) {
     ${o.dis ? '' : `<span class="tpkch" aria-label="${esc(o.change || 'Change')}">${DECK_ARROW(1)}</span>`}</button>`;
 }
 function renderTables(gid) {
-  const qOn = modeOn(gid, 'quick'), rOn = modeOn(gid, 'ranked');
-  if (!qOn && !rOn) return renderPickGame('quick');
+  // Quick match is coin tables only, and every table is ranked (0070): no free table, no separate free Ranked.
+  const qOn = modeOn(gid, 'quick');
+  if (!qOn) return renderPickGame('quick');
   const g = GAMES[gid]; QS.game = gid;
   if (g.levels && !g.levels.some(l => l[0] === QS.level)) QS.level = g.defaults.level;
   // The whole screen is the table page: the game on top, the tables to swipe through, and Play.
   app.innerHTML = `${backLink('#/quick')}<form class="tpage tpq" id="qf" novalidate>
     <div class="tph"><h1 class="sech">Quick match</h1><a class="wallink" href="#/wallet" id="suw" aria-label="Wallet"></a></div>
-    <div class="tpgame"><span class="nrart">${g.art || ''}</span><span class="nrt"><b>${esc(g.title)}${betaTag(g)}</b><small>${esc(g.rulesSummary({...matchRules(gid, qOn ? 'quick' : 'ranked'), ...(g.levels ? {level: QS.level} : {})}))}</small></span><a class="tbtn nrch" href="#/quick">Change</a></div>
+    <div class="tpgame"><span class="nrart">${g.art || ''}</span><span class="nrt"><b>${esc(g.title)}${betaTag(g)}</b><small>${esc(g.rulesSummary({...matchRules(gid, 'quick'), ...(g.levels ? {level: QS.level} : {})}))}</small></span><a class="tbtn nrch" href="#/quick">Change</a></div>
     ${g.levels ? `<div class="seg qtlv" role="group" aria-label="Board">${g.levels.map(([v, l]) => `<button type="button" data-lv="${v}" aria-pressed="${v === QS.level}">${l}</button>`).join('')}</div>` : ''}
     <div class="tpd" id="qtl"></div>
-    <div class="sucta tpcta"><button class="btn gold nrgo" id="qgo" type="submit"></button><small class="muted" id="qtn">You only meet players at the same table${g.levels ? ' and board' : ''}.</small></div></form>`;
+    <div class="sucta tpcta"><button class="btn gold nrgo" id="qgo" type="submit"></button><small class="muted" id="qtn">Every table is ranked: a win is +25 points. You only meet players at the same table${g.levels ? ' and board' : ''}.</small></div></form>`;
   const wal = () => { const w = $('#suw'); if (w) w.innerHTML = PG ? coinsHtml(PG.coins) + (eco() ? gemsHtml(PG.gems) : '') : ''; };
   const busyAt = v => { const c = QT.counts[gid + ':' + v]; return c ? (c.playing || 0) + (c.waiting || 0) : 0; };
   const live = v => { const c = QT.counts[gid + ':' + (v === 'ranked' ? 'r' : v)]; if (!c) return ''; const t = [c.playing ? `${fmtN(c.playing)} playing` : '', c.waiting ? `${fmtN(c.waiting)} waiting` : ''].filter(Boolean).join(' · ');
@@ -5982,20 +5997,20 @@ function renderTables(gid) {
   // What can be played here right now: 'ranked', 0 for the free table, or the entry of a coin table.
   const opts = () => {
     const have = PG ? PG.coins : 0, guest = isGuest(), quickOn = qOn && !featOff('quick');
-    const rk = rOn && !featOff('ranked'), free = quickOn && freeOn(gid), coins = quickOn && eco() ? [...tablesOf(gid)].sort((a, b) => a - b) : [];
+    const coins = quickOn && eco() ? [...tablesOf(gid)].sort((a, b) => a - b) : [];
     const pop = coins.reduce((b, v) => busyAt(v) > busyAt(b) ? v : b, coins[0]);
-    return {have, guest, gid, lockAs: 'lk', list: [...(rk ? ['ranked'] : []), ...(free ? [0] : []), ...coins], pop: pop != null && busyAt(pop) > 0 ? pop : undefined, live,
+    return {have, guest, gid, lockAs: 'lk', list: coins, pop: pop != null && busyAt(pop) > 0 ? pop : undefined, live,
       freeWin: ['Win', '25 coins']};
   };
-  // The table chosen last stays chosen while it's open; otherwise the free table, Ranked or the biggest coin table you can afford.
+  // The table chosen last stays chosen while it's open; otherwise the biggest table you can afford.
   const pickOf = o => { const want = QS.pick ?? QS.stake ?? 0; if (o.list.includes(want) && !tLocked(want, o)) return want;
-    return o.list.includes(0) ? 0 : o.list.includes('ranked') && !o.guest ? 'ranked' : o.list.filter(v => v > 0 && !tLocked(v, o)).pop() ?? o.list[0] ?? null; };
+    return o.list.filter(v => v > 0 && !tLocked(v, o)).pop() ?? o.list[0] ?? null; };
   let o = opts(), deck = null;
   const paint = p => {
     const b = $('#qgo'); if (!b) return; const lk = p != null && tLocked(p, o);
     b.innerHTML = p == null ? '<b>Play</b><small>No tables open</small>' : lk ? `<b>Locked</b><small>${o.guest ? 'Save your progress first' : `Win ${fmtN(p - o.have)} more coins to play here`}</small>`
       : p === 'ranked' ? '<b>Play ranked</b><small>Free · Win +25 points, lose −15</small>'
-      : !p ? '<b>Play</b><small>Free table · No entry</small>' : `<b>Play</b><small>${esc(tableName(p))} · Entry ${COIN}${fmtShort(p)}</small>`;
+      : !p ? '<b>Play</b><small>Free table · No entry</small>' : `<b>Play</b><small>${esc(tableName(p))} · Entry ${COIN}${fmtShort(p)} · Ranked</small>`;
     b.classList.toggle('tlk', lk); b.disabled = p == null;
     if (p != null && !lk) QS.pick = p;
   };
@@ -6599,7 +6614,7 @@ function mmHtml(room, opp) {
     : L ? `${L.icon ? `<span class="mmem" aria-hidden="true">${esc(L.icon)}</span>` : ''}<b>${esc(L.name)}</b>${L.tagline ? `<small>${esc(L.tagline)}</small>` : ''}`
     : '<span class="mmem" aria-hidden="true">🤝</span><b>Free table</b><small>No entry · A win pays 25 coins</small>';
   const prize = ranked ? `<span class="mmpz"><small>Win</small><b>+25</b><i>points</i></span>`
-    : stake ? `<span class="mmpz">${coinPile(tierIx(stake))}<small>Prize</small><b>${COIN}${fmtShort(stake * 2)}</b><i>Entry ${COIN}${fmtShort(stake)} each</i></span>`
+    : stake ? `<span class="mmpz">${coinPile(tierIx(stake))}<small>Prize</small><b>${COIN}${fmtShort(stake * 2)}</b><i>Entry ${COIN}${fmtShort(stake)} each · Ranked</i></span>`
     : `<span class="mmpz"><small>Win</small><b>${COIN}25</b><i>Free table</i></span>`;
   const me = `<div class="mmp mine">${av(0, nameOf(user), user.id)}<b>${esc(nameOf(user))}</b>${mmLevel(user.id)}</div>`;
   // While looking, the opponent's photo spins through faces like a slot machine.
@@ -6708,7 +6723,7 @@ function coinStep(room, players) {
 function readyStep(room, players, again) {
   const g = GAMES[room.game] || R.game, firstP = players.find(p => p.seat === room.turn_seat), first = n => esc(String(n || '').split(' ')[0]);
   const ranked = room.kind === 'ranked', L = !ranked && room.stake ? lookOf(room.stake) : null;
-  const what = ranked ? 'Ranked' : L ? `${esc(L.name)} · ${COIN}${fmtShort(room.pot)} pot` : 'Free table';
+  const what = ranked ? 'Ranked' : L ? `${esc(L.name)} · ${COIN}${fmtShort(room.pot)} pot · Ranked` : 'Free table';
   const me = firstP && firstP.user_id === user.id, nm = firstP ? first(firstP.name) : '';
   const who = !firstP ? '' : room.game === 'carrom' ? `${me ? 'You break' : nm + ' breaks'} · ${me ? 'you play' : 'plays'} white` : room.game === 'kat' ? `${me ? 'You go' : nm + ' goes'} first with Light` : me ? 'You go first' : `${nm} goes first`;
   const card = p => `<div class="gsp${p.user_id === user.id ? ' mine' : ''}${firstP && p.seat === firstP.seat ? ' first' : ''}">${av(p.seat, p.name, p.user_id)}<b>${p.user_id === user.id ? 'You' : esc(p.name || 'Player')}</b></div>`;
@@ -6812,11 +6827,10 @@ async function renderRanked(arg) {
         <small>${nextT ? `${t[2] - RK.points} points to ${TIERS[nextT][0]}` : 'Top tier. Stay in the top 3 for a season badge.'}</small>
         ${myRew ? `<small class="rkrew">${RK.games >= need ? `Season reward so far: ${rewardText(myRew)}` : `Play ${need - RK.games} more ranked game${need - RK.games === 1 ? '' : 's'} to earn this season's reward`}</small>` : ''}</div>
     </section>
-    <div class="row2 rkplay">${Object.values(GAMES).filter(x => !x.casual && modeOn(x.id, 'ranked')).map(x => `<button class="btn gold" type="button" data-rg="${x.id}">${ICONS.bolt} ${esc(x.title)}</button>`).join('')}</div>
-    <p class="small muted rkhow">A win is +25 points, a loss −15, a tie +5. Silver at 300, Gold at 700 and Diamond at 1200.</p>
+    <div class="row2 rkplay">${Object.values(GAMES).filter(x => !x.casual && modeOn(x.id, 'quick')).map(x => `<a class="btn gold" href="#/quick/${x.id}">${ICONS.bolt} ${esc(x.title)}</a>`).join('')}</div>
+    <p class="small muted rkhow">Every Quick match coin table is ranked. A win is +25 points, a loss −15, a tie +5. Silver at 300, Gold at 700 and Diamond at 1200.</p>
     ${RK.awards.length ? `<div class="medals">${RK.awards.map(a => `<span class="medal">${MEDAL[a.place]} ${esc(seasonName(a.season))}</span>`).join('')}</div>` : ''}
     <a class="seanav" href="#/season">${ICONS.podium}<span><b>Season standings</b><small>${RK.place ? `You're #${RK.place} of ${RK.players} in ${esc(seasonName(RK.season).split(' ')[0])}` : 'See who leads this month'}</small></span><span class="chev" aria-hidden="true">›</span></a>`;
-  $('.rkplay').onclick = e => { const b = e.target.closest('[data-rg]'); if (b) findMatch(b.dataset.rg, true, b); };
   seasonTimer();
   seasonNews();
 }
