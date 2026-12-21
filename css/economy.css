@@ -808,3 +808,44 @@ html.lite .rpot::after,html.lite .rsh .potw.won::after,html.lite .pwrays,html.li
 #nrr{margin-top:2px}
 /* The table page fills the screen, so Play sits at the bottom and the tables in the middle. */
 .tpq{min-height:calc(100dvh - 100px)}
+
+/* Quick and ranked matches, one screen at a time: looking for a player, player found, coins into the pot, Get ready,
+   then the board; after it Game over, the pot and the results. Each step fills the screen; nothing sits over the board. */
+body:has(.qstep) header.top{display:none}
+.qstep{position:fixed;inset:0;z-index:30;overflow:auto;display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top)) 14px max(16px,env(safe-area-inset-bottom));
+  background:radial-gradient(ellipse at 50% 38%,var(--felt2),var(--felt) 78%);animation:qsin .28s ease-out both}
+.qstep>.mmwrap{width:100%;padding:0}
+.qstep.ptin{z-index:30;background:radial-gradient(circle at 50% 45%,#3a1a06,#0e0603 78%);cursor:default}
+.qstep.gsblank{background:radial-gradient(circle at 50% 46%,#3a1a06,#0e0603 80%)}
+.mmnet{margin:12px 0 0;text-align:center;font-weight:800;color:var(--on-felt,#fff)}
+@keyframes qsin{from{opacity:0;transform:scale(.98)}}
+.gscard{width:100%;max-width:440px;display:grid;justify-items:center;gap:10px;padding:22px 16px 20px;border-radius:26px;color:#fff;text-align:center;
+  background:radial-gradient(120% 70% at 50% 0%,rgba(255,255,255,.2),transparent 60%),linear-gradient(165deg,var(--t1,#3b4a8c),var(--t2,#1b2148));box-shadow:0 14px 30px rgba(0,0,0,.3),inset 0 0 0 2px rgba(255,255,255,.14)}
+.gscard.gsrk{--t1:#7b5cff;--t2:#2a1a6e}
+.gscard.gsfree{--t1:#4f8f6b;--t2:#1f3f30}
+.gsart{width:86px;height:86px;border-radius:22px;display:grid;place-items:center;overflow:hidden;background:rgba(0,0,0,.22);box-shadow:inset 0 0 0 2px rgba(255,255,255,.2)}
+.gsart svg,.gsart img{width:78%;height:78%}
+.gsgame{font-family:"Lilita One";font-weight:400;font-size:28px;line-height:1.05;text-shadow:0 3px 0 rgba(0,0,0,.25)}
+.gswhat{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:800;opacity:.9}
+.gswhat .coin{width:14px;height:14px}
+.gsvs{width:100%;display:flex;justify-content:center;align-items:center;gap:8px;margin:6px 0 2px}
+.gsp{position:relative;flex:1 1 0;max-width:150px;min-width:0;display:grid;justify-items:center;gap:5px;padding:14px 8px 12px;border-radius:20px;background:rgba(0,0,0,.24);box-shadow:inset 0 0 0 2px rgba(255,255,255,.12)}
+.gsp .av{width:64px;height:64px;font-size:28px;box-shadow:0 0 0 3px #fff,0 6px 14px rgba(0,0,0,.35)}
+.gsp>b{max-width:100%;font-size:15px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gsp>small{font-size:12px;font-weight:800;opacity:.85}
+.gsp.first{box-shadow:inset 0 0 0 2px #ffd666,0 0 18px rgba(255,214,102,.35)}
+.gsp.left{opacity:.55}
+.gsvs .mmx{flex:none;width:44px;height:44px;font-size:19px}
+.gsgo,.gshead{font-family:"Lilita One";font-weight:400;font-size:38px;line-height:1;color:#ffe08a;text-shadow:0 3px 0 rgba(0,0,0,.3);animation:mmbang .5s cubic-bezier(.2,1.6,.4,1) both}
+.gsfirst{margin:0;font-size:17px;font-weight:900}
+.gsbar{width:70%;height:8px;border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden;margin-top:4px}
+.gsbar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#ffe08a,#f0a92a);transform-origin:left;animation:gsfill 2s linear both}
+@keyframes gsfill{from{transform:scaleX(0)}}
+.gsover.t-win .gscard{background:radial-gradient(120% 70% at 50% 0%,rgba(255,255,255,.24),transparent 60%),linear-gradient(165deg,#e0a425,#7a3f06)}
+.gsover.t-lose .gscard{background:radial-gradient(120% 70% at 50% 0%,rgba(255,255,255,.16),transparent 60%),linear-gradient(165deg,#56627a,#232a3a)}
+.gsover.t-lose .gshead{color:#fff}
+.gsover.t-tie .gscard{background:radial-gradient(120% 70% at 50% 0%,rgba(255,255,255,.2),transparent 60%),linear-gradient(165deg,#3f8f8a,#163c3a)}
+.govcr{position:absolute;top:-16px;left:50%;transform:translateX(-50%);width:34px;height:26px;color:#ffd666;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))}
+.govcr svg{width:100%;height:100%}
+.gstap{font-size:12px;font-weight:800;opacity:.7;margin-top:4px}
+@media (prefers-reduced-motion:reduce){.qstep,.gsgo,.gshead{animation:none}.gsbar i{animation:none}}

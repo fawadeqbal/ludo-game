@@ -221,7 +221,7 @@ function mount(el, ctx) {
   update(ctx);
   const anyPlayed = ctx.players.some(p => results(p).length) || (room.state && room.state.chain);
   const cur = ctx.players.find(p => p.seat === room.turn_seat);
-  if (!anyPlayed && cur) setTimeout(() => banner("Let's roll!", cur.user_id === ctx.me ? 'You go first' : esc(cur.name) + ' goes first', cur.user_id === ctx.me), 150);
+  if (!anyPlayed && cur && !ctx.stepped) setTimeout(() => banner("Let's roll!", cur.user_id === ctx.me ? 'You go first' : esc(cur.name) + ' goes first', cur.user_id === ctx.me), 150);
 }
 
 function update(ctx) {

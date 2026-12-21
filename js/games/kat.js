@@ -469,7 +469,7 @@ function mount(el, ctx) {
   update(ctx);
   fit();
   const cur = ctx.players.find(p => p.seat === room.turn_seat);
-  if (!pos.n && cur) setTimeout(() => banner('Kat!', `${nameFor(ctx, cur) === 'You' ? 'You go' : nameFor(ctx, cur) + ' goes'} first with Light`, cur.user_id === ctx.me || ctx.hotseat), 150);
+  if (!pos.n && cur && !ctx.stepped) setTimeout(() => banner('Kat!', `${nameFor(ctx, cur) === 'You' ? 'You go' : nameFor(ctx, cur) + ' goes'} first with Light`, cur.user_id === ctx.me || ctx.hotseat), 150);
 }
 
 // Pieces on the board: one <g> a point, moved with a transform.

@@ -453,7 +453,7 @@ function mount(el, ctx) {
   update(ctx);
   const anyPlayed = ctx.players.some(p => moves(p).length);
   const cur = ctx.players.find(p => p.seat === room.turn_seat);
-  if (!anyPlayed && cur) setTimeout(() => banner('Race to 100!', cur.user_id === ctx.me ? 'You go first' : esc(cur.name) + ' goes first', cur.user_id === ctx.me), 150);
+  if (!anyPlayed && cur && !ctx.stepped) setTimeout(() => banner('Race to 100!', cur.user_id === ctx.me ? 'You go first' : esc(cur.name) + ' goes first', cur.user_id === ctx.me), 150);
 }
 
 // The turn timer, when the room has one (ctx.deadline is the local time the turn runs out).
