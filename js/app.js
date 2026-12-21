@@ -1067,7 +1067,7 @@ async function myStats() {
 function renderHome() {
   const nm = nameOf(user);
   // Once a season ends, the first visit home shows what the player got (needs 0026).
-  setTimeout(() => { if (parse().a === '' || parse().a === 'home') seasonNews(); }, 2500);
+  setTimeout(() => { if (parse().a === '' || parse().a === 'home') { seasonNews(); champWaiting(); } }, 2500);
   setTimeout(paintAnn, 0);
   app.innerHTML = `<div class="menu home">
     <div class="scene" id="scene" role="img" aria-label="Two dice">
@@ -2830,36 +2830,30 @@ function potIntro(room, players) {
   setTimeout(close, 3000 + ppl.length * 160);
 }
 // You took the pot: the amount runs up, then Collect sends the coins into your wallet, like the big mobile games.
-function potWin(d, done) {
-  if (!d || !R || R.watch || !potWonBy(d)) return false;
-  const key = rwKey(); if (R.potWon === key) return true; R.potWon = key;
-  const nm = d.names || [], split = nm.length > 1, amt = split ? d.each : d.pot, me = nameOf(user);
-  const start = R.coins0 != null ? R.coins0 : PG ? PG.coins : null;
+// The big moment behind a win: rays, a card, and a button that sends the coins to your balance. Used by the pot and by
+// a tournament win. start: your balance before (null hides it), amt: the coins to add, from: what the coins fly out of.
+// claim: runs on the button before the coins fly; when it answers false the card stays, so it can be tried again.
+function moment({label, html, start = null, amt = 0, from, claim, done}) {
   $('.pwin')?.remove();
   const el = document.createElement('div'); el.className = 'pwin';
-  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', split ? 'You split the pot' : 'You won the pot');
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', label);
   el.innerHTML = `<div class="pwrays" aria-hidden="true"></div>
     <div class="pwbal" id="pwbal"${start == null ? ' hidden' : ''}>${COIN}<b id="pwb">${start == null ? '' : fmtShort(start)}</b></div>
-    <div class="pwcard">
-      <span class="pwtag">${split ? 'Pot split!' : 'You won the pot!'}</span>
-      <div class="pwpile"><span class="ptglow"></span>${COIN_PILE}</div>
-      <b class="pwamt">+<span id="pwa">0</span></b>
-      <small class="pwsub">${split ? `Shared with ${esc(nm.filter(x => x !== me).join(' and '))}` : `${fmtN(amt)} coins`}</small>
-      <button class="btn gold pwgo" id="pwgo" type="button">${COIN}<span>Collect</span></button>
-    </div>`;
+    <div class="pwcard">${html}</div>`;
   document.body.appendChild(el);
   const go = $('#pwgo', el), bal = $('#pwbal', el), wb = $('#pwb', el);
   setTimeout(() => go.focus({preventScroll: true}), 60);
-  countUp($('#pwa', el), 0, amt, 1300, fmtN, true);
-  setTimeout(() => { if (el.isConnected) { beep('six'); buzz([40, 30, 80]); } }, noMotion() ? 0 : 1300);
-  let closed = false, took = false, auto;
-  const close = () => { if (closed) return; closed = true; clearTimeout(auto); el.classList.add('out'); setTimeout(() => { el.remove(); if (done) done(); }, 380); };
-  const collect = () => {
+  let closed = false, took = false;
+  const close = () => { if (closed) return; closed = true; el.classList.add('out'); setTimeout(() => { el.remove(); if (done) done(); }, 380); };
+  const collect = async () => {
     if (took) return close();
-    took = true; clearTimeout(auto); go.disabled = true; el.classList.add('took');
-    if (noMotion() || start == null) { if (wb && start != null) wb.textContent = fmtShort(start + amt); setTimeout(close, 900); return; }
+    took = true; go.disabled = true;
+    if (claim && !(await claim(go))) { took = false; go.disabled = false; return; }
+    if (closed) return;
+    el.classList.add('took');
+    if (noMotion() || start == null || !amt) { if (wb && start != null) wb.textContent = fmtShort(start + amt); setTimeout(close, 900); return; }
     const n = LITE.on() ? 8 : 16;
-    flyCoins($('.pwpile', el), bal, n, 55, i => {
+    flyCoins($(from, el), bal, n, 55, i => {
       wb.textContent = fmtShort(start + Math.round(amt * (i + 1) / n));
       bal.classList.remove('bump'); void bal.offsetWidth; bal.classList.add('bump');
       if (i % 2 === 0) beep('tick');
@@ -2868,7 +2862,23 @@ function potWin(d, done) {
   };
   go.onclick = collect;
   el.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
-  auto = setTimeout(collect, 5200);
+  return {el, close, collect};
+}
+function potWin(d, done) {
+  if (!d || !R || R.watch || !potWonBy(d)) return false;
+  const key = rwKey(); if (R.potWon === key) return true; R.potWon = key;
+  const nm = d.names || [], split = nm.length > 1, amt = split ? d.each : d.pot, me = nameOf(user);
+  const start = R.coins0 != null ? R.coins0 : PG ? PG.coins : null;
+  let auto;
+  const {el, collect} = moment({label: split ? 'You split the pot' : 'You won the pot', start, amt, from: '.pwpile', done: () => { clearTimeout(auto); if (done) done(); },
+    html: `<span class="pwtag">${split ? 'Pot split!' : 'You won the pot!'}</span>
+      <div class="pwpile"><span class="ptglow"></span>${COIN_PILE}</div>
+      <b class="pwamt">+<span id="pwa">0</span></b>
+      <small class="pwsub">${split ? `Shared with ${esc(nm.filter(x => x !== me).join(' and '))}` : `${fmtN(amt)} coins`}</small>
+      <button class="btn gold pwgo" id="pwgo" type="button">${COIN}<span>Collect</span></button>`});
+  countUp($('#pwa', el), 0, amt, 1300, fmtN, true);
+  setTimeout(() => { if (el.isConnected) { beep('six'); buzz([40, 30, 80]); } }, noMotion() ? 0 : 1300);
+  auto = setTimeout(() => { if (!$('#pwgo', el).disabled) collect(); }, 5200);
   return true;
 }
 function onEvent(ev) {
@@ -4003,7 +4013,7 @@ function drawT(d) {
   // Moments worth a sound.
   if (prev && prev.t.id === t.id) {
     if (prev.t.status === 'registration' && t.status === 'playing') { beep('turn'); toast('The draw is made. Good luck!'); }
-    if (prev.t.status !== 'finished' && t.status === 'finished') { confetti(); beep('win'); }
+    if (prev.t.status !== 'finished' && t.status === 'finished') { if (t.champion_id !== user.id) { confetti(); beep('win'); } champMoment(t.code); }
     const was = new Set(prev.matches.filter(m => m.status === 'ready').map(m => m.id));
     const now = d.matches.find(m => m.status === 'ready' && !was.has(m.id) && (m.p1_id === user.id || m.p2_id === user.id));
     if (now && prev.t.status === 'playing') { beep('turn'); buzz([100, 50, 100]); toast(`Your ${stageName(t.rounds, now.round, t.format)} is ready`); }
@@ -4013,7 +4023,69 @@ function drawT(d) {
     if (t.status === 'registration' && d.players.length > prev.players.length) { const nw = d.players.find(p => !prev.players.some(q => q.user_id === p.user_id)); if (nw && nw.user_id !== user.id) { beep('join'); toast(`${nw.name} joined`); } }
   } else if (t.status === 'finished') {
     try { const k = 'gn_champ_' + t.id; if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, '1'); confetti(); } } catch (e) {}
+    if (d.players.some(p => p.user_id === user.id)) champMoment(t.code);
   }
+}
+
+// Winning a tournament: the cup, the final's score, and everything it paid, then Collect. The runner-up gets their own.
+// The prizes wait in the stash (0029), so what is shown is what the server gave. Shown once on each phone; if it's
+// closed without collecting, the prizes stay in the stash.
+const CHAMP = {busy: false};
+async function champMoment(code) {
+  if (CHAMP.busy || !sb || !user || $('.pwin')) return;
+  const seen = `gn_cup_${code}_${user.id}`;
+  try { if (localStorage.getItem(seen)) return; } catch (e) {}
+  CHAMP.busy = true;
+  try {
+    const [{data: t}, stash] = await Promise.all([sb.from('tournaments').select('*').eq('code', code).maybeSingle(), loadStash()]);
+    if (!t || t.status !== 'finished' || t.format === 'clubs') return;
+    const won = t.champion_id === user.id, prizes = (stash?.pending || []).filter(p => [`champion:${code}`, `prize:${code}`].includes(p.source));
+    // An old win whose prizes were claimed long ago isn't news, and second place is a moment only when it paid.
+    if (!prizes.length && !(won && Date.now() - parseTs(t.finished_at) < 864e5)) return;
+    const {data: f} = isKO(t) ? await sb.from('tournament_matches').select('*').eq('tournament_id', t.id).eq('round', t.rounds).maybeSingle() : {data: null};
+    if ($('.pwin')) return;
+    try { localStorage.setItem(seen, '1'); } catch (e) {}
+    champShow(t, f, prizes, won);
+  } finally { CHAMP.busy = false; }
+}
+function champShow(t, f, prizes, won) {
+  const sum = k => prizes.reduce((n, p) => n + (p[k] || 0), 0), coins = sum('coins'), gems = sum('gems');
+  const other = f && (f.p1_id === user.id ? f.p2_name : f.p1_name), sc = f ? [f.p1_score, f.p2_score].map(x => +x || 0).sort((a, b) => b - a) : null;
+  const line = !f ? 'Top of the table' : f.walkover || !sc[0] ? (won ? `You beat ${other}` : `${t.champion_name} won the final`)
+    : won ? `You beat ${other} ${sc[0]} to ${sc[1]} in the final` : `${t.champion_name} won the final ${sc[0]} to ${sc[1]}`;
+  const tiles = [coins ? `<span class="rw c">${COIN}<b id="cmc">+${fmtShort(coins)}</b><small>coins</small></span>` : '', gems ? `<span class="rw g">${GEM}<b id="cmg">+${fmtN(gems)}</b><small>gems</small></span>` : '',
+    won ? `<span class="rw t"><i aria-hidden="true">👑</i><b>Champion</b><small>title</small></span>` : ''].join('');
+  const {el} = moment({label: won ? 'You are the champion' : 'You are the runner-up', start: coins && PG ? PG.coins : null, amt: coins, from: '.cmcup',
+    html: `<span class="pwtag">${won ? 'Champion!' : 'Runner-up!'}</span>
+      <div class="cmcup${won ? '' : ' second'}"><span class="ptglow"></span>${CUP}<span class="cmav">${av(colorIx(user.id), nameOf(user), user.id)}</span></div>
+      <b class="cmname">${esc(t.name)}</b><small class="pwsub">${esc(line)}</small>
+      ${tiles ? `<div class="rwt cmt">${tiles}</div>` : ''}
+      <button class="btn gold pwgo" id="pwgo" type="button"><span>${prizes.length ? 'Collect' : 'Done'}</span></button>
+      ${won ? '<button class="cmsh" type="button">Share your win</button>' : ''}`,
+    claim: async btn => {
+      if (!prizes.length) return true;
+      busy(btn, true, 'Collecting…');
+      for (const p of [...prizes]) {
+        const {error} = await sb.rpc('stash_claim', {p_id: p.id});
+        // Collected already, on another phone or in the stash: nothing left to do for this one.
+        if (error && !/already claimed/i.test(error.message || '')) { busy(btn, false); btn.disabled = false; toast(errMsg(error), 'err'); return false; }
+        prizes.splice(prizes.indexOf(p), 1);
+      }
+      busy(btn, false); btn.disabled = true;
+      Promise.all([loadProgress(), loadStash(), loadCounts()]);
+      return true;
+    }});
+  paintAvatars(el);
+  if (coins) countUp($('#cmc', el), 0, coins, 1300, v => '+' + fmtShort(v), true);
+  if (gems) countUp($('#cmg', el), 0, gems, 1300, v => '+' + fmtN(v));
+  if ($('.cmsh', el)) $('.cmsh', el).onclick = () => shareLink(tLink(t.code), t.name, `I won ${t.name} on Game Night!`);
+  confetti(); beep('win'); buzz([60, 40, 60, 40, 160]);
+}
+// Opened the app after the final: a prize still waiting from a tournament brings its moment up on the home screen.
+async function champWaiting() {
+  if (!ECO.ok || !user || !ECO.counts?.stash) return;
+  const S = await loadStash(), p = (S?.pending || []).find(x => /^(champion|prize):/.test(x.source) && !$('.pwin'));
+  if (p && ['', 'home'].includes(parse().a)) champMoment(p.source.split(':')[1]);
 }
 
 function bindT(d) {
@@ -4163,6 +4235,7 @@ function drawMatchResults(celebrate) {
   if ($('#rp')) $('#rp').onclick = e => rpc('room_start', {p_room: room.id}, e.currentTarget);
   if (celebrate && (iWon || (w && final && match.status === 'done'))) { confetti(); beep('win'); }
   if (celebrate && mine) afterGame();
+  if (celebrate && mine && final && match.status === 'done') setTimeout(() => champMoment(tour.code), noMotion() ? 0 : 1400);
 }
 
 /* ---------- notification center: the bell and the inbox (0052_notifications.sql) ---------- */
