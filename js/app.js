@@ -6672,6 +6672,21 @@ function drawSearch(draft) {
   };
   // Playing the computer gives up the seat first, so nobody is matched with an empty chair.
   $('#qcpu').onclick = () => { const id = room.id; leaveRoomView(); sb.rpc('room_leave', {p_room: id}).then(() => {}, () => {}); playCpu(room); };
+  // "Still here" every 20 seconds, so the table stays findable however long the search lasts (0072). If the table was
+  // cleared meanwhile, look again at the same table; if a game started, the room moves on by itself.
+  const beat = setInterval(async () => {
+    const on = () => $('#qs') && R && R.room?.id === room.id && R.mode === 'lobby';
+    if (!on()) return clearInterval(beat);
+    const {data, error} = await sb.rpc('quick_alive', {p_room: room.id});
+    if (error) { if (error.code === 'PGRST202') clearInterval(beat); return; }
+    if (data !== false || !on()) return;
+    const {data: row} = await sb.from('game_rooms').select('status').eq('id', room.id).maybeSingle();
+    if (!on()) return;
+    if (row) return refresh();
+    clearInterval(beat); leaveRoomView();
+    QS.stake = room.stake || 0; if (room.rules && room.rules.level) QS.level = room.rules.level;
+    findMatch(room.game, room.kind === 'ranked');
+  }, 20000);
 }
 function playCpu(room) { CPUSET.game = room.game; CPUSET.bots = 1; CPUSET.rules = {...GAMES[room.game].defaults, ...(room.rules && room.rules.level ? {level: room.rules.level} : {}), _g: room.game}; go('#/cpu/play'); }
 
