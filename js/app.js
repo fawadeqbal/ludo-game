@@ -7050,8 +7050,9 @@ function roomBar() {
   const inCall = v.on && !v.joining, canVoice = window.VOICE && VOICE.supported();
   const ppl = inCall ? [{id: user.id, name: nameOf(user), muted: v.muted, live: true, me: true}, ...v.peers] : [];
   const stName = {connecting: 'connecting', reconnecting: 'reconnecting'};
-  const face = p => `<span class="vp${p.muted ? ' muted' : ''}${!p.me && !p.live ? ' wait' : ''}" data-vid="${esc(p.id)}" title="${esc(p.me ? 'You' : p.name)}${p.muted ? ' (muted)' : ''}${!p.me && !p.live ? ` (${stName[p.state] || 'connecting'})` : ''}">${av(colorIx(p.id), p.name, p.id)}${p.muted ? `<i class="vm">${ICONS.micoff}</i>` : ''}</span>`;
-  const SHOW = 3;
+  const face = p => `<span class="vp${p.muted ? ' muted' : ''}${!p.me && !p.live ? ' vwait' : ''}" data-vid="${esc(p.id)}" title="${esc(p.me ? 'You' : p.name)}${p.muted ? ' (muted)' : ''}${!p.me && !p.live ? ` (${stName[p.state] || 'connecting'})` : ''}">${av(colorIx(p.id), p.name, p.id)}${p.muted ? `<i class="vm">${ICONS.micoff}</i>` : ''}</span>`;
+  // Three faces fit; with four or more, two faces and a +n chip, so the row is never wider than with three.
+  const SHOW = ppl.length > 3 ? 2 : 3;
   const faces = ppl.length ? `<button type="button" class="vfaces" data-a="who" aria-label="In voice: ${esc(ppl.map(p => p.me ? 'you' : p.name).join(', '))}. Tap to see everyone">${ppl.slice(0, SHOW).map(face).join('')}${ppl.length > SHOW ? `<b class="vmore">+${ppl.length - SHOW}</b>` : ''}</button>` : '';
   const chat = CHAT_OK ? `<button type="button" class="rb rschat" data-a="chat" aria-label="Chat${n ? `, ${n} new` : ''}">${ICONS.chat}${n ? `<b class="badge">${n > 9 ? '9+' : n}</b>` : ''}</button>` : '';
   const mic = `<button type="button" class="rb${v.muted ? ' off' : ' live'}" data-a="mute" aria-label="${v.listenOnly ? 'Turn the microphone on' : v.muted ? 'Unmute' : 'Mute'}" aria-pressed="${!v.muted}">${v.muted ? ICONS.micoff : ICONS.mic}</button>`;
