@@ -45,17 +45,17 @@ html[data-board=arcade] .skboard:not(.myturn){box-shadow:0 0 0 2px #ff2bd6,0 0 2
 .pawn.lift{transition:none}
 /* Your own pawn: a tag in your colour over its head that says "You", and a ring in your colour round its base that
    pulses on your turn. With friends on one phone every pawn carries its player's name instead. */
-.ptag{display:none;position:absolute;left:50%;bottom:97%;transform:translateX(-50%);box-sizing:border-box;padding:.18em .55em .12em;border-radius:99px;
-  background:var(--pc,#fff);color:#17120b;border:2px solid #fff;font:400 clamp(10px,2.9cqw,16px)/1.15 "Lilita One",Nunito,sans-serif;letter-spacing:.04em;white-space:nowrap;
+.pyou{display:none;position:absolute;left:50%;bottom:97%;transform:translateX(-50%);box-sizing:border-box;padding:.18em .55em .12em;border-radius:99px;
+  background:var(--pc,#fff);color:#17120b;border:1.5px solid #fff;font:400 clamp(9px,2.6cqw,15px)/1.15 "Lilita One",Nunito,sans-serif;letter-spacing:.04em;white-space:nowrap;
   box-shadow:0 2px 0 rgba(0,0,0,.35),0 4px 10px rgba(0,0,0,.45);pointer-events:none;z-index:2}
-.ptag::after{content:"";position:absolute;left:50%;top:100%;width:.62em;height:.42em;transform:translate(-50%,1px);background:#fff;clip-path:polygon(0 0,100% 0,50% 100%)}
-.pawn.named .ptag{display:block}
-.pawn.me .ptag{text-transform:uppercase;font-size:clamp(10px,3.1cqw,17px)}
-.pawn.me.on .ptag{animation:ptag 1.4s ease-in-out infinite}
+.pyou::after{content:"";position:absolute;left:50%;top:100%;width:.62em;height:.42em;transform:translate(-50%,1px);background:#fff;clip-path:polygon(0 0,100% 0,50% 100%)}
+.pawn.named .pyou{display:block}
+.pawn.me .pyou{text-transform:uppercase;font-size:clamp(10px,2.8cqw,16px)}
+.pawn.me.on .pyou{animation:ptag 1.4s ease-in-out infinite}
 @keyframes ptag{50%{transform:translate(-50%,-14%)}}
 /* On the top row the tag hangs under the pawn, so it stays on the board. */
-.pawn.low .ptag{bottom:auto;top:100%;margin-top:6%}
-.pawn.low .ptag::after{top:auto;bottom:100%;transform:translate(-50%,-1px) rotate(180deg)}
+.pawn.low .pyou{bottom:auto;top:100%;margin-top:6%}
+.pawn.low .pyou::after{top:auto;bottom:100%;transform:translate(-50%,-1px) rotate(180deg)}
 .pme{display:none;position:absolute;left:-14%;right:-14%;bottom:-6%;height:30%;box-sizing:border-box;border-radius:50%;
   border:2.5px solid var(--pc);background:radial-gradient(closest-side,color-mix(in srgb,var(--pc) 45%,transparent),transparent);box-shadow:0 0 8px 1px var(--pc),inset 0 0 0 1px rgba(255,255,255,.55)}
 .pawn.me .pme{display:block}
@@ -93,7 +93,7 @@ html[data-board=arcade] .skboard:not(.myturn){box-shadow:0 0 0 2px #ff2bd6,0 0 2
 @media(max-width:420px){.skdie{width:54px;height:54px}.skdie .dwrap{--s:42px}.skme b{font-size:22px}.skhl{gap:8px}}
 @media(max-height:700px){.skhud{min-height:90px;padding-top:6px}.snk .strip{padding-bottom:4px}.snk .rollb{width:80px;height:80px;font-size:24px}.snk .sp{width:58px}.snk .ring{width:44px;height:44px}}
 @media(min-width:900px){.skarea{padding:0 12px 8px}}
-@media(prefers-reduced-motion:reduce){.bsvg .tongue,.pawn.on .pbody,.pawn.me.on .ptag,.pawn.me.on .pme{animation:none}}
+@media(prefers-reduced-motion:reduce){.bsvg .tongue,.pawn.on .pbody,.pawn.me.on .pyou,.pawn.me.on .pme{animation:none}}
 
 /* The die sits where a Roll button would be: tap it to roll. */
 .skhc{display:grid;justify-items:center;gap:6px}

@@ -228,7 +228,7 @@ function makePawn(p, me) {
   const d = document.createElement('div'); d.className = 'pawn'; d.title = p.name; d.dataset.seat = p.seat;
   const c = COLORS[p.seat % COLORS.length];
   d.style.setProperty('--pc', c);
-  d.innerHTML = `<i class="psh"></i><i class="pme"></i><div class="pbody">${pawnSvg(c, p.seat)}<b class="ptag"></b></div>`;
+  d.innerHTML = `<i class="psh"></i><i class="pme"></i><div class="pbody">${pawnSvg(c, p.seat)}<b class="pyou"></b></div>`;
   return d;
 }
 // Marks your own pawn: "You" on a tag over it, a ring in your colour round its base, pulsing on your turn.
@@ -241,7 +241,7 @@ function tag(ctx) {
     const text = mine ? 'You' : hot ? short(p.name) : '';
     d.classList.toggle('me', mine);
     d.classList.toggle('named', !!text);
-    const t = d.querySelector('.ptag'); if (t && t.textContent !== text) t.textContent = text;
+    const t = d.querySelector('.pyou'); if (t && t.textContent !== text) t.textContent = text;
     d.setAttribute('aria-label', mine ? 'Your pawn' : p.name + "'s pawn");
   });
 }
