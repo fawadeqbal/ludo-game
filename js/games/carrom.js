@@ -349,6 +349,12 @@ function tally(ctx) {
   const q = S.qc >= 0 ? `Covered by ${sideName(ctx, S.qc, true)}` : S.qp >= 0 ? 'Waiting for cover' : 'On the board';
   return `${side(0)}<div class="tq${S.qp >= 0 ? ' pend' : S.qc >= 0 ? ' done' : ''}">${chipDisc('q')}<span>${q}</span><small>Board ${S.n}${to ? ` · to ${to}` : ''}</small></div>${side(1)}`;
 }
+// The queen in the chips row at the top: where it is and which board this is.
+function queenChip(ctx) {
+  const S = stOf(ctx); if (!S) return '';
+  const q = S.qc >= 0 ? `Queen: ${sideName(ctx, S.qc, true)}` : S.qp >= 0 ? 'Queen: cover it' : 'Queen on board';
+  return `<span class="gq${S.qp >= 0 ? ' pend' : S.qc >= 0 ? ' done' : ''}">${chipDisc('q')}<b>${q}</b></span>${S.n > 1 || S.to ? `<span class="gq"><b>Board ${S.n}${S.to ? ` · to ${S.to}` : ''}</b></span>` : ''}`;
+}
 function scoreboard(ctx) {
   const {room} = ctx, fin = room.status === 'finished', S = stOf(ctx), to = target(ctx);
   const teams = [0, 1].map(t => ({t, ps: teamPlayers(ctx, t), pts: S ? S.gp[t] : Math.max(0, ...teamPlayers(ctx, t).map(p => p.score))}))
@@ -396,11 +402,10 @@ function boardWon(ctx, d) {
 function fit() {
   if (!view) return;
   const w = $('#cmarea', view.el), b = $('#cmboard', view.el); if (!w || !b) return;
-  const cs = getComputedStyle(w), m = $('#cmmsg', view.el), r = $('#cmrail', view.el), t = $('#cmtally', view.el);
+  const cs = getComputedStyle(w), m = $('#cmmsg', view.el), t = $('#cmtally', view.el);
   const s = Math.floor(Math.min(w.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight),
-    w.clientHeight - (m ? m.offsetHeight + 8 : 0) - (r ? r.offsetHeight + 8 : 0) - (t && t.offsetHeight ? t.offsetHeight + 6 : 0)));
+    w.clientHeight - (m ? m.offsetHeight + 8 : 0) - (t && t.offsetHeight ? t.offsetHeight + 6 : 0)));
   b.style.width = b.style.height = Math.max(220, s) + 'px';
-  if (r) r.style.width = Math.max(220, s) * .62 + 'px';
   if (t) t.style.width = Math.max(220, s) + 'px';
 }
 
@@ -514,22 +519,17 @@ function mount(el, ctx) {
   document.body.classList.add('ingame');
   const meSide = ctx.mine ? sideFor(ctx, ctx.mine.seat) : 0;
   const mode = ctx.players.length > 2 ? 'Doubles' : 'Singles';
-  el.innerHTML = `<div class="gs cmg">
-    <header class="gbar"><a class="gb" href="${ctx.back || '#/'}" aria-label="${ctx.back ? 'Back to the tournament' : 'Back to the menu'}">${SVG.back}</a>
-      <div class="gt"><b>${esc(room.name)}</b><span>Carrom ${mode}${ctx.replay ? ' · Replay' : ctx.watch ? ' · Watching live' : room.match_id ? ' · Tournament match' : room.id === 'cpu' ? ' · Practice vs computer' : ' · Room ' + esc(room.code)}</span></div>
-      <button class="gb sco" id="gsc" type="button" aria-label="Scores">${SVG.trophy}</button><button class="gb" id="gmn" type="button" aria-label="Menu" aria-haspopup="dialog">${SVG.menu}</button></header>
-    <div class="strip" id="strip"></div>
-    ${GN.rstrip(ctx, SVG.smile)}
+  el.innerHTML = `<div class="gs gf cmg">
+    ${GN.top(ctx, `Carrom ${mode}`, SVG.smile)}
     <section class="skarea cmarea" id="cmarea">
       <div class="skmsg cmmsg" id="cmmsg"></div>
       <div class="cmtally" id="cmtally"></div>
       <div class="cmboard" id="cmboard"><div class="cmin">${boardSvg(TEAM[ctx.mine ? teamOf(ctx, ctx.mine.seat) : 0])}</div>
         <div class="fx" id="fx" aria-hidden="true"></div></div>
-      <div class="cmrail" id="cmrail"><input type="range" id="cmpos" min="0" max="1000" value="500" aria-label="Move the striker along your baseline"><span class="cmlbl">Slide to place the striker on your baseline</span></div>
     </section>
     <footer class="hud cmhud${ctx.watch ? ' watching' : ''}">${ctx.replay ? '<div class="rpbar" id="rpbar"></div>' : ctx.watch ? `<div class="cheers" role="group" aria-label="Cheer the players">${ctx.cheers.map(c => `<button type="button" data-cheer="${c}" aria-label="Send ${c}">${c}</button>`).join('')}</div>` : ''}
       <div class="hl skhl"><div class="cmicon" aria-hidden="true"><svg viewBox="-40 -40 80 80"><use href="#cmS"/></svg></div><div class="skme" id="cmme"></div></div>
-      <div class="hc" id="act"></div><div class="hr" id="hr"></div></footer>
+      <div class="hc cmhc"><div class="cmrail off" id="cmrail"><input type="range" id="cmpos" min="0" max="1000" value="500" aria-label="Move the striker along your baseline"><span class="cmlbl">Slide to place · pull back on the board to shoot</span></div><div class="cmact" id="act"></div></div><div class="hr" id="hr"></div></footer>
     <aside class="side"><h3>Carrom</h3><div class="rl">${esc(rulesSummary(room.rules))}</div><div class="sb" id="sb"></div></aside>
   </div>`;
   view = {el, ctx, side: meSide, turnSeat: room.turn_seat, board: boardOf(ctx), els: {}, anim: false, live: null, t: .5, aim: null, peer: null, timer: null, ro: null, aimSent: 0, boardN: stOf(ctx) ? stOf(ctx).n : 1};
@@ -790,6 +790,7 @@ function update(ctx) {
   H($('#strip', el)).innerHTML = strip(ctx);
   H($('#sb', el)).innerHTML = scoreboard(ctx);
   H($('#cmtally', el)).innerHTML = tally(ctx);
+  const gx = document.getElementById('gx'); if (gx) H(gx).innerHTML = queenChip(ctx);
   const ss = document.getElementById('ssb'); if (ss) H(ss).innerHTML = scoreboard(ctx);
   if (!cur) return;
   const mine = cur.user_id === ctx.me, partner = !mine && ctx.mine && teamOf(ctx, cur.seat) === myTeam(ctx);
@@ -801,16 +802,16 @@ function update(ctx) {
   }
   GN.stripTo?.($('#strip', el));
   const show = ctx.mine || cur, st = teamOf(ctx, show.seat), sc = colourOf(ctx, st);
-  H($('#cmme', el)).innerHTML = `<span>${ctx.mine ? 'You play' : esc(cur.name)}</span><b>${chipDisc(sc)} ${NAMES[sc][0].toUpperCase() + NAMES[sc].slice(1)}</b><span>${S && S.to ? `${S.gp[st]} of ${S.to}` : `${leftOf(S, sc)} left`}</span><span class="sktime" id="cmtime" hidden></span>`;
+  H($('#cmme', el)).innerHTML = `<b>${S && S.to ? S.gp[st] : leftOf(S, sc)}</b><span>${S && S.to ? `of ${S.to} points` : `${NAMES[sc][0].toUpperCase() + NAMES[sc].slice(1)} left`}</span><span class="sktime" id="cmtime" hidden></span>`;
   const cmp = (e, v) => { if (e && e.__cmp !== v) { e.__cmp = v; e.style.setProperty('--cmp', v); } };
   cmp($('.cmicon', el), TEAM[st]); cmp($('#cmst', el), TEAM[teamOf(ctx, cur.seat)]);
   $('#cmboard', el).classList.toggle('myturn', mine);
   const rail = $('#cmrail', el); rail.classList.toggle('off', !mine || !!ctx.watch);
   const rng = $('#cmpos', el); rng.disabled = !mine; if (mine) rng.value = Math.round(view.t * 1000);
   $('#act', el).innerHTML = mine
-    ? `<div class="cmhint"><b>Pull back</b><span>and let go to shoot</span></div>`
+    ? ''
     : `<div class="wait">${GN.av(cur.seat, cur.name, cur.user_id)}<span>${partner ? 'Your partner, ' : ''}${esc(cur.name)}'s turn</span><span class="dots"><i></i><i></i><i></i></span></div>`;
-  $('#hr', el).innerHTML = (ctx.isHost && !mine && !room.match_id && room.id !== 'cpu' ? `<button class="gb wide" id="skip" type="button">Skip</button>` : '') + `<button class="gb wide sco" id="gsc2" type="button">${SVG.trophy}<span>Scores</span></button>`;
+  $('#hr', el).innerHTML = (ctx.isHost && !mine && !room.match_id && room.id !== 'cpu' ? `<button class="gb wide" id="skip" type="button">Skip</button>` : '') + `<button class="gb wide sco" id="gsc2" type="button" aria-label="Scores">${SVG.trophy}<span>Scores</span></button>`;
   if (!view.anim) {
     const [x, y] = strikerAt(ctx); placeStriker(x, y, mine && overlaps(view.board, x, y));
     if (!view.aim && !view.peer) aimGuide(0, 0, 0, 0, 0);

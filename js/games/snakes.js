@@ -355,7 +355,7 @@ function strip(ctx) {
   const {room, players} = ctx;
   return players.map(p => {
     const on = p.seat === room.turn_seat, at = view && view.shown[p.user_id] != null ? view.shown[p.user_id] : posOf(p);
-    return `<div class="sp${on ? ' on' : ''}${p.user_id === ctx.me ? ' me' : ''}" style="--p:${at}"><div class="ring">${GN.av(p.seat, p.name, p.user_id)}<i class="pc" style="background:${COLORS[p.seat % COLORS.length]}"></i></div><b>${p.user_id === ctx.me ? 'You' : esc(p.name)}</b><span>${placeOf(p) != null && at >= 100 ? GN.ordinal(placeOf(p)) : at || '–'}</span></div>`;
+    return `<div class="sp${on ? ' on' : ''}${p.user_id === ctx.me ? ' me' : ''}" style="--p:${at}"><div class="ring">${GN.av(p.seat, p.name, p.user_id)}<i class="pc" style="background:${COLORS[p.seat % COLORS.length]}"></i></div><b>${p.user_id === ctx.me ? 'You' : esc(p.name)}</b><span>${placeOf(p) != null && at >= 100 ? GN.ordinal(placeOf(p)) + ' place' : at ? 'Square ' + at : 'Start'}</span></div>`;
   }).join('');
 }
 
@@ -408,12 +408,8 @@ function trail(from, to) {
 function mount(el, ctx) {
   const {room} = ctx;
   document.body.classList.add('ingame');
-  el.innerHTML = `<div class="gs snk">
-    <header class="gbar"><a class="gb" href="${ctx.back || '#/'}" aria-label="${ctx.back ? 'Back to the tournament' : 'Back to the menu'}">${SVG.back}</a>
-      <div class="gt"><b>${esc(room.name)}</b><span>Snakes and ladders · <i id="sklvl" style="font-style:normal">${levelName(room.rules)}</i>${ctx.replay ? ' · Replay' : ctx.watch ? ' · Watching live' : room.match_id ? ' · Tournament match' : room.id === 'cpu' ? ' · Practice vs computer' : ' · Room ' + esc(room.code)}</span></div>
-      <button class="gb sco" id="gsc" type="button" aria-label="Scores">${SVG.trophy}</button><button class="gb" id="gmn" type="button" aria-label="Menu" aria-haspopup="dialog">${SVG.menu}</button></header>
-    <div class="strip" id="strip"></div>
-    ${GN.rstrip(ctx, SVG.smile)}
+  el.innerHTML = `<div class="gs gf snk">
+    ${GN.top(ctx, `Snakes and ladders · <i id="sklvl" style="font-style:normal">${levelName(room.rules)}</i>`, SVG.smile)}
     <section class="skarea" id="skarea">
       <div class="skmsg" id="skmsg"></div>
       <div class="skboard" id="skboard"><div class="skin">${boardSvg(levelOf(room.rules))}<div class="pawns" id="pawns"></div>
@@ -508,7 +504,7 @@ function update(ctx) {
   $('#skboard', el).classList.toggle('myturn', mine);
   H($('#sklbl', el)).innerHTML = mine ? (live ? 'Tap to roll' : 'Rolling…') : `${esc(cur.name)}'s turn`;
   $('#sklbl', el).classList.toggle('mine', mine);
-  H($('#hr', el)).innerHTML = (ctx.isHost && !mine && !ctx.room.match_id ? `<button class="gb wide" id="skip" type="button">Skip</button>` : '') + `<button class="gb wide sco" id="gsc2" type="button">${SVG.trophy}<span>Scores</span></button>`;
+  H($('#hr', el)).innerHTML = (ctx.isHost && !mine && !ctx.room.match_id ? `<button class="gb wide" id="skip" type="button">Skip</button>` : '') + `<button class="gb wide sco" id="gsc2" type="button" aria-label="Scores">${SVG.trophy}<span>Scores</span></button>`;
   H($('#sb', el)).innerHTML = scoreboard(ctx);
   const ss = document.getElementById('ssb'); if (ss) H(ss).innerHTML = scoreboard(ctx);
   if (!view.anim && !$('#skmsg', el).dataset.keep) say(mine ? (room.state && room.state.sixes ? '<b>Six!</b> Roll again' : 'Your turn · tap the die to roll') : '', mine ? 'mine' : '');

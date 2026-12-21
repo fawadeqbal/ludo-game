@@ -48,7 +48,7 @@ async def live_die(p):
   return await p.evaluate("(()=>{const h=document.querySelector('#hit');return !!h&&h.classList.contains('go')&&!document.querySelector('#skc.tumble')})()")
 async def pos(p, name):
   await p.wait_for_function("!document.querySelector('.pawn.lift')", timeout=8000)
-  return await p.evaluate(f"(()=>{{const s=[...document.querySelectorAll('#strip .sp')].find(x=>x.querySelector('b').textContent==={name!r});return s?s.querySelector(':scope>span').textContent:null}})()")
+  return await p.evaluate(f"(()=>{{const s=[...document.querySelectorAll('#strip .sp')].find(x=>x.querySelector('b').textContent==={name!r});return s?s.querySelector(':scope>span').textContent.replace(/^Square /,''):null}})()")
 
 async def snakes_turn(roller, other, d, room, rname, label, spam=40, snap=None, at=1200, other_spam=False):
   """roller taps once (die d), then hammers the die while the roll lands and after. Returns nothing; checks counts."""

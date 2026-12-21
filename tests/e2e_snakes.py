@@ -29,7 +29,7 @@ async def roll(p, d, wait=None, snap=None, at=0, who=None):
   await p.wait_for_timeout(max(0,total))
 async def pos(p, name):
   await p.wait_for_function("!document.querySelector('.pawn.lift')", timeout=8000)
-  v = await p.evaluate(f"(()=>{{const s=[...document.querySelectorAll('#strip .sp')].find(x=>x.querySelector('b').textContent==={name!r});return s?s.querySelector(':scope>span').textContent:null}})()")
+  v = await p.evaluate(f"(()=>{{const s=[...document.querySelectorAll('#strip .sp')].find(x=>x.querySelector('b').textContent==={name!r});return s?s.querySelector(':scope>span').textContent.replace(/^Square /,''):null}})()")
   print('  pos', name, v); return v
 async def main():
   os.makedirs(OUT, exist_ok=True)
