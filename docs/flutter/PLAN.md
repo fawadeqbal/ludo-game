@@ -11,8 +11,8 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 | F0 | Decisions and reference capture | ◐ | 2 / 5 |
 | F1 | Foundation: repo, packages, CI | ◐ | 0 / 8 |
 | F2 | Design system, pixel perfect | ☐ | 0 / 10 |
-| F3 | Data layer over Supabase | ☐ | 0 / 8 |
-| F4 | App shell: sign-in, home, navigation | ☐ | 0 / 8 |
+| F3 | Data layer, offline first | ☐ | 0 / 13 |
+| F4 | App shell: sign-in, home, navigation | ☐ | 0 / 9 |
 | F5 | First game end to end: Double six | ☐ | 0 / 9 |
 | F6 | Snakes, Kat, Carrom | ☐ | 0 / 7 |
 | F7 | Ways to play: quick match, coin tables, ranked, tournaments, clubs | ☐ | 0 / 8 |
@@ -54,6 +54,34 @@ The web app and the Flutter app are both permanent. These rules keep them workin
 |---|---|---|
 | Everything in the screen inventory as of 2026-12-21 | ☑ | ☐ (F4 to F8) |
 
+## 1c. Offline first
+
+The app opens and works without a connection, and fills in from the server when it can. The server still decides every roll, coin and result, so "offline first" means **read locally first, write safely later**. It never means letting the phone decide.
+
+**What works with no connection**
+
+| Area | Offline behaviour |
+|---|---|
+| Opening the app | Opens straight to home from the last session; no spinner waits on the network |
+| Vs computer, pass the phone | Fully offline: the same `game_engines` code decides on the phone |
+| Profile, level, badges, coins and gems | Last known values, marked "as of …" until the next sync |
+| History, scorecards, replays | Cached games open and replay offline |
+| Shop, store, locker, boards | Catalogue and owned items are cached; boards and themes apply offline |
+| Friends, notifications, leaderboard | Last cached list, refreshed on reconnect |
+| Settings, board, light/dark, language | Saved locally at once, synced later |
+| Online play: rooms, quick match, ranked, tournaments, coin tables | Needs a connection. A clear offline banner shows, and the app offers Vs computer. A dropped match resumes from the server on reconnect (rejoin) |
+
+**How it works**
+
+1. **A local database (Drift on SQLite) in `packages/data`** holds a copy of everything the app reads. The UI only reads from it: repositories return `Stream`s from the local tables, never straight from the network.
+2. **Sync engine.** On start, on reconnect and when the app comes to the front, each repository fetches what changed since its last sync (by `updated_at` or a version number) and writes it to the local tables. Realtime events write to the same tables. The UI updates by itself.
+3. **Outbox for writes.** An action taken offline goes into an `outbox` table with a client-made `request_id` (UUID) and is sent in order when the connection is back. Only safe actions are queued: settings, board choice, equip item, mark notifications read, friend requests, chat drafts. Anything that spends or wins coins, or moves in a live game, is never queued. It needs a connection and says so.
+4. **Idempotent server calls.** Queued RPCs get an optional `p_request_id` parameter (additive, so the web app is unaffected). The server ignores a request it has already applied, so a retry can never pay or charge twice.
+5. **Conflict rule: the server wins.** After a sync, the server's copy replaces the local one. A queued action the server refuses is dropped, and the player sees a short note.
+6. **Connectivity.** One `ConnectivityService` in `core` drives the offline banner, pauses the outbox and triggers a sync when the connection is back.
+7. **Assets are in the app.** Fonts, board art, sounds and icons ship in the build, so nothing visual needs the network.
+8. **Cache limits.** History is kept for the last 200 games and replays for the last 50. Older rows are trimmed on sync. Signing out wipes the local database.
+
 ## 2. Architecture
 
 ### Layers (dependencies point down only)
@@ -66,7 +94,8 @@ application    use cases: JoinRoom, Roll, StartQuickMatch, BuyItem ... (one flow
 domain         pure Dart: entities (Room, Player, Wallet, Tournament), value objects,
                repository interfaces, game engines. No Flutter, no Supabase imports.
      ↑ implements
-data           Supabase repositories, DTOs + mappers, realtime streams, local cache
+data           local database (Drift) as the source the UI reads, sync engine, outbox,
+               Supabase repositories, DTOs + mappers, realtime streams
 ```
 
 - **Domain** depends on nothing. **Data** implements domain interfaces. **Presentation** only talks to **application** use cases and reads domain models.
@@ -107,6 +136,8 @@ tools/
 | State | Riverpod (code generation) | Testable, no BuildContext in logic, easy overrides in tests |
 | Navigation | go_router | One route tree, deep links (`/r/<code>`, `/t/<code>`), and "back walks up to home" as one rule |
 | Models | freezed + json_serializable | Immutable models, unions for game states, no hand-written JSON |
+| Offline store | Drift (SQLite) | Typed queries, reactive streams for the UI, migrations, works on iOS and Android |
+| Connectivity | connectivity_plus + a real ping to Supabase | The radio being on doesn't mean the internet works |
 | Backend | supabase_flutter | Auth (email code, guests), RPC, realtime, storage |
 | Boards | Flame for Snakes and Carrom; plain widgets for Double six and Kat | Smooth 60 fps animation and physics only where it's needed |
 | Errors | One `Failure` sealed class + `Result<T>` | No raw exceptions crossing layers |
@@ -140,7 +171,7 @@ tools/
 
 | Measure | Budget |
 |---|---|
-| Cold start to home (mid-range Android) | < 2.0 s |
+| Cold start to home (mid-range Android) | < 2.0 s, online or offline (home renders from the local database) |
 | Frame time while a board animates | < 16 ms (60 fps), no jank on a 4 GB RAM Android phone |
 | Roll tap to die animation start | < 50 ms (optimistic animation, server result settles it) |
 | App size (Android, per ABI) | < 30 MB |
@@ -190,6 +221,11 @@ tools/
 - ☐ **F3.6** Economy repositories: shop, store, stash, activities, calendar, boxes, referrals.
 - ☐ **F3.7** Social repositories: friends, invites, notifications, watch, clubs, tournaments, seasons, leaderboard.
 - ☐ **F3.8** Contract tests: every RPC the app uses is called against the local Supabase in CI.
+- ☐ **F3.9** Local database (Drift): tables for profile, wallet, history, replays, catalogue, owned items, friends, notifications, settings, plus the `outbox` and `sync_state` tables.
+- ☐ **F3.10** Sync engine: delta sync per repository on start, reconnect and resume; realtime writes into the same tables; cache limits; wipe on sign-out.
+- ☐ **F3.11** Outbox: queue safe actions with a `request_id`, send them in order on reconnect, drop and report refused ones. Never queue coin or game moves.
+- ☐ **F3.12** Backend (additive): optional `p_request_id` on the queued RPCs, so a retry is applied only once. A new migration file, tested against both apps.
+- ☐ **F3.13** Offline tests: airplane-mode integration tests (open the app, browse, play Vs computer, change settings, reconnect, see the outbox flush).
 
 ### F4. App shell
 - ☐ **F4.1** Router: full route tree (see the screen inventory), guards (signed in, guest limits), deep links.
@@ -199,6 +235,7 @@ tools/
 - ☐ **F4.5** Menu sheet with groups, counts and red dots.
 - ☐ **F4.6** Settings: board, light/dark, language, sound, notifications, fair play.
 - ☐ **F4.7** Keep the screen awake in game and lobby, and handle app lifecycle (resume → resync).
+- ☐ **F4.9** Offline banner and states: every screen shows cached data with an "as of" note, online-only buttons explain why they're off, and Vs computer is offered.
 - ☐ **F4.8** Screen diffs pass for every F4 screen.
 
 ### F5. Double six end to end
@@ -276,6 +313,7 @@ Each screen needs a reference shot (F0.3) and a passing diff.
 | 2026-12-21 | Keep the Supabase backend; Flutter is a new client | The server already owns all rules and money |
 | 2026-12-21 | Same design, pixel perfect, tokens ported 1:1 | The look is already approved |
 | 2026-12-21 | Web app stays as it is, permanently; both apps share one backend and cross-play | Fawad's call: keep the current app and add Flutter |
+| 2026-12-21 | Offline first: the UI reads a local database, safe writes go through an outbox, the server stays the authority | Fawad's call: the app must open and work without a connection |
 | 2026-12-21 | Flutter 3.50.3 (Dart 3.14.3), pub workspace | Latest stable; one `pub get` for all packages |
 | 2026-12-21 | Separate repo `game-night-app`; SQL stays in `ludo-game` | Pages serves this repo's root; keeps one source for migrations |
 
