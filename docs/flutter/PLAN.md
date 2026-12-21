@@ -8,7 +8,7 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 
 | Phase | Name | Status | Tasks done |
 |---|---|---|---|
-| F0 | Decisions and reference capture | ◐ | 2 / 5 |
+| F0 | Decisions and reference capture | ◐ | 3 / 6 |
 | F1 | Foundation: repo, packages, CI | ◐ | 0 / 8 |
 | F2 | Design system, pixel perfect | ☐ | 0 / 10 |
 | F3 | Data layer, offline first | ☐ | 0 / 13 |
@@ -149,7 +149,7 @@ tools/
 
 ## 3. Pixel-perfect method
 
-1. **Reference shots.** Capture every screen of the web app, in light and dark mode, on the classic board plus 2 others, at 3 phone sizes (375×667, 390×844, 412×915). We'll reuse the existing Playwright tests in `tests/` with the mock backend. Shots are stored in `game-night-app/test/reference/`.
+1. **Reference shots.** Every screen and state of the web app, in 6 variants (390×844 light and dark, 375×667, 412×915, Royal and Arcade boards), captured by `game-night-app/tools/ref_shots/capture.py` against the mock backend with a fixed clock. Shots are stored in `game-night-app/test/reference/`, listed in its `INDEX.md`. Re-capture whenever the web look changes.
 2. **Tokens first.** Every colour, radius, size and shadow comes from [DESIGN_TOKENS.md](DESIGN_TOKENS.md) and is never typed inside a widget.
 3. **Component by component.** Each shared widget is built in Widgetbook and locked with golden tests across the 12 boards × 2 modes.
 4. **Screen diff.** Each Flutter screen's golden is compared with its web reference shot (pixel diff, ≤ 1% difference allowed and reviewed by eye). A screen is "done" only when it passes.
@@ -185,7 +185,8 @@ tools/
 ### F0. Decisions and reference capture
 - ☑ **F0.1** Review the current web app and backend. Done when: this plan exists. (2026-12-21)
 - ☑ **F0.2** Create the `game-night-app` repo (private), with this plan linked from its README. Done when: the repo exists and CI is green on an empty app. (2026-12-21, [game-night-app](https://github.com/fawadeqbal/game-night-app), CI green)
-- ☐ **F0.3** Capture reference shots for every screen (section 3). Done when: the shot set is committed and indexed by screen name.
+- ☑ **F0.3** Capture reference shots for every screen (section 3). Done when: the shot set is committed and indexed by screen name. (2026-12-21: 168 states × 6 variants = 1,008 shots from web `77b6a2a`, [index](https://github.com/fawadeqbal/game-night-app/blob/main/test/reference/INDEX.md), re-run with `tools/ref_shots/capture.py`)
+- ☐ **F0.3b** Fill the capture gaps listed in `tools/ref_shots/README.md`: tournament bracket and match screens, clubs with members, season standings, calendar, Carrom and Kat results.
 - ☐ **F0.4** Voice decision: current relay or LiveKit. Done when: written below with the reason.
 - ☐ **F0.5** Crash and analytics decision: Sentry or Firebase. Done when: written below.
 - ✕ **F0.6** Fix the web crash reporter version (`js/crash.js` still sends `gn-v21`). Dropped from this plan: the web app stays as it is. Flutter reports carry their own `platform` and version instead.
