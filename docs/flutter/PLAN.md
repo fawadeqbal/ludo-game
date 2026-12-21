@@ -10,11 +10,11 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 |---|---|---|---|
 | F0 | Decisions and reference capture | ◐ | 5 / 6 |
 | F1 | Foundation: repo, packages, CI | ☑ | 8 / 8 |
-| F2 | Design system, pixel perfect | ☐ | 0 / 10 |
+| F2 | Design system, pixel perfect | ◐ | 0 / 11 |
 | F3 | Data layer, offline first | ☐ | 0 / 13 |
-| F4 | App shell: sign-in, home, navigation | ☐ | 0 / 9 |
-| F5 | First game end to end: Double six | ☐ | 0 / 9 |
-| F6 | Snakes, Kat, Carrom | ☐ | 0 / 7 |
+| F4 | App shell: sign-in, home, navigation | ☐ | 0 / 10 |
+| F5 | First game end to end: Double six | ☐ | 0 / 10 |
+| F6 | Snakes, Kat, Carrom | ☐ | 0 / 8 |
 | F7 | Ways to play: quick match, coin tables, ranked, tournaments, clubs | ☐ | 0 / 8 |
 | F8 | Social and economy | ☐ | 0 / 9 |
 | F9 | Polish, performance, release | ☐ | 0 / 9 |
@@ -81,6 +81,28 @@ The app opens and works without a connection, and fills in from the server when 
 6. **Connectivity.** One `ConnectivityService` in `core` drives the offline banner, pauses the outbox and triggers a sync when the connection is back.
 7. **Assets are in the app.** Fonts, board art, sounds and icons ship in the build, so nothing visual needs the network.
 8. **Cache limits.** History is kept for the last 200 games and replays for the last 50. Older rows are trimmed on sync. Signing out wipes the local database.
+
+## 1d. Better than the web
+
+This is the app that goes to market, so the web look is the **starting point, not the limit**. Each piece is first matched to the web pixel by pixel, so nothing is lost by accident. Then, where the web is inconsistent or weaker than a good native game, Flutter fixes it. The web app itself is not changed.
+
+**How a fix is made:** fix it in the shared `design_system` widget (once, for every screen), add a row to the Design changes log with the reason and before and after shots, and update its golden. A screen's diff is then measured with the logged changes left out.
+
+**The bar every screen must pass**
+
+| Area | Rule |
+|---|---|
+| Safe areas | Nothing sits under a notch, Dynamic Island, camera hole, rounded corner or gesture bar. Backgrounds still run edge to edge. Tested with real device insets, on small and large phones and tablets |
+| Consistency | The same thing looks and behaves the same everywhere: one back button, one sheet, one toast, one empty, loading and error state, one spacing scale |
+| Instant UI | Every tap shows a response within 100 ms. Safe changes (settings, theme, equip, mark read) show at once and undo themselves if the server refuses. Rolls and moves start animating at once and settle on the server's result. Coins only change when the server confirms |
+| Live updates | Balances, invites, friends, turns and scores update by themselves. No screen needs pull to refresh to be right |
+| Performance | The budgets in section 5, measured on a low-end Android in every phase, not only at the end |
+| Offline games | All four games are fully playable with no connection, Vs computer and pass the phone, with the same rules engine, scores, results and replays. A game closed half way can be resumed |
+| Rules | Every game's rules are one tap away before and during a game, short, with pictures, in English and Urdu, and they work offline |
+| Accessibility | Touch targets of at least 48 px, text scaling to 200% with nothing cut off, contrast of at least 4.5:1 for text (3:1 for large text) on every board, screen reader labels for every control and every game event, never colour alone, reduced motion respected |
+| Feel | Haptics and sound on rolls, captures, wins and presses, each with its own switch |
+
+Offline games never change coins, gems or ranked places, because the server didn't see them.
 
 ## 2. Architecture
 
@@ -152,8 +174,8 @@ tools/
 1. **Reference shots.** Every screen and state of the web app, in 6 variants (390×844 light and dark, 375×667, 412×915, Royal and Arcade boards), captured by `game-night-app/tools/ref_shots/capture.py` against the mock backend with a fixed clock. Shots are stored in `game-night-app/test/reference/`, listed in its `INDEX.md`. Re-capture whenever the web look changes.
 2. **Tokens first.** Every colour, radius, size and shadow comes from [DESIGN_TOKENS.md](DESIGN_TOKENS.md) and is never typed inside a widget.
 3. **Component by component.** Each shared widget is built in Widgetbook and locked with golden tests across the 12 boards × 2 modes.
-4. **Screen diff.** Each Flutter screen's golden is compared with its web reference shot (pixel diff, ≤ 1% difference allowed and reviewed by eye). A screen is "done" only when it passes.
-5. **Better, not different.** Improvements such as smoother animation, haptics or faster loads are allowed. Layout and look changes need an entry in the "Design changes" log at the end of this file.
+4. **Screen diff.** Each Flutter screen's golden is compared with its web reference shot (pixel diff, ≤ 1% difference allowed outside logged design changes, and reviewed by eye). A screen is "done" only when it passes.
+5. **Better, not different.** Match the web first, then fix what is inconsistent or weak there (section 1d). Every layout or look change needs an entry in the "Design changes" log at the end of this file.
 
 ## 4. Code rules (CI enforces what it can)
 
@@ -212,6 +234,7 @@ tools/
 - ☐ **F2.8** Game pieces: GameFrame, BoardShell, PlayerSeat, Die (with roll animation), TableCard, SwipePager.
 - ☐ **F2.9** Results pieces: ResultHero (victory, defeat), rewards card, result row.
 - ☐ **F2.10** Goldens: every component × 12 boards × light/dark. Done when: all pass in CI.
+- ☐ **F2.11** Better than the web, shared pieces: safe areas in the game frame, top bar, sheets and toasts; 48 px touch targets; 200% text without clipping; contrast on all 12 boards; one empty, loading and error state. Done when: tests check insets, target sizes, text scale and contrast for every component in the Widgetbook, and each look change is in the Design changes log.
 
 ### F3. Data layer
 - ☐ **F3.1** Supabase client wrapper + a typed RPC helper (`rpc<T>(name, params, decode)`) with mapped failures.
@@ -238,6 +261,7 @@ tools/
 - ☐ **F4.7** Keep the screen awake in game and lobby, and handle app lifecycle (resume → resync).
 - ☐ **F4.9** Offline banner and states: every screen shows cached data with an "as of" note, online-only buttons explain why they're off, and Vs computer is offered.
 - ☐ **F4.8** Screen diffs pass for every F4 screen.
+- ☐ **F4.10** Instant updates: one shared way to show a safe change at once and undo it if refused, used by every feature. Done when: tests cover success, refusal and offline.
 
 ### F5. Double six end to end
 - ☐ **F5.1** `GameEngine` interface (state, legal actions, apply, outcome) + the registry.
@@ -249,6 +273,7 @@ tools/
 - ☐ **F5.7** Results: hero, rewards, rematch (only when everyone says yes), room closes after 15 min.
 - ☐ **F5.8** Vs computer and offline (pass the phone) using the same engine.
 - ☐ **F5.9** Screen diffs + an integration test of a full 2-player match on the local Supabase.
+- ☐ **F5.10** Rules screen shared by all games: opens from the lobby and mid-game, pictures, English and Urdu, works offline. Double six's rules are the first.
 
 ### F6. Other games
 - ☐ **F6.1** Snakes engine (Easy, Medium, Hard boards, exact roll, places for 3+ players).
@@ -258,6 +283,7 @@ tools/
 - ☐ **F6.5** Carrom table in Flame: physics, 8-Ball-Pool aim (drag, power bar, fine-aim wheel), others' aim on their side.
 - ☐ **F6.6** Replays on the game's own board (slow, medium, fast) and clip mode.
 - ☐ **F6.7** Screen diffs + perf check on a low-end Android for Snakes and Carrom.
+- ☐ **F6.8** All four games offline: Vs computer and pass the phone, resume a half-played game, results, replays and rules. Done when: airplane-mode tests play each game to its end.
 
 ### F7. Ways to play
 - ☐ **F7.1** Quick match: one step at a time, coin tables, searching screen, always meet.
@@ -283,7 +309,7 @@ tools/
 ### F9. Polish and release
 - ☐ **F9.1** Sound and haptics.
 - ☐ **F9.2** Performance pass against the budgets in section 5.
-- ☐ **F9.3** Accessibility: text scale, screen reader labels, contrast on every board.
+- ☐ **F9.3** Accessibility audit of whole flows with TalkBack and VoiceOver (each piece is already checked in F2.11 and per screen).
 - ☐ **F9.4** Urdu pass (RTL layouts).
 - ☐ **F9.5** App icons and splash from `logo/final`.
 - ☐ **F9.6** Store listings, privacy labels, delete-account flow (links to the website page).
@@ -319,6 +345,7 @@ Each screen needs a reference shot (F0.3) and a passing diff.
 | 2026-12-21 | Separate repo `game-night-app`; SQL stays in `ludo-game` | Pages serves this repo's root; keeps one source for migrations |
 | 2026-12-21 | Voice: same as web, WebRTC plus the current relay (F0.4) | Fawad's call: cross-play voice with no new server |
 | 2026-12-21 | Crash reports: Firebase Crashlytics, keep `log_client_error` (F0.5) | Fawad's call: free, native symbols, shares Firebase with push |
+| 2026-12-21 | The web look is the baseline, not the limit: fix inconsistencies and raise the bar in Flutter (section 1d) | Fawad's call: this is the version going to market against competitors |
 
 ## Design changes log
 
