@@ -60,7 +60,7 @@ begin
   v_e := pg_temp.err($q$select public.admin_table_looks_save('[{"coins":10,"name":"A","c1":"red","c2":"#000000"}]')$q$);
   perform pg_temp.ok(v_e like '%Pick both colours%', 'bad colour refused: ' || v_e);
   v_e := pg_temp.err($q$select public.admin_table_looks_save('[{"coins":0,"name":"A","c1":"#000000","c2":"#000000"}]')$q$);
-  perform pg_temp.ok(v_e like '%1 to 100,000,000%', 'zero entry refused: ' || v_e);
+  perform pg_temp.ok(v_e like '%1 coin or more%', 'zero entry refused: ' || v_e);
   v_e := pg_temp.err($q$select public.admin_table_looks_save('[{"coins":10,"name":"","c1":"#000000","c2":"#000000"}]')$q$);
   perform pg_temp.ok(v_e like '%name of 1 to 24%', 'empty name refused: ' || v_e);
   v_e := pg_temp.err($q$select public.admin_table_looks_save('[{"coins":10,"name":"A","c1":"#000000","c2":"#000000","icon":"<b>"}]')$q$);

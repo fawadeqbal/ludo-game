@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { useAction } from "@/hooks/use-action";
 import { rpc } from "@/lib/api/client";
 
-import { HEX, looksInUse, looksKeys, looksProblem, parseCoins, shortCoins, useTableLooks, type GameSettings, type TableLook } from "./api";
+import { HEX, MAX_COINS, looksInUse, looksKeys, looksProblem, parseCoins, shortCoins, useTableLooks, type GameSettings, type TableLook } from "./api";
 
 /** Emblems staff can pick with one tap. Any one emoji can be typed instead. */
 const EMBLEMS = ["☕", "⚓", "🏮", "🏛️", "🌹", "🌆", "💎", "🏰", "🏆", "💠", "👑", "🐉", "🎲", "⭐", "🔥", "🦁", "🌙", "🚀"];
@@ -48,7 +48,7 @@ function LooksForm({ saved, games, canEdit, last }: { saved: TableLook[]; games:
   const [rows, setRows] = React.useState<Row[]>(() => toRows(saved));
   const list = clean(rows);
   const badAmount = rows.find((r) => parseCoins(r.raw) == null);
-  const problem = badAmount ? `Type an entry from 1 to 100 million for ${badAmount.name || "the new table"}, like 2500, 50k or 2m.` : looksProblem(list);
+  const problem = badAmount ? `Type an entry of 1 coin or more for ${badAmount.name || "the new table"}, like 2500, 50k, 2m or 5b.` : looksProblem(list);
   const dirty = !same(list, saved);
   const { use, twins } = looksInUse(problem ? saved : list, games);
   const set = (key: string, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
@@ -69,7 +69,7 @@ function LooksForm({ saved, games, canEdit, last }: { saved: TableLook[]; games:
       : save.mutate(null);
   const add = () => {
     const top = Math.max(0, ...list.map((l) => (Number.isFinite(l.coins) ? l.coins : 0)));
-    const coins = Math.min(100_000_000, top ? top * 2 : 100);
+    const coins = Math.min(MAX_COINS, top ? top * 2 : 100);
     const [c1, c2] = STARTS[rows.length % STARTS.length];
     const key = `new-${Date.now()}`;
     setRows([...rows, { key, raw: String(coins), coins, name: "", tagline: "", c1, c2, icon: "⭐" }]);
