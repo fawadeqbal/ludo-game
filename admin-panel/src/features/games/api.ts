@@ -41,8 +41,8 @@ export const MODES: { key: Mode; label: string; help: string }[] = [
   { key: "tournament", label: "Tournaments", help: "Players make knockouts, round robins and leagues. Club matches are not affected." },
 ];
 
-/** Games without quick match or ranked yet. */
-export const NO_MATCHMAKING = new Set(["carrom"]);
+/** Games without quick match or ranked yet. Every game has them now. */
+export const NO_MATCHMAKING = new Set<string>([]);
 
 export interface RuleField {
   key: string;
@@ -75,7 +75,10 @@ export const RULE_FIELDS: Record<string, RuleField[]> = {
     { key: "quiet", label: "Draw after moves without a take", options: [{ value: 30, label: "30" }, { value: 50, label: "50" }, { value: 100, label: "100" }, { value: 0, label: "Off" }] },
     { key: "timer", label: "Time for each move", options: TIMER([0, 20, 30, 45, 60]) },
   ],
-  carrom: [],
+  carrom: [
+    { key: "to", label: "Game length", options: [{ value: 0, label: "One board" }, { value: 12, label: "First to 12 points" }, { value: 25, label: "First to 25 points" }] },
+    { key: "timer", label: "Time for each shot", options: TIMER([0, 15, 20, 30]) },
+  ],
 };
 
 /** 1,000 -> 1K, 5,000,000 -> 5M, like the game shows them. */

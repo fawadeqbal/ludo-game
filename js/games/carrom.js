@@ -973,7 +973,7 @@ const art = `<svg viewBox="0 0 150 110" aria-hidden="true"><ellipse cx="75" cy="
 window.GAMES.carrom = {
   id: 'carrom', title: 'Carrom',
   blurb: 'Real carrom for 2 or 4: pocket your colour, cover the queen, win the board.',
-  art, defaults: {players: 2, to: 0, timer: 20}, unit: 'points', casual: true, beta: true,
+  art, defaults: {players: 2, to: 0, timer: 20}, unit: 'points',
   // The computer game: one computer opponent in singles, three (a partner and two opponents) in doubles.
   cpuBots: r => +r.players === 4 ? 3 : 1,
   rulesSummary, rulesHtml, rulesEditor, bindRulesEditor, startLabel, resultChips, podiumNote, scorecard,

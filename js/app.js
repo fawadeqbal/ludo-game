@@ -5585,16 +5585,15 @@ function renderSetup(kind, arg) {
     g.bindRulesEditor(re, r, nr => { SETUP.rules = {...nr, _g: gid}; });
   }
   // 3. Friendly, coins or ranked.
-  const noCoins = !eco() ? 'Needs the latest update' : isGuest() ? 'Save your progress first' : gid === 'carrom' ? 'After the Carrom beta' : '';
+  const noCoins = !eco() ? 'Needs the latest update' : isGuest() ? 'Save your progress first' : '';
   const modes = cpu ? [['practice', gid === 'kat' && CPUSET.lvl === 'friend' ? '🤝' : '🤖', 'Practice', gid === 'kat' && CPUSET.lvl === 'friend' ? 'No coins, no leaderboard. Two players, one phone.' : 'No coins, no leaderboard. Just you and the computer.']]
     : [['friendly', '🤝', 'Friendly', quick ? 'No coins at stake. A win still pays 25 coins.' : 'No coins at stake. Every game still pays coins and XP.'],
        ['coins', '🪙', 'Coin table', noCoins || 'Everyone puts in an entry. The winner takes the pot.'],
-       ...(quick ? [['ranked', '🏅', 'Ranked', gid === 'carrom' ? 'After the Carrom beta' : 'Win +25 points, lose −15. Climb the tiers.']] : [])];
+       ...(quick ? [['ranked', '🏅', 'Ranked', 'Win +25 points, lose −15. Climb the tiers.']] : [])];
   let mode = cpu ? 'practice' : quick ? (SETUP.qmode || 'friendly') : SETUP.mode;
   if (mode === 'coins' && noCoins) mode = 'friendly';
-  if (mode === 'ranked' && gid === 'carrom') mode = 'friendly';
   const drawModes = () => {
-    $('#sumodes').innerHTML = modes.map(([k, ic, t, d]) => { const off = (k === 'coins' && noCoins) || (k === 'ranked' && gid === 'carrom'), lk = (k === 'ranked' && isGuest()) || (k === 'coins' && isGuest() && eco());
+    $('#sumodes').innerHTML = modes.map(([k, ic, t, d]) => { const off = k === 'coins' && noCoins, lk = (k === 'ranked' && isGuest()) || (k === 'coins' && isGuest() && eco());
       return `<button type="button" class="sum${lk ? ' lk' : ''}" data-m="${k}" aria-pressed="${k === mode}"${off && !lk ? ' disabled' : ''}><span class="smi">${lk ? ECO_IC.lock : ic}</span><b>${t}</b><small>${esc(d)}</small></button>`; }).join('');
     const st = $('#sustake');
     if (mode === 'coins') {
@@ -5682,7 +5681,7 @@ function renderNewRoom(gid) {
   const g = GAMES[gid], ENTRY = tablesOf(gid);
   if (!SETUP.rules || SETUP.rules._g !== gid) SETUP.rules = {...g.defaults, _g: gid};
   SETUP.game = gid;
-  const noCoins = !eco() ? 'Needs the latest update' : isGuest() ? 'Save your progress first' : gid === 'carrom' ? 'After the Carrom beta' : !ENTRY.length ? 'No coin tables right now' : '';
+  const noCoins = !eco() ? 'Needs the latest update' : isGuest() ? 'Save your progress first' : !ENTRY.length ? 'No coin tables right now' : '';
   let mode = SETUP.mode === 'coins' && !noCoins ? 'coins' : 'friendly';
   const rules = () => { const {_g, ...r} = SETUP.rules; return r; };
   app.innerHTML = `${backLink('#/play')}<form class="setup nr" id="nf" novalidate>
