@@ -10,7 +10,7 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 |---|---|---|---|
 | F0 | Decisions and reference capture | ◐ | 5 / 6 |
 | F1 | Foundation: repo, packages, CI | ☑ | 8 / 8 |
-| F2 | Design system, pixel perfect | ◐ | 0 / 11 |
+| F2 | Design system, pixel perfect | ☑ | 11 / 11 |
 | F3 | Data layer, offline first | ☐ | 0 / 13 |
 | F4 | App shell: sign-in, home, navigation | ☐ | 0 / 10 |
 | F5 | First game end to end: Double six | ☐ | 0 / 10 |
@@ -19,7 +19,7 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 | F8 | Social and economy | ☐ | 0 / 9 |
 | F9 | Polish, performance, release | ☐ | 0 / 9 |
 
-Last updated: 2026-12-21
+Last updated: 2026-12-22
 
 ---
 
@@ -245,17 +245,17 @@ tools/
 - ☑ **F1.8** Widgetbook app running with one sample component. (2026-12-21: `apps/widgetbook`, radii tokens, [PR 8](https://github.com/fawadeqbal/game-night-app/pull/8))
 
 ### F2. Design system (pixel perfect)
-- ☐ **F2.1** Colour tokens: `GameColors` ThemeExtension, with every semantic token from DESIGN_TOKENS.md worked out from the board + mode (port the `color-mix` maths in oklab).
-- ☐ **F2.2** `BoardTheme` for all 12 boards (felt, felt2, rim, tint, accent, dark variants, snakes palette), plus the special backgrounds (galaxy stars, arcade grid).
-- ☐ **F2.3** Typography: Lilita One display + Nunito body, sizes from the token table.
-- ☐ **F2.4** Spacing, radius, shadow and motion tokens (including reduced motion).
-- ☐ **F2.5** Buttons: big game buttons (quick, ranked, cpu), primary, ghost, icon, with the 3D press shadow.
-- ☐ **F2.6** Chips and counters: coin, gem, level, XP bar, badge dot, avatar with frame.
-- ☐ **F2.7** Surfaces: card, sheet, dialog, toast, top bar, dock, menu grid tiles.
-- ☐ **F2.8** Game pieces: GameFrame, BoardShell, PlayerSeat, Die (with roll animation), TableCard, SwipePager.
-- ☐ **F2.9** Results pieces: ResultHero (victory, defeat), rewards card, result row.
-- ☐ **F2.10** Goldens: every component × 12 boards × light/dark. Done when: all pass in CI.
-- ☐ **F2.11** Better than the web, shared pieces: safe areas in the game frame, top bar, sheets and toasts; 48 px touch targets; 200% text without clipping; contrast on all 12 boards; one empty, loading and error state. Done when: tests check insets, target sizes, text scale and contrast for every component in the Widgetbook, and each look change is in the Design changes log.
+- ☑ **F2.1** Colour tokens: `GameColors` ThemeExtension, with every semantic token from DESIGN_TOKENS.md worked out from the board + mode (port the `color-mix` maths in oklab). (2026-12-22, [PR 9](https://github.com/fawadeqbal/game-night-app/pull/9))
+- ☑ **F2.2** `BoardTheme` for all 12 boards (felt, felt2, rim, tint, accent, dark variants, snakes palette), plus the special backgrounds (galaxy stars, arcade grid). (2026-12-22, [PR 10](https://github.com/fawadeqbal/game-night-app/pull/10))
+- ☑ **F2.3** Typography: Lilita One display + Nunito body, sizes from the token table. (2026-12-22, [PR 11](https://github.com/fawadeqbal/game-night-app/pull/11))
+- ☑ **F2.4** Spacing, radius, shadow and motion tokens (including reduced motion). (2026-12-22, [PR 12](https://github.com/fawadeqbal/game-night-app/pull/12))
+- ☑ **F2.5** Buttons: big game buttons (quick, ranked, cpu), primary, ghost, icon, with the 3D press shadow. (2026-12-22, [PR 13](https://github.com/fawadeqbal/game-night-app/pull/13))
+- ☑ **F2.6** Chips and counters: coin, gem, level, XP bar, badge dot, avatar with frame. (2026-12-22, [PR 14](https://github.com/fawadeqbal/game-night-app/pull/14))
+- ☑ **F2.7** Surfaces: card, sheet, dialog, toast, top bar, dock, menu grid tiles. (2026-12-22, [PR 15](https://github.com/fawadeqbal/game-night-app/pull/15))
+- ☑ **F2.8** Game pieces: GameFrame, BoardShell, PlayerSeat, Die (with roll animation), TableCard, SwipePager. (2026-12-22, [PR 16](https://github.com/fawadeqbal/game-night-app/pull/16))
+- ☑ **F2.9** Results pieces: ResultHero (victory, defeat), rewards card, result row. (2026-12-22, [PR 17](https://github.com/fawadeqbal/game-night-app/pull/17))
+- ☑ **F2.10** Goldens: every component × 12 boards × light/dark. Done when: all pass in CI. (2026-12-22, [PR 18](https://github.com/fawadeqbal/game-night-app/pull/18))
+- ☑ **F2.11** Better than the web, shared pieces: safe areas in the game frame, top bar, sheets and toasts; 48 px touch targets; 200% text without clipping; contrast on all 12 boards; one empty, loading and error state. Done when: tests check insets, target sizes, text scale and contrast for every component in the Widgetbook, and each look change is in the Design changes log. (2026-12-22, [PR 19](https://github.com/fawadeqbal/game-night-app/pull/19))
 
 ### F3. Data layer
 - ☐ **F3.1** Supabase client wrapper + a typed RPC helper (`rpc<T>(name, params, decode)`) with mapped failures.
@@ -377,7 +377,13 @@ Each screen needs a reference shot (F0.3) and a passing diff.
 
 ## Design changes log
 
-Any deliberate change from the web look goes here with a before and after shot.
+Any deliberate change from the web look goes here with a before and after shot. The exact values are in `game-night-app/tools/tokens/design_changes.css`, which the pixel tests add on top of the web's CSS.
 
 | Date | Screen | Change | Why |
 |---|---|---|---|
+| 2026-12-22 | Everywhere on Emerald, Wood and Arctic | The bright middle of the felt is 12% darker ([shots](https://github.com/fawadeqbal/game-night-app/blob/main/docs/design_changes/f2-11-shared-pieces.png)) | White text was under 4.5:1 |
+| 2026-12-22 | Results | The banner has a deeper top and a softer glow | The gold title was as low as 1.8:1 on the brightest board |
+| 2026-12-22 | Game bar, seats, results | Second lines on the felt are 92% strong instead of 75 to 85% | Hard to read on lighter boards |
+| 2026-12-22 | Top bar | Buttons on the felt use the game bar's dark glass | Two different looks for the same button |
+| 2026-12-22 | Everywhere | Touch areas are at least 48 px. Secondary, felt, close and panel buttons are also drawn at that size | 40 to 44 px on the web |
+| 2026-12-22 | Everywhere with coins | The coin's mark is a star | The web's mark looks like a cross |
