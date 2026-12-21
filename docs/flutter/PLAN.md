@@ -8,8 +8,8 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 
 | Phase | Name | Status | Tasks done |
 |---|---|---|---|
-| F0 | Decisions and reference capture | ◐ | 1 / 5 |
-| F1 | Foundation: repo, packages, CI | ☐ | 0 / 8 |
+| F0 | Decisions and reference capture | ◐ | 2 / 5 |
+| F1 | Foundation: repo, packages, CI | ◐ | 0 / 8 |
 | F2 | Design system, pixel perfect | ☐ | 0 / 10 |
 | F3 | Data layer over Supabase | ☐ | 0 / 8 |
 | F4 | App shell: sign-in, home, navigation | ☐ | 0 / 8 |
@@ -153,14 +153,14 @@ tools/
 
 ### F0. Decisions and reference capture
 - ☑ **F0.1** Review the current web app and backend. Done when: this plan exists. (2026-12-21)
-- ☐ **F0.2** Create the `game-night-app` repo (private), with this plan linked from its README. Done when: the repo exists and CI is green on an empty app.
+- ☑ **F0.2** Create the `game-night-app` repo (private), with this plan linked from its README. Done when: the repo exists and CI is green on an empty app. (2026-12-21, [game-night-app](https://github.com/fawadeqbal/game-night-app), CI green)
 - ☐ **F0.3** Capture reference shots for every screen (section 3). Done when: the shot set is committed and indexed by screen name.
 - ☐ **F0.4** Voice decision: current relay or LiveKit. Done when: written below with the reason.
 - ☐ **F0.5** Crash and analytics decision: Sentry or Firebase. Done when: written below.
 - ✕ **F0.6** Fix the web crash reporter version (`js/crash.js` still sends `gn-v21`). Dropped from this plan: the web app stays as it is. Flutter reports carry their own `platform` and version instead.
 
 ### F1. Foundation
-- ☐ **F1.1** Pub workspace with `apps/game` and the 6 packages, plus the dependency rules.
+- ◐ **F1.1** Pub workspace with `apps/game` and the 6 packages, plus the dependency rules. (Workspace and packages are in; the dependency rules are written in CLAUDE.md but not yet enforced by a lint, which comes with F1.2.)
 - ☐ **F1.2** Lint set + custom lints (no colour literals, no supabase import outside data).
 - ☐ **F1.3** CI: format, analyze, test, goldens, iOS + Android debug builds.
 - ☐ **F1.4** Flavors: dev (local Supabase) and prod (game-night), with keys from `--dart-define`, never committed.
@@ -276,6 +276,7 @@ Each screen needs a reference shot (F0.3) and a passing diff.
 | 2026-12-21 | Keep the Supabase backend; Flutter is a new client | The server already owns all rules and money |
 | 2026-12-21 | Same design, pixel perfect, tokens ported 1:1 | The look is already approved |
 | 2026-12-21 | Web app stays as it is, permanently; both apps share one backend and cross-play | Fawad's call: keep the current app and add Flutter |
+| 2026-12-21 | Flutter 3.50.3 (Dart 3.14.3), pub workspace | Latest stable; one `pub get` for all packages |
 | 2026-12-21 | Separate repo `game-night-app`; SQL stays in `ludo-game` | Pages serves this repo's root; keeps one source for migrations |
 
 ## Design changes log
