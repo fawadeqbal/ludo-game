@@ -2567,3 +2567,10 @@ html.lite .menuov .mi,html.lite .mi.can::after{animation:none}
 html.lite .rsh.enter *,html.lite .xpb>i,html.lite .rwd.ld .sk,html.lite .rmr>i b,html.lite .rmsplash b{animation:none!important}
 html.lite .rmsplash{background:rgba(0,0,0,.35)}
 @media(prefers-reduced-motion:reduce){.rsh.enter *,.xpb>i,.rwd.ld .sk,.rmr>i b,.rmsplash,.rmsplash b{animation:none!important}}
+/* a team on the podium: both partners on one block */
+.scpod .pd.team{cursor:default}
+.scpod .pd.team .tmav{display:flex;justify-content:center}
+.scpod .pd.team .tmav>span{cursor:pointer}
+.scpod .pd.team .tmav>span+span{margin-left:-12px}
+.scpod.n2:has(.team){max-width:340px}
+.scpod .pd1.team .av{width:58px;height:58px;font-size:25px}
