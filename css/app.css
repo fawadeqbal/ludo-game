@@ -2574,3 +2574,22 @@ html.lite .rmsplash{background:rgba(0,0,0,.35)}
 .scpod .pd.team .tmav>span+span{margin-left:-12px}
 .scpod.n2:has(.team){max-width:340px}
 .scpod .pd1.team .av{width:58px;height:58px;font-size:25px}
+/* choosing teams in a 4-player Carrom lobby */
+.teams{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px}
+.teams .vsx{width:40px;height:40px;font-size:17px}
+.tteam{display:grid;gap:8px;align-content:start;padding:10px;border-radius:18px;background:color-mix(in srgb,var(--tc) 22%,var(--card));box-shadow:inset 0 0 0 2px var(--tc)}
+.tteam.t0{--tc:#2ec4b6}.tteam.t1{--tc:#ffc94d}
+.tteam h4{margin:0;text-align:center;font-family:"Lilita One";font-weight:400;font-size:17px}
+.tslot{position:relative;min-height:104px;border-radius:14px;background:var(--card);animation:pop .3s ease-out}
+.tslot>button:first-child,.tslot.free{display:grid;justify-items:center;align-content:center;gap:4px;width:100%;min-height:104px;padding:8px 6px;border:0;border-radius:14px;background:none;color:var(--ink);font:inherit;font-weight:800;cursor:pointer}
+.tslot .nm{max-width:100%;font-size:14px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tslot small{font-size:12px;font-weight:800;color:var(--muted)}
+.tslot.free{border:2px dashed color-mix(in srgb,var(--ink) 35%,transparent);background:none}
+.tslot.free i{font-style:normal;font-family:"Lilita One";font-size:26px;line-height:1}
+.tslot.sel{box-shadow:0 0 0 3px var(--accent);transform:scale(1.03)}
+.tslot .kickb{position:absolute;top:-6px;right:-6px}
+.teamfoot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}
+.teamfoot p{margin:0}
+.teamfoot .sec{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:48px}
+.teamfoot svg{width:18px;height:18px}
+@media(prefers-reduced-motion:reduce){.tslot{animation:none}}
