@@ -151,6 +151,7 @@ function chainHtml(chain, done) {
 }
 
 const SVG = {
+  dice: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><circle cx="8.5" cy="8.5" r="1.4" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>',
   smile: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><path d="M9 9.5h.01M15 9.5h.01"/></svg>',
   menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
@@ -186,19 +187,17 @@ function mount(el, ctx) {
   const {room} = ctx, n = room.rules.dice;
   document.body.classList.add('ingame');
   const lastDice = ctx.last && ctx.last.round === room.round ? ctx.last.data.dice : [];
-  el.innerHTML = `<div class="gs">
-    <header class="gbar"><a class="gb" href="${ctx.back || '#/'}" aria-label="${ctx.back ? 'Back to the tournament' : 'Back to the menu'}">${SVG.back}</a>
-      <div class="gt"><b>${esc(room.name)}</b><span>${esc(rulesSummary(room.rules))}${ctx.replay ? ' · Replay' : ctx.watch ? ' · Watching live' : room.match_id ? ' · Tournament match' : room.id === 'cpu' ? ' · Practice vs computer' : ' · Room ' + esc(room.code)}</span></div>
-      <button class="gb sco" id="gsc" type="button" aria-label="Scores">${SVG.trophy}</button><button class="gb" id="gmn" type="button" aria-label="Menu" aria-haspopup="dialog">${SVG.menu}</button></header>
-    <div class="strip" id="strip"></div>
-    ${GN.rstrip(ctx, SVG.smile)}
+  el.innerHTML = `<div class="gs gf dsx">
+    ${GN.top(ctx, esc(rulesSummary(room.rules)), SVG.smile)}
+    <section class="darea" id="darea">
     <section class="felt" id="tbl">
       <div class="trow"><div class="turn" id="who"></div><div class="tmr" id="tmr" role="timer" aria-live="off" hidden><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="tk" cx="18" cy="18" r="15.5"/><circle class="tf" id="tmf" cx="18" cy="18" r="15.5"/></svg><b id="tms"></b></div></div>
       <div class="stage"><button class="hit" id="hit" type="button" aria-label="Roll the dice">${Array.from({length: n}, (_, i) => cube(i, lastDice[i])).join('')}</button></div>
-      <div class="need" id="need" aria-live="polite"></div>
       <div class="chain" id="chain"></div>
       <div class="msg" id="msg"></div>
       <div class="fx" id="fx" aria-hidden="true"></div>
+    </section>
+    <div class="need" id="need" aria-live="polite"></div>
     </section>
     <footer class="hud${ctx.watch ? ' watching' : ''}">${ctx.replay ? '<div class="rpbar" id="rpbar"></div>' : ctx.watch ? `<div class="cheers" role="group" aria-label="Cheer the players">${ctx.cheers.map(c => `<button type="button" data-cheer="${c}" aria-label="Send ${c}">${c}</button>`).join('')}</div>` : ''}<div class="hl"><div class="prog" id="prog" aria-label="Rolls"></div><span id="pl"></span></div><div class="hc" id="act"></div><div class="hr" id="hr"></div></footer>
     <aside class="side"><h3>Scoreboard</h3><div class="rl">${esc(rulesSummary(room.rules))}</div><div class="sb" id="sb"></div></aside>
@@ -250,12 +249,13 @@ function update(ctx) {
   H($('#msg', el)).innerHTML = msg;
   $('#hit', el).setAttribute('aria-disabled', !(mine && ctx.myTurn));
   $('#tbl', el).classList.toggle('myturn', mine);
-  $('#act', el).innerHTML = mine
-    ? `<div class="rring" id="rring"><button class="rollb" id="roll" type="button"${ctx.myTurn ? '' : ' disabled'}><span>Roll</span></button></div>`
-    : `<div class="wait">${GN.av(cur.seat, cur.name, cur.user_id)}<span>${esc(cur.name)}'s turn</span><span class="dots"><i></i><i></i><i></i></span></div>`;
   const rr = mine && ctx.reroll && !ctx.rolling ? ctx.reroll : null;
-  $('#hr', el).innerHTML = (rr ? `<button class="gb wide rerb" id="rer" type="button" title="Throw away your last roll and roll again">${SVG.redo}<span>Re-roll</span><small>${rr.token ? `🎟️ ${rr.token}` : `${GEMI}${rr.cost}`}</small></button>` : '')
-    + (ctx.isHost && !mine && !ctx.room.match_id ? `<button class="gb wide" id="skip" type="button">Skip</button>` : '') + `<button class="gb wide sco" id="gsc2" type="button">${SVG.trophy}<span>Scores</span></button>`;
+  // One control in the middle of the bar: a wide Roll button with the turn clock running round it. When a re-roll can
+  // be used, a small round button with its price sits on the Roll button's right shoulder instead of a second big button.
+  $('#act', el).innerHTML = mine
+    ? `<div class="dctl${rr ? ' rr' : ''}"><div class="rring" id="rring"><button class="rollb" id="roll" type="button"${ctx.myTurn ? '' : ' disabled'}>${SVG.dice}<span>Roll</span></button></div>${rr ? `<button class="rerb2" id="rer" type="button" aria-label="Re-roll: throw away your last roll and roll again, ${rr.token ? 'one ticket' : rr.cost + ' gems'}" title="Throw away your last roll and roll again">${SVG.redo}<small>${rr.token ? `🎟️${rr.token}` : `${GEMI}${rr.cost}`}</small></button>` : ''}</div>`
+    : `<div class="wait">${GN.av(cur.seat, cur.name, cur.user_id)}<span>${esc(cur.name)} is rolling</span><span class="dots"><i></i><i></i><i></i></span></div>`;
+  $('#hr', el).innerHTML = (ctx.isHost && !mine && !ctx.room.match_id ? `<button class="gb wide" id="skip" type="button">Skip</button>` : '') + `<button class="gb wide sco" id="gsc2" type="button" aria-label="Scores">${SVG.trophy}<span>Scores</span></button>`;
   H($('#sb', el)).innerHTML = scoreboard(ctx);
   const ss = document.getElementById('ssb'); if (ss) H(ss).innerHTML = scoreboard(ctx);
   tick();

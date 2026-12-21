@@ -1,0 +1,215 @@
+/* One frame for every game screen (the .gf class on .gs). From the top: the bar (back, table name, settings), a row of
+   chips (coins, gems, pot, what the game adds, who's watching), the players' cards, the room strip (voice, chat, sound,
+   emotes), the board with one status line under it, and one bottom bar. Every row has a fixed height, so the board
+   gets all the room that's left and keeps that size for the whole match, whoever's turn it is, in every kind of game:
+   practice, online, tournaments, watching and replays. Only the board and what's in the bottom bar change per game. */
+.gs.gf{--gf-bar:52px;--gf-chips:28px;--gf-ply:56px;--gf-room:40px;--gf-hud:70px;--gf-pad:12px;
+  grid-template-rows:auto auto auto auto minmax(0,1fr) auto}
+
+/* the bar */
+.gs.gf .gbar{height:var(--gf-bar);box-sizing:border-box;padding:4px var(--gf-pad);padding-left:max(var(--gf-pad),env(safe-area-inset-left));padding-right:max(var(--gf-pad),env(safe-area-inset-right))}
+.gs.gf .gbar .gb{width:42px;min-width:42px;height:42px;border-radius:14px}
+.gs.gf .gt b{font-size:19px}
+.gs.gf .gt span{font-size:11.5px}
+
+/* chips: coins, gems, pot, the game's own line, watching */
+.gs.gf .gchips{height:var(--gf-chips);display:flex;align-items:center;gap:6px;padding:0 var(--gf-pad);margin:2px 0 8px;min-width:0;overflow:hidden}
+.gchips .gwal{display:flex;gap:6px;flex:none}
+.gchips .gwal:empty{display:none}
+.gchips .coins,.gchips .gq,.gchips .rpot,.gchips .wct{box-sizing:border-box;height:var(--gf-chips);display:inline-flex;align-items:center;gap:5px;border-radius:99px;
+  background:rgba(0,0,0,.3);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);color:#fff;white-space:nowrap;flex:none}
+.gchips .coins{padding:0 10px 0 4px;font-size:14px}
+.gchips .coins .coin,.gchips .coins .gem{width:20px;height:20px;vertical-align:0}
+.gchips .rpot{padding:0 10px 0 4px}
+.gchips .rpot .coin{width:20px;height:20px}
+.gchips .rpot span{display:flex;align-items:baseline;gap:4px}
+.gchips .rpot small{font-size:9.5px}
+.gchips .rpot b{font-size:14px}
+.gchips .gx{display:flex;gap:6px;min-width:0;overflow:hidden}
+.gchips .gx:empty{display:none}
+.gchips .gq{padding:0 10px 0 6px;font-size:12px;font-weight:800;min-width:0}
+.gchips .gq b{overflow:hidden;text-overflow:ellipsis}
+.gchips .gq .cmc{width:16px;height:16px;flex:none}
+.gchips .gq.pend{background:rgba(200,30,36,.45)}
+.gchips .wct{position:static;transform:none;margin-left:auto;padding:0 10px;font-size:12px;font-weight:800;min-width:0;flex:0 1 auto;overflow:hidden}
+.gchips .wct .wav{display:none}
+.gchips .wct .wn{overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:none}
+
+/* the players: two cards with VS between them, or a row of smaller cards for three or more */
+.gs.gf .strip{height:var(--gf-ply);box-sizing:border-box;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(76px,1fr);gap:6px;
+  padding:0 var(--gf-pad);margin:0 0 8px;overflow-x:auto;overflow-y:hidden;justify-content:stretch;align-items:stretch}
+.gs.gf .strip:has(>.sp:nth-child(2):last-child){grid-auto-flow:row;grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr);overflow:visible}
+.gs.gf .strip:has(>.sp:nth-child(2):last-child)::before{content:"VS";order:1;align-self:center;text-align:center;font-family:"Lilita One";font-size:17px;letter-spacing:.04em;opacity:.85;text-shadow:0 2px 0 rgba(0,0,0,.3)}
+.gs.gf .strip:has(>.sp:nth-child(2):last-child)>.sp:nth-child(2){order:2;grid-template-columns:minmax(0,1fr) auto;justify-items:end;text-align:right;padding:5px 5px 5px 10px}
+.gs.gf .strip:has(>.sp:nth-child(2):last-child)>.sp:nth-child(2) .ring{grid-column:2}
+.gs.gf .strip:has(>.sp:nth-child(2):last-child)>.sp:nth-child(2)>:not(.ring){grid-column:1}
+.gs.gf .sp{width:auto;min-width:0;box-sizing:border-box;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:1fr 1fr;column-gap:8px;row-gap:0;align-items:center;justify-items:start;
+  padding:5px 10px 5px 5px;border-radius:16px;background:rgba(0,0,0,.28);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.09);opacity:1;transform:none;transition:box-shadow .25s,background .25s}
+.gs.gf .sp .ring{grid-row:1/3;grid-column:1;width:44px;height:44px;padding:3px;box-sizing:border-box}
+.gs.gf .sp .ring .av{font-size:18px}
+.gs.gf .sp b{grid-column:2;align-self:end;font-size:14px;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gs.gf .sp>span{grid-column:2;align-self:start;font-family:Nunito,sans-serif;font-weight:800;font-size:12px;line-height:1.3;opacity:.8;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gs.gf .sp.on{background:color-mix(in srgb,var(--gold) 16%,rgba(0,0,0,.3));box-shadow:inset 0 0 0 2px var(--gold),0 0 18px rgba(255,201,77,.25)}
+.gs.gf .sp.on .ring{box-shadow:none}
+.gs.gf .sp.on .ring::after{box-shadow:0 0 12px 3px rgba(255,201,77,.85)}
+.gs.gf .sp.on>span{opacity:1}
+.gs.gf .sp.done,.gs.gf .sp.out{opacity:.72}
+.gs.gf .strip:not(:has(>.sp:nth-child(2):last-child)) .sp{padding:4px 8px 4px 4px;column-gap:6px}
+.gs.gf .strip:not(:has(>.sp:nth-child(2):last-child)) .ring{width:36px;height:36px}
+.gs.gf .strip:not(:has(>.sp:nth-child(2):last-child)) .sp b{font-size:13px}
+.gs.gf .strip:not(:has(>.sp:nth-child(2):last-child)) .sp>span{font-size:11px}
+
+/* the room strip: always one row high, the same in a practice game as online */
+.gs.gf>.rstrip{height:var(--gf-room);min-height:0;box-sizing:border-box;margin:0 var(--gf-pad) 8px;padding:3px;gap:5px;border-radius:14px}
+.gs.gf>.rstrip .rb{width:32px;height:32px;min-width:32px;min-height:32px;border-radius:10px}
+.gs.gf>.rstrip .rb.wide{width:auto;padding:0 11px 0 9px;gap:6px;font-size:13px;font-weight:800}
+.gs.gf>.rstrip .rb svg{width:18px;height:18px}
+.gs.gf>.rstrip .rsm{height:32px}
+.rstrip .rsnd{flex:none}
+.rstrip .rsnd{position:relative}
+.rstrip .rsnd.off{opacity:.62}
+.rstrip .rsnd.off svg{clip-path:none}
+.rstrip .rsnd.off::after{content:"";position:absolute;left:8px;top:50%;width:18px;height:2px;background:currentColor;transform:rotate(-45deg);border-radius:2px;box-shadow:0 0 0 1.5px rgba(0,0,0,.35)}
+.rstrip.online .rsnd.off::after{left:7px}
+.gs.gf>.rstrip .rsc{height:28px}
+.rstrip.online .rsnd span{display:none}
+.rstrip.online .rsnd{width:32px;padding:0}
+.rstrip.solo .rsm{order:5}
+.rstrip.solo .rsemo{order:6}
+
+/* the board: everything left, with the status line under it */
+.gs.gf .skarea{padding:0 var(--gf-pad) 8px;gap:8px;justify-content:center}
+.gs.gf .skmsg{order:2;flex:none;height:32px;margin:0}
+.gs.gf #ktop,.gs.gf #kbot{display:none}
+.gs.gf .cmtally{display:none}
+.gs.gf .darea{min-height:0;display:flex;flex-direction:column;gap:8px;padding:0 var(--gf-pad) 8px}
+.gs.gf .felt{flex:1 1 0;min-height:0;margin:0;border-width:8px;border-radius:26px}
+.gs.gf .darea>.need{flex:none;height:32px;line-height:24px;margin:0 auto;font-size:14px;max-width:calc(100% - 8px);box-shadow:0 6px 16px rgba(0,0,0,.3);background:rgba(18,12,8,.7)}
+.gs.gf .darea>.need.so{background:var(--gold)}
+.gs.gf .darea>.need b{font-size:18px}
+
+/* the bottom bar: what you have on the left, the one thing to do in the middle, scores and game buttons on the right */
+.gs.gf .hud{height:calc(var(--gf-hud) + max(10px,env(safe-area-inset-bottom)));min-height:0;box-sizing:border-box;
+  grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;
+  padding:8px max(var(--gf-pad),env(safe-area-inset-left)) max(10px,env(safe-area-inset-bottom)) max(var(--gf-pad),env(safe-area-inset-right));
+  background:color-mix(in srgb,var(--shade) 70%,transparent);border-radius:22px 22px 0 0;box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 -8px 22px rgba(0,0,0,.25)}
+.gs.gf .hud>.hl{grid-column:1;min-width:0}
+.gs.gf .hud>.hc{grid-column:2;min-width:0}
+.gs.gf .hud>.hr{grid-column:3;flex-wrap:nowrap;gap:6px}
+.gs.gf .hr .gb{height:40px;min-width:40px;border-radius:13px}
+.gs.gf .hr .gb.wide{padding:0 11px}
+.gs.gf .hr .gb.wide:has(svg){width:40px;padding:0}
+.gs.gf .hr .gb.wide:has(svg) span{display:none}
+.gs.gf .hr .gb svg{width:20px;height:20px}
+.gs.gf .skme{display:grid;line-height:1.1;min-width:0}
+.gs.gf .skme b{font-size:24px;display:flex;align-items:center;gap:4px}
+.gs.gf .skme span{font-size:11.5px;font-weight:800}
+.gs.gf .skme .sktime{margin-top:2px}
+.gs.gf .hl .prog i{width:10px;height:10px}
+.gs.gf .hl #pl{font-size:12px}
+.gs.gf .hc .wait{max-width:44vw;padding:6px 12px 6px 6px;font-size:13px}
+.gs.gf .hc .wait .av{width:28px;height:28px}
+/* replays: the replay controls take the whole bar */
+.gs.gf .hud:has(>.rpbar){grid-template-columns:minmax(0,1fr);padding-top:4px}
+.gs.gf .hud:has(>.rpbar)>:not(.rpbar){display:none}
+.gs.gf .hud>.rpbar{grid-column:1;gap:2px;margin:0}
+.gs.gf .hud>.rpbar .rpprog{margin:6px 0}
+.gs.gf .hud>.rpbar .rpend{height:18px;line-height:18px}
+.gs.gf .hud>.rpbar .rpend b{font-size:16px}
+.gs.gf .hud>.rpbar .rprow{height:42px}
+/* watching live: cheers on the left, scores on the right */
+.gs.gf .hud.watching{grid-template-columns:minmax(0,1fr) auto}
+.gs.gf .hud.watching>.hl,.gs.gf .hud.watching>.hc{display:none}
+.gs.gf .hud.watching>.cheers{grid-column:1;margin:0;justify-content:flex-start;gap:6px;min-width:0;overflow-x:auto;scrollbar-width:none}
+.gs.gf .hud.watching>.hr{grid-column:2}
+.gs.gf .hud.watching .cheers button{min-height:40px;min-width:42px;font-size:21px;flex:none}
+
+/* Double six: one wide Roll button with the turn clock running round its edge. A re-roll, when you have one, is a
+   small round button on the Roll button's shoulder with its price, so the bar never changes shape. */
+.gs.gf .dctl{position:relative;display:grid;place-items:center}
+.gs.gf .dctl .rring{border-radius:22px}
+.gs.gf .dctl .rring.on::before{inset:-6px;border-radius:24px;padding:4px;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.gs.gf .dctl .rollb{width:156px;height:54px;border-radius:18px;display:flex;align-items:center;justify-content:center;gap:9px;font-size:25px;
+  box-shadow:0 5px 0 #a8761f,0 10px 20px rgba(0,0,0,.35),inset 0 3px 0 rgba(255,255,255,.6)}
+.gs.gf .dctl .rollb svg{width:26px;height:26px;flex:none}
+.gs.gf .dctl .rollb::after{border-radius:18px;box-shadow:0 0 0 8px rgba(255,201,77,.2)}
+.gs.gf .dctl .rollb:active:not(:disabled){transform:translateY(4px);box-shadow:0 1px 0 #a8761f,inset 0 3px 0 rgba(255,255,255,.6)}
+.rerb2{all:unset;box-sizing:border-box;cursor:pointer;position:absolute;right:-22px;top:-18px;z-index:2;width:44px;height:44px;border-radius:50%;
+  display:grid;place-items:center;align-content:center;gap:0;background:linear-gradient(#c9f3ff,#5cc8ea);color:#0b3c50;box-shadow:0 0 0 3px var(--shade,#2a1418),0 4px 10px rgba(0,0,0,.4)}
+.rerb2 svg{width:17px;height:17px}
+.rerb2 small{display:inline-flex;align-items:center;gap:1px;font-size:10px;font-weight:900;line-height:1}
+.rerb2 .gem{width:11px;height:11px}
+.rerb2:active{transform:scale(.92)}
+.rerb2:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.rerb2.arm{background:var(--gold);color:var(--gold-ink)}
+
+/* Snakes: the die in the middle of the bar; the status line says what to do */
+.gs.gf .skhc{gap:0}
+.gs.gf .skhc .skdie{width:60px;height:60px;border-radius:17px}
+.gs.gf .skhc .skdie .dwrap{--s:42px}
+.gs.gf .skhc .skdie .dwrap::after{bottom:-10px;height:8px}
+.gs.gf .sklbl{display:none}
+
+/* Kat: the move hint in the middle */
+.gs.gf .khud .khint{justify-content:center}
+.gs.gf .khud .khb{height:52px;box-sizing:border-box;padding:6px 14px 6px 8px;border-radius:16px}
+.gs.gf .khud .khb b{font-size:17px}
+.gs.gf .khud .koffer{bottom:calc(100% + 8px)}
+
+/* Carrom: the striker slider in the middle of the bar on your turn */
+.gs.gf .cmhc{display:grid;place-items:center;width:min(210px,50vw)}
+.gs.gf .cmhc>*{grid-area:1/1}
+.gs.gf .cmhc .cmrail{width:100%;height:36px;margin-top:-10px}
+.gs.gf .cmhc .cmlbl{font-size:10.5px;margin-top:0;opacity:.75}
+.gs.gf .cmact:empty{display:none}
+.gs.gf .cmicon{display:none}
+
+/* Tall phones: chunkier rows, like the design, while the board stays as wide as the screen. */
+@media(min-height:800px){.gs.gf{--gf-bar:56px;--gf-chips:30px;--gf-ply:62px;--gf-room:44px;--gf-hud:74px}
+  .gs.gf .sp .ring{width:48px;height:48px}.gs.gf .sp b{font-size:15px}
+  .gs.gf>.rstrip .rb{width:36px;height:36px;min-width:36px;min-height:36px}.gs.gf>.rstrip .rsm{height:36px}.gs.gf .gchips .coins{font-size:15px}}
+/* Shorter phones: every row a little lower, so the board stays big. */
+@media(max-height:760px){.gs.gf{--gf-bar:48px;--gf-chips:26px;--gf-ply:50px;--gf-room:38px;--gf-hud:64px}
+  .gs.gf .gbar .gb{width:40px;min-width:40px;height:40px}
+  .gs.gf .sp .ring{width:40px;height:40px}
+  .gs.gf .gchips{margin-bottom:6px}.gs.gf .strip,.gs.gf>.rstrip{margin-bottom:6px}
+  .gs.gf>.rstrip .rb{width:30px;height:30px;min-width:30px;min-height:30px}
+  .gs.gf .skmsg,.gs.gf .darea>.need{height:30px;padding-top:5px;padding-bottom:5px}
+  .gs.gf .dctl .rollb{height:48px;width:144px;font-size:23px}
+  .gs.gf .skhc .skdie{width:54px;height:54px}.gs.gf .skhc .skdie .dwrap{--s:38px}
+  .gs.gf .khud .khb{height:46px}
+  .gs.gf .felt .dwrap{--s:clamp(44px,min(24vw,13dvh),104px)}}
+@media(max-height:640px){.gs.gf{--gf-bar:44px;--gf-chips:24px;--gf-ply:44px;--gf-room:34px;--gf-hud:58px}
+  .gs.gf .gbar .gb{width:38px;min-width:38px;height:38px}
+  .gs.gf .gt b{font-size:17px}.gs.gf .gt span{font-size:11px}
+  .gs.gf .sp .ring{width:36px;height:36px}.gs.gf .sp b{font-size:13px}.gs.gf .sp>span{font-size:11px}
+  .gs.gf>.rstrip{padding:2px}.gs.gf>.rstrip .rb{width:28px;height:28px;min-width:28px;min-height:28px}.gs.gf>.rstrip .rsm{height:28px}
+  .gs.gf .skarea,.gs.gf .darea{gap:6px;padding-bottom:6px}
+  .gs.gf .skmsg,.gs.gf .darea>.need{height:28px;font-size:13px;padding-top:4px;padding-bottom:4px}
+  .gs.gf .dctl .rollb{height:44px;width:132px;font-size:21px}
+  .gs.gf .skhc .skdie{width:48px;height:48px}.gs.gf .skhc .skdie .dwrap{--s:34px}
+  .gs.gf .khud .khb{height:42px}.gs.gf .khud .khb b{font-size:15px}
+  .gs.gf .hr .gb{height:36px;min-width:36px}.gs.gf .hr .gb.wide:has(svg){width:36px}
+  .gs.gf .skme b{font-size:20px}}
+/* Narrow phones */
+@media(max-width:380px){.gs.gf{--gf-pad:10px}
+  .gs.gf .strip:not(:has(>.sp:nth-child(2):last-child)) .ring{width:30px;height:30px}
+  .gs.gf .strip:not(:has(>.sp:nth-child(2):last-child)) .sp{column-gap:5px;padding-right:6px}
+  .gs.gf .dctl .rollb{width:128px;justify-content:flex-start;padding-left:22px}
+  .rerb2{width:40px;height:40px;right:-18px}
+  .rstrip.solo .rsnd span{font-size:12px}
+  .gs.gf .gchips .wct .wn{display:none}
+  .gs.gf .cmhc{width:min(180px,48vw)}}
+@media(max-width:340px){.rstrip.solo .rsnd span{display:none}.rstrip.solo .rsnd{width:32px;padding:0}}
+
+/* Big screens: the scoreboard on the right, the frame on the left. */
+@media(min-width:900px){
+  .gs.gf{grid-template-rows:auto auto auto auto minmax(0,1fr) auto}
+  .gs.gf .gbar,.gs.gf .gchips,.gs.gf .strip{grid-column:1/3}
+  .gs.gf>.rstrip,.gs.gf .skarea,.gs.gf .darea,.gs.gf .hud{grid-column:1}
+  .gs.gf .side{grid-row:4/7}
+  .gs.gf .strip:has(>.sp:nth-child(2):last-child){max-width:620px;width:100%;margin-left:auto;margin-right:auto}
+}
+
+/* Recording a clip: nothing to press on screen. */
+body.rpclip #gv .gchips,body.rpclip #gv .gs.gf>.rstrip{visibility:hidden}

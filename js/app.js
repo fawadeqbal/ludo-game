@@ -440,7 +440,7 @@ async function copy(text) {
 }
 const ordinal = n => { n = +n; const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
 const fmtDate = ts => { try { return new Date(ts).toLocaleString(undefined, {weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'}); } catch (e) { return ''; } };
-window.GN = {av, esc, toast, beep, buzz, confetti, ordinal, sheet, gameOpts, rstrip: rstripHtml, stripTo, lite: () => LITE.on()};
+window.GN = {av, esc, toast, beep, buzz, confetti, ordinal, sheet, gameOpts, rstrip: rstripHtml, top: gameTopHtml, stripTo, lite: () => LITE.on()};
 
 /* ---------- run from the admin panel (0048): switches, maintenance, announcements, app text ---------- */
 // public.app_config() says what's switched off, whether the game is under maintenance, the home screen's
@@ -3109,7 +3109,7 @@ function gameOpts(ctx) {
   if ($('.overlay .gopts')) return;
   const mine = inMyGame(), cpu = parse().a === 'cpu', watch = !!(R && R.watch) || !!(ctx && ctx.replay);
   const chips = (id, attr, cur, opts) => `<div class="chips" id="${id}" role="group">${opts.map(([k, l]) => `<button type="button" class="chip2" data-${attr}="${k}" aria-pressed="${k === cur}">${l}</button>`).join('')}</div>`;
-  const s = sheet(`<div class="gopts"><h2>Menu</h2>
+  const s = sheet(`<div class="gopts"><h2>Settings</h2>
     <div class="gorow"><span>${ICONS.spk}Sound</span>${chips('gos', 's', sound ? 'on' : 'off', [['on', 'On'], ['off', 'Off']])}</div>
     <div class="gorow"><span>${NOTE}Sound pack</span>${chips('gop', 'p', PREF.get('pack', 'classic'), [['classic', 'Classic'], ['stadium', 'Stadium'], ['quiet', 'Quiet']])}</div>
     <div class="gorow"><span>${VIB}Vibration</span>${chips('goh', 'h', PREF.get('haptics', 'on'), [['on', 'On'], ['off', 'Off']])}</div>
@@ -3118,9 +3118,9 @@ function gameOpts(ctx) {
     <button class="btn danger" type="button" data-l>${mine ? 'Leave game' : cpu ? 'Quit practice' : watch ? 'Stop watching' : 'Leave'}</button></div>`);
   const q = sel => s.el.querySelector(sel);
   const mark = (box, b) => box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
-  q('#gos').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; if ((b.dataset.s === 'on') !== sound) $('#snd').click(); mark(e.currentTarget, b); document.querySelectorAll('#gsnd .sw').forEach(x => { x.style.display = sound ? '' : 'none'; }); };
+  q('#gos').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; if ((b.dataset.s === 'on') !== sound) $('#snd').click(); mark(e.currentTarget, b); document.querySelectorAll('#gsnd .sw').forEach(x => { x.style.display = sound ? '' : 'none'; }); paintSndChips(); };
   q('#gop').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; PREF.set('pack', b.dataset.p); mark(e.currentTarget, b); beep('six'); };
-  q('#goh').onclick = e => { const b = e.target.closest('[data-h]'); if (!b) return; PREF.set('haptics', b.dataset.h); mark(e.currentTarget, b); buzz([60, 40, 60]); };
+  q('#goh').onclick = e => { const b = e.target.closest('[data-h]'); if (!b) return; PREF.set('haptics', b.dataset.h); mark(e.currentTarget, b); buzz([60, 40, 60]); paintSndChips(); };
   if (q('#goe')) q('#goe').onclick = e => { const b = e.target.closest('[data-e]'); if (!b) return; PREF.set('emotes', b.dataset.e); mark(e.currentTarget, b); };
   q('[data-k]').onclick = s.close;
   q('[data-l]').onclick = e => {
@@ -4815,6 +4815,7 @@ function paintLvl(L = PG) {
 }
 function paintWallet() {
   paintLvl();
+  const gw = $('#gwal'); if (gw) gw.innerHTML = walChips();
   const w = $('#wal'); if (!w) return;
   w.hidden = !PG || !user;
   if (!PG) return;
@@ -6851,8 +6852,43 @@ function drawChat() {
 // It is part of the layout, so it never floats over the board. Emotes, stickers and cheers show up in its
 // middle for a moment instead of flying across the board. Outside a game (the lobby) it sits under the top bar.
 function rstripHtml(c, smile) {
-  return `<div class="rstrip${c && c.room && c.room.id !== 'cpu' && !c.replay ? ' keep' : ''}" id="rstrip">${c && c.room && !c.replay ? potPill(c.room) : ''}<div class="rsl" id="rsl"></div><div class="rsm"><button class="wct" id="wct" type="button" hidden></button><div class="rsfx" id="rsfx" aria-live="polite"></div></div>${c && c.onEmote ? `<button class="rb rsemo" id="gem" type="button" aria-label="Send an emote" aria-haspopup="dialog">${smile || '☺'}</button>` : ''}</div>`;
+  const online = c && c.room && c.room.id !== 'cpu' && !c.replay;
+  return `<div class="rstrip keep${online ? ' online' : ' solo'}" id="rstrip"><div class="rsl" id="rsl"></div><div class="rsm"><div class="rsfx" id="rsfx" aria-live="polite"></div></div>${sndChips(online)}${c && c.onEmote ? `<button class="rb rsemo" id="gem" type="button" aria-label="Send an emote" aria-haspopup="dialog">${smile || '☺'}</button>` : ''}</div>`;
 }
+// Game sound (and, with nobody to talk to, vibration) in the room strip, so the row is the same in every kind of game.
+function sndChips(online) {
+  const hap = PREF.get('haptics', 'on') === 'on';
+  return `<button type="button" class="rb wide rsnd${sound ? '' : ' off'}" id="gsn" aria-pressed="${sound}" aria-label="Game sound ${sound ? 'on' : 'off'}">${NOTE}<span>${sound ? 'Sound on' : 'Sound off'}</span></button>`
+    + (online ? '' : `<button type="button" class="rb wide rsnd${hap ? '' : ' off'}" id="ghp" aria-pressed="${hap}" aria-label="Vibration ${hap ? 'on' : 'off'}">${VIB}<span>${hap ? 'Vibration on' : 'Vibration off'}</span></button>`);
+}
+function paintSndChips() {
+  const r = $('#rstrip:not(.page)'); if (!r) return;
+  r.querySelectorAll('.rsnd').forEach(b => b.remove());
+  const at = r.querySelector('.rsemo');
+  const box = document.createElement('div'); box.innerHTML = sndChips(r.classList.contains('online'));
+  [...box.children].forEach(b => at ? at.before(b) : r.append(b));
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('#gsn,#ghp'); if (!b) return;
+  if (b.id === 'gsn') { $('#snd').click(); document.querySelectorAll('#gsnd .sw').forEach(x => { x.style.display = sound ? '' : 'none'; }); }
+  else { const on = PREF.get('haptics', 'on') !== 'on'; PREF.set('haptics', on ? 'on' : 'off'); if (on) buzz([60, 40, 60]); toast(on ? 'Vibration on' : 'Vibration off'); }
+  paintSndChips();
+});
+// The top of every game screen, the same for all games: the bar (back, table name, settings), a row of chips
+// (your coins and gems, the pot on a coin table, who's watching, and one line the game may add), the players and the
+// room strip. Only the board and the bottom bar under it belong to the game.
+const GBACK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+function gameTopHtml(c, sub, smile) {
+  const room = c.room;
+  const mode = c.replay ? 'Replay' : c.watch ? 'Watching live' : room.match_id ? 'Tournament match' : room.id === 'cpu' ? (c.hotseat ? 'Two players, one phone' : 'Practice vs computer') : 'Room ' + esc(room.code || '');
+  return `<header class="gbar"><a class="gb" href="${c.back || '#/'}" aria-label="${c.back ? 'Back' : 'Back to the menu'}">${GBACK}</a>
+      <div class="gt"><b>${esc(room.name)}</b><span>${sub} · ${mode}</span></div>
+      <button class="gb" id="gmn" type="button" aria-label="Settings" aria-haspopup="dialog">${GEAR}</button></header>
+    <div class="gchips" id="gchips"><span class="gwal" id="gwal">${walChips()}</span>${!c.replay ? potPill(room) : ''}<span class="gx" id="gx"></span><button class="wct" id="wct" type="button" hidden></button></div>
+    <div class="strip" id="strip"></div>
+    ${rstripHtml(c, smile)}`;
+}
+const walChips = () => PG && user ? `${coinsHtml(PG.coins)}${PG.gems != null ? gemsHtml(PG.gems) : ''}` : '';
 // Show an emote, sticker or cheer in the strip for a moment. False when there's no strip on screen.
 function stripFx(html, cls) {
   const box = $('#rsfx'); if (!box) return false;

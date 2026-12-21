@@ -385,7 +385,7 @@ function banner(title, sub, mine) {
 function fit() {
   if (!view) return;
   const w = $('#karea', view.el), b = $('#kboard', view.el); if (!w || !b) return;
-  const cs = getComputedStyle(w), extra = [...w.children].filter(x => x !== b).reduce((a, x) => a + x.offsetHeight + 8, 0);
+  const cs = getComputedStyle(w), extra = [...w.children].filter(x => x !== b && x.offsetParent).reduce((a, x) => a + x.offsetHeight + 8, 0);
   const s = Math.floor(Math.min(w.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), w.clientHeight - extra));
   b.style.width = b.style.height = Math.max(220, Math.min(720, s)) + 'px';
 }
@@ -406,7 +406,7 @@ function tray(ctx, pos, p, where) {
   const hand = pos.h[c - 1], board = E.count(pos.b, c), lost = g.pieces - hand - board;
   const fly = E.flying(clean(ctx.room.rules), pos.b, pos.h, c);
   return `<div class="ktray ${where}${on ? ' on' : ''}" data-c="${c}">
-    <div class="kwho">${GN.av(p.seat, p.name, p.user_id)}<div><b>${nameFor(ctx, p)}</b><span>${NAMES[c]}${fly ? ' · flying' : ''}</span></div>${where === 'bot' ? '<span class="sktime ktime" id="ktime" hidden></span>' : ''}</div>
+    <div class="kwho">${GN.av(p.seat, p.name, p.user_id)}<div><b>${nameFor(ctx, p)}</b><span>${NAMES[c]}${fly ? ' · flying' : ''}</span></div></div>
     <div class="khand" aria-label="${hand} in hand">${Array.from({length: hand}, (_, i) => `<i style="--i:${i}">${pieceSvg(c)}</i>`).join('')}</div>
     <div class="klost" aria-label="${lost} taken">${lost ? `<span>✂ ${lost}</span>` : ''}</div></div>`;
 }
@@ -432,12 +432,8 @@ function strip(ctx) {
 function mount(el, ctx) {
   const {room} = ctx, r = clean(room.rules);
   document.body.classList.add('ingame');
-  el.innerHTML = `<div class="gs kat">
-    <header class="gbar"><a class="gb" href="${ctx.back || '#/'}" aria-label="${ctx.back ? 'Back' : 'Back to the menu'}">${SVG.back}</a>
-      <div class="gt"><b>${esc(room.name)}</b><span>Kat · ${esc(BOARDS[r.v].name)}${ctx.replay ? ' · Replay' : ctx.watch ? ' · Watching live' : room.match_id ? ' · Tournament match' : room.id === 'cpu' ? (ctx.hotseat ? ' · Two players, one phone' : ' · Practice vs computer') : ' · Room ' + esc(room.code)}</span></div>
-      <button class="gb sco" id="gsc" type="button" aria-label="Scores">${SVG.trophy}</button><button class="gb" id="gmn" type="button" aria-label="Menu" aria-haspopup="dialog">${SVG.menu}</button></header>
-    <div class="strip" id="strip"></div>
-    ${GN.rstrip ? GN.rstrip(ctx, SVG.smile) : ''}
+  el.innerHTML = `<div class="gs gf kat">
+    ${GN.top(ctx, `Kat · ${esc(BOARDS[r.v].name)}`, SVG.smile)}
     <section class="skarea karea" id="karea">
       <div id="ktop"></div>
       <div class="kboard" id="kboard"><div class="kin2">${boardSvg(r)}<div class="fx" id="kfx" aria-hidden="true"></div></div></div>
@@ -445,7 +441,7 @@ function mount(el, ctx) {
       <div class="skmsg kmsg" id="kmsg"></div>
     </section>
     <footer class="hud khud${ctx.watch ? ' watching' : ''}">${ctx.replay ? '<div class="rpbar" id="rpbar"></div>' : ctx.watch ? `<div class="cheers" role="group" aria-label="Cheer the players">${ctx.cheers.map(c => `<button type="button" data-cheer="${c}" aria-label="Send ${c}">${c}</button>`).join('')}</div>` : ''}
-      <div class="khint" id="khint"></div><div class="hr" id="hr"></div></footer>
+      <div class="hl skhl"><div class="skme" id="kme"></div></div><div class="hc khint" id="khint"></div><div class="hr" id="hr"></div></footer>
     <aside class="side"><h3>Kat</h3><div class="rl">${esc(rulesSummary(room.rules))}</div><div class="sb" id="sb"></div>
       <details class="krules"><summary>How to play</summary>${rulesHtml(room.rules)}</details></aside>
   </div>`;
@@ -611,13 +607,18 @@ function marks() {
 function hint() {
   if (!view) return;
   const c = view.ctx, p = view.pos, el = $('#khint', view.el);
+  const me = $('#kme', view.el);
+  if (me) {
+    const sd = sides(c, p), who = sd.bottom, mc = who ? colorOf(p, who.seat) : p.t, h = p.h[mc - 1];
+    H(me).innerHTML = `<b>${h > 0 ? h : E.count(p.b, mc)}</b><span>${h > 0 ? 'Left to place' : 'On the board'}</span><span class="sktime" id="ktime" hidden></span>`;
+  }
   if (c.room.status !== 'playing' || p.end) { H(el).innerHTML = ''; return; }
   const cur = c.players.find(x => x.seat === c.room.turn_seat), mine = c.myTurn, col = p.t;
   let big, small;
   if (!mine) { big = `${cur ? nameFor(c, cur) : 'They'}'s turn`; small = c.watch ? NAMES[col] + ' to move' : 'Waiting for their move'; if (cur && nameFor(c, cur) === 'You') big = 'Your turn'; }
   else if (view.pend && view.pend.want > view.pend.x.length) { big = 'Take a piece'; small = view.pend.x.length ? 'One more' : 'Tap a glowing piece'; }
   else if (view.pend) { big = 'Sending…'; small = ''; }
-  else if (p.h[col - 1] > 0) { big = 'Place a piece'; small = `${p.h[col - 1]} left to place`; }
+  else if (p.h[col - 1] > 0) { big = 'Place a piece'; small = 'Tap an empty point'; }
   else if (E.flying(view.r, p.b, p.h, col)) { big = 'Fly a piece'; small = 'Jump to any empty point'; }
   else { big = view.sel >= 0 ? 'Pick a point' : 'Move a piece'; small = view.sel >= 0 ? 'Tap a glowing point' : 'Tap one of yours'; }
   H(el).innerHTML = `<div class="cmhint khb${mine ? ' mine' : ''}">${pieceSvg(col)}<div><b>${big}</b>${small ? `<span>${small}</span>` : ''}</div></div>${view.pend && !view.pend.x.length && view.pend.want ? `<button class="gb wide" id="kundo" type="button">Undo</button>` : ''}`;
@@ -674,7 +675,7 @@ function update(ctx) {
     + (playing && ctx.onDraw && !offerIn && view.pos.n >= 10 ? `<button class="gb wide" id="kdraw" type="button"${offer != null ? ' disabled' : ''}>${SVG.hand}<span>${offer != null ? 'Draw offered' : 'Offer draw'}</span></button>` : '')
     + (playing && ctx.onResign ? `<button class="gb wide" id="kresign" type="button" aria-label="Resign">${SVG.flag}<span>Resign</span></button>` : '')
     + (ctx.isHost && !ctx.myTurn && !ctx.room.match_id && !ctx.hotseat && ctx.onSkip && room.id !== 'cpu' ? `<button class="gb wide" id="skip" type="button">Skip</button>` : '')
-    + `<button class="gb wide sco" id="gsc2" type="button">${SVG.trophy}<span>Scores</span></button>`;
+    + `<button class="gb wide sco" id="gsc2" type="button" aria-label="Scores">${SVG.trophy}<span>Scores</span></button>`;
   H($('#sb', el)).innerHTML = scoreboard(ctx);
   const ss = document.getElementById('ssb'); if (ss) H(ss).innerHTML = scoreboard(ctx);
   if (!view.anim) {
