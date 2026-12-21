@@ -4,6 +4,8 @@
 // Add a line to UR to translate more of the app.
 (() => {
   const UR = {
+    // winning a tournament (2026-12-22)
+    'Champion!': 'چیمپئن!', 'Runner-up!': 'رنر اپ!', 'Share your win': 'اپنی جیت شیئر کریں', 'Collecting…': 'لیا جا رہا ہے…', 'title': 'خطاب', 'Top of the table': 'ٹیبل میں سب سے اوپر',
     // team results (2026-12-22)
     'Your team wins!': 'آپ کی ٹیم جیت گئی!', 'Your team won!': 'آپ کی ٹیم جیت گئی!', 'Your team lost': 'آپ کی ٹیم ہار گئی',
     // the table page: big tables to swipe through (2026-12-21)
