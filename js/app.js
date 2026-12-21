@@ -5762,8 +5762,7 @@ function gameSlide(g, kind, on, pos) {
   return `<button type="button" class="tsl gsl${on ? ' on' : ''}${pos ? ' ' + pos : ''}" style="--t1:${L.c1};--t2:${L.c2}" data-v="${g.id}" aria-pressed="${on}" aria-label="${esc(g.title)}">
     <span class="tshd"><span class="tsnm"><b>${esc(g.title)}</b><small>${esc(L.tag)}</small></span>${g.beta ? '<span class="gsbeta">Beta</span>' : ''}</span>
     <span class="tstb gstb">${gameScene(L)}<span class="gsga${L.flat ? ' flat' : ''}">${g.art || ''}</span></span>
-    <span class="tsnums">${a}<i aria-hidden="true"></i>${b}</span>
-    <span class="gsbl">${esc(g.blurb || '')}</span><span class="tspop" data-pop="${g.id}" hidden>Popular</span></button>`;
+    <span class="tsnums">${a}<i aria-hidden="true"></i>${b}</span><span class="tspop" data-pop="${g.id}" hidden>Popular</span></button>`;
 }
 // The games each screen offers.
 const PICK = {room: ['#/new/', 'Pick a game to start'], quick: ['#/quick/', 'Pick a game, then a table'], cpu: ['#/cpu/', 'Pick a game to practise'],

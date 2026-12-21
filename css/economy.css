@@ -781,10 +781,27 @@ html.lite .rpot::after,html.lite .rsh .potw.won::after,html.lite .pwrays,html.li
 .gsga{position:absolute;left:21%;width:58%;top:-2%;filter:drop-shadow(0 8px 6px rgba(0,0,0,.5))}
 .gsga svg{display:block;width:100%;height:auto}
 .gsga.flat{top:4%;transform:perspective(420px) rotateX(34deg);transform-origin:50% 80%}
-.gsbl{font-size:12.5px;font-weight:700;line-height:1.3;text-align:center;color:rgba(255,255,255,.82);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.6em}
 .gsl .tspop[hidden]{display:none}
 .gsl .tsnums b{font-size:19px}
 .tpgp .tpnote{margin-top:-4px}
+/* The page is exactly one screen on every phone: the game in the middle grows or shrinks with the room it has,
+   and the button sits at the bottom of the screen. */
+/* The game page and the table page are each exactly one screen on every phone: the game or table in the middle grows
+   or shrinks with the room it has, and the button sits at the bottom of the screen. */
+main:has(> .tpgp),main:has(> .tpq){padding-bottom:0}
+.tpgp:not(.tpov),.tpq{height:calc(100dvh - 72px - env(safe-area-inset-top));min-height:440px}
+.overlay.tpo .tpov{height:100%;min-height:0}
+.tpcta{flex:none}
+@supports (container-type:size){
+  .tpgp .tpd,.tpq .tpd,.tpov .tpd{flex:1 1 0;min-height:0;container-type:size}
+  .tpgp .tdeck{--tsw:max(190px,min(80vw,330px,calc((100cqh - 170px) * 1.6)))}
+  .tpq .tdeck,.tpov:not(.tpgp) .tdeck{--tsw:max(180px,min(80vw,320px,calc((100cqh - 260px) * 1.6)))}
+  @media (max-height:720px){
+    .tpgp .tdeck{--tsw:max(180px,min(80vw,330px,calc((100cqh - 160px) * 1.6)))}
+    .tpq .tdeck{--tsw:max(170px,min(80vw,320px,calc((100cqh - 175px) * 1.6)))}
+    .tpov:not(.tpgp) .tdeck{--tsw:max(170px,min(80vw,320px,calc((100cqh - 220px) * 1.6)))}
+  }
+}
 /* The game you picked, on a form: its picture, its name and what it is, and an arrow to change it. */
 .gpk{grid-template-columns:52px minmax(0,1fr) 34px;padding:8px 12px 8px 8px}
 .gpk .nrart{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;background:rgba(0,0,0,.25)}
@@ -796,7 +813,7 @@ html.lite .rpot::after,html.lite .rsh .potw.won::after,html.lite .pwrays,html.li
   .tsnums{padding:6px 4px}.tsnums b{font-size:18px}
   .tpcta .muted{display:none}
   .tpq .tdgoal{display:none}
-  .gsbl{display:none}.tpgp .tpnote{display:none}
+  .tpgp .tpnote{display:none}
 }
 @media (min-width:760px){
   .tdeck{margin:0 -170px}
@@ -826,8 +843,6 @@ html.lite .rpot::after,html.lite .rsh .potw.won::after,html.lite .pwrays,html.li
 .rri{width:36px;height:36px}
 .rrs b{font-size:13.5px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #nrr{margin-top:2px}
-/* The table page fills the screen, so Play sits at the bottom and the tables in the middle. */
-.tpq{min-height:calc(100dvh - 100px)}
 
 /* Quick and ranked matches, one screen at a time: looking for a player, player found, coins into the pot, Get ready,
    then the board; after it Game over, the pot and the results. Each step fills the screen; nothing sits over the board. */
