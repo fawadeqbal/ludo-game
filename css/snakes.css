@@ -5,7 +5,10 @@
   linear-gradient(180deg,#3d2616,#2b1a0f 60%,#24150c)}
 .snk .ring .av{box-shadow:0 0 0 2px #2a1a10}
 .snk .ring{background:conic-gradient(var(--gold) calc(var(--p) * 1%),rgba(255,255,255,.16) 0)}
-.snk .ring .pc{position:absolute;left:-2px;bottom:-2px;width:16px;height:16px;border-radius:50%;box-shadow:0 0 0 2px #2a1a10,inset 0 -3px 4px rgba(0,0,0,.35),inset 0 2px 3px rgba(255,255,255,.6)}
+/* The pawn that player moves, on their card, in the same colour as on the board. */
+.snk .ring .pc{position:absolute;left:-4px;bottom:-4px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:#1b120b;box-shadow:0 0 0 2px var(--pc),0 1px 3px rgba(0,0,0,.5)}
+.snk .ring .pc svg{width:13px;height:17px;fill:var(--pc);margin-top:-1px}
+.snk .sp.me .ring .pc{width:22px;height:22px;box-shadow:0 0 0 2px #fff,0 0 0 4px var(--pc),0 0 10px var(--pc)}
 .skarea{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:0;padding:0 8px;overflow:hidden}
 .skboard{position:relative;width:300px;height:300px;flex:none;padding:clamp(8px,2.4vmin,16px);border-radius:clamp(10px,2vmin,16px);
   background:linear-gradient(140deg,rgba(255,230,190,.28),rgba(255,230,190,0) 35%,rgba(0,0,0,0) 60%,rgba(0,0,0,.35)),
@@ -40,8 +43,24 @@ html[data-board=arcade] .skboard:not(.myturn){box-shadow:0 0 0 2px #ff2bd6,0 0 2
 .pawn.on .psh{background:radial-gradient(closest-side,rgba(255,240,190,.75),rgba(255,214,120,.35) 55%,rgba(255,214,120,0));transform:translate(0,8%) scale(1.5)}
 .pawn.lift .pbody{animation:none}
 .pawn.lift{transition:none}
-.pawn.me::after{content:"";position:absolute;left:50%;top:-20%;width:26%;aspect-ratio:1;transform:translateX(-50%) rotate(45deg);background:#fff;border-radius:2px;box-shadow:0 1px 3px rgba(0,0,0,.5);opacity:0;transition:opacity .3s}
-.pawn.me.on::after{opacity:.95}
+/* Your own pawn: a tag in your colour over its head that says "You", and a ring in your colour round its base that
+   pulses on your turn. With friends on one phone every pawn carries its player's name instead. */
+.ptag{display:none;position:absolute;left:50%;bottom:97%;transform:translateX(-50%);box-sizing:border-box;padding:.18em .55em .12em;border-radius:99px;
+  background:var(--pc,#fff);color:#17120b;border:2px solid #fff;font:400 clamp(10px,2.9cqw,16px)/1.15 "Lilita One",Nunito,sans-serif;letter-spacing:.04em;white-space:nowrap;
+  box-shadow:0 2px 0 rgba(0,0,0,.35),0 4px 10px rgba(0,0,0,.45);pointer-events:none;z-index:2}
+.ptag::after{content:"";position:absolute;left:50%;top:100%;width:.62em;height:.42em;transform:translate(-50%,1px);background:#fff;clip-path:polygon(0 0,100% 0,50% 100%)}
+.pawn.named .ptag{display:block}
+.pawn.me .ptag{text-transform:uppercase;font-size:clamp(10px,3.1cqw,17px)}
+.pawn.me.on .ptag{animation:ptag 1.4s ease-in-out infinite}
+@keyframes ptag{50%{transform:translate(-50%,-14%)}}
+/* On the top row the tag hangs under the pawn, so it stays on the board. */
+.pawn.low .ptag{bottom:auto;top:100%;margin-top:6%}
+.pawn.low .ptag::after{top:auto;bottom:100%;transform:translate(-50%,-1px) rotate(180deg)}
+.pme{display:none;position:absolute;left:-14%;right:-14%;bottom:-6%;height:30%;box-sizing:border-box;border-radius:50%;
+  border:2.5px solid var(--pc);background:radial-gradient(closest-side,color-mix(in srgb,var(--pc) 45%,transparent),transparent);box-shadow:0 0 8px 1px var(--pc),inset 0 0 0 1px rgba(255,255,255,.55)}
+.pawn.me .pme{display:block}
+.pawn.me.on .pme{animation:pme 1.4s ease-in-out infinite}
+@keyframes pme{50%{transform:scale(1.28);box-shadow:0 0 16px 4px var(--pc),inset 0 0 0 1px rgba(255,255,255,.55)}}
 @keyframes pbob{50%{translate:0 -7%}}
 .skmsg{flex:none;box-sizing:border-box;height:32px;line-height:20px;max-width:calc(100% - 8px);background:rgba(18,12,8,.82);color:#fff;border-radius:99px;padding:6px 14px;font-weight:800;font-size:clamp(13px,3.4vw,16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 6px 16px rgba(0,0,0,.35);pointer-events:none;transition:background .3s}
 .skmsg.empty{background:transparent;box-shadow:none}
@@ -74,7 +93,7 @@ html[data-board=arcade] .skboard:not(.myturn){box-shadow:0 0 0 2px #ff2bd6,0 0 2
 @media(max-width:420px){.skdie{width:54px;height:54px}.skdie .dwrap{--s:42px}.skme b{font-size:22px}.skhl{gap:8px}}
 @media(max-height:700px){.skhud{min-height:90px;padding-top:6px}.snk .strip{padding-bottom:4px}.snk .rollb{width:80px;height:80px;font-size:24px}.snk .sp{width:58px}.snk .ring{width:44px;height:44px}}
 @media(min-width:900px){.skarea{padding:0 12px 8px}}
-@media(prefers-reduced-motion:reduce){.bsvg .tongue,.pawn.on .pbody,.pawn.me.on::after{animation:none}}
+@media(prefers-reduced-motion:reduce){.bsvg .tongue,.pawn.on .pbody,.pawn.me.on .ptag,.pawn.me.on .pme{animation:none}}
 
 /* The die sits where a Roll button would be: tap it to roll. */
 .skhc{display:grid;justify-items:center;gap:6px}
