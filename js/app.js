@@ -3039,7 +3039,7 @@ function drawLobby() {
     </section>
     <section class="card lset">${rulesRow(g, room.rules, host ? 'lrcz' : '')}
       ${room.kind === 'casual' && !room.match_id && 'is_public' in room ? `<div class="field lpub"><b>Who can join?</b>${host ? pubChips(room.is_public, 'lpub') : `<p class="pubtag">${room.is_public ? ICONS.globe + 'Public room' : ICONS.lock + 'Invite only'}</p>`}</div>` : ''}
-      ${room.stake != null && room.kind === 'casual' && !room.match_id ? (host && !isGuest() && !roomBots() ? `<label class="f" style="margin-top:12px">Table</label>${coinGrid('lst', [...new Set([...ROOM_STAKES(room.game), room.stake || 0])].sort((x, y) => x - y).map(v => coinCard(v, {sel: v === (room.stake || 0), big: ['Pot', v * Math.max(2, players.length)], plus: players.length < room.max_players})))}` : '') + `<p class="small stnote">${room.stake ? `${COIN} Everyone puts in <b>${fmtN(room.stake)} coins</b> when the game starts. The winner takes the pot of ${fmtN(room.stake * players.length)}.` : 'Free table: no coins at stake.'}</p>` : ''}
+      ${room.stake != null && room.kind === 'casual' && !room.match_id ? (host && !isGuest() && !roomBots() ? `<label class="f" style="margin-top:12px">Table</label>${tableRow(room.stake || 0, {id: 'lst', big: v => ['Pot', v * Math.max(2, players.length)], plus: players.length < room.max_players})}` : '') + `<p class="small stnote">${room.stake ? `${COIN} Everyone puts in <b>${fmtN(room.stake)} coins</b> when the game starts. The winner takes the pot of ${fmtN(room.stake * players.length)}.` : 'Free table: no coins at stake.'}</p>` : ''}
       <div class="row2 lvrow">${host && players.length > 1 ? '<button class="sec" id="lvh" type="button">Leave room</button>' : ''}<button class="danger" id="lv" type="button">${host ? 'Close room' : 'Leave room'}</button></div></section>
     <div class="lcta">
         ${host ? (room.game === 'kat' && players.length < 2 ? `<div class="waiting"><span>Kat is for two players. Waiting for a second player</span><span class="dots"><i></i><i></i><i></i></span></div>` : (sl => `<button class="btn gold" id="st" type="button"${sl && sl.off ? ' disabled' : ''}>${sl ? esc(sl.label) : players.length < 2 ? 'Start game (just you)' : `Start game with ${players.length} players`}</button>`)(g.startLabel && g.startLabel(players.length, room.rules)))
@@ -3052,7 +3052,12 @@ function drawLobby() {
   if ($('#st')) $('#st').onclick = e => rpc('room_start', {p_room: room.id}, e.currentTarget);
   if ($('#abot')) $('#abot').onclick = e => addBot(e.currentTarget);
   if ($('#lpub')) $('#lpub').onclick = async e => { const b = e.target.closest('[data-pub]'); if (!b || b.getAttribute('aria-pressed') === 'true') return; const on = b.dataset.pub === '1'; $('#lpub').querySelectorAll('[data-pub]').forEach(x => x.setAttribute('aria-pressed', x === b)); const r = await rpc('room_set_public', {p_room: room.id, p_public: on}); if (!r.error) { toast(on ? 'Your room is listed under Open rooms' : 'Only people with the link can join now'); } else if (R && R.mode === 'lobby') drawLobby(); };
-  if ($('#lst')) $('#lst').onclick = async e => { const b = e.target.closest('[data-st]'); if (!b || b.getAttribute('aria-pressed') === 'true') return; $('#lst').querySelectorAll('[data-st]').forEach(x => x.setAttribute('aria-pressed', x === b)); const r = await rpc('room_set_stake', {p_room: room.id, p_stake: +b.dataset.st}); if (r.error && R && R.mode === 'lobby') drawLobby(); };
+  // The host changes the table on the table page. Everyone in the room sees the new table.
+  if ($('#lst')) $('#lst').onclick = () => { const n = Math.max(2, players.length), more = players.length < room.max_players;
+    pickTable({title: 'Change the table', list: [...new Set([...ROOM_STAKES(room.game), room.stake || 0])].sort((x, y) => x - y), cur: room.stake || 0, lockAs: 'none',
+      big: v => ['Pot', v * n], plus: more, freeLine: 'No coins at stake',
+      cta: v => [v ? 'Use this table' : 'Use the free table', v ? `Entry ${COIN}${fmtShort(v)} each · Pot ${COIN}${fmtShort(v * n)}${more ? '+' : ''}` : 'No entry'],
+      onPick: async v => { if (v === (room.stake || 0)) return; const r = await rpc('room_set_stake', {p_room: room.id, p_stake: v}); if (r.error && R && R.mode === 'lobby') drawLobby(); }}); };
   $('#lv').onclick = e => confirmTap(e.currentTarget, host ? 'Tap again to close for everyone' : 'Tap again to leave', () => leave(host));
   if ($('#lvh')) $('#lvh').onclick = e => confirmTap(e.currentTarget, 'Tap again: the next player becomes host', () => leave(false));
   $('.plist').addEventListener('click', e => {
@@ -3591,7 +3596,7 @@ function renderTNew(gid) {
   const drawFee = () => {
     const have = PG ? PG.coins : 0, list = [...(tfreeOn(gid) ? [0] : []), ...(coinsOk ? tfeesOf(gid) : [])];
     if (!list.includes(TSET.fee) || TSET.fee > have) TSET.fee = list.filter(v => v <= have)[0] ?? list[0] ?? 0;
-    $('#tfw').innerHTML = coinsOk ? feeTiles(gid, TSET.fee, 'tfs', have) : '';
+    $('#tfw').innerHTML = coinsOk ? feeTiles(gid, TSET.fee, 'tfs') : '';
     $('#tfn').textContent = !list.length || (!coinsOk && !tfreeOn(gid)) ? (isGuest() ? 'Save your progress to make a tournament with an entry fee.' : 'Tournaments for this game need the latest update.')
       : TSET.fee ? `Everyone pays ${fmtN(TSET.fee)} coins to join. ${tSplitText(gid, TSET.fmt === 'knockout')}` : 'Free to enter.';
     const b = $('#cb'), cant = (!coinsOk && !tfreeOn(gid)) || (TSET.fee > 0 && (!PG || PG.coins < TSET.fee));
@@ -3599,7 +3604,7 @@ function renderTNew(gid) {
     b.disabled = cant;
   };
   drawRules(); drawMax(); drawFee();
-  $('#tfw').onclick = e => { const b = e.target.closest('[data-st]'); if (!b || b.disabled) return; TSET.fee = +b.dataset.st; drawFee(); };
+  $('#tfw').onclick = e => { if (e.target.closest('[data-tpk]')) feePick(gid, TSET.fee, PG ? PG.coins : 0, v => { TSET.fee = v; drawFee(); }); };
   if (!PG && coinsOk) loadProgress().then(() => { if ($('#tf') && parse().a === 'tnew') drawFee(); });
   $('#tn').oninput = e => { TSET.name = e.target.value; };
   $('#tpub').onclick = e => { const b = e.target.closest('[data-pub]'); if (!b) return; TSET.pub = b.dataset.pub === '1'; $('#tpub').querySelectorAll('[data-pub]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#tpubn').textContent = tPubNote(TSET.pub); };
@@ -3794,11 +3799,11 @@ function stagesHtml(d) {
 // Entry fee (0019): the organiser picks it before anyone else joins. The winner takes 70% of the pot and the runner-up 30%.
 function feeHtml(t, host, n, clubs) {
   if (clubs || t.entry_fee == null) return '';
-  const fee = t.entry_fee || 0, have = PG ? PG.coins + fee : fee, closed = fee ? !tfeesOf(t.game).includes(fee) : !tfreeOn(t.game);
+  const fee = t.entry_fee || 0, closed = fee ? !tfeesOf(t.game).includes(fee) : !tfreeOn(t.game);
   const note = `<p class="small stnote">${fee ? `${COIN} Entry fee <b>${fmtN(fee)} coins</b>. Pot so far: <b>${fmtN(t.pot || 0)}</b>. ${tSplitText(t.game, isKO(t))} Leaving before the draw gives the fee back.` : 'Free to enter.'}</p>`
     + (host && closed ? `<p class="small err tfeec">${fee ? 'This entry fee is closed now. Pick another one before the draw.' : 'Free tournaments are closed for this game. Pick an entry fee before the draw.'}</p>` : '');
   if (!host || n > 1) return `<div class="field"><b>Entry fee</b>${note}${host ? '<p class="small muted">The fee can only change before anyone else joins.</p>' : ''}</div>`;
-  return `<div class="field"><b>Entry fee</b>${feeTiles(t.game, fee, 'tfee', have)}${note}</div>`;
+  return `<div class="field"><b>Entry fee</b>${feeTiles(t.game, fee, 'tfee')}${note}</div>`;
 }
 function regHtml(d) {
   const t = d.t, host = t.host_id === user.id, n = d.players.length, g = GAMES[t.game] || GAMES.double_six;
@@ -3956,13 +3961,13 @@ function bindT(d) {
     if (error) return toast(errMsg(error), 'err');
     toast(on ? 'Your tournament is public. Anyone can find it under Open.' : 'Only people with the code or link can join now.'); tRefresh();
   };
-  if ($('#tfee')) $('#tfee').onclick = async e => {
-    const b = e.target.closest('[data-st]'); if (!b || b.disabled || b.getAttribute('aria-pressed') === 'true') return;
-    const {error} = await sb.rpc('tournament_set_fee', {p_t: t.id, p_fee: +b.dataset.st});
-    if (error) return toast(errMsg(error), 'err');
-    $('#tfee').querySelectorAll('[data-st]').forEach(x => x.setAttribute('aria-pressed', x === b));
-    toast(+b.dataset.st ? `Entry fee set to ${fmtN(+b.dataset.st)} coins. Yours is paid.` : 'Free to enter'); loadProgress(); tRefresh();
-  };
+  if ($('#tfee')) $('#tfee').onclick = () => { const fee = t.entry_fee || 0;
+    feePick(t.game, fee, PG ? PG.coins + fee : fee, async v => {
+      if (v === fee) return;
+      const {error} = await sb.rpc('tournament_set_fee', {p_t: t.id, p_fee: v});
+      if (error) return toast(errMsg(error), 'err');
+      toast(v ? `Entry fee set to ${fmtN(v)} coins. Yours is paid.` : 'Free to enter'); loadProgress(); tRefresh();
+    }); };
   if ($('#ts')) $('#ts').onclick = async e => {
     const btn = e.currentTarget; busy(btn, true, 'Drawing fixtures…');
     const {error} = await sb.rpc('tournament_start', {p_t: t.id});
@@ -5552,13 +5557,15 @@ const tfeesOf = g => { const s = GSET(g); return s && Array.isArray(s.tfees) ? s
 const tfreeOn = g => { const s = GSET(g); return !s || s.tfree !== false; };
 const tSplit = g => { const s = GSET(g); return s && s.tsplit > 0 ? s.tsplit : 70; };
 const tSplitText = (g, ko) => ko ? (tSplit(g) >= 100 ? 'The champion takes the whole pot.' : `The champion takes ${tSplit(g)}% of the pot and the runner-up ${100 - tSplit(g)}%.`) : 'The winner takes the whole pot.';
-// Entry fee tiles: Free (when open) and each open fee. Fees above the wallet are greyed out.
-function feeTiles(g, cur, id, have) {
-  const list = [...(tfreeOn(g) ? [0] : []), ...tfeesOf(g)];
-  if (cur != null && !list.includes(cur)) list.push(cur);
-  list.sort((a, b) => a - b);
-  return coinGrid(id, list.map(v => coinCard(v, {sel: v === cur, name: v ? tableName(v) : 'Free', big: ['Entry', v], line: '', dis: v > have && v !== cur,
-    st: v > have && v !== cur ? `<span class="qtneed">${ECO_IC.lock}Need ${fmtShort(v)}</span>` : ''})), 'Entry fee');
+// Entry fee: one row with the fee picked, which opens the table page with Free (when open) and each open fee.
+// Fees above the wallet are locked there. onPick(v) runs with the fee chosen.
+const feeList = (g, cur) => { const list = [...(tfreeOn(g) ? [0] : []), ...tfeesOf(g)]; if (cur != null && !list.includes(cur)) list.push(cur); return list.sort((a, b) => a - b); };
+const feeSub = v => v ? `<span>Entry fee ${COIN}${fmtShort(v)}</span><span>Pot grows with every player</span>` : 'Free to enter';
+function feeTiles(g, cur, id) { return tableRow(cur || 0, {id, sub: feeSub, freeName: 'Free tournament'}); }
+function feePick(g, cur, have, onPick) {
+  return pickTable({title: 'Entry fee', note: 'Everyone pays this to join. The pot grows with every player.', list: feeList(g, cur), cur, have, lockAs: 'dis',
+    big: v => ['Entry fee', v], line: 'Pot grows with every player', freeLine: 'No entry fee',
+    cta: v => [v ? 'Use this entry fee' : 'Make it free', v ? `${tableName(v)} · ${COIN}${fmtShort(v)} each` : 'Free to enter'], onPick});
 }
 // The server cleans these rules, so they're complete. Without settings: the standard rules, which have no gem re-rolls.
 const matchRules = (g, kind) => { const s = GSET(g), r = s && s[kind]; if (r && Object.keys(r).length) return r; const {reroll, ...d} = GAMES[g].defaults; return d; };
@@ -5737,7 +5744,7 @@ function renderNewRoom(gid) {
     if (mode === 'coins') {
       const have = PG ? PG.coins : 0;
       if (!ENTRY.includes(SETUP.stake) || SETUP.stake > have) SETUP.stake = ENTRY.filter(v => v <= have).pop() || ENTRY[0];
-      st.innerHTML = `${coinGrid('nrtg', ENTRY.map(v => coinCard(v, {sel: v === SETUP.stake, lk: v > have, plus: gid !== 'kat', st: v > have ? '' : '<span class="qtlive qtq">Tap to choose</span>'})))}
+      st.innerHTML = `${tableRow(SETUP.stake, {id: 'nrtg', plus: gid !== 'kat'})}
         <p class="small muted nrnote">Everyone puts in ${fmtN(SETUP.stake)} coins when the game starts. The winner takes the pot.${have < ENTRY[0] ? ' Get a free top-up in your wallet first.' : ''}</p>`;
     } else st.innerHTML = '';
     const b = $('#cb');
@@ -5749,11 +5756,13 @@ function renderNewRoom(gid) {
     const b = e.target.closest('[data-m]'); if (!b) return;
     if (b.classList.contains('lk')) return upgradeSheet('Save your progress to play for coins.');
     if (b.disabled) return;
-    mode = SETUP.mode = b.dataset.m; draw();
+    const was = mode; mode = SETUP.mode = b.dataset.m; draw();
+    if (mode === 'coins' && was !== 'coins') tables();
   };
-  $('#sustake').onclick = e => { const b = e.target.closest('[data-st]'); if (!b || b.disabled) return;
-    if (b.dataset.lk) return toast(`You need ${fmtN(+b.dataset.st)} coins for this table. Win games, open your stash or get a top-up in your wallet.`);
-    SETUP.stake = +b.dataset.st; draw(); };
+  // The table page, over this screen. The table in the middle when you tap Choose is the room's entry.
+  const tables = () => pickTable({title: 'Choose a table', list: ENTRY, cur: SETUP.stake, have: PG ? PG.coins : 0, guest: isGuest(), lockAs: 'lk', plus: gid !== 'kat',
+    cta: v => ['Choose this table', `Entry ${COIN}${fmtShort(v)} · Win ${COIN}${fmtShort(v * 2)}${gid !== 'kat' ? '+' : ''}`], onPick: v => { SETUP.stake = v; draw(); }});
+  $('#sustake').onclick = e => { if (e.target.closest('[data-tpk]')) tables(); };
   $('#nf').onsubmit = async e => {
     e.preventDefault(); const btn = $('#cb'); if (btn.disabled) return;
     busy(btn, true, 'Creating…');
@@ -5816,84 +5825,157 @@ function coinPile(ix) {
   const crown = ix >= 11 ? '<path d="M24 12l5 5 3-8 3 8 5-5-2 11H26z" fill="#ffe08a" stroke="#b8862a" stroke-width="1.4" stroke-linejoin="round"/>' : ix >= 7 ? '<path d="M32 6l2.2 5 5.3.4-4 3.4 1.3 5.2L32 17.2 27.2 20l1.3-5.2-4-3.4 5.3-.4z" fill="#fff" opacity=".92"/>' : '';
   return `<svg viewBox="0 0 64 58" aria-hidden="true">${crown}${body}</svg>`;
 }
-// One look for every coin table choice: Quick match, New room, the room lobby and tournament entry fees.
-// v: coins each player puts in (0 = free). o: at ('t' or 'st': the data attribute), sel, lk (locked), lkText, big ([label, coins]),
-// name (heading), line (the entry pill), plus (the pot can grow), pop (Popular tag), st (status line), dis (disabled instead of locked).
-function coinCard(v, o = {}) {
-  const ix = tierIx(v), L = v ? lookOf(v) : null, at = o.at || 'st', lk = !!o.lk, name = o.name || (v ? L.name : 'Free table');
-  const [bl, bv] = o.big || ['Win', v * 2];
-  const art = v ? coinPile(ix) : '<span class="qtkfree" aria-hidden="true">🤝</span>';
-  const big = v ? `<span class="qtkwin"><small>${bl}</small><b>${COIN}${fmtShort(bv)}${o.plus ? '+' : ''}</b></span>` : '<span class="qtkwin"><small>No coins</small><b>Free</b></span>';
-  const line = o.line != null ? o.line : v ? `<span class="qtkent">Entry ${COIN}<b>${fmtShort(v)}</b></span>` : '<span class="qtkent">No entry</span>';
-  const st = lk ? `<span class="qtneed">${ECO_IC.lock}${esc(o.lkText || `Need ${fmtShort(v)}`)}</span>` : o.st || '';
-  const tag = L && L.tagline && o.tag !== false ? `<span class="qtktag">${esc(L.tagline)}</span>` : '';
-  return `<button type="button" class="qtk ${v ? lookCls(v) : 'ttf'}${lk || o.dis ? ' lk' : ''}"${v ? ` style="${lookVars(v)}"` : ''} data-${at}="${v}"${lk ? ' data-lk="1"' : ''}${o.dis ? ' disabled' : ''} aria-pressed="${!!o.sel}">
-    ${L && L.icon ? `<span class="qtkem" aria-hidden="true">${esc(L.icon)}</span>` : ''}<span class="qtkh"><b>${esc(name)}</b>${o.pop && !lk ? '<span class="qtkpop">Popular</span>' : ''}</span>${tag}
-    <span class="qtkpile">${art}</span>${big}${line}<span class="qtkst">${st}</span></button>`;
+/* ---------- the table page: big tables side by side that you swipe through, like a real card table lobby ----------
+   One page for every place a coin table is picked: Quick match (the screen itself), and New room, the room lobby and
+   tournament entry fees (it opens over them from the table row). A slide is 'ranked', 0 (the free table) or an entry. */
+// o: list, cur, have, guest, lockAs ('lk' locked by coins, 'dis' greyed: tournament fees, 'none' never locked),
+// big(v) -> [label, coins] (default Win 2x), plus (the pot can grow), live(v) (status html), pop (the busiest table),
+// freeLine (the free table's small line), onMove(v) (the slide in the middle changed).
+const tLocked = (v, o) => v === 'ranked' ? !!o.guest : v > 0 && o.lockAs !== 'none' && (o.guest || v > o.have);
+function tableSlide(v, o, on) {
+  const lk = tLocked(v, o);
+  let em, name, tag, art, big, line, cls = '', vars = '';
+  if (v === 'ranked') {
+    em = MEDAL_RK; name = 'Ranked'; tag = 'Climb the tiers'; cls = 'tsr';
+    art = '<span class="tsfx" aria-hidden="true">🏅</span>'; big = '<small>Win</small><b>+25 <i>points</i></b>'; line = 'Free · Lose −15';
+  } else if (!v) {
+    em = '🤝'; name = 'Free table'; tag = 'Just for fun'; cls = 'tsf';
+    art = '<span class="tsfx" aria-hidden="true">🤝</span>'; big = '<small>Entry</small><b>Free</b>'; line = o.freeLine || 'No entry';
+  } else {
+    const L = lookOf(v), [bl, bv] = o.big ? o.big(v) : ['Win', v * 2];
+    em = L.icon; name = L.name; tag = L.tagline; cls = lookCls(v); vars = ` style="${lookVars(v)}"`;
+    art = `<span class="tspile">${coinPile(tierIx(v))}</span>`;
+    big = `<small>${esc(bl)}</small><b>${COIN}${fmtShort(bv)}${o.plus ? '+' : ''}</b>`; line = o.line ? esc(o.line) : `Entry ${COIN}<b>${fmtShort(v)}</b>`;
+  }
+  const st = lk ? `<span class="tsneed">${ECO_IC.lock}${v === 'ranked' || o.guest ? 'Save your progress first' : `Win ${fmtN(v - o.have)} more coins`}</span>`
+    : (o.live && o.live(v)) || '';
+  return `<button type="button" class="tsl ${cls}${lk ? ' tlk' : ''}${on ? ' on' : ''}"${vars} data-v="${v}" aria-pressed="${on}" aria-label="${esc(name)}${lk ? ', locked' : ''}">
+    <span class="tsem" aria-hidden="true">${esc(em || '')}</span><span class="tsh"><b>${esc(name)}</b>${o.pop === v && !lk ? '<span class="qtkpop">Popular</span>' : ''}</span><span class="tstag">${esc(tag || '')}</span>
+    <span class="tsfelt"><i></i>${art}</span><span class="tsbig">${big}</span><span class="tsent">${line}</span><span class="tsst">${st}</span>${lk ? `<span class="tslock" aria-hidden="true">${ECO_IC.lock}</span>` : ''}</button>`;
 }
-const coinGrid = (id, cards, label = 'Coins each player puts in') => `<div class="qtgrid" id="${id}" role="group" aria-label="${label}">${cards.join('')}</div>`;
+// How close you are to the next locked table, with a bar.
+function tableGoal(o) {
+  if (o.guest) return `<div class="qtgoal tdgoal">${ECO_IC.lock}<span>Save your progress to play for coins.</span></div>`;
+  if (o.lockAs === 'none') return '';
+  const next = o.list.find(v => typeof v === 'number' && v > o.have);
+  return next ? `<div class="qtgoal tdgoal"><span class="qtgt">Win <b>${fmtN(next - o.have)}</b> more coins to open the ${esc(tableName(next))}</span><span class="qtbar"><i style="width:${Math.max(4, Math.min(100, Math.round(o.have / next * 100)))}%"></i></span></div>`
+    : o.list.some(v => v > 0) ? '<div class="qtgoal tdgoal"><span class="qtgt">Every coin table is open to you.</span></div>' : '';
+}
+const DECK_ARROW = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d ? 'M9 5l7 7-7 7' : 'M15 5l-7 7 7 7'}"/></svg>`;
+// Draws the tables into el and keeps the one in the middle as the choice. Returns {get, redraw(o)}.
+function tableDeck(el, o) {
+  let cur = o.list.includes(o.cur) ? o.cur : o.list[0], raf = 0, settle = 0;
+  const html = () => `<div class="tdeck"><button type="button" class="tdnav" data-d="-1" aria-label="Previous table">${DECK_ARROW(0)}</button>
+    <div class="tdtrack" role="group" aria-label="Tables" tabindex="0">${o.list.map(v => tableSlide(v, o, v === cur)).join('')}</div>
+    <button type="button" class="tdnav nx" data-d="1" aria-label="Next table">${DECK_ARROW(1)}</button></div>
+    <div class="tddots" aria-hidden="true">${o.list.map(v => `<i${v === cur ? ' class="on"' : ''}></i>`).join('')}</div>${tableGoal(o)}`;
+  const track = () => el.querySelector('.tdtrack');
+  const slideOf = v => [...track().children].find(s => s.dataset.v === String(v));
+  const toV = s => s.dataset.v === 'ranked' ? 'ranked' : +s.dataset.v;
+  const center = (v, smooth) => { const t = track(), s = slideOf(v); if (!t || !s) return;
+    const left = s.offsetLeft - (t.clientWidth - s.offsetWidth) / 2;
+    if (t.scrollTo) t.scrollTo({left, behavior: smooth && !noMotion() ? 'smooth' : 'auto'}); else t.scrollLeft = left; };
+  const mark = v => {
+    if (v === cur) return; cur = v;
+    const i = o.list.indexOf(v);
+    [...track().children].forEach((s, k) => { s.classList.toggle('on', k === i); s.setAttribute('aria-pressed', k === i); });
+    el.querySelectorAll('.tddots i').forEach((d, k) => d.classList.toggle('on', k === i));
+    el.querySelector('.tdnav').disabled = i <= 0; el.querySelector('.tdnav.nx').disabled = i >= o.list.length - 1;
+    o.onMove && o.onMove(v);
+  };
+  // The slide nearest the middle of the strip is the one you're on.
+  const near = () => { const t = track(); if (!t) return; const mid = t.scrollLeft + t.clientWidth / 2; let best = null, d = Infinity;
+    for (const s of t.children) { const x = Math.abs(s.offsetLeft + s.offsetWidth / 2 - mid); if (x < d) { d = x; best = s; } }
+    if (best) mark(toV(best)); };
+  const bind = () => {
+    const t = track();
+    t.onscroll = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; near(); }); clearTimeout(settle); settle = setTimeout(near, 120); };
+    t.onclick = e => { const s = e.target.closest('.tsl'); if (!s) return; const v = toV(s); if (v !== cur) { mark(v); center(v, true); } else if (o.onTap) o.onTap(v); };
+    t.onkeydown = e => { const k = {ArrowLeft: -1, ArrowRight: 1}[e.key]; if (!k) return; e.preventDefault(); step(k); };
+    el.querySelectorAll('.tdnav').forEach(b => { b.onclick = () => step(+b.dataset.d); });
+    const i = o.list.indexOf(cur); el.querySelector('.tdnav').disabled = i <= 0; el.querySelector('.tdnav.nx').disabled = i >= o.list.length - 1;
+  };
+  const step = k => { const i = o.list.indexOf(cur) + k; if (i < 0 || i >= o.list.length) return; const v = o.list[i]; mark(v); center(v, true); };
+  const draw = () => { el.innerHTML = html(); bind(); center(cur, false); requestAnimationFrame(() => center(cur, false)); };
+  draw();
+  return {get: () => cur, redraw(n) { o = {...o, ...n}; if (!o.list.includes(cur)) cur = o.list.includes(o.cur) ? o.cur : o.list[0];
+    const t = track(), keep = t ? t.scrollLeft : 0; el.innerHTML = html(); bind(); if (t) track().scrollLeft = keep; center(cur, false); }};
+}
+// The table page over another screen. o as tableDeck, plus title, cta(v) -> [label, small] and onPick(v).
+// A locked table can't be chosen: its button says what's missing.
+function pickTable(o) {
+  const s = sheet(`<div class="tpage tpov"><div class="tph"><h2 class="sech">${esc(o.title || 'Choose a table')}</h2><span class="tpw">${PG ? coinsHtml(PG.coins) : ''}</span></div>
+    ${o.note ? `<p class="tpnote">${esc(o.note)}</p>` : ''}<div class="tpd" id="tpd"></div>
+    <div class="sucta tpcta"><button class="btn gold nrgo" id="tpgo" type="button"></button></div></div>`);
+  s.el.classList.add('tpo');
+  const btn = s.el.querySelector('#tpgo');
+  const paint = v => { const lk = tLocked(v, o), [a, b] = lk ? ['Locked', v === 'ranked' || o.guest ? 'Save your progress first' : `You need ${fmtN(v)} coins`] : (o.cta ? o.cta(v) : ['Choose this table', '']);
+    btn.innerHTML = `<b>${a}</b>${b ? `<small>${b}</small>` : ''}`; btn.classList.toggle('tlk', lk); };
+  const deck = tableDeck(s.el.querySelector('#tpd'), {...o, onMove: paint, onTap: v => btn.click()});
+  paint(deck.get());
+  btn.onclick = () => { const v = deck.get();
+    if (tLocked(v, o)) return o.guest ? upgradeSheet('Save your progress to play for coins.') : toast(`You need ${fmtN(v)} coins for this table. Win games, open your stash or get a top-up in your wallet.`);
+    s.close(); o.onPick(v); };
+  return s;
+}
+// The row on a form that shows the table you picked and opens the table page.
+function tableRow(v, o = {}) {
+  const L = v > 0 ? lookOf(v) : null, [bl, bv] = v > 0 && o.big ? o.big(v) : ['Win', v * 2];
+  const sub = o.sub ? o.sub(v) : v > 0 ? `<span>Entry ${COIN}${fmtShort(v)}</span><span>${esc(bl)} ${COIN}${fmtShort(bv)}${o.plus ? '+' : ''}</span>` : esc(o.freeLine || 'No entry · no coins at stake');
+  return `<button type="button" class="tpk ${v > 0 ? lookCls(v) : 'ttf'}"${v > 0 ? ` style="${lookVars(v)}"` : ''}${o.id ? ` id="${o.id}"` : ''} data-tpk="${v}"${o.dis ? ' disabled' : ''}>
+    <span class="tpkem" aria-hidden="true">${L ? esc(L.icon || '') : '🤝'}</span><span class="tpkt"><b>${esc(L ? L.name : o.freeName || 'Free table')}</b><small>${sub}</small></span>
+    ${o.dis ? '' : `<span class="tpkch">${esc(o.change || 'Change')}${DECK_ARROW(1)}</span>`}</button>`;
+}
 function renderTables(gid) {
   const qOn = modeOn(gid, 'quick'), rOn = modeOn(gid, 'ranked');
   if (!qOn && !rOn) return renderPickGame('quick');
   const g = GAMES[gid]; QS.game = gid;
   if (g.levels && !g.levels.some(l => l[0] === QS.level)) QS.level = g.defaults.level;
-  app.innerHTML = `${backLink('#/quick')}<form class="setup nr qtab" id="qf" novalidate>
-    <div class="suh"><h1 class="sech">Quick match</h1><a class="wallink" href="#/wallet" id="suw" aria-label="Wallet"></a></div>
-    <section class="sus"><div class="sush"><i>1</i><b>Selected game</b></div>
-      <div class="nrg"><span class="nrart">${g.art || ''}</span><span class="nrt"><b>${esc(g.title)}${betaTag(g)}</b><small>${esc(g.rulesSummary({...matchRules(gid, qOn ? 'quick' : 'ranked'), ...(g.levels ? {level: QS.level} : {})}))}</small></span><a class="tbtn nrch" href="#/quick">Change</a></div>
-      ${g.levels ? `<div class="field qtlvf"><b>Board</b><div class="seg qtlv" role="group" aria-label="Board">${g.levels.map(([v, l]) => `<button type="button" data-lv="${v}" aria-pressed="${v === QS.level}">${l}</button>`).join('')}</div></div>` : ''}</section>
-    <section class="sus"><div class="sush"><i>2</i><b>Choose a table</b></div><div id="qtl"></div>
-      <p class="small muted qtn">You only meet players at the same table${g.levels ? ' and board' : ''}. Everyone plays the standard rules.</p></section>
-    <div class="sucta"><button class="btn gold nrgo" id="qgo" type="submit"></button><small class="muted">If nobody is free in 30 seconds, you can play the computer instead.</small></div></form>`;
+  // The whole screen is the table page: the game on top, the tables to swipe through, and Play.
+  app.innerHTML = `${backLink('#/quick')}<form class="tpage tpq" id="qf" novalidate>
+    <div class="tph"><h1 class="sech">Quick match</h1><a class="wallink" href="#/wallet" id="suw" aria-label="Wallet"></a></div>
+    <div class="tpgame"><span class="nrart">${g.art || ''}</span><span class="nrt"><b>${esc(g.title)}${betaTag(g)}</b><small>${esc(g.rulesSummary({...matchRules(gid, qOn ? 'quick' : 'ranked'), ...(g.levels ? {level: QS.level} : {})}))}</small></span><a class="tbtn nrch" href="#/quick">Change</a></div>
+    ${g.levels ? `<div class="seg qtlv" role="group" aria-label="Board">${g.levels.map(([v, l]) => `<button type="button" data-lv="${v}" aria-pressed="${v === QS.level}">${l}</button>`).join('')}</div>` : ''}
+    <div class="tpd" id="qtl"></div>
+    <div class="sucta tpcta"><button class="btn gold nrgo" id="qgo" type="submit"></button><small class="muted" id="qtn">You only meet players at the same table${g.levels ? ' and board' : ''}.</small></div></form>`;
   const wal = () => { const w = $('#suw'); if (w) w.innerHTML = PG ? coinsHtml(PG.coins) + (eco() ? gemsHtml(PG.gems) : '') : ''; };
   const busyAt = v => { const c = QT.counts[gid + ':' + v]; return c ? (c.playing || 0) + (c.waiting || 0) : 0; };
-  const live = v => { const c = QT.counts[gid + ':' + v]; if (!c) return ''; const t = [c.playing ? `${fmtN(c.playing)} playing` : '', c.waiting ? `${fmtN(c.waiting)} waiting` : ''].filter(Boolean).join(' · ');
+  const live = v => { const c = QT.counts[gid + ':' + (v === 'ranked' ? 'r' : v)]; if (!c) return ''; const t = [c.playing ? `${fmtN(c.playing)} playing` : '', c.waiting ? `${fmtN(c.waiting)} waiting` : ''].filter(Boolean).join(' · ');
     return t ? `<span class="qtlive"><i class="ldot"></i>${t}</span>` : ''; };
   // What can be played here right now: 'ranked', 0 for the free table, or the entry of a coin table.
   const opts = () => {
     const have = PG ? PG.coins : 0, guest = isGuest(), quickOn = qOn && !featOff('quick');
-    return {have, guest, rk: rOn && !featOff('ranked'), free: quickOn && freeOn(gid), coins: quickOn && eco() ? [...tablesOf(gid)].sort((a, b) => a - b) : []};
+    const rk = rOn && !featOff('ranked'), free = quickOn && freeOn(gid), coins = quickOn && eco() ? [...tablesOf(gid)].sort((a, b) => a - b) : [];
+    const pop = coins.reduce((b, v) => busyAt(v) > busyAt(b) ? v : b, coins[0]);
+    return {have, guest, lockAs: 'lk', list: [...(rk ? ['ranked'] : []), ...(free ? [0] : []), ...coins], pop: pop != null && busyAt(pop) > 0 ? pop : undefined, live,
+      freeLine: 'A win pays 25 coins'};
   };
-  const canPick = (o, p) => p === 'ranked' ? o.rk && !o.guest : p === 0 ? o.free : o.coins.includes(p) && !o.guest && o.have >= p;
-  // The table chosen last stays chosen while it can be played; otherwise the free table, Ranked or the biggest coin table you can afford.
-  let cur = null;
-  const pickOf = o => { const want = QS.pick ?? QS.stake ?? 0; if (canPick(o, want)) return want;
-    return o.free ? 0 : o.rk && !o.guest ? 'ranked' : o.coins.filter(v => o.have >= v && !o.guest).pop() ?? null; };
+  // The table chosen last stays chosen while it's open; otherwise the free table, Ranked or the biggest coin table you can afford.
+  const pickOf = o => { const want = QS.pick ?? QS.stake ?? 0; if (o.list.includes(want) && !tLocked(want, o)) return want;
+    return o.list.includes(0) ? 0 : o.list.includes('ranked') && !o.guest ? 'ranked' : o.list.filter(v => v > 0 && !tLocked(v, o)).pop() ?? o.list[0] ?? null; };
+  let o = opts(), deck = null;
+  const paint = p => {
+    const b = $('#qgo'); if (!b) return; const lk = p != null && tLocked(p, o);
+    b.innerHTML = p == null ? '<b>Play</b><small>No tables open</small>' : lk ? `<b>Locked</b><small>${o.guest ? 'Save your progress first' : `Win ${fmtN(p - o.have)} more coins to play here`}</small>`
+      : p === 'ranked' ? '<b>Play ranked</b><small>Free · Win +25 points, lose −15</small>'
+      : !p ? '<b>Play</b><small>Free table · No entry</small>' : `<b>Play</b><small>${esc(tableName(p))} · Entry ${COIN}${fmtShort(p)}</small>`;
+    b.classList.toggle('tlk', lk); b.disabled = p == null;
+    if (p != null && !lk) QS.pick = p;
+  };
   const draw = () => {
-    wal();
-    const o = opts(); cur = pickOf(o);
-    const sel = p => `aria-pressed="${p === cur}"`;
-    const tiles = [
-      o.free ? `<button type="button" class="nrm qtm" data-t="0" ${sel(0)}><span class="smi">🤝</span><b>Free table</b><small>No entry · A win pays 25 coins</small>${live(0)}</button>` : '',
-      o.rk ? `<button type="button" class="nrm qtm${o.guest ? ' lk' : ''}" data-t="ranked"${o.guest ? ' data-lk="1"' : ''} ${sel('ranked')}><span class="smi">${o.guest ? ECO_IC.lock : MEDAL_RK}</span><b>Ranked</b><small>${o.guest ? 'Save your progress first' : 'Free · Win +25 points'}</small></button>` : ''].filter(Boolean);
-    let coins = '';
-    if (o.coins.length) {
-      const pop = o.coins.reduce((b, v) => busyAt(v) > busyAt(b) ? v : b, o.coins[0]), popOn = busyAt(pop) > 0;
-      const next = o.guest ? null : o.coins.find(v => v > o.have);
-      const goal = o.guest ? `<div class="qtgoal">${ECO_IC.lock}<span>Save your progress to play for coins.</span></div>`
-        : next ? `<div class="qtgoal"><span class="qtgt">Win <b>${fmtN(next - o.have)}</b> more coins to open the ${esc(tableName(next))}</span><span class="qtbar"><i style="width:${Math.max(4, Math.min(100, Math.round(o.have / next * 100)))}%"></i></span></div>`
-        : `<div class="qtgoal"><span class="qtgt">Every coin table is open to you.</span></div>`;
-      coins = `<h3 class="qth">Coin tables</h3>${goal}${coinGrid('qtgr', o.coins.map(v => { const lk = o.guest || o.have < v;
-        return coinCard(v, {at: 't', sel: v === cur, lk, lkText: o.guest ? 'Save your progress' : '', pop: popOn && v === pop, st: live(v) || '<span class="qtlive qtq">Tap to choose</span>'}); }), 'Coin tables')}`;
-    }
-    $('#qtl').innerHTML = (tiles.length ? `<div class="nrmodes qtmodes${tiles.length === 1 ? ' one' : ''}">${tiles.join('')}</div>` : '') + coins
-      || '<p class="muted">No tables are open for this game right now. Check back soon.</p>';
-    const b = $('#qgo'), p = cur;
-    b.innerHTML = p === null ? '<b>Play</b><small>Choose a table</small>' : p === 'ranked' ? `<b>Play ranked</b><small>Free · Win +25 points, lose −15</small>`
-      : p === 0 ? '<b>Play</b><small>Free table · No entry</small>' : `<b>Play</b><small>${esc(tableName(p))} · Entry ${COIN}${fmtShort(p)} · Win ${COIN}${fmtShort(p * 2)}</small>`;
-    b.disabled = p === null;
+    wal(); o = opts();
+    if (!o.list.length) { $('#qtl').innerHTML = '<p class="muted tpnone">No tables are open for this game right now. Check back soon.</p>'; deck = null; return paint(null); }
+    const cur = deck && o.list.includes(deck.get()) ? deck.get() : pickOf(o);
+    if (deck) deck.redraw({...o, cur}); else deck = tableDeck($('#qtl'), {...o, cur, onMove: paint, onTap: () => $('#qgo').click()});
+    paint(deck.get());
   };
   draw();
-  $('#qtl').onclick = e => {
-    const b = e.target.closest('[data-t]'); if (!b) return;
-    if (b.dataset.lk) {
-      if (isGuest()) return upgradeSheet(b.dataset.t === 'ranked' ? 'Save your progress to play ranked.' : 'Save your progress to play for coins.');
-      return toast(`You need ${fmtN(+b.dataset.t)} coins for this table. Win games, open your stash or get a top-up in your wallet.`);
-    }
-    QS.pick = b.dataset.t === 'ranked' ? 'ranked' : +b.dataset.t; draw();
-  };
   $('#qf').onsubmit = e => {
-    e.preventDefault(); const btn = $('#qgo'); if (btn.disabled || cur === null) return;
+    e.preventDefault(); const btn = $('#qgo'), cur = deck && deck.get(); if (btn.disabled || cur == null) return;
+    if (tLocked(cur, o)) {
+      if (o.guest) return upgradeSheet(cur === 'ranked' ? 'Save your progress to play ranked.' : 'Save your progress to play for coins.');
+      return toast(`You need ${fmtN(cur)} coins for this table. Win games, open your stash or get a top-up in your wallet.`);
+    }
     if (cur === 'ranked') return findMatch(gid, true, btn);
     QS.stake = cur; findMatch(gid, false, btn);
   };

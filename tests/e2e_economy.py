@@ -46,7 +46,7 @@ async def main():
     await A.goto(BASE+'#/play'); await A.click('a[href="#/new/double_six"]'); await A.wait_for_selector('#nf .nrg'); await A.wait_for_timeout(400)
     t=await A.inner_text('#nf'); check('Friendly' in t and 'Coin table' in t and 're-roll' in t, 'the new room screen has the rules line, Friendly, Coin table and gem re-rolls')
     await shot(A,'e2-start-friendly-phone.png')
-    await A.click('[data-m="coins"]'); await A.click('[data-st="100"]'); await A.wait_for_timeout(200)
+    await A.click('[data-m="coins"]'); await A.wait_for_selector('.tpo .tsl'); await A.click('.tpo .tsl[data-v="100"]'); await A.wait_for_timeout(500); await A.click('#tpgo'); await A.wait_for_timeout(300)
     go=await A.inner_text('#cb'); check('100' in go, f'the button shows the entry: "{go}"')
     await A.evaluate("document.querySelector('#sustake').scrollIntoView({block:'center'})"); await shot(A,'e3-start-coin-table-phone.png')
     await A.fill('#rn','Coin night'); await A.click('#cb'); await A.wait_for_selector('.codebig', timeout=8000); await A.wait_for_timeout(800)
