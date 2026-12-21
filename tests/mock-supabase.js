@@ -198,6 +198,8 @@ const RPC={
  tournament_schedule(db,u,{p_t,p_at}){const t=(db.tours||[]).find(x=>x.id===p_t);if(!t||t.host_id!==u)throw new Error('Only the organiser can do that');t.starts_at=p_at;return null},
  club_search(db,u,{p_q}){const q=String(p_q||'').trim().toLowerCase();if(q.length<2)return[];return(db.clubs||[]).filter(c=>c.name.toLowerCase().includes(q)||c.tag.toLowerCase()===q).map(c=>({club_id:c.id,name:c.name,tag:c.tag,emblem:c.emblem,members:(db.cmembers||[]).filter(m=>m.club_id===c.id).length}))},
  my_progress(db,u){return myProg(db,u.id)},
+ // Same as 0068: anyone signed in sees a player's coins, gems and wealth rank.
+ player_wallet(db,u,{p_user}){const ids=db.users.map(x=>x.id),me=prog(db,p_user),cs=ids.map(i=>prog(db,i).coins);return{coins:me.coins,gems:me.gems,rank:1+cs.filter(c=>c>me.coins).length,players:ids.length,ranked:null,owned:me.owned.length}},
  // Same rules as 0029_stash_activities_shop.sql (a small catalogue).
  room_set_stake(db,u,{p_room,p_stake},ch){const r=host(db,u,p_room);if(r.match_id||(r.kind&&r.kind!=='casual'))throw "Stakes are for friends' rooms and quick matches";if(r.status==='playing')throw 'Change the stake between games';if(![0,25,50,100,250,500,1000,5000,25000,100000,500000,1000000,5000000].includes(p_stake))throw 'Pick one of the coin tables';r.stake=p_stake;r.pot=0;ev(db,r,u.id,null,'stake',{stake:p_stake},ch);r.updated_at=now();ch.push({table:'game_rooms',event:'UPDATE',row:r});return null},
  activity_list(db,u){return{items:acts(db,u.id),day_ends:new Date(Date.now()+10*36e5).toISOString(),week_ends:new Date(Date.now()+3*864e5+5*36e5).toISOString()}},

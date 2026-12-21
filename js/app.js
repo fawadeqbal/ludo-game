@@ -1279,7 +1279,27 @@ function heroHtml(p, me) {
     ${me && isGuest() ? `<a class="gstrip" href="#/save"><b>Guest account</b><span>Your progress is only on this phone. Save it to keep it.</span><em>Save</em></a>` : ''}
     ${me ? '' : `${p.stats?.last_played ? `<p class="hsub">Last played ${esc(shortDate(p.stats.last_played))}</p>` : ''}
       <div class="relb" id="relb"></div><div class="h2h" id="h2h" hidden></div>`}
+    <div class="hwal" id="hwal">${walletCells(me && PG ? {coins: PG.coins, gems: PG.gems} : null, me)}</div>
   </section>`;
+}
+// Coins, gems and wealth rank, on every profile (public.player_wallet in 0068). Yours link to the wallet.
+const RANK_IC = '<svg class="rkic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h4l1 6-3 2zM17 2h-4l-1 6 3 2z" fill="#c8363f"/><circle cx="12" cy="15" r="7.2" fill="#ffc94d" stroke="#b8862a" stroke-width="1.6"/><path d="m12 10.6 1.4 2.8 3 .4-2.2 2.1.5 3-2.7-1.4-2.7 1.4.5-3-2.2-2.1 3-.4z" fill="#b8862a"/></svg>';
+const topPct = (rank, n) => { if (!rank || !n) return null; if (rank <= 3) return '#' + rank; const x = rank / n * 100; return 'Top ' + (x < 1 ? Math.max(.1, Math.ceil(x * 10) / 10) : Math.ceil(x)) + '%'; };
+function walletCells(w, me) {
+  const cell = (cls, ic, v, l, t, href) => `<${href ? `a href="${href}"` : 'div'} class="hw ${cls}"${t ? ` title="${esc(t)}"` : ''}><span class="hwi">${ic}</span><span class="hwt"><b>${v}</b><small>${l}</small></span></${href ? 'a' : 'div'}>`;
+  const has = w && w.coins != null, rk = w && +w.coins > 0 && topPct(w.rank, w.players);
+  return cell('c', COIN, has ? fmtShort(w.coins) : '—', 'Coins', has ? amtTitle(w.coins, 'coins') : '', me ? '#/wallet' : '')
+    + cell('g', GEM, has ? fmtShort(w.gems) : '—', 'Gems', has ? amtTitle(w.gems, 'gems') : '', me ? '#/wallet' : '')
+    + cell('r', RANK_IC, rk || '—', 'Wealth rank', w && w.rank ? `Number ${w.rank} of ${w.players} players by coins` : '');
+}
+let WAL_OK = true;
+async function paintProfWallet(uid, me) {
+  if (!WAL_OK) return null;
+  const {data, error} = await sb.rpc('player_wallet', {p_user: uid});
+  if (error) { if (error.code === 'PGRST202' || /player_wallet/.test(error.message || '')) WAL_OK = false; return null; }
+  const el = $('#hwal'); if (!data || !el || (PROF && PROF.user_id !== uid && !me)) return data;
+  el.innerHTML = walletCells(data, me);
+  return data;
 }
 // Rank, season medals and club: filled in once they load.
 async function paintTags(uid) {
@@ -1289,12 +1309,13 @@ async function paintTags(uid) {
   if (r.level && $('#plv') && uid !== user.id) $('#plv').textContent = r.level;
   el.insertAdjacentHTML('beforeend', `${r.tier ? tierChip(r.tier) : ''}${r.club ? `<span class="ctag">🛡️ ${esc(r.club)}</span>` : ''}${(r.medals || []).slice(0, 3).map(a => `<span class="medal">${MEDAL[a.place]} ${esc(seasonName(a.season))}</span>`).join('')}`);
 }
+const PS_CROWN = '<svg viewBox="0 0 24 18"><path d="M2 15 1 4l6 5 5-8 5 8 6-5-1 11z" fill="currentColor"/></svg>';
 // The stats grid. Each one opens the games behind it.
 function statsHtml(p, extra) {
   const st = p.stats || {games: 0, wins: 0}, rate = st.games ? Math.round(st.wins / st.games * 100) : 0;
   const cells = [['Games', st.games, 'data-gl="all"'], ['Wins', st.wins, 'data-gl="wins"', 1], ['Win rate', rate + '%', 'data-gl="all"'], ['Best streak', p.streak || 0, p.streak ? 'data-gl="streak"' : ''],
     ['Titles', p.tournaments?.titles?.length || 0, 'data-tl="titles"'], ...(extra || [])];
-  return `<section class="pstats">${cells.map(([k, v, at, hi]) => `<button type="button" class="ps${hi ? ' hi' : ''}" ${at || 'disabled'}><b>${v}</b><span>${k}</span></button>`).join('')}</section>`;
+  return `<section class="pstats">${cells.map(([k, v, at, hi]) => `<button type="button" class="ps${hi ? ' hi' : ''}${k === 'Win rate' ? ' wr' : ''}" ${at || 'disabled'}><b>${hi ? `<i class="psc" aria-hidden="true">${PS_CROWN}</i>` : ''}${v}</b><span>${k}</span></button>`).join('')}</section>`;
 }
 
 async function renderProfile() {
@@ -1319,7 +1340,7 @@ async function renderProfile() {
     <a href="#/activities/daily">${ICONS.gift}<b>Daily</b><small>Rewards</small></a></nav>`;
   el.innerHTML = heroHtml(p, true) + statsHtml(p, [['Ranked', '—', 'data-rk']]) + short
     + (error ? `<div class="card"><p class="lead" style="margin:0">Trophies and badges need the latest database update (0010_achievements.sql).</p></div>` : achievementsHtml(p));
-  bindMyHero(); bindProfile(el, p); paintTags(user.id); paintAvatars();
+  bindMyHero(); bindProfile(el, p); paintTags(user.id); paintAvatars(); paintProfWallet(user.id, true);
   const rk = el.querySelector('[data-rk]'); if (rk) rk.onclick = () => go('#/ranked');
   loadRanked().then(() => { const b = $('#ach [data-rk] b'); if (b) b.textContent = RK ? RK.points : '0'; });
 }
@@ -1453,7 +1474,7 @@ function achievementsHtml(p) {
   const recent = (p.recent || []).map(r => `<button type="button" class="rf r${Math.min(r.rank, 3)}" data-g="${esc(r.id || '')}" title="${esc((GAMES[r.game]?.title || r.game) + ' · ' + shortDate(r.at))}" aria-label="${esc(`${r.rank === 1 ? 'Won' : ordinal(r.rank) + ' place'}, ${GAMES[r.game]?.title || r.game}, ${shortDate(r.at)}`)}">${r.rank === 1 ? 'W' : ordinal(r.rank)}</button>`).join('');
   const recs = [['Best game', ds.best ?? 0, ds.best_id ? `data-g="${esc(ds.best_id)}"` : ''], ['Average', ds.avg != null ? (+ds.avg).toFixed(1) : '0', 'data-gl="all"'],
     ['Best roll', p.dice.best_result || 0, p.dice.best_result_id ? `data-g="${esc(p.dice.best_result_id)}"` : ''], ['Longest win streak', p.streak, p.streak ? 'data-gl="streak"' : '']];
-  return `<section class="card trophies2"><h3>Trophy cabinet</h3>
+  return `<section class="card trophies2"><h3><span class="h3i" aria-hidden="true">🏆</span>Trophy cabinet</h3>
       <div class="cab">${cab.map(([ic, l, n, c, k]) => `<button type="button" class="cb ${c}${n ? '' : ' none'}" data-tl="${k}"><span class="ci">${ic}</span><b>${n}</b><span>${l}</span></button>`).join('')}</div>
       ${list ? `<ul class="trl">${list}</ul>` : `<p class="muted small" style="margin:10px 0 0">${mine ? 'No tournament titles yet. Win a tournament and it shows up here.' : 'No tournament titles yet.'}</p>`}
       ${t.played ? `<button type="button" class="tlink small" data-tl="list" style="display:inline-block;margin-top:12px">${t.played} tournament${t.played === 1 ? '' : 's'} played ›</button>` : `<p class="muted small" style="margin:10px 0 0">No tournaments played yet</p>`}</section>
@@ -1559,12 +1580,12 @@ async function tournamentSheet(id) {
   const runner = fin && fin.winner_id ? (fin.winner_id === fin.p1_id ? {id: fin.p2_id, name: fin.p2_name} : {id: fin.p1_id, name: fin.p1_name}) : null;
   const pl = (id_, name, won) => id_ ? `<span class="mp${won ? ' w' : ''}" data-prof="${esc(id_)}">${av(colorIx(id_), name, id_)}<b>${esc(name || '?')}</b></span>` : `<span class="mp tbd"><b>${esc(name || 'Bye')}</b></span>`;
   const rounds = [...new Set(t.matches.map(m => m.round))].sort((a, b) => b - a);
-  el.innerHTML = `<p class="kick">${esc(g.title)} · ${t.players.length} players${t.finished_at ? ' · ' + esc(shortDate(t.finished_at)) : ''}</p><h2>${esc(t.name)}</h2>
+  el.innerHTML = `<p class="kick">${esc(g.title)} · ${t.players.length} players${t.finished_at ? ' · ' + esc(shortDate(t.finished_at)) : ''}</p><h2>${esc(t.name)}${t.status === 'finished' ? ' <span class="tcup" aria-hidden="true">🏆</span>' : ''}</h2>
     ${t.status === 'finished' && t.format === 'clubs' ? `<div class="podt"><div class="c1">${crown}<b>${esc(t.champion_name || '?')}</b><small>${t.winner_club ? 'Winners' : 'Result'}</small></div></div>`
-      : t.status === 'finished' ? `<div class="podt"><div class="c1" data-prof="${esc(t.champion_id || '')}">${crown}${av(colorIx(t.champion_id), t.champion_name, t.champion_id)}<b>${esc(t.champion_name || '?')}</b><small>Champion</small></div>${runner && runner.id ? `<div class="c2" data-prof="${esc(runner.id)}">${av(colorIx(runner.id), runner.name, runner.id)}<b>${esc(runner.name)}</b><small>Runner-up</small></div>` : ''}</div>`
+      : t.status === 'finished' ? `<div class="podt"><div class="c1" data-prof="${esc(t.champion_id || '')}">${crown}${av(colorIx(t.champion_id), t.champion_name, t.champion_id)}<b>${esc(t.champion_name || '?')}</b><small>🏆 Champion</small></div>${runner && runner.id ? `<div class="c2" data-prof="${esc(runner.id)}">${av(colorIx(runner.id), runner.name, runner.id)}<b>${esc(runner.name)}</b><small>🥈 Runner-up</small></div>` : ''}</div>`
       : `<p class="lead">In progress${t.rounds ? ` · ${stageName(t.rounds, Math.max(1, ...t.matches.filter(m => m.status !== 'waiting').map(m => m.round)), t.format)}` : ''}</p>`}
-    ${rounds.map(r => `<h3 class="sth">${esc(stageName(t.rounds, r, t.format))}</h3><ul class="mlist">${t.matches.filter(m => m.round === r && m.status !== 'waiting').map(m => `<li class="${m.game_id ? 'tap' : ''}"${m.game_id ? ` data-g="${esc(m.game_id)}" role="button" tabindex="0"` : ''}>${pl(m.p1_id, m.p1_name, m.winner_id && m.winner_id === m.p1_id)}<span class="sc">${m.status === 'bye' ? 'bye' : m.walkover ? 'w/o' : m.p1_score != null ? `${m.p1_score} – ${m.p2_score}` : m.status === 'playing' ? 'live' : 'vs'}</span>${pl(m.p2_id, m.p2_name, m.winner_id && m.winner_id === m.p2_id)}${m.game_id ? '<span class="chev" aria-hidden="true">›</span>' : ''}</li>`).join('') || '<li class="muted small">Not played yet</li>'}</ul>`).join('')}
-    ${t.member && t.code ? `<a class="btn soft" href="#/t/${esc(t.code)}" style="display:grid;place-items:center;text-decoration:none;margin-top:12px">Open the tournament page</a>` : ''}`;
+    ${rounds.map(r => `<h3 class="sth"><span>${esc(stageName(t.rounds, r, t.format))}</span></h3><ul class="mlist">${t.matches.filter(m => m.round === r && m.status !== 'waiting').map(m => `<li class="${m.game_id ? 'tap' : ''}"${m.game_id ? ` data-g="${esc(m.game_id)}" role="button" tabindex="0"` : ''}>${pl(m.p1_id, m.p1_name, m.winner_id && m.winner_id === m.p1_id)}<span class="sc${m.p1_score != null && m.status !== 'bye' && !m.walkover ? ' pill' : ''}">${m.status === 'bye' ? 'bye' : m.walkover ? 'w/o' : m.p1_score != null ? `${m.p1_score} – ${m.p2_score}` : m.status === 'playing' ? 'live' : 'vs'}</span>${pl(m.p2_id, m.p2_name, m.winner_id && m.winner_id === m.p2_id)}${m.game_id ? '<span class="chev" aria-hidden="true">›</span>' : ''}</li>`).join('') || '<li class="muted small">Not played yet</li>'}</ul>`).join('')}
+    ${t.member && t.code ? `<a class="btn gold tgo" href="#/t/${esc(t.code)}">Open the tournament page <span aria-hidden="true">→</span></a>` : ''}`;
   el.onclick = e => { const m = e.target.closest('[data-g]'); if (m && !e.target.closest('[data-prof]')) go('#/game/' + m.dataset.g); };
 }
 
@@ -1592,9 +1613,18 @@ async function renderPlayer(uid) {
   }
   AVS.set(uid, p.avatar_path || null);
   p.user_id = uid;
-  app.innerHTML = `${backLink('#/', 'Back')}<div class="page achp prof">${heroHtml(p, false)}${statsHtml(p, [['With you', p.games_together || 0, p.games_together ? 'data-gl="all"' : '']])}${achievementsHtml(p)}
+  const t = p.tournaments || {};
+  const more = `<div class="pshort pmore" id="pmore">
+    <div><span class="psi">${ICONS.star}</span><b id="pmlv">${COS.get(uid)?.level || levelOf(p.all?.games || 0, p.all?.wins || 0).level}</b><small>Level</small></div>
+    <div><span class="psi">${ICONS.locker}</span><b id="pmown">—</b><small>Looks owned</small></div>
+    <button type="button" data-tl="list"><span class="psi">${ICONS.trophy}</span><b>${t.played || 0}</b><small>Tournaments</small></button>
+    <button type="button" data-gl="all"${p.games_together ? '' : ' disabled'}><span class="psi">${ICONS.friends}</span><b>${p.games_together || 0}</b><small>With you</small></button></div>`;
+  app.innerHTML = `${backLink('#/', 'Back')}<div class="page achp prof">${heroHtml(p, false)}${statsHtml(p, [['Ranked', '—', 'disabled data-rko']])}${more}${achievementsHtml(p)}
     ${isGuest() ? '' : `<p class="rptl"><button type="button" class="tlink small" id="rpt">Report ${esc(p.name)}</button></p>`}</div>`;
   paintRel(p); bindProfile($('.achp'), p); loadH2H(uid); paintTags(uid);
+  paintProfWallet(uid, false).then(w => { if (!w || parse().b !== uid) return;
+    const o = $('#pmown'); if (o) o.textContent = w.owned ?? '—';
+    const r = $('.achp [data-rko] b'); if (r) r.textContent = w.ranked ?? '0'; });
   const rb = $('#rpt'); if (rb) rb.onclick = () => reportSheet(p);
 }
 
