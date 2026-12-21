@@ -3088,6 +3088,50 @@ function doSkip() {
   confirmTap(b, 'Tap again to skip', () => rpc('room_skip_turn', {p_room: R.room.id}));
 }
 
+const plistHtml = (room, players, host) => `<ul class="plist">${players.map(p => `<li${profAttr(p.user_id, false)}${isBot(p.user_id) ? ' class="botl"' : ''}>${av(p.seat, p.name, p.user_id)}<span class="nm">${esc(p.name)}${p.user_id === user.id ? ' (you)' : ''}${isBot(p.user_id) ? '<span class="botb">Bot</span>' : ttl(p.user_id)}</span>${p.user_id === room.host_id ? '<span class="pill playing">Host</span>' : host ? `<button class="kickb" type="button" data-kick="${esc(p.user_id)}" data-n="${esc(p.name)}" aria-label="Remove ${esc(p.name)}">×</button>` : ''}</li>`).join('')}
+      ${players.length < 2 ? '<li class="ghost">Waiting for friends to join…</li>' : ''}</ul>`;
+/* ---------- choosing teams in 4-player Carrom (0075_choose_teams.sql) ---------- */
+// Places 0 to 3 around the board: 0 and 2 are partners, 1 and 3 are partners. A player can move to a free place. The host
+// taps a player and then a place to move or swap them, or shuffles everyone.
+const teamRoom = room => OUTCOME.isTeams(room.game, +(room.rules || {}).players || 0) && room.kind === 'casual' && !room.match_id;
+// Seats from before 0075 can have gaps: their order gives the place.
+function teamPlaces(players) {
+  const at = [null, null, null, null], gaps = players.some(p => p.seat > 3);
+  [...players].sort((a, b) => a.seat - b.seat).slice(0, 4).forEach((p, i) => { at[gaps ? i : p.seat] = p; });
+  return at;
+}
+function teamsHtml(room, players, host) {
+  const at = teamPlaces(players), me = user.id, mine = at.findIndex(p => p && p.user_id === me) % 2, sel = R.teamSel && at.some(p => p && p.user_id === R.teamSel) ? R.teamSel : null;
+  const slot = i => {
+    const p = at[i];
+    if (!p) return `<button class="tslot free" type="button" data-place="${i}"><i aria-hidden="true">+</i><span>${sel ? 'Move here' : i % 2 === mine ? 'Free place' : 'Sit here'}</span></button>`;
+    const you = p.user_id === me, name = `${esc(p.name)}${you ? ' (you)' : ''}`;
+    return `<div class="tslot${you ? ' me' : ''}${sel === p.user_id ? ' sel' : ''}"><button type="button" ${host ? `data-place="${i}" data-who="${esc(p.user_id)}" aria-pressed="${sel === p.user_id}" aria-label="${sel && sel !== p.user_id ? `Swap with ${esc(p.name)}` : `Move ${esc(p.name)}`}"` : profAttr(p.user_id, false)}>${av(p.seat, p.name, p.user_id)}<span class="nm">${name}</span>${p.user_id === room.host_id ? '<small>Host</small>' : ''}</button>${host && !you ? `<button class="kickb" type="button" data-kick="${esc(p.user_id)}" data-n="${esc(p.name)}" aria-label="Remove ${esc(p.name)}">×</button>` : ''}</div>`;
+  };
+  const team = t => `<section class="tteam t${t}" aria-label="Team ${t + 1}"><h4>${t === mine ? 'Your team' : `Team ${t + 1}`}</h4>${slot(t)}${slot(t + 2)}</section>`;
+  return `<div class="teams" id="teams">${team(0)}<span class="vsx" aria-hidden="true">VS</span>${team(1)}</div>
+    <div class="teamfoot"><p class="small muted">${sel ? 'Now tap where they should sit.' : host ? 'Partners share the score. Tap a player to move them.' : 'Partners share the score. Tap a free place to change team.'}</p>${host && players.length > 2 ? `<button class="sec" id="tshuf" type="button">${RS_IC.again}<span>Shuffle</span></button>` : ''}</div>`;
+}
+function bindTeams(room, host) {
+  const el = $('#teams'); if (!el) return;
+  const send = async (fn, args, btn) => {
+    R.teamSel = null;
+    const {error} = await sb.rpc(fn, {p_room: room.id, ...args});
+    if (error) toast(missing(error) ? 'Choosing teams needs the latest database update (0075).' : errMsg(error), 'err');
+    else { beep('tap'); buzz(12); }
+    if (btn?.isConnected) busy(btn, false);
+    refresh(); if (R && R.mode === 'lobby') drawLobby();
+  };
+  el.addEventListener('click', e => {
+    const b = e.target.closest('[data-place]'); if (!b) return; e.stopPropagation();
+    const place = +b.dataset.place, who = b.dataset.who || null, sel = R.teamSel;
+    if (host && who && !sel) { R.teamSel = who; return drawLobby(); }
+    if (who && who === sel) { R.teamSel = null; return drawLobby(); }
+    send('room_take_seat', {p_seat: place, ...(sel ? {p_user: sel} : {})});
+  });
+  if ($('#tshuf')) $('#tshuf').onclick = e => { busy(e.currentTarget, true, 'Shuffling…'); send('room_shuffle_teams', {}, e.currentTarget); };
+}
+
 function drawLobby() {
   if (R.room.kind === 'quick' || R.room.kind === 'ranked') return drawSearch();
   const {room, players} = R, g = R.game, host = room.host_id === user.id;
@@ -3103,9 +3147,8 @@ function drawLobby() {
       <div class="invite"><input class="in" id="inv" readonly value="${esc(link)}" aria-label="Invite link"><button class="sec" id="cp" type="button">Copy link</button>
       ${navigator.share ? '<button class="sec" id="sh" type="button">Share</button>' : ''}<a class="wa" href="https://wa.me/?text=${msg}" target="_blank" rel="noopener">${waIcon}WhatsApp</a></div>
       <button class="invfb" id="ivb" type="button">${ICONS.friends}Invite friends</button>
-      <h3 style="margin-top:24px">Players <span class="muted" style="font-family:Nunito;font-size:16px;font-weight:800">${players.length} of ${room.max_players}</span></h3>
-      <ul class="plist">${players.map(p => `<li${profAttr(p.user_id, false)}${isBot(p.user_id) ? ' class="botl"' : ''}>${av(p.seat, p.name, p.user_id)}<span class="nm">${esc(p.name)}${p.user_id === user.id ? ' (you)' : ''}${isBot(p.user_id) ? '<span class="botb">Bot</span>' : ttl(p.user_id)}</span>${p.user_id === room.host_id ? '<span class="pill playing">Host</span>' : host ? `<button class="kickb" type="button" data-kick="${esc(p.user_id)}" data-n="${esc(p.name)}" aria-label="Remove ${esc(p.name)}">×</button>` : ''}</li>`).join('')}
-      ${players.length < 2 ? '<li class="ghost">Waiting for friends to join…</li>' : ''}</ul>
+      <h3 style="margin-top:24px">Players <span class="muted" style="font-family:Nunito;font-size:16px;font-weight:800">${players.length} of ${teamRoom(room) ? 4 : room.max_players}</span></h3>
+      ${teamRoom(room) ? teamsHtml(room, players, host) : plistHtml(room, players, host)}
       ${canAddBot() ? `<button class="sec addbot" id="abot" type="button">${ICONS.bot}<span>Add a bot</span></button>` : ''}
       ${roomBots() ? `<p class="small botnote">Games with a bot are just for fun: they don't count for history, the leaderboard, ranked or coins. If someone leaves, a bot plays their seat.</p>` : ''}
       ${roomBots() && host && !isGuest() && room.stake != null && !room.match_id ? '<p class="small botnote">Remove the bots to play for coins</p>' : ''}
@@ -3134,7 +3177,8 @@ function drawLobby() {
       onPick: async v => { if (v === (room.stake || 0)) return; const r = await rpc('room_set_stake', {p_room: room.id, p_stake: v}); if (r.error && R && R.mode === 'lobby') drawLobby(); }}); };
   $('#lv').onclick = e => confirmTap(e.currentTarget, host ? 'Tap again to close for everyone' : 'Tap again to leave', () => leave(host));
   if ($('#lvh')) $('#lvh').onclick = e => confirmTap(e.currentTarget, 'Tap again: the next player becomes host', () => leave(false));
-  $('.plist').addEventListener('click', e => {
+  bindTeams(room, host);
+  $('.plist, .teams').addEventListener('click', e => {
     const b = e.target.closest('[data-kick]'); if (!b) return; e.stopPropagation();
     if (isBot(b.dataset.kick)) return rpc('room_remove_bot', {p_room: room.id, p_bot: b.dataset.kick}, b).then(r => { if (!r.error) refresh(); });
     kickPlayer(b.dataset.kick, b.dataset.n, b);

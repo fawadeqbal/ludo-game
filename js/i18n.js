@@ -4,6 +4,9 @@
 // Add a line to UR to translate more of the app.
 (() => {
   const UR = {
+    // choosing teams (2026-12-22)
+    'Your team': 'آپ کی ٹیم', 'Team 1': 'ٹیم 1', 'Team 2': 'ٹیم 2', 'Free place': 'خالی جگہ', 'Sit here': 'یہاں بیٹھیں', 'Move here': 'یہاں لائیں', 'Shuffle': 'ٹیمیں بدلیں', 'Shuffling…': 'ٹیمیں بدل رہی ہیں…',
+    'Partners share the score. Tap a player to move them.': 'ساتھیوں کا اسکور ایک ہوتا ہے۔ کھلاڑی کو ہٹانے کے لیے اس پر دبائیں۔', 'Partners share the score. Tap a free place to change team.': 'ساتھیوں کا اسکور ایک ہوتا ہے۔ ٹیم بدلنے کے لیے خالی جگہ پر دبائیں۔', 'Now tap where they should sit.': 'اب وہ جگہ دبائیں جہاں انہیں بیٹھنا ہے۔',
     // winning a tournament (2026-12-22)
     'Champion!': 'چیمپئن!', 'Runner-up!': 'رنر اپ!', 'Share your win': 'اپنی جیت شیئر کریں', 'Collecting…': 'لیا جا رہا ہے…', 'title': 'خطاب', 'Top of the table': 'ٹیبل میں سب سے اوپر',
     // team results (2026-12-22)
