@@ -770,6 +770,25 @@ html.lite .rpot::after,html.lite .rsh .potw.won::after,html.lite .pwrays,html.li
 .tpkt .coin{width:14px;height:14px;flex:none}
 .tpkch{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.2)}
 .tpkch svg{width:17px;height:17px}
+/* The game page: each game on its own table, in the game's colours. Same strip, arrows and dots as the tables. */
+.tpgp .tsl{gap:7px}
+.gsl .tshd{justify-content:space-between;min-height:40px}
+.gsl .tsnm b{font-size:clamp(20px,5.8vw,24px)}
+.gsbeta{flex:none;align-self:flex-start;margin-top:2px;padding:2px 9px;border-radius:999px;background:rgba(255,255,255,.16);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28);font-size:10.5px;font-weight:900;letter-spacing:.8px;text-transform:uppercase}
+.gstb{margin:0 -8px}
+.gart{display:block;width:100%;height:auto}
+/* The game on the felt: boards lie flat on the table, dice stand up on it. */
+.gsga{position:absolute;left:21%;width:58%;top:-2%;filter:drop-shadow(0 8px 6px rgba(0,0,0,.5))}
+.gsga svg{display:block;width:100%;height:auto}
+.gsga.flat{top:4%;transform:perspective(420px) rotateX(34deg);transform-origin:50% 80%}
+.gsbl{font-size:12.5px;font-weight:700;line-height:1.3;text-align:center;color:rgba(255,255,255,.82);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.6em}
+.gsl .tspop[hidden]{display:none}
+.gsl .tsnums b{font-size:19px}
+.tpgp .tpnote{margin-top:-4px}
+/* The game you picked, on a form: its picture, its name and what it is, and an arrow to change it. */
+.gpk{grid-template-columns:52px minmax(0,1fr) 34px;padding:8px 12px 8px 8px}
+.gpk .nrart{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;background:rgba(0,0,0,.25)}
+.gpk .nrart svg{width:46px;height:auto}
 @media (max-height:720px){
   .tpage{--tsw:min(62vw,250px);gap:8px}
   .tpgame{padding:6px 6px 6px 8px}.tpgame .nrart{width:36px;height:36px}.tpgame .nrt small{display:none}
@@ -777,6 +796,7 @@ html.lite .rpot::after,html.lite .rsh .potw.won::after,html.lite .pwrays,html.li
   .tsnums{padding:6px 4px}.tsnums b{font-size:18px}
   .tpcta .muted{display:none}
   .tpq .tdgoal{display:none}
+  .gsbl{display:none}.tpgp .tpnote{display:none}
 }
 @media (min-width:760px){
   .tdeck{margin:0 -170px}

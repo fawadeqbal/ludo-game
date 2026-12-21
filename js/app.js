@@ -5721,20 +5721,95 @@ function popularGame() {
   for (const x of Object.values(GAMES)) { const s = liveStat(x.id); if (s.ready && s.online > n) { n = s.online; best = x.id; } }
   return best;
 }
-// Step 2: one big card per game. Tapping a card opens the next screen for it: a new room, quick match tables or practice.
+/* ---------- the game page: every game on its own table, side by side, that you swipe through like the tables ----------
+   One page for every place a game is picked: Play (a new room), Quick match, Vs computer, Offline and New tournament,
+   and over the club challenge form. The game in the middle is the choice; its button opens the next screen. */
+// Each game's felt, a few words that say what it is, and whether its board lies flat on the table (dice stand up).
+const GAME_LOOK = {
+  double_six: {c1: '#e0564b', c2: '#5c1119', tag: 'Roll doubles, chase the target', flat: false},
+  snakes: {c1: '#5cbf74', c2: '#164a2a', tag: 'Race to square 100', flat: true},
+  carrom: {c1: '#e2ad62', c2: '#6a3a12', tag: 'Pocket your colour, cover the queen', flat: true},
+  kat: {c1: '#6f9be0', c2: '#1b2c63', tag: 'Line up three, take a piece', flat: true}
+};
+const gameLook = g => GAME_LOOK[g.id] || {c1: '#9b7bff', c2: '#3a1f8f', tag: '', flat: false};
+// A wooden table seen from the front with the game's felt on top and a lamp's light on it. The game sits on the felt.
+let GS_N = 0;
+function gameScene(L) {
+  const n = ++GS_N, id = s => `gs${n}${s}`;
+  return `<svg class="gart" viewBox="0 0 240 150" aria-hidden="true"><defs>
+    <radialGradient id="${id('f')}" cx="50%" cy="30%" r="80%"><stop offset="0" stop-color="${L.c1}"/><stop offset=".7" stop-color="${L.c2}"/><stop offset="1" stop-color="#000" stop-opacity=".6"/></radialGradient>
+    <linearGradient id="${id('r')}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9a066"/><stop offset=".55" stop-color="#8e5527"/><stop offset="1" stop-color="#4a250f"/></linearGradient>
+    <linearGradient id="${id('e')}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b3815"/><stop offset="1" stop-color="#2c1408"/></linearGradient>
+    <radialGradient id="${id('l')}" cx="50%" cy="45%" r="50%"><stop offset="0" stop-color="#fff6d8" stop-opacity=".34"/><stop offset="1" stop-color="#fff6d8" stop-opacity="0"/></radialGradient></defs>
+    <ellipse cx="120" cy="140" rx="116" ry="9" fill="#000" opacity=".4"/>
+    <path d="M30 128v10M210 128v10" stroke="#2c1408" stroke-width="7" stroke-linecap="round"/>
+    <path d="M40 30H200L236 116H4Z" fill="url(#${id('r')})"/><path d="M4 116H236V128H4Z" fill="url(#${id('e')})"/>
+    <path d="M4 116H236" stroke="#f2c58e" stroke-opacity=".5" stroke-width="1.2"/>
+    <path d="M50 37H190L220 110H20Z" fill="url(#${id('f')})" stroke="rgba(0,0,0,.45)" stroke-width="2"/>
+    <path d="M57 42H183L210 105H30Z" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="1.1" stroke-dasharray="3 4"/>
+    <ellipse cx="120" cy="72" rx="92" ry="34" fill="url(#${id('l')})"/></svg>`;
+}
+// What the strip under each game says, by the screen the page is for. Live numbers fill in as they come.
+const gameNums = (g, kind) => {
+  const live = (lbl, k) => `<span><small>${lbl}</small><b data-live="${k}" data-lg="${g.id}">–</b></span>`;
+  const fact = (lbl, v) => `<span><small>${lbl}</small><b>${v}</b></span>`;
+  return kind === 'cpu' ? [fact('Against', 'Computer'), fact('Coins', 'None')]
+    : kind === 'offline' ? [fact('Players', 'One phone'), fact('Internet', 'Not needed')]
+    : [live('Online', 'online'), kind === 'quick' ? live('Searching', 'search') : kind === 'room' ? live('Open rooms', 'open') : live('In games', 'play')];
+};
+function gameSlide(g, kind, on, pos) {
+  const L = gameLook(g), [a, b] = gameNums(g, kind);
+  return `<button type="button" class="tsl gsl${on ? ' on' : ''}${pos ? ' ' + pos : ''}" style="--t1:${L.c1};--t2:${L.c2}" data-v="${g.id}" aria-pressed="${on}" aria-label="${esc(g.title)}">
+    <span class="tshd"><span class="tsnm"><b>${esc(g.title)}</b><small>${esc(L.tag)}</small></span>${g.beta ? '<span class="gsbeta">Beta</span>' : ''}</span>
+    <span class="tstb gstb">${gameScene(L)}<span class="gsga${L.flat ? ' flat' : ''}">${g.art || ''}</span></span>
+    <span class="tsnums">${a}<i aria-hidden="true"></i>${b}</span>
+    <span class="gsbl">${esc(g.blurb || '')}</span><span class="tspop" data-pop="${g.id}" hidden>Popular</span></button>`;
+}
+// The games each screen offers.
 const PICK = {room: ['#/new/', 'Pick a game to start'], quick: ['#/quick/', 'Pick a game, then a table'], cpu: ['#/cpu/', 'Pick a game to practise'],
   offline: ['#/offline/', 'Pass one phone around. No internet needed once a game starts.'], tournament: ['#/tnew/', 'Pick the game for your tournament']};
 const PICK_TITLE = {room: 'Choose a game', quick: 'Quick match', cpu: 'Vs computer', offline: 'Play on one phone', tournament: 'New tournament'};
-function renderPickGame(kind = 'room') {
-  const cur = kind === 'quick' ? QS.game : kind === 'cpu' || kind === 'offline' ? CPUSET.game : kind === 'tournament' ? TSET.game : SETUP.game, pop = popularGame(), [to, sub] = PICK[kind];
-  const list = Object.values(GAMES).filter(x => kind === 'quick' ? !x.casual && (modeOn(x.id, 'quick') || modeOn(x.id, 'ranked')) : kind === 'offline' ? modeOn(x.id, 'cpu') : kind === 'tournament' ? modeOn(x.id, 'tournament') : modeOn(x.id, kind));
-  app.innerHTML = `${backLink()}<div class="pickg"><h1 class="sech">${PICK_TITLE[kind]}</h1><p class="pgsub">${list.length ? sub : 'No games are open for this right now. Check back soon.'}</p>
-    <div class="pglist">${list.map(x => `<a class="game pgc" href="${to}${x.id}" data-g="${x.id}" aria-current="${x.id === cur}">
-      <span class="pgart">${x.art || ''}</span>
-      <span class="pgt"><b>${esc(x.title)}</b><span class="pgtags"><span class="pgtag" data-pop="${x.id}"${x.id === pop ? '' : ' hidden'}>Popular</span>${betaTag(x)}</span><small>${esc(x.blurb || '')}</small></span>
-      <span class="pgok" aria-hidden="true">${RS_IC.check}</span></a>`).join('')}</div></div>`;
-  liveLoad(true);
+const PICK_GO = {room: ['Next', 'Set up your room'], quick: ['Next', 'Choose your table'], cpu: ['Next', 'Pick who you play'],
+  offline: ['Next', 'Add the players'], tournament: ['Next', 'Set up your tournament'], club: ['Choose this game', 'For the club match']};
+const pickList = kind => Object.values(GAMES).filter(x => kind === 'quick' || kind === 'club' ? !x.casual && (kind === 'club' || modeOn(x.id, 'quick') || modeOn(x.id, 'ranked'))
+  : kind === 'offline' ? modeOn(x.id, 'cpu') : kind === 'tournament' ? modeOn(x.id, 'tournament') : modeOn(x.id, kind));
+// Draws the games into el. o: kind, cur, onMove(g), onTap(g). Returns the deck ({get, redraw}).
+function gameDeck(el, o) {
+  const list = pickList(o.kind);
+  return tableDeck(el, {list: list.map(x => x.id), cur: o.cur, noun: 'game', slide: (v, on, pos) => gameSlide(GAMES[v], o.kind, on, pos), onMove: o.onMove, onTap: o.onTap});
 }
+const goBtn = (kind, g) => { const [a, b] = PICK_GO[kind]; return `<b>${esc(a)}</b><small>${esc(g ? `${g.title} · ${b}` : b)}</small>`; };
+function renderPickGame(kind = 'room') {
+  const cur = kind === 'quick' ? QS.game : kind === 'cpu' || kind === 'offline' ? CPUSET.game : kind === 'tournament' ? TSET.game : SETUP.game, [to, sub] = PICK[kind];
+  const list = pickList(kind);
+  app.innerHTML = `${backLink()}<div class="tpage tpgp" id="gp">
+    <div class="tph"><h1 class="sech">${PICK_TITLE[kind]}</h1>${kind === 'quick' || kind === 'room' ? '<a class="wallink" href="#/wallet" id="suw" aria-label="Wallet"></a>' : ''}</div>
+    <p class="tpnote">${list.length ? sub : 'No games are open for this right now. Check back soon.'}</p>
+    <div class="tpd" id="gpd"></div>
+    ${list.length ? '<div class="sucta tpcta"><button class="btn gold nrgo" id="gpgo" type="button"></button></div>' : ''}</div>`;
+  if ($('#suw') && PG) $('#suw').innerHTML = coinsHtml(PG.coins) + (eco() ? gemsHtml(PG.gems) : '');
+  if (!list.length) return;
+  const paint = v => { $('#gpgo').innerHTML = goBtn(kind, GAMES[v]); };
+  const deck = gameDeck($('#gpd'), {kind, cur, onMove: paint, onTap: () => $('#gpgo').click()});
+  paint(deck.get());
+  $('#gpgo').onclick = () => go(to + deck.get());
+  paintLive(); liveLoad(true);
+}
+// The game page over a form (the club challenge). o: cur, title, onPick(gid).
+function pickGame(o) {
+  const s = sheet(`<div class="tpage tpov tpgp"><div class="tph"><h2 class="sech">${esc(o.title || 'Choose a game')}</h2></div><div class="tpd" id="gpd"></div>
+    <div class="sucta tpcta"><button class="btn gold nrgo" id="gpgo" type="button"></button></div></div>`);
+  s.el.classList.add('tpo');
+  const btn = s.el.querySelector('#gpgo'), paint = v => { btn.innerHTML = goBtn('club', GAMES[v]); };
+  const deck = gameDeck(s.el.querySelector('#gpd'), {kind: 'club', cur: o.cur, onMove: paint, onTap: () => btn.click()});
+  paint(deck.get()); paintLive();
+  btn.onclick = () => { s.close(); o.onPick(deck.get()); };
+  return s;
+}
+// The row on a form that shows the game you picked and opens the game page.
+const gameRow = (g, id) => { const L = gameLook(g);
+  return `<button type="button" class="tpk gpk" id="${id}" style="--t1:${L.c1};--t2:${L.c2}"><span class="nrart">${g.art || ''}</span>
+    <span class="tpkt"><b>${esc(g.title)}</b><small>${esc(L.tag)}</small></span><span class="tpkch" aria-label="Change the game">${DECK_ARROW(1)}</span></button>`; };
 // The rules of a game in a pop-up, for the New room screen and the lobby. Nothing changes until Save rules.
 function rulesSheet(g, rules, onSave, opts = {}) {
   let r = {...rules};
@@ -5916,14 +5991,15 @@ const DECK_ARROW = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentCol
 // Draws the tables into el and keeps the one in the middle as the choice. Returns {get, redraw(o)}.
 function tableDeck(el, o) {
   let cur = o.list.includes(o.cur) ? o.cur : o.list[0], raf = 0, settle = 0;
-  const html = () => `<div class="tdeck"><button type="button" class="tdnav" data-d="-1" aria-label="Previous table">${DECK_ARROW(0)}</button>
-    <div class="tdtrack" role="group" aria-label="Tables" tabindex="0">${o.list.map((v, k) => tableSlide(v, o, v === cur, posOf(k))).join('')}</div>
-    <button type="button" class="tdnav nx" data-d="1" aria-label="Next table">${DECK_ARROW(1)}</button></div>
-    <div class="tddots" aria-hidden="true">${o.list.map(v => `<i${v === cur ? ' class="on"' : ''}></i>`).join('')}</div>${tableGoal(o)}`;
+  // o.slide(v, on, pos) draws something else than a table (the game page), o.noun names it for the arrows.
+  const html = () => `<div class="tdeck"><button type="button" class="tdnav" data-d="-1" aria-label="Previous ${o.noun || 'table'}">${DECK_ARROW(0)}</button>
+    <div class="tdtrack" role="group" aria-label="${o.noun ? esc(o.noun) + 's' : 'Tables'}" tabindex="0">${o.list.map((v, k) => o.slide ? o.slide(v, v === cur, posOf(k)) : tableSlide(v, o, v === cur, posOf(k))).join('')}</div>
+    <button type="button" class="tdnav nx" data-d="1" aria-label="Next ${o.noun || 'table'}">${DECK_ARROW(1)}</button></div>
+    <div class="tddots" aria-hidden="true">${o.list.map(v => `<i${v === cur ? ' class="on"' : ''}></i>`).join('')}</div>${o.slide ? '' : tableGoal(o)}`;
   const posOf = k => { const d = k - o.list.indexOf(cur); return d === -1 ? 'pv' : d === 1 ? 'nv' : d < 0 ? 'fl' : d > 1 ? 'fr' : ''; };
   const track = () => el.querySelector('.tdtrack');
   const slideOf = v => [...track().children].find(s => s.dataset.v === String(v));
-  const toV = s => s.dataset.v === 'ranked' ? 'ranked' : +s.dataset.v;
+  const toV = s => o.list.find(v => String(v) === s.dataset.v);
   const center = (v, smooth) => { const t = track(), s = slideOf(v); if (!t || !s) return;
     const left = s.offsetLeft - (t.clientWidth - s.offsetWidth) / 2;
     if (t.scrollTo) t.scrollTo({left, behavior: smooth && !noMotion() ? 'smooth' : 'auto'}); else t.scrollLeft = left; };
@@ -6844,7 +6920,7 @@ async function renderRanked(arg) {
         <small>${nextT ? `${t[2] - RK.points} points to ${TIERS[nextT][0]}` : 'Top tier. Stay in the top 3 for a season badge.'}</small>
         ${myRew ? `<small class="rkrew">${RK.games >= need ? `Season reward so far: ${rewardText(myRew)}` : `Play ${need - RK.games} more ranked game${need - RK.games === 1 ? '' : 's'} to earn this season's reward`}</small>` : ''}</div>
     </section>
-    <div class="row2 rkplay">${Object.values(GAMES).filter(x => !x.casual && modeOn(x.id, 'quick')).map(x => `<a class="btn gold" href="#/quick/${x.id}">${ICONS.bolt} ${esc(x.title)}</a>`).join('')}</div>
+    <div class="rkplay"><a class="btn gold" href="#/quick">${ICONS.bolt} Play ranked</a></div>
     <p class="small muted rkhow">Every Quick match coin table is ranked. A win is +25 points, a loss −15, a tie +5. Silver at 300, Gold at 700 and Diamond at 1200.</p>
     ${RK.awards.length ? `<div class="medals">${RK.awards.map(a => `<span class="medal">${MEDAL[a.place]} ${esc(seasonName(a.season))}</span>`).join('')}</div>` : ''}
     <a class="seanav" href="#/season">${ICONS.podium}<span><b>Season standings</b><small>${RK.place ? `You're #${RK.place} of ${RK.players} in ${esc(seasonName(RK.season).split(' ')[0])}` : 'See who leads this month'}</small></span><span class="chev" aria-hidden="true">›</span></a>`;
@@ -7049,11 +7125,12 @@ function challengeSheet(c) {
   let gid = 'double_six', rules = {...GAMES[gid].defaults};
   const s = sheet(`<p class="kick">Club match</p><h2>Challenge ${esc(c.name)}</h2>
     <p class="lead">Members of both clubs join with the code, up to 6 a side. Every player meets every player of the other club, and each win is 3 points for the club.</p>
-    <div class="field"><b>Game</b><div class="seg" id="cg">${Object.values(GAMES).filter(x => !x.casual).map(x => `<button type="button" data-g="${x.id}" aria-pressed="${x.id === gid}">${esc(x.title)}</button>`).join('')}</div></div>
+    <div class="field"><b>Game</b><div id="cg">${gameRow(GAMES[gid], 'cgr')}</div></div>
     <div id="cre"></div><div id="cx"></div><button class="btn gold" id="cgo" type="button">Create the match</button>`);
   const bindR = () => GAMES[gid].bindRulesEditor($('#cre', s.el), rules, r => { rules = r; });
   bindR();
-  $('#cg', s.el).onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; gid = b.dataset.g; rules = {...GAMES[gid].defaults}; $('#cg', s.el).querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); bindR(); };
+  // The game opens the game page over the form; the rules start again for a new game.
+  $('#cg', s.el).onclick = () => pickGame({cur: gid, title: 'Game for the match', onPick: v => { if (v === gid) return; gid = v; rules = {...GAMES[gid].defaults}; $('#cg', s.el).innerHTML = gameRow(GAMES[gid], 'cgr'); bindR(); }});
   $('#cgo', s.el).onclick = async e => {
     const btn = e.currentTarget; busy(btn, true, 'Creating…');
     const {data, error} = await sb.rpc('club_challenge', {p_club: c.id, p_name: null, p_game: gid, p_rules: rules});
