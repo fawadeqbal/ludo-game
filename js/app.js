@@ -3054,8 +3054,8 @@ function drawLobby() {
   if ($('#lpub')) $('#lpub').onclick = async e => { const b = e.target.closest('[data-pub]'); if (!b || b.getAttribute('aria-pressed') === 'true') return; const on = b.dataset.pub === '1'; $('#lpub').querySelectorAll('[data-pub]').forEach(x => x.setAttribute('aria-pressed', x === b)); const r = await rpc('room_set_public', {p_room: room.id, p_public: on}); if (!r.error) { toast(on ? 'Your room is listed under Open rooms' : 'Only people with the link can join now'); } else if (R && R.mode === 'lobby') drawLobby(); };
   // The host changes the table on the table page. Everyone in the room sees the new table.
   if ($('#lst')) $('#lst').onclick = () => { const n = Math.max(2, players.length), more = players.length < room.max_players;
-    pickTable({title: 'Change the table', list: [...new Set([...ROOM_STAKES(room.game), room.stake || 0])].sort((x, y) => x - y), cur: room.stake || 0, lockAs: 'none',
-      big: v => ['Pot', v * n], plus: more, freeLine: 'No coins at stake',
+    pickTable({title: 'Change the table', gid: room.game, list: [...new Set([...ROOM_STAKES(room.game), room.stake || 0])].sort((x, y) => x - y), cur: room.stake || 0, lockAs: 'none',
+      big: v => ['Pot', v * n], plus: more, freeWin: ['Prize', 'None'],
       cta: v => [v ? 'Use this table' : 'Use the free table', v ? `Entry ${COIN}${fmtShort(v)} each · Pot ${COIN}${fmtShort(v * n)}${more ? '+' : ''}` : 'No entry'],
       onPick: async v => { if (v === (room.stake || 0)) return; const r = await rpc('room_set_stake', {p_room: room.id, p_stake: v}); if (r.error && R && R.mode === 'lobby') drawLobby(); }}); };
   $('#lv').onclick = e => confirmTap(e.currentTarget, host ? 'Tap again to close for everyone' : 'Tap again to leave', () => leave(host));
@@ -5560,11 +5560,11 @@ const tSplitText = (g, ko) => ko ? (tSplit(g) >= 100 ? 'The champion takes the w
 // Entry fee: one row with the fee picked, which opens the table page with Free (when open) and each open fee.
 // Fees above the wallet are locked there. onPick(v) runs with the fee chosen.
 const feeList = (g, cur) => { const list = [...(tfreeOn(g) ? [0] : []), ...tfeesOf(g)]; if (cur != null && !list.includes(cur)) list.push(cur); return list.sort((a, b) => a - b); };
-const feeSub = v => v ? `<span>Entry fee ${COIN}${fmtShort(v)}</span><span>Pot grows with every player</span>` : 'Free to enter';
+const feeSub = v => v ? `Entry fee ${COIN}${fmtK(v)}<i>·</i>Pot grows` : 'Free to enter';
 function feeTiles(g, cur, id) { return tableRow(cur || 0, {id, sub: feeSub, freeName: 'Free tournament'}); }
 function feePick(g, cur, have, onPick) {
-  return pickTable({title: 'Entry fee', note: 'Everyone pays this to join. The pot grows with every player.', list: feeList(g, cur), cur, have, lockAs: 'dis',
-    big: v => ['Entry fee', v], line: 'Pot grows with every player', freeLine: 'No entry fee',
+  return pickTable({title: 'Entry fee', note: 'Everyone pays this to join. The pot grows with every player.', gid: g, list: feeList(g, cur), cur, have, lockAs: 'dis',
+    big: () => ['Pot', null], entryLabel: 'Entry fee', freeWin: ['Pot', 'None'],
     cta: v => [v ? 'Use this entry fee' : 'Make it free', v ? `${tableName(v)} · ${COIN}${fmtShort(v)} each` : 'Free to enter'], onPick});
 }
 // The server cleans these rules, so they're complete. Without settings: the standard rules, which have no gem re-rolls.
@@ -5760,7 +5760,7 @@ function renderNewRoom(gid) {
     if (mode === 'coins' && was !== 'coins') tables();
   };
   // The table page, over this screen. The table in the middle when you tap Choose is the room's entry.
-  const tables = () => pickTable({title: 'Choose a table', list: ENTRY, cur: SETUP.stake, have: PG ? PG.coins : 0, guest: isGuest(), lockAs: 'lk', plus: gid !== 'kat',
+  const tables = () => pickTable({title: 'Choose a table', gid, list: ENTRY, cur: SETUP.stake, have: PG ? PG.coins : 0, guest: isGuest(), lockAs: 'lk', plus: gid !== 'kat',
     cta: v => ['Choose this table', `Entry ${COIN}${fmtShort(v)} · Win ${COIN}${fmtShort(v * 2)}${gid !== 'kat' ? '+' : ''}`], onPick: v => { SETUP.stake = v; draw(); }});
   $('#sustake').onclick = e => { if (e.target.closest('[data-tpk]')) tables(); };
   $('#nf').onsubmit = async e => {
@@ -5828,47 +5828,67 @@ function coinPile(ix) {
 /* ---------- the table page: big tables side by side that you swipe through, like a real card table lobby ----------
    One page for every place a coin table is picked: Quick match (the screen itself), and New room, the room lobby and
    tournament entry fees (it opens over them from the table row). A slide is 'ranked', 0 (the free table) or an entry. */
-// o: list, cur, have, guest, lockAs ('lk' locked by coins, 'dis' greyed: tournament fees, 'none' never locked),
-// big(v) -> [label, coins] (default Win 2x), plus (the pot can grow), live(v) (status html), pop (the busiest table),
-// freeLine (the free table's small line), onMove(v) (the slide in the middle changed).
+// o: list, cur, have, guest, gid (the game, drawn on the table), lockAs ('lk' locked by coins, 'dis' greyed: tournament
+// fees, 'none' never locked), big(v) -> [label, coins or null] (the second number; default Prize 2x), entryLabel,
+// plus (the pot can grow), live(v) (status html), pop (the busiest table), freeWin ([label, text] for the free table),
+// onMove(v) (the slide in the middle changed).
 const tLocked = (v, o) => v === 'ranked' ? !!o.guest : v > 0 && o.lockAs !== 'none' && (o.guest || v > o.have);
-function tableSlide(v, o, on) {
-  const lk = tLocked(v, o);
-  let em, name, tag, art, big, line, cls = '', vars = '';
-  if (v === 'ranked') {
-    em = MEDAL_RK; name = 'Ranked'; tag = 'Climb the tiers'; cls = 'tsr';
-    art = '<span class="tsfx" aria-hidden="true">🏅</span>'; big = '<small>Win</small><b>+25 <i>points</i></b>'; line = 'Free · Lose −15';
-  } else if (!v) {
-    em = '🤝'; name = 'Free table'; tag = 'Just for fun'; cls = 'tsf';
-    art = '<span class="tsfx" aria-hidden="true">🤝</span>'; big = '<small>Entry</small><b>Free</b>'; line = o.freeLine || 'No entry';
-  } else {
-    const L = lookOf(v), [bl, bv] = o.big ? o.big(v) : ['Win', v * 2];
-    em = L.icon; name = L.name; tag = L.tagline; cls = lookCls(v); vars = ` style="${lookVars(v)}"`;
-    art = `<span class="tspile">${coinPile(tierIx(v))}</span>`;
-    big = `<small>${esc(bl)}</small><b>${COIN}${fmtShort(bv)}${o.plus ? '+' : ''}</b>`; line = o.line ? esc(o.line) : `Entry ${COIN}<b>${fmtShort(v)}</b>`;
-  }
+// The colours of a slide: a named table's own, green for the free table and purple for Ranked.
+const slideLook = v => v === 'ranked' ? {c1: '#9b7bff', c2: '#3a1f8f', icon: MEDAL_RK, name: 'Ranked', tagline: 'Climb the tiers'}
+  : !v ? {c1: '#56a57c', c2: '#1f5239', icon: '🤝', name: 'Free table', tagline: 'Just for fun'} : lookOf(v);
+// A real table seen from the front: chairs, a wooden (then mahogany, then gold) rim, the table's felt, a lamp's light
+// and coins on the felt that grow with the table. The game's own picture sits on the felt (see tableSlide).
+let TA_N = 0;
+function tableArt(v, mini) {
+  const L = slideLook(v), n = ++TA_N, id = s => `ta${n}${s}`, ix = v > 0 ? tierIx(v) : 0;
+  const rim = ix >= 8 ? ['#ffe7a3', '#d9a432', '#7d5210'] : ix >= 4 ? ['#b2654a', '#6e2b1b', '#33120a'] : ['#d39a62', '#8e5527', '#4a250f'];
+  const chair = (x, y, s, r) => `<g transform="translate(${x} ${y}) scale(${s}) rotate(${r})"><rect x="-17" y="-24" width="34" height="30" rx="9" fill="url(#${id('ch')})"/><rect x="-14" y="-21" width="28" height="7" rx="3.5" fill="#fff" opacity=".12"/></g>`;
+  const coin = (x, y) => `<ellipse cx="${x}" cy="${y + 1.6}" rx="7.5" ry="3" fill="#8a5a12"/><ellipse cx="${x}" cy="${y}" rx="7.5" ry="3" fill="#ffd25e" stroke="#b8862a" stroke-width="1"/>`;
+  const stacks = v > 0 ? [[176, 88, 3], [190, 80, 2], [162, 80, 2], [186, 96, 4], [200, 89, 3], [170, 98, 5]].slice(0, Math.min(6, 1 + Math.floor(ix / 2)))
+    .map(([x, y, h]) => Array.from({length: h + Math.floor(ix / 4)}, (_, k) => coin(x, y - k * 3.2)).join('')).join('') : '';
+  return `<svg class="tart" viewBox="0 0 240 ${mini ? 120 : 150}" aria-hidden="true"><defs>
+    <radialGradient id="${id('f')}" cx="50%" cy="38%" r="70%"><stop offset="0" stop-color="${L.c1}"/><stop offset=".75" stop-color="${L.c2}"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>
+    <linearGradient id="${id('r')}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${rim[0]}"/><stop offset=".5" stop-color="${rim[1]}"/><stop offset="1" stop-color="${rim[2]}"/></linearGradient>
+    <linearGradient id="${id('ch')}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${L.c2}"/><stop offset="1" stop-color="#0d0a12"/></linearGradient></defs>
+    ${mini ? '' : `<ellipse cx="120" cy="${mini ? 104 : 132}" rx="112" ry="13" fill="#000" opacity=".38"/>${chair(52, 50, 1, -14)}${chair(188, 50, 1, 14)}`}
+    <g transform="translate(0 ${mini ? -18 : 0})"><ellipse cx="120" cy="96" rx="108" ry="46" fill="${rim[2]}"/>
+    <ellipse cx="120" cy="88" rx="108" ry="46" fill="url(#${id('r')})"/>
+    <ellipse cx="120" cy="86" rx="92" ry="36" fill="url(#${id('f')})" stroke="rgba(0,0,0,.45)" stroke-width="2.5"/>
+    <ellipse cx="120" cy="86" rx="85" ry="31" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="1.2" stroke-dasharray="3 4"/>
+    <ellipse cx="112" cy="74" rx="58" ry="14" fill="#fff" opacity=".09"/>${stacks}</g>
+    ${mini ? '' : `${chair(14, 104, .9, -70)}${chair(226, 104, .9, 70)}`}</svg>`;
+}
+function tableSlide(v, o, on, pos) {
+  const lk = tLocked(v, o), L = slideLook(v), g = GAMES[o.gid];
+  const num = (lbl, val) => `<span><small>${esc(lbl)}</small><b>${val}</b></span>`;
+  let a, b;
+  if (v === 'ranked') { a = num('Entry', 'Free'); b = num('Win', '+25 <i>pts</i>'); }
+  else if (!v) { const [fl, ft] = o.freeWin || ['Prize', 'None']; a = num('Entry', 'Free'); b = num(fl, esc(ft)); }
+  else { const [bl, bv] = o.big ? o.big(v) : ['Prize', v * 2];
+    a = num(o.entryLabel || 'Entry', `${COIN}${fmtShort(v)}`); b = num(bl, bv == null ? 'Grows' : `${COIN}${fmtShort(bv)}${o.plus ? '+' : ''}`); }
   const st = lk ? `<span class="tsneed">${ECO_IC.lock}${v === 'ranked' || o.guest ? 'Save your progress first' : `Win ${fmtN(v - o.have)} more coins`}</span>`
     : (o.live && o.live(v)) || '';
-  return `<button type="button" class="tsl ${cls}${lk ? ' tlk' : ''}${on ? ' on' : ''}"${vars} data-v="${v}" aria-pressed="${on}" aria-label="${esc(name)}${lk ? ', locked' : ''}">
-    <span class="tsem" aria-hidden="true">${esc(em || '')}</span><span class="tsh"><b>${esc(name)}</b>${o.pop === v && !lk ? '<span class="qtkpop">Popular</span>' : ''}</span><span class="tstag">${esc(tag || '')}</span>
-    <span class="tsfelt"><i></i>${art}</span><span class="tsbig">${big}</span><span class="tsent">${line}</span><span class="tsst">${st}</span>${lk ? `<span class="tslock" aria-hidden="true">${ECO_IC.lock}</span>` : ''}</button>`;
+  return `<button type="button" class="tsl${v > 0 ? ' ' + lookCls(v) : ''}${lk ? ' tlk' : ''}${on ? ' on' : ''}${pos ? ' ' + pos : ''}" style="--t1:${L.c1};--t2:${L.c2}" data-v="${v}" aria-pressed="${on}" aria-label="${esc(L.name)}${lk ? ', locked' : ''}">
+    <span class="tshd">${L.icon ? `<span class="tsem" aria-hidden="true">${esc(L.icon)}</span>` : ''}<span class="tsnm"><b>${esc(L.name)}</b>${L.tagline ? `<small>${esc(L.tagline)}</small>` : ''}</span></span>
+    <span class="tstb">${tableArt(v)}${g && g.art ? `<span class="tsga">${g.art}</span>` : ''}${lk ? `<span class="tslock" aria-hidden="true">${ECO_IC.lock}</span>` : ''}</span>
+    <span class="tsnums">${a}<i aria-hidden="true"></i>${b}</span><span class="tsst">${st}</span>${o.pop === v && !lk ? '<span class="tspop">Popular</span>' : ''}</button>`;
 }
-// How close you are to the next locked table, with a bar.
+// How close you are to the next locked table, with a bar. Nothing when every table is open.
 function tableGoal(o) {
   if (o.guest) return `<div class="qtgoal tdgoal">${ECO_IC.lock}<span>Save your progress to play for coins.</span></div>`;
   if (o.lockAs === 'none') return '';
   const next = o.list.find(v => typeof v === 'number' && v > o.have);
-  return next ? `<div class="qtgoal tdgoal"><span class="qtgt">Win <b>${fmtN(next - o.have)}</b> more coins to open the ${esc(tableName(next))}</span><span class="qtbar"><i style="width:${Math.max(4, Math.min(100, Math.round(o.have / next * 100)))}%"></i></span></div>`
-    : o.list.some(v => v > 0) ? '<div class="qtgoal tdgoal"><span class="qtgt">Every coin table is open to you.</span></div>' : '';
+  return next ? `<div class="qtgoal tdgoal"><span class="qtgt">Win <b>${fmtN(next - o.have)}</b> more coins to open the ${esc(tableName(next))}</span><span class="qtbar"><i style="width:${Math.max(4, Math.min(100, Math.round(o.have / next * 100)))}%"></i></span></div>` : '';
 }
 const DECK_ARROW = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d ? 'M9 5l7 7-7 7' : 'M15 5l-7 7 7 7'}"/></svg>`;
 // Draws the tables into el and keeps the one in the middle as the choice. Returns {get, redraw(o)}.
 function tableDeck(el, o) {
   let cur = o.list.includes(o.cur) ? o.cur : o.list[0], raf = 0, settle = 0;
   const html = () => `<div class="tdeck"><button type="button" class="tdnav" data-d="-1" aria-label="Previous table">${DECK_ARROW(0)}</button>
-    <div class="tdtrack" role="group" aria-label="Tables" tabindex="0">${o.list.map(v => tableSlide(v, o, v === cur)).join('')}</div>
+    <div class="tdtrack" role="group" aria-label="Tables" tabindex="0">${o.list.map((v, k) => tableSlide(v, o, v === cur, posOf(k))).join('')}</div>
     <button type="button" class="tdnav nx" data-d="1" aria-label="Next table">${DECK_ARROW(1)}</button></div>
     <div class="tddots" aria-hidden="true">${o.list.map(v => `<i${v === cur ? ' class="on"' : ''}></i>`).join('')}</div>${tableGoal(o)}`;
+  const posOf = k => { const d = k - o.list.indexOf(cur); return d === -1 ? 'pv' : d === 1 ? 'nv' : d < 0 ? 'fl' : d > 1 ? 'fr' : ''; };
   const track = () => el.querySelector('.tdtrack');
   const slideOf = v => [...track().children].find(s => s.dataset.v === String(v));
   const toV = s => s.dataset.v === 'ranked' ? 'ranked' : +s.dataset.v;
@@ -5878,7 +5898,8 @@ function tableDeck(el, o) {
   const mark = v => {
     if (v === cur) return; cur = v;
     const i = o.list.indexOf(v);
-    [...track().children].forEach((s, k) => { s.classList.toggle('on', k === i); s.setAttribute('aria-pressed', k === i); });
+    [...track().children].forEach((s, k) => { const p = posOf(k); s.classList.toggle('on', k === i); s.setAttribute('aria-pressed', k === i);
+      for (const c of ['pv', 'nv', 'fl', 'fr']) s.classList.toggle(c, c === p); });
     el.querySelectorAll('.tddots i').forEach((d, k) => d.classList.toggle('on', k === i));
     el.querySelector('.tdnav').disabled = i <= 0; el.querySelector('.tdnav.nx').disabled = i >= o.list.length - 1;
     o.onMove && o.onMove(v);
@@ -5918,13 +5939,13 @@ function pickTable(o) {
     s.close(); o.onPick(v); };
   return s;
 }
-// The row on a form that shows the table you picked and opens the table page.
+// The row on a form that shows the table you picked, as a small table, and opens the table page.
 function tableRow(v, o = {}) {
-  const L = v > 0 ? lookOf(v) : null, [bl, bv] = v > 0 && o.big ? o.big(v) : ['Win', v * 2];
-  const sub = o.sub ? o.sub(v) : v > 0 ? `<span>Entry ${COIN}${fmtShort(v)}</span><span>${esc(bl)} ${COIN}${fmtShort(bv)}${o.plus ? '+' : ''}</span>` : esc(o.freeLine || 'No entry · no coins at stake');
-  return `<button type="button" class="tpk ${v > 0 ? lookCls(v) : 'ttf'}"${v > 0 ? ` style="${lookVars(v)}"` : ''}${o.id ? ` id="${o.id}"` : ''} data-tpk="${v}"${o.dis ? ' disabled' : ''}>
-    <span class="tpkem" aria-hidden="true">${L ? esc(L.icon || '') : '🤝'}</span><span class="tpkt"><b>${esc(L ? L.name : o.freeName || 'Free table')}</b><small>${sub}</small></span>
-    ${o.dis ? '' : `<span class="tpkch">${esc(o.change || 'Change')}${DECK_ARROW(1)}</span>`}</button>`;
+  const L = slideLook(v), [bl, bv] = v > 0 && o.big ? o.big(v) : ['Prize', v * 2];
+  const sub = o.sub ? o.sub(v) : v > 0 ? `Entry ${COIN}${fmtK(v)}<i>·</i>${esc(bl)} ${bv == null ? 'grows' : COIN + fmtK(bv) + (o.plus ? '+' : '')}` : esc(o.freeLine || 'No entry · no coins at stake');
+  return `<button type="button" class="tpk${v > 0 ? ' ' + lookCls(v) : ''}" style="--t1:${L.c1};--t2:${L.c2}"${o.id ? ` id="${o.id}"` : ''} data-tpk="${v}"${o.dis ? ' disabled' : ''}>
+    <span class="tpkart">${tableArt(v, true)}</span><span class="tpkt"><b>${esc(v > 0 ? L.name : o.freeName || 'Free table')}</b><small>${sub}</small></span>
+    ${o.dis ? '' : `<span class="tpkch" aria-label="${esc(o.change || 'Change')}">${DECK_ARROW(1)}</span>`}</button>`;
 }
 function renderTables(gid) {
   const qOn = modeOn(gid, 'quick'), rOn = modeOn(gid, 'ranked');
@@ -5947,8 +5968,8 @@ function renderTables(gid) {
     const have = PG ? PG.coins : 0, guest = isGuest(), quickOn = qOn && !featOff('quick');
     const rk = rOn && !featOff('ranked'), free = quickOn && freeOn(gid), coins = quickOn && eco() ? [...tablesOf(gid)].sort((a, b) => a - b) : [];
     const pop = coins.reduce((b, v) => busyAt(v) > busyAt(b) ? v : b, coins[0]);
-    return {have, guest, lockAs: 'lk', list: [...(rk ? ['ranked'] : []), ...(free ? [0] : []), ...coins], pop: pop != null && busyAt(pop) > 0 ? pop : undefined, live,
-      freeLine: 'A win pays 25 coins'};
+    return {have, guest, gid, lockAs: 'lk', list: [...(rk ? ['ranked'] : []), ...(free ? [0] : []), ...coins], pop: pop != null && busyAt(pop) > 0 ? pop : undefined, live,
+      freeWin: ['Win', '25 coins']};
   };
   // The table chosen last stays chosen while it's open; otherwise the free table, Ranked or the biggest coin table you can afford.
   const pickOf = o => { const want = QS.pick ?? QS.stake ?? 0; if (o.list.includes(want) && !tLocked(want, o)) return want;

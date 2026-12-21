@@ -30,7 +30,7 @@ const click = el => el.dispatchEvent(new w.MouseEvent('click', {bubbles: true, c
 const fill = (s, v) => { const e = $(s); e.value = v; e.dispatchEvent(new w.Event('input', {bubbles: true})); };
 const db = () => JSON.parse(w.localStorage.getItem('mockdb'));
 const setDb = f => { const d = db(); f(d); w.localStorage.setItem('mockdb', JSON.stringify(d)); };
-const nameOf = el => el.querySelector('.tsh b').textContent;
+const nameOf = el => el.querySelector('.tsnm b').textContent;
 const go = async (h, sel) => { w.location.hash = '#/'; await sleep(250); w.location.hash = h; return until(() => $(sel)); };
 
 await until(() => $('#af'), 15000);
@@ -52,10 +52,12 @@ ok($('#qtl .tsl.on')?.dataset.v === '0', 'the free table is in the middle at fir
 ok(byEntry(100) && nameOf(byEntry(100)) === 'Harbour Club', '100 table is the Harbour Club: ' + (byEntry(100) && nameOf(byEntry(100))));
 ok(byEntry(5000) && nameOf(byEntry(5000)) === 'Skyline Terrace', '5K table is the Skyline Terrace');
 ok(/--t1:#3fc1a8/.test(byEntry(100).getAttribute('style') || ''), '100 table carries its own colours: ' + byEntry(100).getAttribute('style'));
-ok(byEntry(100).querySelector('.tstag')?.textContent === 'Your first real stakes', '100 table shows its tagline');
+ok(byEntry(100).querySelector('.tsnm small')?.textContent === 'Your first real stakes', '100 table shows its tagline');
 ok(byEntry(100).querySelector('.tsem')?.textContent === '⚓', '100 table shows its emblem');
 const top = cards[cards.length - 1];
 ok(top.classList.contains('ttx'), `the biggest table (${top.dataset.v}) gets the gold rim`);
+ok(!!byEntry(100).querySelector('.tart') && !!byEntry(100).querySelector('.tsga svg'), 'each table is drawn as a table with the game on it');
+ok(!/Every coin table is open/.test(w.document.body.textContent), 'no "every coin table is open" line');
 click(top); await sleep(80);
 ok(top.classList.contains('tlk') && /Locked/.test($('#qgo').textContent), 'a table above your coins is locked and Play says so: ' + $('#qgo').textContent.trim());
 click(byEntry(1000)); await sleep(100);
@@ -76,7 +78,7 @@ await go('#/quick/double_six', '#qtl .tsl'); await sleep(300);
 cards = $$('#qtl .tsl').filter(c => +c.dataset.v > 0);
 ok(nameOf(byEntry(100)) === 'Copper Den' && /--t1:#112233;--t2:#445566/.test(byEntry(100).getAttribute('style')), '100 table takes the admin name and colours');
 ok(nameOf(byEntry(500)) === 'Copper Den', '500 table, with no look of its own, wears the look below it');
-ok(nameOf(byEntry(5000)) === 'Grand Hall' && !byEntry(5000).querySelector('.tstag').textContent && !byEntry(5000).querySelector('.tsem').textContent, '5K wears Grand Hall, with no tagline or emblem');
+ok(nameOf(byEntry(5000)) === 'Grand Hall' && !byEntry(5000).querySelector('.tsnm small') && !byEntry(5000).querySelector('.tsem'), '5K wears Grand Hall, with no tagline or emblem');
 ok(nameOf(byEntry(5000000)) === 'Sky Palace' && byEntry(5000000).classList.contains('ttx'), '5M wears Sky Palace with the gold rim');
 ok(!cards.some(c => nameOf(c) === 'Broken'), 'a look with a bad colour is skipped');
 
