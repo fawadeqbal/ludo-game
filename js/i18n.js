@@ -20,7 +20,6 @@
     'Free · Win +25 points, lose −15': 'مفت · جیت پر +25، ہار پر −15', 'Free table · No entry': 'مفت ٹیبل · کوئی داخلہ نہیں',
     'Save your progress first': 'پہلے اپنی پیش رفت محفوظ کریں', 'Save your progress': 'پیش رفت محفوظ کریں',
     'Save your progress to play for coins.': 'سکوں کے لیے کھیلنے کو اپنی پیش رفت محفوظ کریں۔',
-    'Every coin table is open to you.': 'ہر سکوں والی ٹیبل آپ کے لیے کھلی ہے۔',
     'If nobody is free in 30 seconds, you can play the computer instead.': 'اگر 30 سیکنڈ میں کوئی نہ ملے تو آپ کمپیوٹر سے کھیل سکتے ہیں۔',
     'No tables are open for this game right now. Check back soon.': 'اس گیم کی ابھی کوئی ٹیبل کھلی نہیں۔ کچھ دیر بعد دیکھیں۔',
     'Starter table': 'اسٹارٹر ٹیبل', 'Rookie table': 'روکی ٹیبل', 'Copper table': 'کاپر ٹیبل', 'Champion table': 'چیمپئن ٹیبل', 'Pot': 'کل رقم', 'No coins': 'کوئی سکے نہیں', 'No entry': 'کوئی داخلہ نہیں', 'Table': 'ٹیبل', 'Bronze table': 'برانز ٹیبل', 'Silver table': 'سلور ٹیبل', 'Gold table': 'گولڈ ٹیبل', 'Platinum table': 'پلاٹینم ٹیبل',
