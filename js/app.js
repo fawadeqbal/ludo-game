@@ -5989,7 +5989,7 @@ function tableGoal(o) {
 const DECK_ARROW = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d ? 'M9 5l7 7-7 7' : 'M15 5l-7 7 7 7'}"/></svg>`;
 // Draws the tables into el and keeps the one in the middle as the choice. Returns {get, redraw(o)}.
 function tableDeck(el, o) {
-  let cur = o.list.includes(o.cur) ? o.cur : o.list[0], raf = 0, settle = 0;
+  let cur = o.list.includes(o.cur) ? o.cur : o.list[0], raf = 0, settle = 0, dragAt = 0;
   // o.slide(v, on, pos) draws something else than a table (the game page), o.noun names it.
   // No arrow buttons: you swipe, the phone's own scrolling carries it on and snaps to the nearest one.
   const html = () => `<div class="tdeck">
@@ -6026,8 +6026,23 @@ function tableDeck(el, o) {
   const bind = () => {
     const t = track();
     t.onscroll = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; look(); near(); }); clearTimeout(settle); settle = setTimeout(() => { look(); near(); }, 120); };
-    t.onclick = e => { const s = e.target.closest('.tsl'); if (!s) return; const v = toV(s); if (v !== cur) { mark(v); center(v, true); } else if (o.onTap) o.onTap(v); };
+    t.onclick = e => { if (Date.now() - dragAt < 300) return; const s = e.target.closest('.tsl'); if (!s) return; const v = toV(s); if (v !== cur) { mark(v); center(v, true); } else if (o.onTap) o.onTap(v); };
     t.onkeydown = e => { const k = {ArrowLeft: -1, ArrowRight: 1}[e.key]; if (!k) return; e.preventDefault(); step(k); };
+    // With a mouse (big screens), drag the strip like a finger; a quick drag carries on to the next card.
+    t.onpointerdown = e => {
+      if (e.pointerType !== 'mouse' || e.button !== 0) return;
+      const x0 = e.clientX, s0 = t.scrollLeft; let moved = false, lx = x0, lt = performance.now(), vx = 0;
+      const mv = ev => { const dx = ev.clientX - x0; if (!moved && Math.abs(dx) < 6) return;
+        if (!moved) { moved = true; t.classList.add('drag'); }
+        const now = performance.now(); vx = (ev.clientX - lx) / Math.max(1, now - lt); lx = ev.clientX; lt = now;
+        t.scrollLeft = s0 - dx; };
+      const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up);
+        if (!moved) return; t.classList.remove('drag');
+        const i = o.list.indexOf(cur), k = vx < -0.4 ? 1 : vx > 0.4 ? -1 : 0;
+        const v = o.list[Math.max(0, Math.min(o.list.length - 1, i + k))]; mark(v); center(v, true);
+        dragAt = Date.now(); };
+      addEventListener('pointermove', mv); addEventListener('pointerup', up);
+    };
   };
   const step = k => { const i = o.list.indexOf(cur) + k; if (i < 0 || i >= o.list.length) return; const v = o.list[i]; mark(v); center(v, true); };
   const draw = () => { el.innerHTML = html(); bind(); center(cur, false); look(); requestAnimationFrame(() => { center(cur, false); look(); }); };
