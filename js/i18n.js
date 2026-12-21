@@ -4,6 +4,8 @@
 // Add a line to UR to translate more of the app.
 (() => {
   const UR = {
+    // team results (2026-12-22)
+    'Your team wins!': 'آپ کی ٹیم جیت گئی!', 'Your team won!': 'آپ کی ٹیم جیت گئی!', 'Your team lost': 'آپ کی ٹیم ہار گئی',
     // the table page: big tables to swipe through (2026-12-21)
     'Just for fun': 'صرف تفریح کے لیے', 'Free · Lose −15': 'مفت · ہار پر −15', 'A win pays 25 coins': 'جیت پر 25 سکے', 'Choose this table': 'یہ ٹیبل چنیں',
     'Change the table': 'ٹیبل بدلیں', 'Use this table': 'یہ ٹیبل لیں', 'Use the free table': 'مفت ٹیبل لیں', 'Entry fee': 'داخلہ فیس', 'Use this entry fee': 'یہ داخلہ فیس لیں',

@@ -1736,8 +1736,10 @@ const gameName = g => /^Quick match · \d+ coins$/.test(g.room_name || '') ? 'Qu
 function gameItem(g, uid = user.id) {
   const me = g.players.find(p => p.user_id === uid) || {};
   const gm = GAMES[g.game] || {title: g.game};
-  const opp = g.players.filter(p => p.user_id !== uid).sort((a, b) => (a.rank || 9) - (b.rank || 9));
-  const n = Math.max(g._n || 0, g.players.length);
+  const all = Math.max(g._n || 0, g.players.length), teams = OUTCOME.isTeams(g.game, all);
+  const mates = teams ? (gameEnd(g, uid).mine?.players || []).map(p => p.user_id) : [];
+  const opp = g.players.filter(p => p.user_id !== uid && !mates.includes(p.user_id)).sort((a, b) => (a.rank || 9) - (b.rank || 9));
+  const n = teams ? 2 : all;   // two teams: a win or a loss, never "3rd of 4"
   const res = gameRes(g, me), best = opp[0];
   const first = p => esc((p.name || '?').split(' ')[0]);
   const names = opp.length ? opp.slice(0, 2).map(first).join(', ') + (opp.length > 2 ? ` +${opp.length - 2}` : '') : n > 1 ? `${n - 1} player${n > 2 ? 's' : ''}` : 'Solo game';
@@ -1754,7 +1756,12 @@ function gameItem(g, uid = user.id) {
 }
 const MH_SHORT = {double_six: 'Double six', snakes: 'Snakes', carrom: 'Carrom', kat: 'Kat'};
 // w win, d tie at the top, l anything else.
-const gameRes = (g, me) => me.rank === 1 ? ((g.winner_names || []).length > 1 ? 'd' : 'w') : 'l';
+// A profile's list can come without the other players' rows, so the saved winners settle a tie there.
+const gameEnd = (g, uid) => OUTCOME.of(g.game, g.players.map(p => ({...p, rk: p.rank})), uid);
+const gameRes = (g, me) => {
+  if (g.players.length > 1) return {win: 'w', tie: 'd'}[gameEnd(g, me.user_id).result] || 'l';
+  return me.rank === 1 ? ((g.winner_names || []).length > 1 && !OUTCOME.isTeams(g.game, g._n || 0) ? 'd' : 'w') : 'l';
+};
 // "Today", "Yesterday", "Mon 14 Dec": headers between days, like a match history in a phone game.
 function dayLabel(ts) {
   const d = new Date(ts), t = new Date(); t.setHours(0, 0, 0, 0);
@@ -1840,24 +1847,16 @@ async function renderScorecard(id) {
   const game = GAMES[g.game] || {title: g.game, rulesSummary: () => '', scorecard: () => ''};
   const me = g.players.find(p => p.user_id === user.id);
   const mins = g.started_at ? Math.max(1, Math.round((new Date(g.finished_at) - new Date(g.started_at)) / 60000)) : null;
-  const win = g.winner_names || [], tie = win.length > 1;
   // A results screen the way games show one: the outcome in big letters, a podium with each score, the details below.
-  const ranked = [...g.players].sort((a, b) => a.rank - b.rank || b.score - a.score);
-  const mine = p => p.user_id === user.id;
-  const tone = me ? (me.rank === 1 ? 'win' : 'lose') : 'watch';
-  const head = me ? (me.rank === 1 ? (tie ? 'Tie!' : 'Victory!') : `${ordinal(me.rank)} place`) : tie ? "It's a tie" : `${esc(win[0] || '')} wins`;
-  const unit = game.unit === 'square' ? 'square' : 'points';
-  const pd = p => `<div class="pd pd${Math.min(p.rank, 3)}${mine(p) ? ' me' : ''}"${profAttr(p.user_id)}>${p.rank === 1 ? crown : ''}${av(p.seat, p.name, p.user_id)}<b>${esc(p.name)}</b><span class="v">${p.score}</span><span class="l">${unit}</span><div class="blk">${ordinal(p.rank)}</div></div>`;
-  const top = ranked.slice(0, 3), order = top.length === 3 ? [top[1], top[0], top[2]] : top.length === 2 ? [top[1], top[0]] : top;
-  const rest = ranked.slice(3).map(p => `<li class="${mine(p) ? 'me' : ''}"${profAttr(p.user_id)}><span class="rk">${p.rank}</span>${av(p.seat, p.name, p.user_id)}<b>${esc(p.name)}</b><span class="v">${p.score}</span></li>`).join('');
+  const end = OUTCOME.of(g.game, [...g.players].sort((a, b) => a.rank - b.rank || b.score - a.score).map(p => ({...p, rk: p.rank})), user.id);
+  const {tone, head} = rsHead(end);
   const chip = (ic, t) => `<span>${ic}${t}</span>`;
   const rules = game.rulesSummary(g.rules);
   app.innerHTML = `${back}<div class="page scp">
     <section class="schero sc-${tone}">
       <div class="shtop"><span class="shart">${game.art || ''}</span><span class="shnm"><b>${esc(game.title)}</b><span>${esc(gameName(g))}${g.round > 1 ? ` · Game ${g.round}` : ''}</span>${playedAs(g).html}</span>${rsModeTag(rsMode({match: g.match, tour: g.match ? {name: g.match.tournament, rounds: g.match.rounds, format: g.match.format} : null, roomName: g.room_name}))}</div>
       <h2 class="shres">${head}</h2>
-      <div class="podium3 scpod n${top.length}">${order.map(pd).join('')}</div>
-      ${rest ? `<ol class="screst">${rest}</ol>` : ''}
+      ${rsPodium(end, game.unit === 'square' ? 'square' : 'points')}
       <div class="shchips">${chip(SC_IC.cal, esc(fmtDate(g.finished_at)))}${mins ? chip(SC_IC.clock, mins + ' min') : ''}${g.room_code && !/^(Quick|Ranked) match/.test(g.room_name || '') ? chip(SC_IC.hash, esc(g.room_code)) : ''}${rules ? `<button type="button" class="shrl" aria-expanded="false">${SC_IC.info}Rules</button>` : ''}</div>
       ${rules ? `<p class="shrules" hidden>${esc(rules)}</p>` : ''}
       ${g.match ? `<button type="button" class="tlink" data-t="${esc(g.match.tournament_id)}">${ICONS.trophy}${esc(g.match.tournament)} · ${esc(stageName(g.match.rounds, g.match.round, g.match.format))} ›</button>` : ''}
@@ -3301,21 +3300,27 @@ function rsRank(players) {
   return [...players].map(p => ({...p, rk: p.forfeit ? live.length + 1 : 1 + above(p)}))
     .sort((a, b) => a.rk - b.rk || b.score - a.score || (a.seat || 0) - (b.seat || 0));
 }
+const teamNames = ps => ps.map(p => String(p.name || '').split(' ')[0]).join(' & ');
 // The podium for the top three (second, first, third) and a short list for everyone else.
-function rsPodium(ranked, unit) {
+// Teams stand on it together: the winners first, both partners on one block.
+function rsPodium({teams, sides, ranked}, unit) {
   const me = user && user.id;
+  if (teams) {
+    const team = s => `<div class="pd pd${s.rk} team${s.players.some(p => p.user_id === me) ? ' me' : ''}${s.left ? ' ff' : ''}">${s.rk === 1 && !s.left ? crown : ''}<span class="tmav">${s.players.map(p => `<span${profAttr(p.user_id)}>${av(p.seat, p.name, p.user_id)}</span>`).join('')}</span><b>${esc(teamNames(s.players))}</b><span class="v">${s.score}</span><span class="l">${s.left ? 'left' : unit}</span><div class="blk">${ordinal(s.rk)}</div></div>`;
+    return `<div class="podium3 scpod n2">${[...sides].reverse().map(team).join('')}</div>`;
+  }
   const pd = p => `<div class="pd pd${Math.min(p.rk, 3)}${p.user_id === me ? ' me' : ''}${p.forfeit || p.gone ? ' ff' : ''}"${profAttr(p.user_id)}>${p.rk === 1 && !p.forfeit ? crown : ''}${av(p.seat, p.name, p.user_id)}<b>${esc(p.name)}</b><span class="v">${p.score}</span><span class="l">${p.forfeit ? 'left' : p.gone ? 'gone' : unit}</span><div class="blk">${p.forfeit ? '–' : ordinal(p.rk)}</div></div>`;
   const top = ranked.slice(0, 3), order = top.length === 3 ? [top[1], top[0], top[2]] : top.length === 2 ? [top[1], top[0]] : top;
   const rest = ranked.slice(3).map(p => `<li class="${p.user_id === me ? 'me' : ''}"${profAttr(p.user_id)}><span class="rk">${p.forfeit ? '–' : p.rk}</span>${av(p.seat, p.name, p.user_id)}<b>${esc(p.name)}</b><span class="v">${p.score}</span></li>`).join('');
   return `<div class="podium3 scpod n${top.length}">${order.map(pd).join('')}</div>${rest ? `<ol class="screst">${rest}</ol>` : ''}`;
 }
 // The big banner: art, game, what kind of game, the result in big letters, one line under it, the podium.
-function rsHero({game, mode, place, tone, head, sub, ranked, chips = '', extra = '', enter}) {
+function rsHero({game, mode, place, tone, head, sub, end, chips = '', extra = '', enter}) {
   const unit = game.unit === 'square' ? 'square' : 'points';
   return `<section class="schero rsh sc-${tone}${enter ? ' enter' : ''}">
     <div class="shtop"><span class="shart">${game.art || ''}</span><span class="shnm"><b>${esc(game.title)}</b>${place ? `<span>${esc(place)}</span>` : ''}</span>${mode ? rsModeTag(mode) : ''}</div>
     <h2 class="shres">${head}</h2>${sub ? `<p class="rssub">${sub}</p>` : ''}
-    ${rsPodium(ranked, unit)}
+    ${rsPodium(end, unit)}
     ${chips ? `<div class="shchips">${chips}</div>` : ''}${extra}
   </section>`;
 }
@@ -3328,13 +3333,22 @@ function rsStats(ranked, g, noteFor) {
     return `<li class="${p.rk === 1 && !p.forfeit ? 'w' : ''}${p.user_id === me ? ' me' : ''}"${profAttr(p.user_id)}><span class="rk">${p.forfeit ? '–' : p.rk}</span>${av(p.seat, p.name, p.user_id)}<span class="n"><b>${esc(p.name)}${p.user_id === me ? ' <i>you</i>' : isBot(p.user_id) || p.bot ? ' <i>bot</i>' : ''}</b>${ttl(p.user_id)}<small>${esc(note)}${p.gone ? ' · left the room' : ''}</small>${g.resultChips ? g.resultChips(p) : ''}</span><span class="t">${p.score}</span></li>`;
   }).join('')}</ol></section>`;
 }
-// Banner words from where I finished.
-function rsHead(ranked, meId, watchName) {
-  const me = ranked.find(p => p.user_id === meId), win = ranked.filter(p => p.rk === 1 && !p.forfeit), tie = win.length > 1;
-  if (!me) return {tone: 'watch', head: tie ? "It's a tie!" : `${esc(win[0]?.name || watchName || '')} wins!`};
-  if (me.forfeit) return {tone: 'lose', head: 'You left'};
-  if (me.rk === 1) return tie ? {tone: 'tie', head: win.length === 2 && ranked.filter(p => !p.forfeit).length === 2 ? 'Draw!' : "It's a tie!"} : {tone: 'win', head: 'Victory!'};
-  return ranked.filter(p => !p.forfeit).length === 2 ? {tone: 'lose', head: 'Defeat'} : {tone: 'lose', head: `${ordinal(me.rk)} place`};
+// Banner words from how the game ended (js/outcome.js).
+function rsHead({teams, sides, winners, tie, mine, result}) {
+  const two = sides.filter(x => !x.left).length <= 2, names = teams ? teamNames(winners) : winners[0]?.name || '';
+  switch (result) {
+    case 'watch': return {tone: 'watch', head: tie ? "It's a tie!" : `${esc(names)} ${teams && winners.length > 1 ? 'win' : 'wins'}!`};
+    case 'left': return {tone: 'lose', head: 'You left'};
+    case 'win': return {tone: 'win', head: teams ? 'Your team wins!' : 'Victory!'};
+    case 'tie': return {tone: 'tie', head: two ? 'Draw!' : "It's a tie!"};
+    default: return {tone: 'lose', head: teams ? 'Your team lost' : two ? 'Defeat' : `${ordinal(mine.rk)} place`};
+  }
+}
+// The line under the banner when the game has no words of its own.
+function rsWhy({teams, winners, tie}, g, top) {
+  const names = esc(winners.map(w => w.name).join(' and '));
+  return tie ? `${teams ? 'Both teams' : names} share the top score of ${top}.` : teams ? `${names} won with ${top} ${top === 1 ? 'point' : 'points'}.`
+    : g.unit === 'square' ? `${names} reached square 100 first.` : `Top score of ${top}.`;
 }
 
 // What this game paid: coins, gems, XP toward the next level, ranked points, challenges, new rewards.
@@ -3419,12 +3433,12 @@ function drawResults(celebrate) {
   const resPlayers = (R.fin.gr && R.fin.gr.players) || [];
   for (const p of resPlayers) if (!R.fin.players.some(x => x.user_id === p.user_id)) R.fin.players.push({...p, state: {results: p.results || [], ...(room.game === 'snakes' && p.rank && !p.forfeit ? {place: p.rank} : {})}});
   const all = R.fin.players.map(p => { const now = R.players.find(x => x.user_id === p.user_id); return now ? {...now} : {...p, gone: true}; });
-  const ranked = rsRank(all), gone = ranked.filter(p => p.gone);
-  const top = ranked[0]?.score ?? 0, winners = ranked.filter(p => p.rk === 1 && !p.forfeit);
+  const end = OUTCOME.of(room.game, rsRank(all), R.watch ? null : user.id), {ranked, winners} = end, gone = ranked.filter(p => p.gone);
+  const top = ranked[0]?.score ?? 0;
   const quit = ranked.find(p => p.forfeit), soWin = superOver(all);
   const iWon = winners.some(w => w.user_id === user.id);
-  const {tone, head} = rsHead(ranked, R.watch ? null : user.id);
-  const why = g.id === 'kat' ? katWhy(R.last && R.last.round === room.round ? R.last.data : null, winners) : winners.length > 1 ? `${esc(winners.map(w => w.name).join(' and '))} share the top score of ${top}.` : g.unit === 'square' ? `${esc(winners[0]?.name || '')} reached square 100 first.` : soWin ? `Won in a super over, ${top} in all.` : `Top score of ${top}.`;
+  const {tone, head} = rsHead(end);
+  const why = g.id === 'kat' ? katWhy(R.last && R.last.round === room.round ? R.last.data : null, winners) : soWin && !end.tie ? `Won in a super over, ${top} in all.` : rsWhy(end, g, top);
   const sub = (quit ? (quit.user_id === user.id ? 'You left the game. ' : `${esc(quit.name)} left the game. `) : '') + (quit && ranked.filter(p => !p.forfeit).length < 2 ? '' : why);
   const gr = R.fin.gr, mins = gr && gr.started_at ? Math.max(1, Math.round((parseTs(gr.finished_at) - parseTs(gr.started_at)) / 60000)) : null;
   const rules = g.rulesSummary(room.rules);
@@ -3435,7 +3449,7 @@ function drawResults(celebrate) {
   if (celebrate && !R.watch) { R.rwKey = key; R.rw = null; R.rwWait = true; }
   const showRw = !R.watch && PG_OK && R.rwKey === key && (R.rw || R.rwWait);
   app.innerHTML = `${backLink()}<div class="page rsp">
-    ${rsHero({game: g, mode: rsMode({room}), place, tone, head, sub, ranked, chips, enter: celebrate,
+    ${rsHero({game: g, mode: rsMode({room}), place, tone, head, sub, end, chips, enter: celebrate,
       extra: `${rules ? `<p class="shrules" hidden>${esc(rules)}</p>` : ''}${pot}`})}
     ${showRw ? rwHtml(R.rw || 'wait') : ''}
     ${R.watch ? `<section class="card rmp"><div class="row2"><button class="btn gold" id="lv" type="button">Back to friends</button></div></section>` : rmPanel(room, gone, host)}
@@ -4136,7 +4150,7 @@ function drawMatchResults(celebrate) {
   if (celebrate && mine) { R.rwKey = key; R.rw = null; R.rwWait = true; }
   const showRw = mine && PG_OK && R.rwKey === key && (R.rw || R.rwWait);
   app.innerHTML = `${backLink(matchBack(), 'Tournament')}<div class="page rsp">
-    ${rsHero({game: g, mode: rsMode({room, tour, match}), place: tour?.name ? '' : room.name, tone, head: title, sub: sub2, ranked, enter: celebrate})}
+    ${rsHero({game: g, mode: rsMode({room, tour, match}), place: tour?.name ? '' : room.name, tone, head: title, sub: sub2, end: OUTCOME.of(room.game, ranked, me), enter: celebrate})}
     ${showRw ? rwHtml(R.rw || 'wait') : ''}
     <section class="card rmp">${tie && !w ? readyBtn('rp', 'Replay match', readySet(room), players.find(x => x.user_id !== me)) : `<a class="btn gold" href="${matchBack()}">${ICONS.trophy}<span>Back to tournament</span></a>`}</section>
     <div class="rsacts"><a class="rsa" id="fsc" hidden href="#/history">${RS_IC.card}<span>Scorecard</span></a>${tie && !w ? `<a class="rsa" href="${matchBack()}">${ICONS.trophy}<span>Tournament</span></a>` : ''}</div>
@@ -5433,12 +5447,12 @@ function katWhy(d, winners) {
   return why[e] || (w ? `${w} wins.` : 'A draw.');
 }
 function cpuResults({won, players, room, hotseat}) {
-  const g = GAMES[room.game], ranked = rsRank(players.map(p => ({...p, bot: !hotseat && p.user_id !== user.id})));
-  const {tone, head} = rsHead(ranked, user.id), top = ranked[0].score, winners = ranked.filter(p => p.rk === 1);
-  const sub = g.id === 'kat' ? katWhy(CPU.lastData, winners) : winners.length > 1 ? `${esc(winners.map(w => w.name).join(' and '))} share the top score of ${top}.` : g.unit === 'square' ? `${esc(winners[0].name)} reached square 100 first.` : `Top score of ${top}.`;
+  const g = GAMES[room.game], end = OUTCOME.of(room.game, rsRank(players.map(p => ({...p, bot: !hotseat && p.user_id !== user.id}))), hotseat ? null : user.id);
+  const {ranked, winners} = end, {tone, head} = rsHead(end), top = ranked[0].score;
+  const sub = g.id === 'kat' ? katWhy(CPU.lastData, winners) : rsWhy(end, g, top);
   const off = !!CPUSET.hot, home = (off ? '#/offline/' : '#/cpu/') + CPUSET.game;
   app.innerHTML = `${backLink(home, off ? 'One phone' : 'Vs computer')}<div class="page rsp">
-    ${rsHero({game: g, mode: rsMode({cpu: true}), place: hotseat ? `${players.length} players, one phone` : room.game === 'kat' ? `Computer: ${KAT_LV[CPUSET.lvl] || 'Medium'}` : `${CPUSET.bots} computer player${CPUSET.bots === 1 ? '' : 's'}`, tone: hotseat ? 'win' : tone, head: hotseat ? (winners.length > 1 ? 'Draw!' : `${esc(winners[0].name)} wins!`) : head, sub, ranked, enter: true,
+    ${rsHero({game: g, mode: rsMode({cpu: true}), place: hotseat ? `${players.length} players, one phone` : room.game === 'kat' ? `Computer: ${KAT_LV[CPUSET.lvl] || 'Medium'}` : `${CPUSET.bots} computer player${CPUSET.bots === 1 ? '' : 's'}`, tone: hotseat ? 'win' : tone, head: hotseat && end.tie ? 'Draw!' : head, sub, end, enter: true,
       chips: `<button type="button" class="shrl" aria-expanded="false">${SC_IC.info}Rules</button>`, extra: `<p class="shrules" hidden>${esc(g.rulesSummary(room.rules))}</p>`})}
     <section class="card rmp"><button class="btn gold rmbig" id="rm" type="button">${RS_IC.again}<span>Rematch</span></button>
       <p class="small muted">${off ? 'Games on one phone' : 'Practice games'} don't change your coins, level or ranking.</p>
@@ -6933,11 +6947,11 @@ async function endSteps(r) {
 function overStep(r) {
   const room = r.room, g = r.game, all = [...r.players.map(p => ({...p}))];
   for (const p of r.endPlayers || []) if (!all.some(x => x.user_id === p.user_id)) all.push({...p, forfeit: true});
-  const ranked = rsRank(all), me = ranked.find(p => p.user_id === user.id), win = ranked.filter(p => p.rk === 1 && !p.forfeit);
+  const end = OUTCOME.of(room.game, rsRank(all), user.id), {ranked, winners: win, teams} = end;
   const quit = ranked.find(p => p.forfeit && p.user_id !== user.id), first = n => esc(String(n || '').split(' ')[0]);
-  const tone = !me || me.forfeit ? 'lose' : win.length > 1 && me.rk === 1 ? 'tie' : me.rk === 1 ? 'win' : 'lose';
-  const head = me && me.forfeit ? 'You left the game' : tone === 'tie' ? "It's a draw!" : tone === 'win' ? 'You won!' : 'You lost';
-  const sub = quit && tone === 'win' ? `${first(quit.name)} left the game` : tone === 'lose' && win[0] ? `${first(win[0].name)} won this one` : tone === 'tie' ? 'Same score, nobody loses' : 'Well played!';
+  const tone = ['win', 'tie'].includes(end.result) ? end.result : 'lose';
+  const head = end.result === 'left' ? 'You left the game' : tone === 'tie' ? "It's a draw!" : tone === 'win' ? (teams ? 'Your team won!' : 'You won!') : teams ? 'Your team lost' : 'You lost';
+  const sub = quit && tone === 'win' ? `${first(quit.name)} left the game` : tone === 'lose' && win[0] ? `${teams ? esc(teamNames(win)) : first(win[0].name)} won this one` : tone === 'tie' ? 'Same score, nobody loses' : 'Well played!';
   const unit = g.unit === 'square' ? '' : esc(g.unit || 'points');
   const card = p => `<div class="gsp${p.user_id === user.id ? ' mine' : ''}${p.rk === 1 && !p.forfeit ? ' first' : ''}${p.forfeit ? ' left' : ''}">${p.rk === 1 && !p.forfeit ? `<span class="govcr" aria-hidden="true">${crown}</span>` : ''}${av(p.seat, p.name, p.user_id)}<b>${p.user_id === user.id ? 'You' : esc(p.name || 'Player')}</b>${p.forfeit ? '<small>Left</small>' : unit ? `<small>${p.score} ${unit}</small>` : ''}</div>`;
   const el = stepShow(`gsover t-${tone}`, `<div class="gscard">
