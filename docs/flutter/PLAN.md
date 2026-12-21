@@ -14,7 +14,7 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 | F3 | Data layer, offline first | ☐ | 0 / 13 |
 | F4 | App shell: sign-in, home, navigation | ☐ | 0 / 10 |
 | F5 | First game end to end: Double six | ☐ | 0 / 10 |
-| F6 | Snakes, Kat, Carrom, offline and nearby play | ☐ | 0 / 12 |
+| F6 | Snakes, Kat, Carrom, offline and nearby play | ☐ | 0 / 13 |
 | F7 | Ways to play: quick match, coin tables, ranked, tournaments, clubs | ☐ | 0 / 8 |
 | F8 | Social and economy | ☐ | 0 / 9 |
 | F9 | Polish, performance, release | ☐ | 0 / 9 |
@@ -122,7 +122,8 @@ Friends in the same place can play each other on their own phones with no intern
 4. **Safe on shared Wi-Fi.** The host shows a short code that joiners type in, and accepts nobody else.
 5. **Friendly games only.** They never change coins, gems or ranked places, because the server didn't see them. They do appear in the local history.
 6. **Permissions are asked only when a player opens Play nearby**, with one line on why: Local Network on iPhone, Nearby devices on Android (plus Location on older Android versions).
-7. **If phones can't see each other**, which some public Wi-Fi networks cause on purpose, the screen says so and suggests a hotspot.
+7. **Voice chat works too.** The phones talk directly over WebRTC on the same local link, with no internet and no relay (local addresses only, no STUN or TURN). The call is set up over the game's own connection instead of the server. Android Nearby does the same over its Wi-Fi Direct link; if only Bluetooth is available, the voice button is off and says why.
+8. **If phones can't see each other**, which some public Wi-Fi networks cause on purpose, the screen says so and suggests a hotspot.
 
 ## 2. Architecture
 
@@ -308,6 +309,7 @@ tools/
 - ☐ **F6.10** Same Wi-Fi or hotspot: host, find by mDNS, join by code, sockets, Local Network permission. Done when: an iPhone and an Android phone finish a game in airplane mode with one phone's hotspot on.
 - ☐ **F6.11** Android Nearby Connections as a second transport. Done when: two Android phones finish a game with no Wi-Fi or mobile data and no setup.
 - ☐ **F6.12** Play nearby screens: host or join, code, lobby, permission reasons, help when phones can't see each other.
+- ☐ **F6.13** Voice in nearby play: WebRTC directly between the phones, call setup over the game's connection, mute and speaker buttons, microphone permission asked on first use. The voice code is shared with F8.3, and only the call setup differs. Done when: an iPhone and an Android phone talk during a hotspot game in airplane mode.
 
 ### F7. Ways to play
 - ☐ **F7.1** Quick match: one step at a time, coin tables, searching screen, always meet.
@@ -371,6 +373,7 @@ Each screen needs a reference shot (F0.3) and a passing diff.
 | 2026-12-21 | Crash reports: Firebase Crashlytics, keep `log_client_error` (F0.5) | Fawad's call: free, native symbols, shares Firebase with push |
 | 2026-12-21 | The web look is the baseline, not the limit: fix inconsistencies and raise the bar in Flutter (section 1d) | Fawad's call: this is the version going to market against competitors |
 | 2026-12-21 | Play nearby without internet: same Wi-Fi or hotspot as the main mode, plus Android Nearby Connections (section 1e) | Fawad's call: friends together can play with no connection, on iPhone and Android |
+| 2026-12-21 | Voice chat works in nearby play, directly between the phones (F6.13) | Fawad's call: friends offline should be able to talk too |
 
 ## Design changes log
 
