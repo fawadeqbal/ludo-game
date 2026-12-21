@@ -8,7 +8,7 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 
 | Phase | Name | Status | Tasks done |
 |---|---|---|---|
-| F0 | Decisions and reference capture | ◐ | 3 / 6 |
+| F0 | Decisions and reference capture | ◐ | 5 / 6 |
 | F1 | Foundation: repo, packages, CI | ◐ | 0 / 8 |
 | F2 | Design system, pixel perfect | ☐ | 0 / 10 |
 | F3 | Data layer, offline first | ☐ | 0 / 13 |
@@ -143,9 +143,9 @@ tools/
 | Errors | One `Failure` sealed class + `Result<T>` | No raw exceptions crossing layers |
 | Fonts | Bundled Lilita One + Nunito (500, 700, 800, 900) | Same look offline, no network font flash |
 | Localization | Flutter gen-l10n, ARB files, English + Urdu (RTL) | Matches today's `i18n.js` |
-| Voice | Decide in F0.4 (keep current relay or move to LiveKit) | |
+| Voice | Same as web: WebRTC (`flutter_webrtc`) with the current Supabase signalling and TURN relay | Cross-play voice works between web and app with no new server (F0.4) |
 | Push | Firebase Cloud Messaging + APNs | Store builds need native push |
-| Crash reports | Keep `log_client_error` RPC plus Sentry or Crashlytics (F0.5) | |
+| Crash reports | Firebase Crashlytics, plus the `log_client_error` RPC for the shared admin view | Free, native crash symbolication, and Firebase is already needed for push (F0.5) |
 
 ## 3. Pixel-perfect method
 
@@ -187,8 +187,8 @@ tools/
 - ☑ **F0.2** Create the `game-night-app` repo (private), with this plan linked from its README. Done when: the repo exists and CI is green on an empty app. (2026-12-21, [game-night-app](https://github.com/fawadeqbal/game-night-app), CI green)
 - ☑ **F0.3** Capture reference shots for every screen (section 3). Done when: the shot set is committed and indexed by screen name. (2026-12-21: 168 states × 6 variants = 1,008 shots from web `77b6a2a`, [index](https://github.com/fawadeqbal/game-night-app/blob/main/test/reference/INDEX.md), re-run with `tools/ref_shots/capture.py`)
 - ☐ **F0.3b** Fill the capture gaps listed in `tools/ref_shots/README.md`: tournament bracket and match screens, clubs with members, season standings, calendar, Carrom and Kat results.
-- ☐ **F0.4** Voice decision: current relay or LiveKit. Done when: written below with the reason.
-- ☐ **F0.5** Crash and analytics decision: Sentry or Firebase. Done when: written below.
+- ☑ **F0.4** Voice decision: current relay or LiveKit. Done when: written below with the reason. (2026-12-21: same as web, WebRTC plus the current relay)
+- ☑ **F0.5** Crash and analytics decision: Sentry or Firebase. Done when: written below. (2026-12-21: Firebase Crashlytics)
 - ✕ **F0.6** Fix the web crash reporter version (`js/crash.js` still sends `gn-v21`). Dropped from this plan: the web app stays as it is. Flutter reports carry their own `platform` and version instead.
 
 ### F1. Foundation
@@ -317,6 +317,8 @@ Each screen needs a reference shot (F0.3) and a passing diff.
 | 2026-12-21 | Offline first: the UI reads a local database, safe writes go through an outbox, the server stays the authority | Fawad's call: the app must open and work without a connection |
 | 2026-12-21 | Flutter 3.50.3 (Dart 3.14.3), pub workspace | Latest stable; one `pub get` for all packages |
 | 2026-12-21 | Separate repo `game-night-app`; SQL stays in `ludo-game` | Pages serves this repo's root; keeps one source for migrations |
+| 2026-12-21 | Voice: same as web, WebRTC plus the current relay (F0.4) | Fawad's call: cross-play voice with no new server |
+| 2026-12-21 | Crash reports: Firebase Crashlytics, keep `log_client_error` (F0.5) | Fawad's call: free, native symbols, shares Firebase with push |
 
 ## Design changes log
 
