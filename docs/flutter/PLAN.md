@@ -1,0 +1,267 @@
+# Game Night in Flutter: the plan and tracker
+
+We are rebuilding the Game Night app in Flutter. It keeps the **same design, pixel for pixel**, and the **same Supabase backend**, but gets a clean, layered, tested codebase that can grow.
+This file is the single source of truth for that work. Every task has an id, a status and a "done when" line.
+Tick a task only when its pull request is merged.
+
+Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (say why)
+
+| Phase | Name | Status | Tasks done |
+|---|---|---|---|
+| F0 | Decisions and reference capture | ◐ | 1 / 6 |
+| F1 | Foundation: repo, packages, CI | ☐ | 0 / 8 |
+| F2 | Design system, pixel perfect | ☐ | 0 / 10 |
+| F3 | Data layer over Supabase | ☐ | 0 / 8 |
+| F4 | App shell: sign-in, home, navigation | ☐ | 0 / 8 |
+| F5 | First game end to end: Double six | ☐ | 0 / 9 |
+| F6 | Snakes, Kat, Carrom | ☐ | 0 / 7 |
+| F7 | Ways to play: quick match, coin tables, ranked, tournaments, clubs | ☐ | 0 / 8 |
+| F8 | Social and economy | ☐ | 0 / 9 |
+| F9 | Polish, performance, release | ☐ | 0 / 9 |
+
+Last updated: 2026-12-21
+
+---
+
+## 1. What stays and what changes
+
+**Stays:**
+- **The Supabase backend** (project `game-night`), with its 65 migration files (numbered up to 0072) and about 130 RPCs the app calls. The server already decides every roll, turn, coin and result, so Flutter is a new client on the same API. New SQL still goes in `supabase/migrations/` in this repo.
+- **The design:** colours, 12 board themes, fonts (Lilita One for display, Nunito for text), shapes and motion. The tokens are in [DESIGN_TOKENS.md](DESIGN_TOKENS.md).
+- **The web app** keeps running at gamenight.fawadiqbal.dev until Flutter reaches parity.
+- **The admin panel** stays in Next.js.
+
+**Changes:**
+- One 7,450-line `app.js` and 4,200 lines of CSS become small, layered packages with one owner each.
+- Repeated UI (game frame, table cards, coin chips, result cards, sheets) becomes one shared widget each.
+- Every layer gets tests, and CI blocks merges that break the rules in section 4.
+
+## 2. Architecture
+
+### Layers (dependencies point down only)
+
+```
+presentation   screens, widgets, Riverpod controllers (UI state only)
+     ↓
+application    use cases: JoinRoom, Roll, StartQuickMatch, BuyItem ... (one flow, one class)
+     ↓
+domain         pure Dart: entities (Room, Player, Wallet, Tournament), value objects,
+               repository interfaces, game engines. No Flutter, no Supabase imports.
+     ↑ implements
+data           Supabase repositories, DTOs + mappers, realtime streams, local cache
+```
+
+- **Domain** depends on nothing. **Data** implements domain interfaces. **Presentation** only talks to **application** use cases and reads domain models.
+- **Money and moves are decided by the server.** The client only asks (RPC) and shows what the server says (realtime). Offline vs computer games are the one exception: they run the domain engine locally.
+
+### Repository layout (a Dart pub workspace in a new repo, `game-night-app`)
+
+```
+apps/
+  game/                     the player app (iOS, Android, and web later)
+    lib/
+      bootstrap/            env, DI (Riverpod overrides), error zones, crash reporting
+      router/               go_router config: one route tree, deep links, guards
+      features/
+        auth/  home/  rooms/  lobby/  play/  results/  quick_match/  ranked/
+        tournaments/  clubs/  friends/  watch/  chat/  voice/  notifications/
+        profile/  history/  replay/  leaderboard/  season/  shop/  store/
+        stash/  activities/  calendar/  referrals/  wallet/  settings/  offline/
+          <feature>/
+            application/    use cases + controllers
+            presentation/   screens + feature-only widgets
+packages/
+  design_system/            tokens, BoardTheme, typography, components, icons, Widgetbook
+  domain/                   entities, value objects, repository interfaces, failures
+  game_engines/             GameEngine interface + double_six, snakes, kat, carrom (pure Dart)
+  game_render/              Flame boards: snakes board, carrom table and physics view, dice
+  data/                     Supabase client wrapper, repositories, DTOs, realtime, cache
+  core/                     Result type, logging, analytics, l10n (en, ur), clock, utils
+tools/
+  widgetbook/               the design-system gallery app
+  ref_shots/                scripts that capture web reference screenshots
+```
+
+### Key choices
+
+| Concern | Choice | Why |
+|---|---|---|
+| State | Riverpod (code generation) | Testable, no BuildContext in logic, easy overrides in tests |
+| Navigation | go_router | One route tree, deep links (`/r/<code>`, `/t/<code>`), and "back walks up to home" as one rule |
+| Models | freezed + json_serializable | Immutable models, unions for game states, no hand-written JSON |
+| Backend | supabase_flutter | Auth (email code, guests), RPC, realtime, storage |
+| Boards | Flame for Snakes and Carrom; plain widgets for Double six and Kat | Smooth 60 fps animation and physics only where it's needed |
+| Errors | One `Failure` sealed class + `Result<T>` | No raw exceptions crossing layers |
+| Fonts | Bundled Lilita One + Nunito (500, 700, 800, 900) | Same look offline, no network font flash |
+| Localization | Flutter gen-l10n, ARB files, English + Urdu (RTL) | Matches today's `i18n.js` |
+| Voice | Decide in F0.4 (keep current relay or move to LiveKit) | |
+| Push | Firebase Cloud Messaging + APNs | Store builds need native push |
+| Crash reports | Keep `log_client_error` RPC plus Sentry or Crashlytics (F0.5) | |
+
+## 3. Pixel-perfect method
+
+1. **Reference shots.** Capture every screen of the web app, in light and dark mode, on the classic board plus 2 others, at 3 phone sizes (375×667, 390×844, 412×915). We'll reuse the existing Playwright tests in `tests/` with the mock backend. Shots are stored in `game-night-app/test/reference/`.
+2. **Tokens first.** Every colour, radius, size and shadow comes from [DESIGN_TOKENS.md](DESIGN_TOKENS.md) and is never typed inside a widget.
+3. **Component by component.** Each shared widget is built in Widgetbook and locked with golden tests across the 12 boards × 2 modes.
+4. **Screen diff.** Each Flutter screen's golden is compared with its web reference shot (pixel diff, ≤ 1% difference allowed and reviewed by eye). A screen is "done" only when it passes.
+5. **Better, not different.** Improvements such as smoother animation, haptics or faster loads are allowed. Layout and look changes need an entry in the "Design changes" log at the end of this file.
+
+## 4. Code rules (CI enforces what it can)
+
+- No colour, size or text style literals outside `design_system` (a custom lint rule).
+- No `supabase` import outside `packages/data` (an import lint rule).
+- No business logic in widgets. A widget reads a controller and calls a use case.
+- A file is at most 400 lines. A widget `build` is at most 80 lines, so split it into parts.
+- One way to do each thing: one router, one state tool, one error type, one way to call an RPC.
+- A new game = one new engine folder in `game_engines` + one renderer + one registry entry. Nothing else changes.
+- Every PR runs `dart format`, `flutter analyze` (very_good_analysis or similar strict set), unit + widget + golden tests, and a debug build for iOS and Android.
+- Tests per layer: engines 100% rule coverage, use cases with fake repositories, repositories against a local Supabase, goldens for components and screens, and a few integration tests for the main flows.
+- Commits and PRs are small: one task id per PR, and the PR title starts with the id (for example `F2.3: Button component`).
+
+## 5. Performance budgets
+
+| Measure | Budget |
+|---|---|
+| Cold start to home (mid-range Android) | < 2.0 s |
+| Frame time while a board animates | < 16 ms (60 fps), no jank on a 4 GB RAM Android phone |
+| Roll tap to die animation start | < 50 ms (optimistic animation, server result settles it) |
+| App size (Android, per ABI) | < 30 MB |
+| Realtime: one channel per room, unsubscribed on leave | Verified by test |
+| Rebuilds | Only widgets that read changed state (`select`), checked with DevTools in F9 |
+
+---
+
+## Tracker
+
+### F0. Decisions and reference capture
+- ☑ **F0.1** Review the current web app and backend. Done when: this plan exists. (2026-12-21)
+- ☐ **F0.2** Create the `game-night-app` repo (private), with this plan linked from its README. Done when: the repo exists and CI is green on an empty app.
+- ☐ **F0.3** Capture reference shots for every screen (section 3). Done when: the shot set is committed and indexed by screen name.
+- ☐ **F0.4** Voice decision: current relay or LiveKit. Done when: written below with the reason.
+- ☐ **F0.5** Crash and analytics decision: Sentry or Firebase. Done when: written below.
+- ☐ **F0.6** Fix the web crash reporter version (`js/crash.js` still sends `gn-v21`) so the two apps can be compared. Done when: reports carry the real build.
+
+### F1. Foundation
+- ☐ **F1.1** Pub workspace with `apps/game` and the 6 packages, plus the dependency rules.
+- ☐ **F1.2** Lint set + custom lints (no colour literals, no supabase import outside data).
+- ☐ **F1.3** CI: format, analyze, test, goldens, iOS + Android debug builds.
+- ☐ **F1.4** Flavors: dev (local Supabase) and prod (game-night), with keys from `--dart-define`, never committed.
+- ☐ **F1.5** Bootstrap: error zones, logging, crash reporting hook.
+- ☐ **F1.6** `core`: `Result`, `Failure`, clock, l10n setup (en + ur, RTL check).
+- ☐ **F1.7** Local Supabase from `supabase/migrations` for tests (a script that applies all migration files in order).
+- ☐ **F1.8** Widgetbook app running with one sample component.
+
+### F2. Design system (pixel perfect)
+- ☐ **F2.1** Colour tokens: `GameColors` ThemeExtension, with every semantic token from DESIGN_TOKENS.md worked out from the board + mode (port the `color-mix` maths in oklab).
+- ☐ **F2.2** `BoardTheme` for all 12 boards (felt, felt2, rim, tint, accent, dark variants, snakes palette), plus the special backgrounds (galaxy stars, arcade grid).
+- ☐ **F2.3** Typography: Lilita One display + Nunito body, sizes from the token table.
+- ☐ **F2.4** Spacing, radius, shadow and motion tokens (including reduced motion).
+- ☐ **F2.5** Buttons: big game buttons (quick, ranked, cpu), primary, ghost, icon, with the 3D press shadow.
+- ☐ **F2.6** Chips and counters: coin, gem, level, XP bar, badge dot, avatar with frame.
+- ☐ **F2.7** Surfaces: card, sheet, dialog, toast, top bar, dock, menu grid tiles.
+- ☐ **F2.8** Game pieces: GameFrame, BoardShell, PlayerSeat, Die (with roll animation), TableCard, SwipePager.
+- ☐ **F2.9** Results pieces: ResultHero (victory, defeat), rewards card, result row.
+- ☐ **F2.10** Goldens: every component × 12 boards × light/dark. Done when: all pass in CI.
+
+### F3. Data layer
+- ☐ **F3.1** Supabase client wrapper + a typed RPC helper (`rpc<T>(name, params, decode)`) with mapped failures.
+- ☐ **F3.2** Auth repository: email code, guest, guest upgrade, sign-out, session restore.
+- ☐ **F3.3** Rooms repository: create, join, leave, start, rules, stake, bots, rematch, events stream.
+- ☐ **F3.4** Realtime: one `RoomChannel` per room (state, rolls, chat, presence, emotes), with reconnect and resync from `room_events`.
+- ☐ **F3.5** Profile, progress, wallet, history repositories.
+- ☐ **F3.6** Economy repositories: shop, store, stash, activities, calendar, boxes, referrals.
+- ☐ **F3.7** Social repositories: friends, invites, notifications, watch, clubs, tournaments, seasons, leaderboard.
+- ☐ **F3.8** Contract tests: every RPC the app uses is called against the local Supabase in CI.
+
+### F4. App shell
+- ☐ **F4.1** Router: full route tree (see the screen inventory), guards (signed in, guest limits), deep links.
+- ☐ **F4.2** Back behaviour: back walks up the tree to home, and a path never holds a screen twice.
+- ☐ **F4.3** Sign-in: email, code, wrong code, name, guest welcome.
+- ☐ **F4.4** Home: top row, play buttons, live strip, invite banner, dock, rejoin banner.
+- ☐ **F4.5** Menu sheet with groups, counts and red dots.
+- ☐ **F4.6** Settings: board, light/dark, language, sound, notifications, fair play.
+- ☐ **F4.7** Keep the screen awake in game and lobby, and handle app lifecycle (resume → resync).
+- ☐ **F4.8** Screen diffs pass for every F4 screen.
+
+### F5. Double six end to end
+- ☐ **F5.1** `GameEngine` interface (state, legal actions, apply, outcome) + the registry.
+- ☐ **F5.2** Double six engine, tested against `tests/double_six_chase.mjs` cases.
+- ☐ **F5.3** New room flow: choose game, short New room, rules sheet, table cards.
+- ☐ **F5.4** Lobby: players, invite link and code, ready, add bot, chat strip.
+- ☐ **F5.5** Play screen: roll lock, timer, double-six chase, cancel stamp, auto roll.
+- ☐ **F5.6** Chat strip, emotes, stickers.
+- ☐ **F5.7** Results: hero, rewards, rematch (only when everyone says yes), room closes after 15 min.
+- ☐ **F5.8** Vs computer and offline (pass the phone) using the same engine.
+- ☐ **F5.9** Screen diffs + an integration test of a full 2-player match on the local Supabase.
+
+### F6. Other games
+- ☐ **F6.1** Snakes engine (Easy, Medium, Hard boards, exact roll, places for 3+ players).
+- ☐ **F6.2** Snakes board in Flame (ladder climb, snake bite, YOU marker, tap the die).
+- ☐ **F6.3** Kat engine + board (parity with `tests/kat-parity.js`).
+- ☐ **F6.4** Carrom rules engine (singles, doubles) ported from `carrom-rules.js`.
+- ☐ **F6.5** Carrom table in Flame: physics, 8-Ball-Pool aim (drag, power bar, fine-aim wheel), others' aim on their side.
+- ☐ **F6.6** Replays on the game's own board (slow, medium, fast) and clip mode.
+- ☐ **F6.7** Screen diffs + perf check on a low-end Android for Snakes and Carrom.
+
+### F7. Ways to play
+- ☐ **F7.1** Quick match: one step at a time, coin tables, searching screen, always meet.
+- ☐ **F7.2** Coin tables: 12 named tables, pot on the board, payout moment.
+- ☐ **F7.3** Ranked: tiers, season page.
+- ☐ **F7.4** Open rooms and live counts.
+- ☐ **F7.5** Tournaments: list tabs, create, sign-up lobby, bracket, match ready, super over, champion.
+- ☐ **F7.6** Public and invite-only tournaments, entry fees.
+- ☐ **F7.7** Clubs: create, join, board, challenge.
+- ☐ **F7.8** Screen diffs for F7.
+
+### F8. Social and economy
+- ☐ **F8.1** Friends: list, search, requests, suggestions, code.
+- ☐ **F8.2** Watch friends live, cheers, who's watching.
+- ☐ **F8.3** Voice in rooms.
+- ☐ **F8.4** Notification center + native push.
+- ☐ **F8.5** Profile, player profile, badges, achievements, history, scorecard.
+- ☐ **F8.6** Leaderboard with filters.
+- ☐ **F8.7** Shop, store, stash, inventory (locker), boards preview.
+- ☐ **F8.8** Activities (daily, weekly, milestones), monthly calendar, lucky boxes, referrals.
+- ☐ **F8.9** Screen diffs for F8.
+
+### F9. Polish and release
+- ☐ **F9.1** Sound and haptics.
+- ☐ **F9.2** Performance pass against the budgets in section 5.
+- ☐ **F9.3** Accessibility: text scale, screen reader labels, contrast on every board.
+- ☐ **F9.4** Urdu pass (RTL layouts).
+- ☐ **F9.5** App icons and splash from `logo/final`.
+- ☐ **F9.6** Store listings, privacy labels, delete-account flow (links to the website page).
+- ☐ **F9.7** Internal testing: TestFlight + Play internal track.
+- ☐ **F9.8** Parity checklist against the web app signed off.
+- ☐ **F9.9** Public release; the website's "Get the app" buttons go live.
+
+---
+
+## Screen inventory (from the web routes)
+
+Each screen needs a reference shot (F0.3) and a passing diff.
+
+| Area | Web routes |
+|---|---|
+| Auth | `#/login`, `#/reset`, `#/save` (guest upgrade) |
+| Home and menu | home, `#/settings`, `#/notifications`, `#/fair` |
+| Play | `#/play`, `#/quick`, `#/ranked`, `#/cpu`, `#/offline`, `#/new`, `#/join`, `#/open`, `#/rooms`, `#/room`, `#/r/<code>`, `#/game` |
+| After a game | results, `#/history`, `#/replay` |
+| Competitive | `#/tournaments`, `#/tnew`, `#/t/<code>`, `#/season`, `#/leaderboard`, `#/clubs`, `#/cj` |
+| Social | `#/friends`, `#/invite`, `#/u/<id>`, `#/profile` |
+| Economy | `#/shop`, `#/store`, `#/stash`, `#/inventory`, `#/activities`, `#/calendar`, `#/lucky`, `#/wallet` |
+
+## Decisions log
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-12-21 | Keep the Supabase backend; Flutter is a new client | The server already owns all rules and money |
+| 2026-12-21 | Same design, pixel perfect, tokens ported 1:1 | The look is already approved |
+| 2026-12-21 | Separate repo `game-night-app`; SQL stays in `ludo-game` | Pages serves this repo's root; keeps one source for migrations |
+
+## Design changes log
+
+Any deliberate change from the web look goes here with a before and after shot.
+
+| Date | Screen | Change | Why |
+|---|---|---|---|
