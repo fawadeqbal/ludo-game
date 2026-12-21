@@ -2061,6 +2061,7 @@ html.kb .overlay.chato{padding-bottom:8px}
 /* In a call the middle of the strip is narrow: the photo says who sent it, so the name is left out. */
 .rstrip:has(.rsl.call) .rsc:not(.cheerc) small{display:none}
 .rsc b{flex:none}
+.rsc.ct b{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chats .stks .stk{font-size:13px;padding:5px 8px}.chats .stks .stk i{font-size:22px}
 
 /* ---------- live counts and open rooms (0032) ---------- */

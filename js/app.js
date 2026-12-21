@@ -2384,6 +2384,7 @@ function leaveRoomView() {
   if (!R) return;
   window.VOICE?.leave(); $('#rstrip.page')?.remove();
   QS.look = null;
+  hereBeat(true);
   R.alive = false; clearInterval(R.poll); clearInterval(R.cc); clearTimeout(R.tt); clearTimeout(R.rt); clearTimeout(R.botT);
   try { R.channel && sb.removeChannel(R.channel); } catch (e) {}
   if (R.game && R.mounted) R.game.unmount();
@@ -2472,7 +2473,25 @@ async function renderRoom(code) {
   if (d.last) R.seen.add(d.last.id);
   apply(d);
   subscribe(d.room.id);
+  hereBeat();
 }
+
+// "I'm looking at this room" (0074): while a player's room is on screen, the server sends them no "Your turn"
+// phone alert for it. Every 15 seconds while it shows; off as soon as the app is hidden or they leave the room.
+const HERE = {id: null, at: 0, ok: true};
+function hereSend(room, on) {
+  if (!HERE.ok || !sb || !room) return;
+  sb.rpc('room_here', {p_room: room, p_on: on}).then(({error}) => { if (error && (error.code === 'PGRST202' || error.code === 'PGRST203')) HERE.ok = false; }, () => {});
+}
+function hereBeat(leaving) {
+  const id = !leaving && R && R.alive && R.room && !R.watch && !document.hidden && user && (R.players || []).some(p => p.user_id === user.id) ? R.room.id : null;
+  if (HERE.id && HERE.id !== id) hereSend(HERE.id, false);
+  if (id && (id !== HERE.id || Date.now() - HERE.at > 15000)) { HERE.at = Date.now(); hereSend(id, true); }
+  HERE.id = id;
+}
+setInterval(() => hereBeat(), 5000);
+document.addEventListener('visibilitychange', () => hereBeat());
+addEventListener('pagehide', () => hereBeat(true));
 
 function renderClosed() {
   const code = R?.code, watched = !!(R && R.watch && !R.match), after = !!(R && R.room && R.room.status === 'finished' && !watched);
@@ -7246,7 +7265,9 @@ function onChat(m) {
   if (mine && open) return;
   if (m.kind === 'emote') floatFx(m.body, m.name, m.user_id);
   else if (m.kind === 'sticker') floatFx(stickerHtml(m.body), m.name, m.user_id, true);
-  else if (!open && !mine) { toast(`${m.name.split(' ')[0]}: ${m.body.slice(0, 80)}`); beep('ok'); }
+  // A text shows in the game itself, as a bubble in the room strip, with the count on the chat button. Never as a
+  // pop-up over the board: that looked like a phone alert.
+  else if (!open && !mine) { stripFx(`${av(colorIx(m.user_id), m.name, m.user_id)}<small>${esc(m.name.split(' ')[0])}</small><b>${esc(m.body.slice(0, 80))}</b>`, 'ph ct', 4200); beep('ok'); }
 }
 // An emote or sticker floats up from the sender's avatar, or across the screen if their avatar isn't showing.
 function floatFx(content, name, uid, big) {
@@ -7345,13 +7366,13 @@ function gameTopHtml(c, sub, smile) {
 }
 const walChips = () => PG && user ? `${coinsHtml(PG.coins)}${PG.gems != null ? gemsHtml(PG.gems) : ''}` : '';
 // Show an emote, sticker or cheer in the strip for a moment. False when there's no strip on screen.
-function stripFx(html, cls) {
+function stripFx(html, cls, ms) {
   const box = $('#rsfx'); if (!box) return false;
   while (box.childElementCount > 2) box.firstElementChild.remove();
   const c = document.createElement('span');
   c.className = 'rsc' + (cls ? ' ' + cls : ''); c.innerHTML = html;
   box.append(c); paintAvatars();
-  setTimeout(() => { c.classList.add('out'); setTimeout(() => c.remove(), 260); }, 2600);
+  setTimeout(() => { c.classList.add('out'); setTimeout(() => c.remove(), 260); }, ms || 2600);
   return true;
 }
 function roomBar() {
