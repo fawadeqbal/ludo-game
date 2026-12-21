@@ -9,7 +9,7 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 | Phase | Name | Status | Tasks done |
 |---|---|---|---|
 | F0 | Decisions and reference capture | ◐ | 5 / 6 |
-| F1 | Foundation: repo, packages, CI | ◐ | 2 / 8 |
+| F1 | Foundation: repo, packages, CI | ☑ | 8 / 8 |
 | F2 | Design system, pixel perfect | ☐ | 0 / 10 |
 | F3 | Data layer, offline first | ☐ | 0 / 13 |
 | F4 | App shell: sign-in, home, navigation | ☐ | 0 / 9 |
@@ -194,12 +194,12 @@ tools/
 ### F1. Foundation
 - ☑ **F1.1** Pub workspace with `apps/game` and the 6 packages, plus the dependency rules. (2026-12-21: rules enforced by `tool/check_rules.dart` in CI, [PR 2](https://github.com/fawadeqbal/game-night-app/pull/2))
 - ☑ **F1.2** Lint set + custom lints (no colour literals, no supabase import outside data). (2026-12-21: strict lints plus `check_rules`, with a fixture test per rule, [PR 2](https://github.com/fawadeqbal/game-night-app/pull/2))
-- ☐ **F1.3** CI: format, analyze, test, goldens, iOS + Android debug builds.
-- ☐ **F1.4** Flavors: dev (local Supabase) and prod (game-night), with keys from `--dart-define`, never committed.
-- ☐ **F1.5** Bootstrap: error zones, logging, crash reporting hook.
-- ☐ **F1.6** `core`: `Result`, `Failure`, clock, l10n setup (en + ur, RTL check).
-- ☐ **F1.7** Local Supabase from `supabase/migrations` for tests (a script that applies all migration files in order).
-- ☐ **F1.8** Widgetbook app running with one sample component.
+- ☑ **F1.3** CI: format, analyze, test, goldens, iOS + Android debug builds. (2026-12-21: Android on every PR, iOS on main, [PR 3](https://github.com/fawadeqbal/game-night-app/pull/3))
+- ☑ **F1.4** Flavors: dev (local Supabase) and prod (game-night), with keys from `--dart-define`, never committed. (2026-12-21: `env/*.json` via `--dart-define-from-file`, [PR 3](https://github.com/fawadeqbal/game-night-app/pull/3))
+- ☑ **F1.5** Bootstrap: error zones, logging, crash reporting hook. (2026-12-21: Crashlytics when Firebase keys are set, [PR 4](https://github.com/fawadeqbal/game-night-app/pull/4))
+- ☑ **F1.6** `core`: `Result`, `Failure`, clock, l10n setup (en + ur, RTL check). (2026-12-21: l10n lives in the app since core is pure Dart, [PR 5](https://github.com/fawadeqbal/game-night-app/pull/5))
+- ☑ **F1.7** Local Supabase from `supabase/migrations` for tests (a script that applies all migration files in order). (2026-12-21: `tool/local_supabase.sh`, CI `backend` job, [PR 7](https://github.com/fawadeqbal/game-night-app/pull/7))
+- ☑ **F1.8** Widgetbook app running with one sample component. (2026-12-21: `apps/widgetbook`, radii tokens, [PR 8](https://github.com/fawadeqbal/game-night-app/pull/8))
 
 ### F2. Design system (pixel perfect)
 - ☐ **F2.1** Colour tokens: `GameColors` ThemeExtension, with every semantic token from DESIGN_TOKENS.md worked out from the board + mode (port the `color-mix` maths in oklab).
