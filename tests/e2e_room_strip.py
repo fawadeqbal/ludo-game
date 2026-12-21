@@ -63,7 +63,7 @@ async def main():
     in_call=await A.locator('#rsl [data-a=mute]').count()==1
     check(in_call, 'voice: mic, speaker and leave show in the strip')
     if in_call:
-      try: await A.wait_for_function("document.querySelectorAll('#rsl .vp:not(.wait)').length===2", timeout=12000)
+      try: await A.wait_for_function("document.querySelectorAll('#rsl .vp:not(.vwait)').length===2", timeout=12000)
       except Exception: pass
       rs=await rect(A,'#rstrip'); bd=await rect(A,'#skboard')
       check(rs['b']<=bd['t']+1, 'voice: the strip still sits above the board')
