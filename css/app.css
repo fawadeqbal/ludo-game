@@ -1229,7 +1229,7 @@ h2+.ptitle{margin:-4px 0 8px}
 .qg .qart{height:64px;display:grid;place-items:center;overflow:hidden}
 .qg .qart svg{height:64px;width:auto}
 .qg small{min-height:1.4em;color:var(--accent);font-weight:900}
-#qf svg{width:20px;height:20px;vertical-align:-4px}
+button#qf svg{width:20px;height:20px;vertical-align:-4px}
 .searchc{text-align:center}
 .radar{position:relative;width:120px;height:120px;margin:4px auto 10px;display:grid;place-items:center}
 .radar i{position:absolute;inset:0;border-radius:50%;border:3px solid var(--accent);animation:radar 2s ease-out infinite;opacity:0}

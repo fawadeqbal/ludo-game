@@ -4,6 +4,13 @@
 // Add a line to UR to translate more of the app.
 (() => {
   const UR = {
+    // the table page: big tables to swipe through (2026-12-21)
+    'Just for fun': 'صرف تفریح کے لیے', 'Free · Lose −15': 'مفت · ہار پر −15', 'A win pays 25 coins': 'جیت پر 25 سکے', 'Choose this table': 'یہ ٹیبل چنیں',
+    'Change the table': 'ٹیبل بدلیں', 'Use this table': 'یہ ٹیبل لیں', 'Use the free table': 'مفت ٹیبل لیں', 'Entry fee': 'داخلہ فیس', 'Use this entry fee': 'یہ داخلہ فیس لیں',
+    'Make it free': 'مفت کر دیں', 'Locked': 'بند', 'Free to enter': 'داخلہ مفت', 'Pot grows with every player': 'ہر کھلاڑی کے ساتھ انعام بڑھتا ہے', 'No entry fee': 'کوئی داخلہ فیس نہیں',
+    'Free tournament': 'مفت ٹورنامنٹ', 'No tables open': 'کوئی ٹیبل کھلی نہیں', 'Previous table': 'پچھلی ٹیبل', 'Next table': 'اگلی ٹیبل',
+    'You only meet players at the same table.': 'آپ صرف اسی ٹیبل کے کھلاڑیوں سے ملتے ہیں۔', 'You only meet players at the same table and board.': 'آپ صرف اسی ٹیبل اور بورڈ کے کھلاڑیوں سے ملتے ہیں۔',
+    'Everyone pays this to join. The pot grows with every player.': 'شامل ہونے کے لیے سب یہ دیتے ہیں۔ ہر کھلاڑی کے ساتھ انعام بڑھتا ہے۔',
     // named tables and finding a player (2026-12-20)
     'Opponent found!': 'مخالف مل گیا!', 'Prize': 'انعام', 'points': 'پوائنٹس', 'Free table': 'مفت ٹیبل', 'Win +25 points': 'جیت پر +25 پوائنٹس',
     'Nobody\'s free right now. You can keep looking or play the computer.': 'ابھی کوئی فارغ نہیں۔ آپ ڈھونڈتے رہیں یا کمپیوٹر سے کھیلیں۔',

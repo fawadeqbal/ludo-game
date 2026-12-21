@@ -30,7 +30,7 @@ const click = el => el.dispatchEvent(new w.MouseEvent('click', {bubbles: true, c
 const fill = (s, v) => { const e = $(s); e.value = v; e.dispatchEvent(new w.Event('input', {bubbles: true})); };
 const db = () => JSON.parse(w.localStorage.getItem('mockdb'));
 const setDb = f => { const d = db(); f(d); w.localStorage.setItem('mockdb', JSON.stringify(d)); };
-const nameOf = el => el.querySelector('.qtkh b').textContent;
+const nameOf = el => el.querySelector('.tsh b').textContent;
 const go = async (h, sel) => { w.location.hash = '#/'; await sleep(250); w.location.hash = h; return until(() => $(sel)); };
 
 await until(() => $('#af'), 15000);
@@ -41,22 +41,28 @@ const me = JSON.parse(w.sessionStorage.getItem('mockuser'));
 setDb(d => { d.prog = d.prog || {}; d.prog[me.id] = {...(d.prog[me.id] || {}), coins: 30000}; });
 await go('#/wallet', '.page, .wal, main'); await sleep(800);
 
-// 1. Quick match: the built-in names, colours, taglines and emblems until the database sends its own
-await go('#/quick/double_six', '#qtgr .qtk');
+// 1. Quick match (the table page): the built-in names, colours, taglines and emblems until the database sends its own
+await go('#/quick/double_six', '#qtl .tsl');
 await sleep(400);
-let cards = $$('#qtgr .qtk');
-const byEntry = v => cards.find(c => c.dataset.t === String(v));
-ok(cards.length >= 5, `quick match shows ${cards.length} coin table cards`);
+let cards = $$('#qtl .tsl').filter(c => +c.dataset.v > 0);
+const byEntry = v => cards.find(c => c.dataset.v === String(v));
+ok(cards.length >= 5, `quick match shows ${cards.length} coin tables to swipe through`);
+ok(!!$('#qtl .tsl[data-v="ranked"]') && !!$('#qtl .tsl[data-v="0"]'), 'Ranked and the free table are slides too');
+ok($('#qtl .tsl.on')?.dataset.v === '0', 'the free table is in the middle at first');
 ok(byEntry(100) && nameOf(byEntry(100)) === 'Harbour Club', '100 table is the Harbour Club: ' + (byEntry(100) && nameOf(byEntry(100))));
 ok(byEntry(5000) && nameOf(byEntry(5000)) === 'Skyline Terrace', '5K table is the Skyline Terrace');
 ok(/--t1:#3fc1a8/.test(byEntry(100).getAttribute('style') || ''), '100 table carries its own colours: ' + byEntry(100).getAttribute('style'));
-ok(byEntry(100).querySelector('.qtktag')?.textContent === 'Your first real stakes', '100 table shows its tagline');
-ok(byEntry(100).querySelector('.qtkem')?.textContent === '⚓', '100 table shows its emblem');
+ok(byEntry(100).querySelector('.tstag')?.textContent === 'Your first real stakes', '100 table shows its tagline');
+ok(byEntry(100).querySelector('.tsem')?.textContent === '⚓', '100 table shows its emblem');
 const top = cards[cards.length - 1];
-ok(top.classList.contains('ttx'), `the biggest table (${top.dataset.t}) gets the gold rim`);
-ok(!$$('.qtk').some(c => /\btt\d+\b/.test(c.className)), 'no card uses the old fixed colour classes');
+ok(top.classList.contains('ttx'), `the biggest table (${top.dataset.v}) gets the gold rim`);
+click(top); await sleep(80);
+ok(top.classList.contains('tlk') && /Locked/.test($('#qgo').textContent), 'a table above your coins is locked and Play says so: ' + $('#qgo').textContent.trim());
 click(byEntry(1000)); await sleep(100);
-ok(/Velvet Room/.test($('#qgo').textContent), 'Play button names the Velvet Room: ' + $('#qgo').textContent.trim());
+ok(byEntry(1000).classList.contains('on') && /Velvet Room/.test($('#qgo').textContent), 'tapping a table brings it to the middle; Play names the Velvet Room: ' + $('#qgo').textContent.trim());
+click($('#qtl .tdnav')); await sleep(80);
+ok(byEntry(500).classList.contains('on'), 'the left arrow moves one table back');
+click(byEntry(1000)); await sleep(80);
 
 // 2. Looks from the admin panel (app_config -> looks) replace the built-in ones everywhere
 const ADMIN = [{coins: 100, name: 'Copper Den', tagline: 'Tested look', c1: '#112233', c2: '#445566', icon: '🎲'},
@@ -66,33 +72,39 @@ const ADMIN = [{coins: 100, name: 'Copper Den', tagline: 'Tested look', c1: '#11
 w.localStorage.setItem('mockctl', JSON.stringify({features: {}, announcements: [], text: {}, looks: ADMIN}));
 w.document.dispatchEvent(new w.Event('visibilitychange'));
 await sleep(600);
-await go('#/quick/double_six', '#qtgr .qtk'); await sleep(300);
-cards = $$('#qtgr .qtk');
+await go('#/quick/double_six', '#qtl .tsl'); await sleep(300);
+cards = $$('#qtl .tsl').filter(c => +c.dataset.v > 0);
 ok(nameOf(byEntry(100)) === 'Copper Den' && /--t1:#112233;--t2:#445566/.test(byEntry(100).getAttribute('style')), '100 table takes the admin name and colours');
 ok(nameOf(byEntry(500)) === 'Copper Den', '500 table, with no look of its own, wears the look below it');
-ok(nameOf(byEntry(5000)) === 'Grand Hall' && !byEntry(5000).querySelector('.qtktag') && !byEntry(5000).querySelector('.qtkem'), '5K wears Grand Hall, with no tagline or emblem');
+ok(nameOf(byEntry(5000)) === 'Grand Hall' && !byEntry(5000).querySelector('.tstag').textContent && !byEntry(5000).querySelector('.tsem').textContent, '5K wears Grand Hall, with no tagline or emblem');
 ok(nameOf(byEntry(5000000)) === 'Sky Palace' && byEntry(5000000).classList.contains('ttx'), '5M wears Sky Palace with the gold rim');
 ok(!cards.some(c => nameOf(c) === 'Broken'), 'a look with a bad colour is skipped');
 
 // 3. New room coin tables use the same names
 await go('#/new/double_six', '#sumodes [data-m="coins"]'); click($('#sumodes [data-m="coins"]'));
-await until(() => $('#nrtg .qtk'));
-ok(nameOf($('#nrtg .qtk[data-st="1000"]')) === 'Grand Hall', 'New room 1K card is Grand Hall');
+await until(() => $('.tpo .tsl'));
+ok(nameOf($('.tpo .tsl[data-v="1000"]')) === 'Grand Hall', 'Coin table opens the table page; its 1K table is Grand Hall');
+click($('.tpo .tsl[data-v="1000"]')); await sleep(60); click($('#tpgo')); await sleep(200);
+ok(!$('.tpo') && $('#nrtg b')?.textContent === 'Grand Hall', 'Choose this table closes the page and the room row shows Grand Hall');
+click($('#nrtg')); await until(() => $('.tpo .tsl.on')); ok($('.tpo .tsl.on')?.dataset.v === '1000', 'opening it again starts at the chosen table'); click($('.tpo .x')); await sleep(200);
 // 4. Tournament entry fees too
 await go('#/tnew/double_six', '#tf'); await sleep(600);
-const fees = $$('#tfw .qtk').filter(c => +c.dataset.st > 0);
-ok(fees.length > 0 && fees.every(c => ['Copper Den', 'Grand Hall'].includes(nameOf(c)) || +c.dataset.st < 100), 'tournament fee cards use the admin names: ' + fees.map(c => c.dataset.st + '=' + nameOf(c)).join(', '));
+click($('#tfs')); await until(() => $('.tpo .tsl'));
+const fees = $$('.tpo .tsl').filter(c => +c.dataset.v > 0);
+ok(fees.length > 0 && fees.every(c => ['Copper Den', 'Grand Hall'].includes(nameOf(c)) || +c.dataset.v < 100), 'tournament fee tables use the admin names: ' + fees.map(c => c.dataset.v + '=' + nameOf(c)).join(', '));
+click(fees[0]); await sleep(60); click($('#tpgo')); await sleep(200);
+ok(!$('.tpo') && $('#tfs b')?.textContent === nameOf(fees[0]), 'the chosen fee shows on the form: ' + $('#tfs').textContent.trim());
 
 // 5. Ranked search screen
-await go('#/quick/double_six', '#qtl [data-t="ranked"]'); click($('#qtl [data-t="ranked"]')); await sleep(80);
+await go('#/quick/double_six', '#qtl [data-v="ranked"]'); click($('#qtl [data-v="ranked"]')); await sleep(80);
 $('#qf').dispatchEvent(new w.Event('submit', {cancelable: true, bubbles: true}));
 await until(() => $('#qs .mm')); await sleep(200);
 ok($('#qs .mm').classList.contains('mmrk') && /Ranked/.test($('#qs .mmtop').textContent) && /\+25/.test($('#qs .mmpz').textContent), 'ranked search shows Ranked and +25 points');
 click($('#qc')); await until(() => !$('#qs'), 4000);
 ok(!$('#qs') && !db().rooms.some(r => r.kind === 'ranked' && r.status === 'lobby' && r.host_id === me.id), 'Cancel leaves the search');
 // 6. The find-a-player screen at a coin table
-await go('#/quick/double_six', '#qtgr .qtk'); await sleep(300);
-click($('#qtgr .qtk[data-t="1000"]')); await sleep(80);
+await go('#/quick/double_six', '#qtl .tsl'); await sleep(300);
+click($('#qtl .tsl[data-v="1000"]')); await sleep(80);
 $('#qf').dispatchEvent(new w.Event('submit', {cancelable: true, bubbles: true}));
 await until(() => $('#qs .mm')); await sleep(300);
 const mm = $('#qs .mm');
@@ -129,8 +141,8 @@ w.sessionStorage.setItem('mockuser', JSON.stringify({id: B.id, email: B.email, u
 const wait = await other.rpc('quick_match', {p_game: 'double_six', p_ranked: false, p_stake: 500});
 w.sessionStorage.setItem('mockuser', JSON.stringify(me));
 ok(!wait.error, 'Bilal waits at the 500 table: ' + JSON.stringify(wait.error || wait.data));
-await go('#/quick/double_six', '#qtgr .qtk[data-t="500"]'); await sleep(200);
-click($('#qtgr .qtk[data-t="500"]')); await sleep(80);
+await go('#/quick/double_six', '#qtl .tsl[data-v="500"]'); await sleep(200);
+click($('#qtl .tsl[data-v="500"]')); await sleep(80);
 $('#qf').dispatchEvent(new w.Event('submit', {cancelable: true, bubbles: true}));
 const f2 = await until(() => $('.mmin .mm.found'), 6000);
 ok(!!f2 && /Bilal/.test($('.mmin .them').textContent), 'the joiner sees the found moment with Bilal');
