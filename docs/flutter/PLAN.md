@@ -8,7 +8,7 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 
 | Phase | Name | Status | Tasks done |
 |---|---|---|---|
-| F0 | Decisions and reference capture | ◐ | 1 / 6 |
+| F0 | Decisions and reference capture | ◐ | 1 / 5 |
 | F1 | Foundation: repo, packages, CI | ☐ | 0 / 8 |
 | F2 | Design system, pixel perfect | ☐ | 0 / 10 |
 | F3 | Data layer over Supabase | ☐ | 0 / 8 |
@@ -28,13 +28,31 @@ Last updated: 2026-12-21
 **Stays:**
 - **The Supabase backend** (project `game-night`), with its 65 migration files (numbered up to 0072) and about 130 RPCs the app calls. The server already decides every roll, turn, coin and result, so Flutter is a new client on the same API. New SQL still goes in `supabase/migrations/` in this repo.
 - **The design:** colours, 12 board themes, fonts (Lilita One for display, Nunito for text), shapes and motion. The tokens are in [DESIGN_TOKENS.md](DESIGN_TOKENS.md).
-- **The web app** keeps running at gamenight.fawadiqbal.dev until Flutter reaches parity.
+- **The web app stays as it is, for good.** It keeps running at gamenight.fawadiqbal.dev, and the Flutter work never changes its code. Both apps live side by side on the same backend, so a web player and a Flutter player can sit at the same table.
 - **The admin panel** stays in Next.js.
 
 **Changes:**
 - One 7,450-line `app.js` and 4,200 lines of CSS become small, layered packages with one owner each.
 - Repeated UI (game frame, table cards, coin chips, result cards, sheets) becomes one shared widget each.
 - Every layer gets tests, and CI blocks merges that break the rules in section 4.
+
+## 1b. Two apps, one backend
+
+The web app and the Flutter app are both permanent. These rules keep them working together:
+
+- **The web app is frozen for this plan.** Its files (`index.html`, `js/`, `css/`, `sw.js`, `admin/`, `site/`) are not edited as part of Flutter work. Web bug fixes and features still happen, but as separate web PRs.
+- **The backend changes only in ways that are safe for both apps.** An RPC is never renamed, removed, or given a different meaning. A change adds a new RPC or a new optional parameter (with a default), and the old one keeps working.
+- **Every migration is tested against both apps.** CI runs the web app's Playwright tests (`tests/`) and the Flutter integration tests against the local Supabase before a migration is merged.
+- **Cross-play.** Rooms, quick match, tournaments, friends and chat are shared, so a match can mix web and Flutter players. F5.9 and F7.1 each include a mixed web + Flutter test.
+- **Coins, gems, progress and purchases are the same account in both apps.** They're all held on the server already.
+- **Each app reports where it runs.** Flutter sends `platform: ios | android` with crash reports and analytics, so the two apps can be told apart.
+- **New features after parity are built in both apps.** Each new feature gets a row in the parity table below, with a status per app.
+
+### Feature parity
+
+| Feature | Web | Flutter |
+|---|---|---|
+| Everything in the screen inventory as of 2026-12-21 | ☑ | ☐ (F4 to F8) |
 
 ## 2. Architecture
 
@@ -139,7 +157,7 @@ tools/
 - ☐ **F0.3** Capture reference shots for every screen (section 3). Done when: the shot set is committed and indexed by screen name.
 - ☐ **F0.4** Voice decision: current relay or LiveKit. Done when: written below with the reason.
 - ☐ **F0.5** Crash and analytics decision: Sentry or Firebase. Done when: written below.
-- ☐ **F0.6** Fix the web crash reporter version (`js/crash.js` still sends `gn-v21`) so the two apps can be compared. Done when: reports carry the real build.
+- ✕ **F0.6** Fix the web crash reporter version (`js/crash.js` still sends `gn-v21`). Dropped from this plan: the web app stays as it is. Flutter reports carry their own `platform` and version instead.
 
 ### F1. Foundation
 - ☐ **F1.1** Pub workspace with `apps/game` and the 6 packages, plus the dependency rules.
@@ -233,7 +251,7 @@ tools/
 - ☐ **F9.6** Store listings, privacy labels, delete-account flow (links to the website page).
 - ☐ **F9.7** Internal testing: TestFlight + Play internal track.
 - ☐ **F9.8** Parity checklist against the web app signed off.
-- ☐ **F9.9** Public release; the website's "Get the app" buttons go live.
+- ☐ **F9.9** Public release in the App Store and Play Store. The web app stays live next to it.
 
 ---
 
@@ -257,6 +275,7 @@ Each screen needs a reference shot (F0.3) and a passing diff.
 |---|---|---|
 | 2026-12-21 | Keep the Supabase backend; Flutter is a new client | The server already owns all rules and money |
 | 2026-12-21 | Same design, pixel perfect, tokens ported 1:1 | The look is already approved |
+| 2026-12-21 | Web app stays as it is, permanently; both apps share one backend and cross-play | Fawad's call: keep the current app and add Flutter |
 | 2026-12-21 | Separate repo `game-night-app`; SQL stays in `ludo-game` | Pages serves this repo's root; keeps one source for migrations |
 
 ## Design changes log
