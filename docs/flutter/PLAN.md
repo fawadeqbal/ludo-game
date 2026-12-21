@@ -14,7 +14,7 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 | F3 | Data layer, offline first | ◐ | 2 / 13 |
 | F4 | App shell: sign-in, home, navigation | ☐ | 0 / 10 |
 | F5 | First game end to end: Double six | ☐ | 0 / 11 |
-| F6 | Snakes, Kat, Carrom, offline and nearby play | ☐ | 0 / 14 |
+| F6 | Snakes, Kat, Carrom, offline, nearby play and Bump to play | ☐ | 0 / 18 |
 | F7 | Ways to play: quick match, coin tables, ranked, tournaments, clubs | ☐ | 0 / 9 |
 | F8 | Social and economy | ☐ | 0 / 9 |
 | F9 | Polish, performance, release | ☐ | 0 / 9 |
@@ -148,6 +148,33 @@ So a new game or mode gets the right words, rewards and celebration for free, an
 - ☑ **W1** A team win reads as a win on the result, Game over screen, scorecard, history and shared text.
 - ☑ **W2** Champion moment after a final, with the prizes shown.
 - ☑ **W3** Choose teams in the lobby of a 4-player Carrom room, with the additive RPC that F6.14 also uses.
+
+## 1g. Bump to play
+
+Two friends open Game Night and bring their phones together. Both phones buzz, each friend's avatar slides in from the edge of the screen, both tap **Play**, and they are at the same table.
+
+| Way | What it does | When |
+|---|---|---|
+| **Bluetooth** (main) | Each phone says "a Game Night player is here". A stronger signal means closer | First version |
+| **Bump** | Both phones feel a knock at the same moment, so the right two pair in a full room | First version |
+| **QR code** (backup) | One phone shows it, the other scans it. Works without Bluetooth | First version |
+| **Precise distance (UWB)** | Knows the distance to a few centimetres, on phones that have the chip | Later extra |
+| **Wi-Fi Aware** | Might connect an iPhone and an Android phone directly, without a hotspot | Tested first (F6.18), no promise |
+
+**How it works**
+
+1. **Bluetooth only makes the introduction.** The game then runs over the internet when both phones are online, and over Play nearby (section 1e) when they aren't. It is one more way to fill in the same join step, not a new way to play.
+2. **Both players confirm.** Signal strength is only a rough guess at distance, and it changes with the phone, the case and the hand. It decides whose avatar to show, never who to connect.
+3. **What a phone gives away:** a random code that changes often. The nickname and avatar are read only once the phones are close, and nothing is sent about where the player is. There is an off switch in Settings.
+4. **Not friends yet?** After the game the result offers to add each other.
+
+**Limits from the platforms**
+
+- **Both phones need the app open on screen.** In the background an iPhone stops sending its name and moves its Bluetooth id to a place [only iOS devices can read](https://developer.apple.com/forums/thread/775252), so an Android phone can't recognise it.
+- **An iPhone can only send an id and a short name**, [28 bytes in all](https://developer.apple.com/forums/thread/775252). So the avatar and nickname are read over a short Bluetooth connection, not from the signal itself.
+- **Permissions:** Bluetooth on iPhone. [Nearby devices on Android 12 and later](https://developer.android.com/develop/connectivity/bluetooth/bt-permissions), and Location on Android 11 and older. They are asked when the player first turns on Bump to play, with one line on why. The QR code needs only the camera.
+- **UWB between an iPhone and an Android phone** needs [Android 16 or later](https://developer.android.com/develop/connectivity/ranging) and extra work to match Apple's protocol, so it waits.
+- **Wi-Fi Aware between iOS 26 and Android isn't proven.** Developers on [Apple's forum](https://developer.apple.com/forums/thread/790195) got as far as pairing but not a working connection, so nothing depends on it until it works on real phones.
 
 ## 2. Architecture
 
@@ -337,6 +364,10 @@ tools/
 - ☐ **F6.12** Play nearby screens: host or join, code, lobby, permission reasons, help when phones can't see each other.
 - ☐ **F6.13** Voice in nearby play: WebRTC directly between the phones, call setup over the game's connection, mute and speaker buttons, microphone permission asked on first use. The voice code is shared with F8.3, and only the call setup differs. Done when: an iPhone and an Android phone talk during a hotspot game in airplane mode.
 - ☐ **F6.14** Team up in 4-player games: the lobby shows two teams, players tap to pick a partner or a side, the host can shuffle or move people, and an invite can say "be my partner". Partners stay together on a rematch. Works online, offline and nearby. Needs one additive RPC to choose a team. Until it is on the live database, teams follow the seats as today. Done when: four phones pick teams and play a doubles game to a team win.
+- ☐ **F6.15** Bump to play, finding each other: a `ProximityFinder` interface in `domain`, Bluetooth in `data` (advertise, scan, read the player card over a short connection), a code that changes often, signal strength smoothed into near and far, and permissions. Done when: an iPhone and an Android phone, both with the app open, show each other within 3 seconds of being held together.
+- ☐ **F6.16** Bump to play, the moment: the knock from the motion sensor matched on both phones, buzz and sound, the avatars sliding in, Play and Not now, choosing a game, then the online room or the nearby one. Works with reduced motion and a screen reader, and has an off switch. Done when: two pairs bumping in the same room each get the right partner.
+- ☐ **F6.17** QR code as the backup: show and scan, for a room, a nearby game or a friend. Done when: it works with Bluetooth off, and in airplane mode over a hotspot.
+- ☐ **F6.18** Try Wi-Fi Aware between an iPhone on iOS 26 and Android phones, and write down which ones work. If enough do, it becomes a third `NearbyTransport`. Needs real phones.
 
 ### F7. Ways to play
 - ☐ **F7.1** Quick match: one step at a time, coin tables, searching screen, always meet.
@@ -403,6 +434,7 @@ Each screen needs a reference shot (F0.3) and a passing diff.
 | 2026-12-21 | Play nearby without internet: same Wi-Fi or hotspot as the main mode, plus Android Nearby Connections (section 1e) | Fawad's call: friends together can play with no connection, on iPhone and Android |
 | 2026-12-21 | Voice chat works in nearby play, directly between the phones (F6.13) | Fawad's call: friends offline should be able to talk too |
 | 2026-12-22 | Players choose their teams in 4-player games (F6.14) | Fawad's call: partners shouldn't be random |
+| 2026-12-22 | Bump to play: Bluetooth and the knock first, QR code as backup, UWB later, Wi-Fi Aware tested first (section 1g) | Fawad's call: phones brought together should know each other |
 | 2026-12-22 | W1 to W3 also fix teams, team wins and the champion moment in the web app | Fawad's call: its players see these problems today |
 | 2026-12-22 | W1 to W3 are live, with migration 0075 on the live database | Approved by Fawad |
 | 2026-12-22 | The data layer uses the `supabase` package, not `supabase_flutter` | It keeps `packages/data` pure Dart, so its tests run fast and without a phone. Saving the session is one small class of our own |
