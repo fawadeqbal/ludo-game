@@ -37,6 +37,7 @@ select pg_temp.ok(rules ->> 'level' = 'medium', 'host changes the board in the l
 select public.room_update_rules(:'rid', '{"level": "easy"}');
 select pg_temp.as_user('b'); select public.room_join(:'code') is not null;
 select pg_temp.as_user('a'); select 1 from (select public.room_start(:'rid')) x;
+update public.game_rooms set load_until = null where load_until is not null; -- boards loaded (0073)
 do $$
 declare v_rid uuid := (select id from public.game_rooms where name = 'Easy test'); r public.game_rooms; o jsonb; n int := 0;
 begin
