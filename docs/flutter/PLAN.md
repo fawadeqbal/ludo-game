@@ -10,12 +10,12 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 |---|---|---|---|
 | F0 | Decisions and reference capture | ◐ | 5 / 6 |
 | F1 | Foundation: repo, packages, CI | ☑ | 8 / 8 |
-| F2 | Design system, pixel perfect | ☑ | 11 / 11 |
+| F2 | Design system, pixel perfect | ◐ | 11 / 12 |
 | F3 | Data layer, offline first | ☐ | 0 / 13 |
 | F4 | App shell: sign-in, home, navigation | ☐ | 0 / 10 |
-| F5 | First game end to end: Double six | ☐ | 0 / 10 |
-| F6 | Snakes, Kat, Carrom, offline and nearby play | ☐ | 0 / 13 |
-| F7 | Ways to play: quick match, coin tables, ranked, tournaments, clubs | ☐ | 0 / 8 |
+| F5 | First game end to end: Double six | ☐ | 0 / 11 |
+| F6 | Snakes, Kat, Carrom, offline and nearby play | ☐ | 0 / 14 |
+| F7 | Ways to play: quick match, coin tables, ranked, tournaments, clubs | ☐ | 0 / 9 |
 | F8 | Social and economy | ☐ | 0 / 9 |
 | F9 | Polish, performance, release | ☐ | 0 / 9 |
 
@@ -94,7 +94,7 @@ This is the app that goes to market, so the web look is the **starting point, no
 | Area | Rule |
 |---|---|
 | Safe areas | Nothing sits under a notch, Dynamic Island, camera hole, rounded corner or gesture bar. Backgrounds still run edge to edge. Tested with real device insets, on small and large phones and tablets |
-| Consistency | The same thing looks and behaves the same everywhere: one back button, one sheet, one toast, one empty, loading and error state, one spacing scale |
+| Consistency | The same thing looks and behaves the same everywhere: one back button, one sheet, one toast, one empty, loading and error state, one result, rewards and celebration, one spacing scale. Each is written once as a base piece and reused, never copied into a screen (section 1f) |
 | Instant UI | Every tap shows a response within 100 ms. Safe changes (settings, theme, equip, mark read) show at once and undo themselves if the server refuses. Rolls and moves start animating at once and settle on the server's result. Coins only change when the server confirms |
 | Live updates | Balances, invites, friends, turns and scores update by themselves. No screen needs pull to refresh to be right |
 | Performance | The budgets in section 5, measured on a low-end Android in every phase, not only at the end |
@@ -124,6 +124,30 @@ Friends in the same place can play each other on their own phones with no intern
 6. **Permissions are asked only when a player opens Play nearby**, with one line on why: Local Network on iPhone, Nearby devices on Android (plus Location on older Android versions).
 7. **Voice chat works too.** The phones talk directly over WebRTC on the same local link, with no internet and no relay (local addresses only, no STUN or TURN). The call is set up over the game's own connection instead of the server. Android Nearby does the same over its Wi-Fi Direct link; if only Bluetooth is available, the voice button is off and says why.
 8. **If phones can't see each other**, which some public Wi-Fi networks cause on purpose, the screen says so and suggests a hotspot.
+
+## 1f. Teams, results and celebrations
+
+Three things the web app gets wrong today, and how the Flutter app does them.
+
+| Today on the web | Why it happens | In Flutter |
+|---|---|---|
+| In 4-player Carrom the teams are whoever happened to sit opposite | Seats are given in the order people join, and partners are seats 1 and 3, 2 and 4. Nobody can choose | Players pick their partner in the lobby (F6.14) |
+| When a team wins, the result says it's a tie | The result screens call it a tie when more than one player has first place, and both partners do. The scorecard and history do the same | One shared outcome knows about sides, so it says "Your team wins!" or names both partners (F5.11). A tie is only a tie when two **sides** are level |
+| Winning a tournament final feels like any other match | It shows a title and confetti. The prize (gems, and the pot when there was an entry fee) is paid but not shown as the player's prize | A champion moment with the trophy, both finalists, and the prizes counted up (F7.9) |
+
+**One base, used everywhere.** Every way a game can end goes through the same three pieces:
+
+1. **`GameOutcome`** in `game_engines` decides who won, once. A side is one player or a team. It covers win, team win, tie, place (3 or more sides), a player leaving, and a walkover.
+2. **`ResultScaffold`, `RewardsCard` and `CelebrationMoment`** in `design_system` show it. They take an outcome and rewards and know nothing about which game or mode it was.
+3. **Each mode only fills them in:** friends' rooms, quick match, coin tables, ranked, tournaments, clubs, Vs computer, pass the phone, nearby play, watching, history and replays.
+
+So a new game or mode gets the right words, rewards and celebration for free, and a fix is made in one place.
+
+**In the web app too.** Fawad chose to fix these three on the live web app as well. They are the one exception to "the web stays as it is", and each goes live only when he approves it:
+
+- ◐ **W1** A team win reads as a win on the result, Game over screen, scorecard, history and shared text.
+- ☐ **W2** Champion moment after a final, with the prizes shown.
+- ☐ **W3** Choose teams in the lobby of a 4-player Carrom room, with the additive RPC that F6.14 also uses.
 
 ## 2. Architecture
 
@@ -256,6 +280,7 @@ tools/
 - ☑ **F2.9** Results pieces: ResultHero (victory, defeat), rewards card, result row. (2026-12-22, [PR 17](https://github.com/fawadeqbal/game-night-app/pull/17))
 - ☑ **F2.10** Goldens: every component × 12 boards × light/dark. Done when: all pass in CI. (2026-12-22, [PR 18](https://github.com/fawadeqbal/game-night-app/pull/18))
 - ☑ **F2.11** Better than the web, shared pieces: safe areas in the game frame, top bar, sheets and toasts; 48 px touch targets; 200% text without clipping; contrast on all 12 boards; one empty, loading and error state. Done when: tests check insets, target sizes, text scale and contrast for every component in the Widgetbook, and each look change is in the Design changes log. (2026-12-22, [PR 19](https://github.com/fawadeqbal/game-night-app/pull/19))
+- ☐ **F2.12** Shared end-of-game pieces: `ResultScaffold`, `CelebrationMoment` (trophy, team and level-up versions) and rewards that count up, built on the F2.9 results pieces. Done when: goldens cover win, team win, tie, place, loss and champion on all 12 boards, and reduced motion shows the same facts without movement.
 
 ### F3. Data layer
 - ☐ **F3.1** Supabase client wrapper + a typed RPC helper (`rpc<T>(name, params, decode)`) with mapped failures.
@@ -295,6 +320,7 @@ tools/
 - ☐ **F5.8** Vs computer and offline (pass the phone) using the same engine.
 - ☐ **F5.9** Screen diffs + an integration test of a full 2-player match on the local Supabase.
 - ☐ **F5.10** Rules screen shared by all games: opens from the lobby and mid-game, pictures, English and Urdu, works offline. Double six's rules are the first.
+- ☐ **F5.11** `GameOutcome`: one place that decides win, team win, tie, place, left and walkover, used by every result, scorecard, history row, replay and shared text. Done when: tests cover each outcome for every game with 2, 3 and 4 players, and a doubles win never reads as a tie.
 
 ### F6. Other games, offline and nearby play
 - ☐ **F6.1** Snakes engine (Easy, Medium, Hard boards, exact roll, places for 3+ players).
@@ -310,6 +336,7 @@ tools/
 - ☐ **F6.11** Android Nearby Connections as a second transport. Done when: two Android phones finish a game with no Wi-Fi or mobile data and no setup.
 - ☐ **F6.12** Play nearby screens: host or join, code, lobby, permission reasons, help when phones can't see each other.
 - ☐ **F6.13** Voice in nearby play: WebRTC directly between the phones, call setup over the game's connection, mute and speaker buttons, microphone permission asked on first use. The voice code is shared with F8.3, and only the call setup differs. Done when: an iPhone and an Android phone talk during a hotspot game in airplane mode.
+- ☐ **F6.14** Team up in 4-player games: the lobby shows two teams, players tap to pick a partner or a side, the host can shuffle or move people, and an invite can say "be my partner". Partners stay together on a rematch. Works online, offline and nearby. Needs one additive RPC to choose a team. Until it is on the live database, teams follow the seats as today. Done when: four phones pick teams and play a doubles game to a team win.
 
 ### F7. Ways to play
 - ☐ **F7.1** Quick match: one step at a time, coin tables, searching screen, always meet.
@@ -320,6 +347,7 @@ tools/
 - ☐ **F7.6** Public and invite-only tournaments, entry fees.
 - ☐ **F7.7** Clubs: create, join, board, challenge.
 - ☐ **F7.8** Screen diffs for F7.
+- ☐ **F7.9** Champion moment: winning a final shows the trophy, the final's score, the runner-up and every prize (gems, share of the pot, title, badge) counting up, then share. The runner-up gets their own screen with their prize, and everyone in the tournament sees who won. Built only from F2.12 and F5.11. Done when: it shows once on each phone, also for a player who opens the app after the final ended.
 
 ### F8. Social and economy
 - ☐ **F8.1** Friends: list, search, requests, suggestions, code.
@@ -374,6 +402,9 @@ Each screen needs a reference shot (F0.3) and a passing diff.
 | 2026-12-21 | The web look is the baseline, not the limit: fix inconsistencies and raise the bar in Flutter (section 1d) | Fawad's call: this is the version going to market against competitors |
 | 2026-12-21 | Play nearby without internet: same Wi-Fi or hotspot as the main mode, plus Android Nearby Connections (section 1e) | Fawad's call: friends together can play with no connection, on iPhone and Android |
 | 2026-12-21 | Voice chat works in nearby play, directly between the phones (F6.13) | Fawad's call: friends offline should be able to talk too |
+| 2026-12-22 | Players choose their teams in 4-player games (F6.14) | Fawad's call: partners shouldn't be random |
+| 2026-12-22 | W1 to W3 also fix teams, team wins and the champion moment in the web app | Fawad's call: its players see these problems today |
+| 2026-12-22 | One shared outcome, result, rewards and celebration for every game and mode (section 1f) | Fawad's call: a team win read as a tie, a tournament win had no moment, and states must be consistent and written once |
 
 ## Design changes log
 
