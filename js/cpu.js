@@ -203,14 +203,18 @@ async function botShot(mine) {
   const shot = await window.GAMES.carrom.local.botShot(G.room, G.players, p, .55 + Math.random() * .3);
   if (G !== mine || !G.alive) return;
   const sp = Math.sqrt(shot.vx * shot.vx + shot.vy * shot.vy) || 1;
-  // First the striker in place with the line straight up the board, then the line swings round to the shot and the
-  // power fills (the game glides between the two).
+  // First the striker in place with the line straight up the board, then the line swings round to the shot (the game
+  // glides between the two).
   const side = S.sideOf(G.players, p.seat), [ux, uy] = S.rot(500, 400, side);
   G.game.peerAim({seat: p.seat, x: shot.x, y: shot.y, dx: (ux - 500) / 100, dy: (uy - 500) / 100, p: 0});
+  await sleep(500);
+  if (G !== mine || !G.alive) return;
+  G.game.peerAim({seat: p.seat, x: shot.x, y: shot.y, dx: shot.vx / sp, dy: shot.vy / sp, p: 0});
   await sleep(600);
   if (G !== mine || !G.alive) return;
+  // Then it pulls the power bar down and lets go.
   G.game.peerAim({seat: p.seat, x: shot.x, y: shot.y, dx: shot.vx / sp, dy: shot.vy / sp, p: sp / S.VMAX});
-  await sleep(700);
+  await sleep(600);
   if (G !== mine || !G.alive) return;
   play(ctx().cur, shot);
 }
