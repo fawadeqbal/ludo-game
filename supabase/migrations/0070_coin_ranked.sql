@@ -33,7 +33,7 @@ end;
 $$;
 
 -- 2. no free quick table, no free Ranked match
-update public.game_settings set free_table = false, modes = modes || '{"ranked": false}'::jsonb;
+update public.game_settings set free_table = false, modes = modes || '{"ranked": false}'::jsonb where game is not null;
 
 -- 3. how each game was played
 alter table public.game_results add column if not exists mode text, add column if not exists stake bigint;
