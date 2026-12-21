@@ -10,7 +10,34 @@
 .prof .hnm h2{font-size:clamp(24px,6.6vw,32px)}
 .prof .htags{gap:6px}
 .prof .lvchip,.prof .ctag,.prof .htags .tier,.prof .htags .medal{box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--gold) 45%,transparent);background:color-mix(in oklab,var(--gold) 10%,var(--pf-tile))}
-.prof .htags .tier{box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+/* rank tier chip: the tier's own colour as text and edge on the card's tint, so Bronze stays readable in dark mode */
+.prof .htags .tier{--tc:#e0a070;color:light-dark(color-mix(in oklab,var(--tc) 50%,#000),var(--tc));
+  background:color-mix(in oklab,var(--tc) 16%,var(--pf-tile));box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--tc) 55%,transparent)}
+.prof .htags .tier.t-silver{--tc:#d8dee5;color:light-dark(#4a5562,var(--tc))}
+.prof .htags .tier.t-gold{--tc:var(--gold);color:light-dark(#9a6a00,var(--gold))}
+.prof .htags .tier.t-diamond{--tc:#8fe6ff;color:light-dark(#0b6a8a,#a8f0ff)}
+
+/* someone else's header, as compact as your own: last played under the name, then the two buttons side by side,
+   then you vs them as a slim bar where your own profile has the XP bar */
+.prof .hlast{color:var(--muted);font-weight:800;font-size:12.5px;line-height:1.2}
+.prof .hero .relb{display:flex;gap:8px;min-height:0;margin:0;flex-wrap:nowrap}
+.prof .hero .relb>*{flex:1 1 0;min-width:0;min-height:42px;margin:0;padding:6px 10px;border-radius:13px;box-sizing:border-box;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:15px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prof .hero .relb>.pill{background:var(--pf-tile);color:var(--muted);box-shadow:inset 0 0 0 1px var(--pf-edge)}
+.prof .hero .relb>.pill.fr{background:color-mix(in oklab,var(--accent) 14%,var(--pf-tile));color:light-dark(color-mix(in oklab,var(--accent) 55%,#000),var(--accent));
+  box-shadow:inset 0 0 0 1.5px color-mix(in oklab,var(--accent) 60%,transparent)}
+.prof .hero .h2h{display:grid;gap:6px;justify-items:stretch;max-width:none;margin:0;padding:10px 12px;border-radius:14px;
+  background:color-mix(in oklab,var(--pf-tile) 75%,transparent);box-shadow:inset 0 0 0 1px var(--pf-edge)}
+.prof .hero .h2h[hidden]{display:none}
+.prof .h2h .h2t{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-width:0}
+.prof .h2h .hl{font-size:13px;font-weight:900;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prof .h2h .h2t small{font-size:12px;font-weight:800;color:var(--muted);white-space:nowrap}
+.prof .h2h .h2s{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px}
+.prof .h2h .h2s b{font-family:"Lilita One";font-weight:400;font-size:22px;line-height:1;min-width:1.2em;text-align:center;color:var(--ink)}
+.prof .h2h .h2s b.h2me{color:light-dark(#9a6a00,var(--gold))}
+.prof .h2h .h2bar{display:block;height:9px;border-radius:99px;overflow:hidden;background:color-mix(in oklab,var(--accent) 55%,var(--pf-tile))}
+.prof .h2h .h2bar i{display:block;height:100%;border-radius:99px 0 0 99px;background:linear-gradient(90deg,var(--gold-edge),var(--gold))}
+@media(max-width:360px){.prof .hero .relb>*{font-size:14px;padding:6px 8px}.prof .hero .relb svg{display:none}}
 .prof .hxp .xp{height:9px;border-radius:99px;background:color-mix(in oklab,var(--line) 80%,#000)}
 .prof .hxp .xp i{background:linear-gradient(90deg,var(--gold-edge),var(--gold) 70%,#ffe7a3);border-radius:99px}
 .prof .hero>.relb,.prof .hero>.h2h,.prof .hero>.hsub,.prof .hero>.gstrip{margin-left:0;margin-right:0}
@@ -38,7 +65,7 @@
 .prof .ps.hi b{color:light-dark(#9a6a00,var(--gold));display:inline-flex;align-items:center;gap:5px}
 .prof .ps.hi span{color:var(--muted);opacity:1}
 .prof .ps .psc{display:inline-grid;width:24px}
-.prof .ps .psc svg{width:24px;height:18px;color:var(--gold);filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
+.prof .ps .psc svg{width:24px;height:18px;color:light-dark(#e0a92c,var(--gold));filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
 .prof .ps.wr{background:linear-gradient(170deg,color-mix(in oklab,var(--accent) 16%,var(--pf-tile)),var(--pf-tile));box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--accent) 55%,transparent)}
 
 /* the row of shortcuts (yours) or what else they have (someone else's) */
@@ -48,9 +75,9 @@
 .prof .pshort>div,.prof .pshort>button:disabled{cursor:default}
 .prof .pshort>a:active,.prof .pshort>button:not(:disabled):active{transform:scale(.97)}
 .prof .pshort>:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.prof .pshort .psi{width:34px;height:34px;display:grid;place-items:center;border-radius:11px;background:color-mix(in oklab,var(--gold) 16%,transparent);color:var(--gold)}
+.prof .pshort .psi{width:34px;height:34px;display:grid;place-items:center;border-radius:11px;background:color-mix(in oklab,var(--gold) 16%,transparent);color:light-dark(#b07a00,var(--gold))}
 .prof .pshort .psi svg,.prof .pshort>a>svg{width:22px;height:22px}
-.prof .pshort>a>svg{box-sizing:content-box;padding:6px;border-radius:11px;background:color-mix(in oklab,var(--gold) 16%,transparent);color:var(--gold)}
+.prof .pshort>a>svg{box-sizing:content-box;padding:6px;border-radius:11px;background:color-mix(in oklab,var(--gold) 16%,transparent);color:light-dark(#b07a00,var(--gold))}
 .prof .pshort .psi .coin{width:26px;height:26px}
 .prof .pshort b{font-size:14px;font-weight:900;line-height:1.1}
 .prof .pshort small{font-size:11px;font-weight:700;color:var(--muted);opacity:1;line-height:1.2}
@@ -104,3 +131,5 @@
 .sheetm .tsum a.btn.tgo{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;box-sizing:border-box;margin-top:16px;text-decoration:none;min-height:54px;font-size:18px}
 .tsum .tgo span{font-size:22px;line-height:1}
 .sheetm:has(>.tsum)>.x{background:light-dark(var(--soft),color-mix(in oklab,var(--card) 80%,#000));box-shadow:inset 0 0 0 1px light-dark(color-mix(in oklab,var(--line) 85%,#000 15%),color-mix(in oklab,var(--line) 70%,#fff 10%))}
+.prof .hero .relb:has(>:nth-child(3)){flex-wrap:wrap}
+.prof .hero .relb:has(>:nth-child(3))>:first-child{flex-basis:100%}

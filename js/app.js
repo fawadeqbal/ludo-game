@@ -1275,11 +1275,11 @@ function heroHtml(p, me) {
   return `<section class="card hero">
     <div class="hrow"><div class="hav">${avatar}${titles ? `<span class="crownb" title="Tournament champion">🏆</span>` : ''}</div>
       <div class="hid"><div class="hnm"><h2 id="pnm">${esc(p.name)}</h2>${me ? `<button class="ib" id="pen" type="button" aria-label="Change your name">${PEN}</button>` : ''}</div>${ttl(uid)}
-        <div class="htags" id="htags"><span class="lvchip">${ICONS.star}Level <b id="plv">${lvl}</b></span></div></div></div>
+        <div class="htags" id="htags"><span class="lvchip">${ICONS.star}Level <b id="plv">${lvl}</b></span></div>
+        ${!me && p.stats?.last_played ? `<small class="hlast">Last played ${esc(shortDate(p.stats.last_played))}</small>` : ''}</div></div>
     ${me ? `<div class="hxp"><span class="xp"><i id="pxb" style="width:${L.into || 0}%"></i></span><small id="pnext">${100 - (L.into || 0)} XP to level ${L.level + 1}</small></div>` : ''}
     ${me && isGuest() ? `<a class="gstrip" href="#/save"><b>Guest account</b><span>Your progress is only on this phone. Save it to keep it.</span><em>Save</em></a>` : ''}
-    ${me ? '' : `${p.stats?.last_played ? `<p class="hsub">Last played ${esc(shortDate(p.stats.last_played))}</p>` : ''}
-      <div class="relb" id="relb"></div><div class="h2h" id="h2h" hidden></div>`}
+    ${me ? '' : `<div class="relb" id="relb"></div><div class="h2h" id="h2h" hidden></div>`}
     <div class="hwal" id="hwal">${walletCells(me && PG ? {coins: PG.coins, gems: PG.gems} : null, me)}</div>
   </section>`;
 }
@@ -6675,7 +6675,10 @@ async function loadH2H(uid) {
   if (error || !data || !data.games || !$('#h2h')) return;
   const p = PROF && PROF.user_id === uid ? PROF.name.split(' ')[0] : 'them';
   el.hidden = false;
-  el.innerHTML = `<span class="hl">You vs ${esc(p)}</span><b>${data.me} <small>to</small> ${data.them}</b><span class="small muted">${data.games} game${data.games === 1 ? '' : 's'} together</span>`;
+  // A slim bar like the XP bar on your own profile: your wins in gold from the left, theirs from the right.
+  const won = data.me + data.them, mine = won ? Math.round(data.me / won * 100) : 50;
+  el.innerHTML = `<div class="h2t"><span class="hl">You vs ${esc(p)}</span><small>${data.games} game${data.games === 1 ? '' : 's'} together</small></div>
+    <div class="h2s" role="img" aria-label="You won ${data.me}, ${esc(p)} won ${data.them}"><b class="h2me">${data.me}</b><span class="h2bar"><i style="width:${mine}%"></i></span><b>${data.them}</b></div>`;
 }
 
 
