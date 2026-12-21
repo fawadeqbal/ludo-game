@@ -573,7 +573,7 @@ function mount(el, ctx) {
   view.timer = setInterval(clock, 250);
   update(ctx);
   const cur = ctx.players.find(p => p.seat === room.turn_seat), S = stOf(ctx);
-  if (S && !S.br && S.n === 1 && !S.tr && cur) {
+  if (S && !S.br && S.n === 1 && !S.tr && cur && !ctx.stepped) {
     const me = cur.user_id === ctx.me;
     setTimeout(() => banner(`Carrom ${mode.toLowerCase()}!`, `${me ? 'You break' : esc(cur.name) + ' breaks'} · ${me ? 'you play' : 'plays'} white`, me), 150);
   }
