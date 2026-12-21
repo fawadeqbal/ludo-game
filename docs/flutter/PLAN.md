@@ -9,7 +9,7 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 | Phase | Name | Status | Tasks done |
 |---|---|---|---|
 | F0 | Decisions and reference capture | ◐ | 5 / 6 |
-| F1 | Foundation: repo, packages, CI | ◐ | 0 / 8 |
+| F1 | Foundation: repo, packages, CI | ◐ | 2 / 8 |
 | F2 | Design system, pixel perfect | ☐ | 0 / 10 |
 | F3 | Data layer, offline first | ☐ | 0 / 13 |
 | F4 | App shell: sign-in, home, navigation | ☐ | 0 / 9 |
@@ -192,8 +192,8 @@ tools/
 - ✕ **F0.6** Fix the web crash reporter version (`js/crash.js` still sends `gn-v21`). Dropped from this plan: the web app stays as it is. Flutter reports carry their own `platform` and version instead.
 
 ### F1. Foundation
-- ◐ **F1.1** Pub workspace with `apps/game` and the 6 packages, plus the dependency rules. (Workspace and packages are in; the dependency rules are written in CLAUDE.md but not yet enforced by a lint, which comes with F1.2.)
-- ☐ **F1.2** Lint set + custom lints (no colour literals, no supabase import outside data).
+- ☑ **F1.1** Pub workspace with `apps/game` and the 6 packages, plus the dependency rules. (2026-12-21: rules enforced by `tool/check_rules.dart` in CI, [PR 2](https://github.com/fawadeqbal/game-night-app/pull/2))
+- ☑ **F1.2** Lint set + custom lints (no colour literals, no supabase import outside data). (2026-12-21: strict lints plus `check_rules`, with a fixture test per rule, [PR 2](https://github.com/fawadeqbal/game-night-app/pull/2))
 - ☐ **F1.3** CI: format, analyze, test, goldens, iOS + Android debug builds.
 - ☐ **F1.4** Flavors: dev (local Supabase) and prod (game-night), with keys from `--dart-define`, never committed.
 - ☐ **F1.5** Bootstrap: error zones, logging, crash reporting hook.
