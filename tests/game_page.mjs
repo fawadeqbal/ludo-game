@@ -52,10 +52,12 @@ ok(/Online/.test($('#gpd .gsl.on .tsnums').textContent) && /Open rooms/.test($('
 ok(!/[a-z]+_[a-z]+|undefined|null|NaN/.test($('#gp').textContent), 'nothing technical on the page');
 click($('#gpd .tsl[data-v="carrom"]')); await sleep(80);
 ok(centre() === 'carrom' && /Carrom/.test($('#gpgo').textContent), 'tapping a game brings it to the middle');
-click($('#gpd .tdnav.nx')); await sleep(80);
-ok(centre() === 'kat', 'the right arrow moves to the next game');
-click($('#gpd .tdnav')); await sleep(80);
-ok(centre() === 'carrom', 'the left arrow moves back');
+ok(!$('#gpd .tdnav'), 'no arrow buttons: you swipe');
+$('#gpd .tdtrack').dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true})); await sleep(80);
+ok(centre() === 'kat', 'the right arrow key moves to the next game');
+$('#gpd .tdtrack').dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowLeft', bubbles: true})); await sleep(80);
+ok(centre() === 'carrom', 'the left arrow key moves back');
+ok($$('#gpd .gsl').every(c => /rotateY\(.*\) scale\(/.test(c.style.transform) && c.style.opacity !== ''), 'every card leans and fades by where it is, worked out as it moves');
 click($('#gpgo')); await until(() => $('#nf .nrg'));
 ok(w.location.hash === '#/new/carrom' && /Carrom/.test($('#nf .nrg').textContent), 'Next opens New room for Carrom');
 await go('#/play', '#gpd .gsl'); await sleep(200);

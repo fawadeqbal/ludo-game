@@ -51,7 +51,8 @@ ok(!!$('#qtl .tsl[data-v="ranked"]') && !!$('#qtl .tsl[data-v="0"]'), 'Ranked an
 ok($('#qtl .tsl.on')?.dataset.v === '0', 'the free table is in the middle at first');
 ok(byEntry(100) && nameOf(byEntry(100)) === 'Harbour Club', '100 table is the Harbour Club: ' + (byEntry(100) && nameOf(byEntry(100))));
 ok(byEntry(5000) && nameOf(byEntry(5000)) === 'Skyline Terrace', '5K table is the Skyline Terrace');
-ok(/--t1:#3fc1a8/.test(byEntry(100).getAttribute('style') || ''), '100 table carries its own colours: ' + byEntry(100).getAttribute('style'));
+const tv = (el, k) => el.style.getPropertyValue(k).trim();
+ok(tv(byEntry(100), '--t1') === '#3fc1a8', '100 table carries its own colours: ' + tv(byEntry(100), '--t1'));
 ok(byEntry(100).querySelector('.tsnm small')?.textContent === 'Your first real stakes', '100 table shows its tagline');
 ok(byEntry(100).querySelector('.tsem')?.textContent === '⚓', '100 table shows its emblem');
 const top = cards[cards.length - 1];
@@ -62,8 +63,8 @@ click(top); await sleep(80);
 ok(top.classList.contains('tlk') && /Locked/.test($('#qgo').textContent), 'a table above your coins is locked and Play says so: ' + $('#qgo').textContent.trim());
 click(byEntry(1000)); await sleep(100);
 ok(byEntry(1000).classList.contains('on') && /Velvet Room/.test($('#qgo').textContent), 'tapping a table brings it to the middle; Play names the Velvet Room: ' + $('#qgo').textContent.trim());
-click($('#qtl .tdnav')); await sleep(80);
-ok(byEntry(500).classList.contains('on'), 'the left arrow moves one table back');
+$('#qtl .tdtrack').dispatchEvent(new w.KeyboardEvent('keydown', {key: 'ArrowLeft', bubbles: true})); await sleep(80);
+ok(byEntry(500).classList.contains('on') && !$('#qtl .tdnav'), 'no arrow buttons; the left arrow key moves one table back');
 click(byEntry(1000)); await sleep(80);
 
 // 2. Looks from the admin panel (app_config -> looks) replace the built-in ones everywhere
@@ -76,7 +77,7 @@ w.document.dispatchEvent(new w.Event('visibilitychange'));
 await sleep(600);
 await go('#/quick/double_six', '#qtl .tsl'); await sleep(300);
 cards = $$('#qtl .tsl').filter(c => +c.dataset.v > 0);
-ok(nameOf(byEntry(100)) === 'Copper Den' && /--t1:#112233;--t2:#445566/.test(byEntry(100).getAttribute('style')), '100 table takes the admin name and colours');
+ok(nameOf(byEntry(100)) === 'Copper Den' && tv(byEntry(100), '--t1') === '#112233' && tv(byEntry(100), '--t2') === '#445566', '100 table takes the admin name and colours');
 ok(nameOf(byEntry(500)) === 'Copper Den', '500 table, with no look of its own, wears the look below it');
 ok(nameOf(byEntry(5000)) === 'Grand Hall' && !byEntry(5000).querySelector('.tsnm small') && !byEntry(5000).querySelector('.tsem'), '5K wears Grand Hall, with no tagline or emblem');
 ok(nameOf(byEntry(5000000)) === 'Sky Palace' && byEntry(5000000).classList.contains('ttx'), '5M wears Sky Palace with the gold rim');

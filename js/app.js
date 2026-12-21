@@ -5990,10 +5990,10 @@ const DECK_ARROW = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentCol
 // Draws the tables into el and keeps the one in the middle as the choice. Returns {get, redraw(o)}.
 function tableDeck(el, o) {
   let cur = o.list.includes(o.cur) ? o.cur : o.list[0], raf = 0, settle = 0;
-  // o.slide(v, on, pos) draws something else than a table (the game page), o.noun names it for the arrows.
-  const html = () => `<div class="tdeck"><button type="button" class="tdnav" data-d="-1" aria-label="Previous ${o.noun || 'table'}">${DECK_ARROW(0)}</button>
-    <div class="tdtrack" role="group" aria-label="${o.noun ? esc(o.noun) + 's' : 'Tables'}" tabindex="0">${o.list.map((v, k) => o.slide ? o.slide(v, v === cur, posOf(k)) : tableSlide(v, o, v === cur, posOf(k))).join('')}</div>
-    <button type="button" class="tdnav nx" data-d="1" aria-label="Next ${o.noun || 'table'}">${DECK_ARROW(1)}</button></div>
+  // o.slide(v, on, pos) draws something else than a table (the game page), o.noun names it.
+  // No arrow buttons: you swipe, the phone's own scrolling carries it on and snaps to the nearest one.
+  const html = () => `<div class="tdeck">
+    <div class="tdtrack" role="group" aria-label="${o.noun ? esc(o.noun) + 's' : 'Tables'}" tabindex="0">${o.list.map((v, k) => o.slide ? o.slide(v, v === cur, posOf(k)) : tableSlide(v, o, v === cur, posOf(k))).join('')}</div></div>
     <div class="tddots" aria-hidden="true">${o.list.map(v => `<i${v === cur ? ' class="on"' : ''}></i>`).join('')}</div>${o.slide ? '' : tableGoal(o)}`;
   const posOf = k => { const d = k - o.list.indexOf(cur); return d === -1 ? 'pv' : d === 1 ? 'nv' : d < 0 ? 'fl' : d > 1 ? 'fr' : ''; };
   const track = () => el.querySelector('.tdtrack');
@@ -6002,13 +6002,21 @@ function tableDeck(el, o) {
   const center = (v, smooth) => { const t = track(), s = slideOf(v); if (!t || !s) return;
     const left = s.offsetLeft - (t.clientWidth - s.offsetWidth) / 2;
     if (t.scrollTo) t.scrollTo({left, behavior: smooth && !noMotion() ? 'smooth' : 'auto'}); else t.scrollLeft = left; };
+  // Every card follows the finger: the closer to the middle, the straighter, bigger and brighter it is.
+  // Worked out from where the strip is on every frame, so nothing jumps when the card in the middle changes.
+  const look = () => { const t = track(); if (!t) return; const mid = t.scrollLeft + t.clientWidth / 2;
+    for (const s of t.children) {
+      const w = s.offsetWidth || 1, d = Math.max(-2, Math.min(2, (s.offsetLeft + w / 2 - mid) / w)), a = Math.min(1, Math.abs(d));
+      s.style.transformOrigin = d < 0 ? 'right center' : 'left center';
+      s.style.transform = `rotateY(${(-d * 20).toFixed(2)}deg) scale(${(1 - a * 0.14).toFixed(3)})`;
+      s.style.opacity = (1 - a * 0.42).toFixed(3);
+    } };
   const mark = v => {
     if (v === cur) return; cur = v;
     const i = o.list.indexOf(v);
     [...track().children].forEach((s, k) => { const p = posOf(k); s.classList.toggle('on', k === i); s.setAttribute('aria-pressed', k === i);
       for (const c of ['pv', 'nv', 'fl', 'fr']) s.classList.toggle(c, c === p); });
     el.querySelectorAll('.tddots i').forEach((d, k) => d.classList.toggle('on', k === i));
-    el.querySelector('.tdnav').disabled = i <= 0; el.querySelector('.tdnav.nx').disabled = i >= o.list.length - 1;
     o.onMove && o.onMove(v);
   };
   // The slide nearest the middle of the strip is the one you're on.
@@ -6017,17 +6025,15 @@ function tableDeck(el, o) {
     if (best) mark(toV(best)); };
   const bind = () => {
     const t = track();
-    t.onscroll = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; near(); }); clearTimeout(settle); settle = setTimeout(near, 120); };
+    t.onscroll = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; look(); near(); }); clearTimeout(settle); settle = setTimeout(() => { look(); near(); }, 120); };
     t.onclick = e => { const s = e.target.closest('.tsl'); if (!s) return; const v = toV(s); if (v !== cur) { mark(v); center(v, true); } else if (o.onTap) o.onTap(v); };
     t.onkeydown = e => { const k = {ArrowLeft: -1, ArrowRight: 1}[e.key]; if (!k) return; e.preventDefault(); step(k); };
-    el.querySelectorAll('.tdnav').forEach(b => { b.onclick = () => step(+b.dataset.d); });
-    const i = o.list.indexOf(cur); el.querySelector('.tdnav').disabled = i <= 0; el.querySelector('.tdnav.nx').disabled = i >= o.list.length - 1;
   };
   const step = k => { const i = o.list.indexOf(cur) + k; if (i < 0 || i >= o.list.length) return; const v = o.list[i]; mark(v); center(v, true); };
-  const draw = () => { el.innerHTML = html(); bind(); center(cur, false); requestAnimationFrame(() => center(cur, false)); };
+  const draw = () => { el.innerHTML = html(); bind(); center(cur, false); look(); requestAnimationFrame(() => { center(cur, false); look(); }); };
   draw();
   return {get: () => cur, redraw(n) { o = {...o, ...n}; if (!o.list.includes(cur)) cur = o.list.includes(o.cur) ? o.cur : o.list[0];
-    const t = track(), keep = t ? t.scrollLeft : 0; el.innerHTML = html(); bind(); if (t) track().scrollLeft = keep; center(cur, false); }};
+    const t = track(), keep = t ? t.scrollLeft : 0; el.innerHTML = html(); bind(); if (t) track().scrollLeft = keep; center(cur, false); look(); }};
 }
 // The table page over another screen. o as tableDeck, plus title, cta(v) -> [label, small] and onPick(v).
 // A locked table can't be chosen: its button says what's missing.
