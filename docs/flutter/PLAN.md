@@ -14,7 +14,7 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 | F3 | Data layer, offline first | ☐ | 0 / 13 |
 | F4 | App shell: sign-in, home, navigation | ☐ | 0 / 10 |
 | F5 | First game end to end: Double six | ☐ | 0 / 10 |
-| F6 | Snakes, Kat, Carrom | ☐ | 0 / 8 |
+| F6 | Snakes, Kat, Carrom, offline and nearby play | ☐ | 0 / 12 |
 | F7 | Ways to play: quick match, coin tables, ranked, tournaments, clubs | ☐ | 0 / 8 |
 | F8 | Social and economy | ☐ | 0 / 9 |
 | F9 | Polish, performance, release | ☐ | 0 / 9 |
@@ -69,7 +69,8 @@ The app opens and works without a connection, and fills in from the server when 
 | Shop, store, locker, boards | Catalogue and owned items are cached; boards and themes apply offline |
 | Friends, notifications, leaderboard | Last cached list, refreshed on reconnect |
 | Settings, board, light/dark, language | Saved locally at once, synced later |
-| Online play: rooms, quick match, ranked, tournaments, coin tables | Needs a connection. A clear offline banner shows, and the app offers Vs computer. A dropped match resumes from the server on reconnect (rejoin) |
+| Friends in the same place | Play each other on their own phones with no internet (section 1e) |
+| Online play: rooms, quick match, ranked, tournaments, coin tables | Needs a connection. A clear offline banner shows, and the app offers Vs computer and Play nearby. A dropped match resumes from the server on reconnect (rejoin) |
 
 **How it works**
 
@@ -103,6 +104,25 @@ This is the app that goes to market, so the web look is the **starting point, no
 | Feel | Haptics and sound on rolls, captures, wins and presses, each with its own switch |
 
 Offline games never change coins, gems or ranked places, because the server didn't see them.
+
+## 1e. Play nearby without internet
+
+Friends in the same place can play each other on their own phones with no internet at all.
+
+| Mode | Phones | How it connects | Setup for the players |
+|---|---|---|---|
+| **Same Wi-Fi or hotspot** (main) | iPhone and Android, mixed | One phone hosts. The others find it by mDNS (Bonjour) and connect over a socket | Join the same Wi-Fi, or one friend's hotspot |
+| **Nearby, Android only** | Android to Android | Google Nearby Connections picks Bluetooth or Wi-Fi Direct itself | None, tap the friend's name |
+
+**How it works**
+
+1. **The host's phone is the referee.** It runs the same offline `GameEngine` as Vs computer, checks every move, rolls the dice and sends the new state to everyone. The other phones only ask and show, the same way they do with the server.
+2. **One move protocol, many transports.** `domain` has one `NearbyTransport` interface (find, join, send, receive, leave). Wi-Fi and Android Nearby are two implementations in `data`, so games and screens don't know which one is used. The messages are versioned, so an older app gets a clear "please update" and never a broken game.
+3. **Dropped phones come back.** A player who loses the connection rejoins with a token and gets the full state again. If the host leaves, the game is saved on the host's phone and can be resumed there.
+4. **Safe on shared Wi-Fi.** The host shows a short code that joiners type in, and accepts nobody else.
+5. **Friendly games only.** They never change coins, gems or ranked places, because the server didn't see them. They do appear in the local history.
+6. **Permissions are asked only when a player opens Play nearby**, with one line on why: Local Network on iPhone, Nearby devices on Android (plus Location on older Android versions).
+7. **If phones can't see each other**, which some public Wi-Fi networks cause on purpose, the screen says so and suggests a hotspot.
 
 ## 2. Architecture
 
@@ -275,7 +295,7 @@ tools/
 - ☐ **F5.9** Screen diffs + an integration test of a full 2-player match on the local Supabase.
 - ☐ **F5.10** Rules screen shared by all games: opens from the lobby and mid-game, pictures, English and Urdu, works offline. Double six's rules are the first.
 
-### F6. Other games
+### F6. Other games, offline and nearby play
 - ☐ **F6.1** Snakes engine (Easy, Medium, Hard boards, exact roll, places for 3+ players).
 - ☐ **F6.2** Snakes board in Flame (ladder climb, snake bite, YOU marker, tap the die).
 - ☐ **F6.3** Kat engine + board (parity with `tests/kat-parity.js`).
@@ -284,6 +304,10 @@ tools/
 - ☐ **F6.6** Replays on the game's own board (slow, medium, fast) and clip mode.
 - ☐ **F6.7** Screen diffs + perf check on a low-end Android for Snakes and Carrom.
 - ☐ **F6.8** All four games offline: Vs computer and pass the phone, resume a half-played game, results, replays and rules. Done when: airplane-mode tests play each game to its end.
+- ☐ **F6.9** Nearby play, the shared part: `NearbyTransport` interface, versioned move protocol, host as referee on the offline engine, rejoin and resume. Done when: a test plays every game to its end between fake phones, with drops and reconnects.
+- ☐ **F6.10** Same Wi-Fi or hotspot: host, find by mDNS, join by code, sockets, Local Network permission. Done when: an iPhone and an Android phone finish a game in airplane mode with one phone's hotspot on.
+- ☐ **F6.11** Android Nearby Connections as a second transport. Done when: two Android phones finish a game with no Wi-Fi or mobile data and no setup.
+- ☐ **F6.12** Play nearby screens: host or join, code, lobby, permission reasons, help when phones can't see each other.
 
 ### F7. Ways to play
 - ☐ **F7.1** Quick match: one step at a time, coin tables, searching screen, always meet.
@@ -346,6 +370,7 @@ Each screen needs a reference shot (F0.3) and a passing diff.
 | 2026-12-21 | Voice: same as web, WebRTC plus the current relay (F0.4) | Fawad's call: cross-play voice with no new server |
 | 2026-12-21 | Crash reports: Firebase Crashlytics, keep `log_client_error` (F0.5) | Fawad's call: free, native symbols, shares Firebase with push |
 | 2026-12-21 | The web look is the baseline, not the limit: fix inconsistencies and raise the bar in Flutter (section 1d) | Fawad's call: this is the version going to market against competitors |
+| 2026-12-21 | Play nearby without internet: same Wi-Fi or hotspot as the main mode, plus Android Nearby Connections (section 1e) | Fawad's call: friends together can play with no connection, on iPhone and Android |
 
 ## Design changes log
 
