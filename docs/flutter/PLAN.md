@@ -11,11 +11,11 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 | F0 | Decisions and reference capture | ◐ | 5 / 6 |
 | F1 | Foundation: repo, packages, CI | ☑ | 8 / 8 |
 | F2 | Design system, pixel perfect | ◐ | 11 / 12 |
-| F3 | Data layer, offline first | ◐ | 2 / 13 |
+| F3 | Data layer, offline first | ◐ | 12 / 13 |
 | F4 | App shell: sign-in, home, navigation | ☐ | 0 / 10 |
-| F5 | First game end to end: Double six | ☐ | 0 / 11 |
+| F5 | First game end to end: Double six | ☐ | 0 / 13 |
 | F6 | Snakes, Kat, Carrom, offline, nearby play and Bump to play | ☐ | 0 / 18 |
-| F7 | Ways to play: quick match, coin tables, ranked, tournaments, clubs | ☐ | 0 / 9 |
+| F7 | Ways to play: quick match, coin tables, ranked, tournaments, clubs | ☐ | 0 / 10 |
 | F8 | Social and economy | ☐ | 0 / 9 |
 | F9 | Polish, performance, release | ☐ | 0 / 9 |
 
@@ -176,6 +176,24 @@ Two friends open Game Night and bring their phones together. Both phones buzz, e
 - **UWB between an iPhone and an Android phone** needs [Android 16 or later](https://developer.android.com/develop/connectivity/ranging) and extra work to match Apple's protocol, so it waits.
 - **Wi-Fi Aware between iOS 26 and Android isn't proven.** Developers on [Apple's forum](https://developer.apple.com/forums/thread/790195) got as far as pairing but not a working connection, so nothing depends on it until it works on real phones.
 
+## 1h. Every match invites someone
+
+A match is the best moment to bring in a friend: before it there is an empty seat, after it there is something to show. So every match has one easy way to invite, in the same place in every game.
+
+| Moment | What the player sees | Task |
+|---|---|---|
+| **An empty seat** | A WhatsApp button in the lobby. The friend taps the link and lands in that room | F5.12 |
+| **After the match** | A win card with the result, ready to share | F5.13 |
+| **Every week** | A cup for the family or the club that comes back by itself | F7.10 |
+
+**How it works**
+
+1. **One link for everyone.** With the app installed, the link opens the room in the app. Without it, the same link opens the room in the web app, so nobody has to install anything to join the first game.
+2. **The link survives sign-in.** A new player who has to sign in or pick a name first still ends up in the room. If the room is full or over, they see why, with a button to start a new one with the same friend.
+3. **The card shows only what the player chose to share:** the game, the score, the names and avatars at the table, and a link to play again. It is drawn on the phone, so it also works offline.
+4. **Honest wins.** The card takes its words from the shared outcome (F5.11), so a team win is a team win and a tie is a tie. A player who lost can share the match too.
+5. **Never pushy.** Sharing is one button. It never blocks a rematch, never sends anything by itself and never reads the contact list.
+
 ## 2. Architecture
 
 ### Layers (dependencies point down only)
@@ -312,16 +330,16 @@ tools/
 ### F3. Data layer
 - ☑ **F3.1** Supabase client wrapper + a typed RPC helper (`rpc<T>(name, params, decode)`) with mapped failures.
 - ☑ **F3.2** Auth repository: email code, guest, guest upgrade, sign-out, session restore.
-- ☐ **F3.3** Rooms repository: create, join, leave, start, rules, stake, bots, rematch, events stream.
-- ☐ **F3.4** Realtime: one `RoomChannel` per room (state, rolls, chat, presence, emotes), with reconnect and resync from `room_events`.
-- ☐ **F3.5** Profile, progress, wallet, history repositories.
-- ☐ **F3.6** Economy repositories: shop, store, stash, activities, calendar, boxes, referrals.
-- ☐ **F3.7** Social repositories: friends, invites, notifications, watch, clubs, tournaments, seasons, leaderboard.
-- ☐ **F3.8** Contract tests: every RPC the app uses is called against the local Supabase in CI.
-- ☐ **F3.9** Local database (Drift): tables for profile, wallet, history, replays, catalogue, owned items, friends, notifications, settings, plus the `outbox` and `sync_state` tables.
-- ☐ **F3.10** Sync engine: delta sync per repository on start, reconnect and resume; realtime writes into the same tables; cache limits; wipe on sign-out.
-- ☐ **F3.11** Outbox: queue safe actions with a `request_id`, send them in order on reconnect, drop and report refused ones. Never queue coin or game moves.
-- ☐ **F3.12** Backend (additive): optional `p_request_id` on the queued RPCs, so a retry is applied only once. A new migration file, tested against both apps.
+- ☑ **F3.3** Rooms repository: create, join, leave, start, rules, stake, bots, rematch, events stream.
+- ☑ **F3.4** Realtime: one `RoomChannel` per room (state, rolls, chat, presence, emotes), with reconnect and resync from `room_events`.
+- ☑ **F3.5** Profile, progress, wallet, history repositories.
+- ☑ **F3.6** Economy repositories: shop, store, stash, activities, calendar, boxes, referrals.
+- ☑ **F3.7** Social repositories: friends, invites, notifications, watch, clubs, tournaments, seasons, leaderboard.
+- ☑ **F3.8** Contract tests: every RPC the app uses is called against the local Supabase in CI.
+- ☑ **F3.9** Local database (Drift): tables for profile, wallet, history, replays, catalogue, owned items, friends, notifications, settings, plus the `outbox` and `sync_state` tables.
+- ☑ **F3.10** Sync engine: delta sync per repository on start, reconnect and resume; realtime writes into the same tables; cache limits; wipe on sign-out.
+- ☑ **F3.11** Outbox: queue safe actions with a `request_id`, send them in order on reconnect, drop and report refused ones. Never queue coin or game moves.
+- ☑ **F3.12** Backend (additive): one `act_once` RPC that carries a request id, so a retry of a queued action is applied only once. A new migration file, tested against both apps.
 - ☐ **F3.13** Offline tests: airplane-mode integration tests (open the app, browse, play Vs computer, change settings, reconnect, see the outbox flush).
 
 ### F4. App shell
@@ -348,6 +366,8 @@ tools/
 - ☐ **F5.9** Screen diffs + an integration test of a full 2-player match on the local Supabase.
 - ☐ **F5.10** Rules screen shared by all games: opens from the lobby and mid-game, pictures, English and Urdu, works offline. Double six's rules are the first.
 - ☐ **F5.11** `GameOutcome`: one place that decides win, team win, tie, place, left and walkover, used by every result, scorecard, history row, replay and shared text. Done when: tests cover each outcome for every game with 2, 3 and 4 players, and a doubles win never reads as a tie.
+- ☐ **F5.12** Invite straight into the room (section 1h): WhatsApp, share and copy buttons in the lobby and on an empty seat, one shared `InviteLink`, and the link kept through sign-in and the name step. Done when: tests cover a tap with the app closed, open and signed out, and a full, finished or unknown room, and a link sent from Flutter opens in the web app and the other way round.
+- ☐ **F5.13** Win card: one shared picture of the result for every game, on the player's board, in English and Urdu, shared from the result and from history. Built from F5.11, with the play again link. Done when: goldens cover win, team win, tie, place and loss, and it works in airplane mode.
 
 ### F6. Other games, offline and nearby play
 - ☐ **F6.1** Snakes engine (Easy, Medium, Hard boards, exact roll, places for 3+ players).
@@ -379,6 +399,7 @@ tools/
 - ☐ **F7.7** Clubs: create, join, board, challenge.
 - ☐ **F7.8** Screen diffs for F7.
 - ☐ **F7.9** Champion moment: winning a final shows the trophy, the final's score, the runner-up and every prize (gems, share of the pot, title, badge) counting up, then share. The runner-up gets their own screen with their prize, and everyone in the tournament sees who won. Built only from F2.12 and F5.11. Done when: it shows once on each phone, also for a player who opens the app after the final ended.
+- ☐ **F7.10** Weekly cups for family and clubs (section 1h): pick the game, the day and the time once, and each week opens a new cup, invites the same people, reminds them before it starts and keeps a list of past champions. Needs an additive backend change. Done when: two weeks run by themselves on the local Supabase, a missed week does no harm, and the organiser can pause or stop it.
 
 ### F8. Social and economy
 - ☐ **F8.1** Friends: list, search, requests, suggestions, code.
@@ -439,6 +460,10 @@ Each screen needs a reference shot (F0.3) and a passing diff.
 | 2026-12-22 | W1 to W3 are live, with migration 0075 on the live database | Approved by Fawad |
 | 2026-12-22 | The data layer uses the `supabase` package, not `supabase_flutter` | It keeps `packages/data` pure Dart, so its tests run fast and without a phone. Saving the session is one small class of our own |
 | 2026-12-22 | One shared outcome, result, rewards and celebration for every game and mode (section 1f) | Fawad's call: a team win read as a tie, a tournament win had no moment, and states must be consistent and written once |
+| 2026-12-22 | Every match can invite someone: a link straight into the room, a win card and weekly cups (section 1h) | Fawad's call: each match should bring in the next player |
+| 2026-12-22 | State in the app is Riverpod without code generation | One build step less, and the providers stay short |
+| 2026-12-22 | F3.12 is one new `act_once` RPC instead of a new parameter on every RPC. Migration 0076 is live | The web app's RPCs stay untouched. Approved by Fawad |
+| 2026-12-22 | `packages/testing` holds the shared test helpers, for tests only | Pixel and fake helpers were needed by several packages |
 
 ## Design changes log
 
