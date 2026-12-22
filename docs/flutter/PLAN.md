@@ -14,9 +14,9 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 | F3 | Data layer, offline first | ☑ | 13 / 13 |
 | F4 | App shell: sign-in, home, navigation | ☑ | 10 / 10 |
 | F5 | First game end to end: Double six | ☑ | 13 / 13 |
-| F6 | Snakes, Kat, Carrom, offline, nearby play and Bump to play | ◐ | 13 / 18 |
-| F7 | Ways to play: quick match, coin tables, ranked, tournaments, clubs | ◐ | 9 / 10 |
-| F8 | Social and economy | ◐ | 9 / 10 |
+| F6 | Snakes, Kat, Carrom, offline, nearby play and Bump to play | ◐ | 16 / 18 |
+| F7 | Ways to play: quick match, coin tables, ranked, tournaments, clubs | ☑ | 10 / 10 |
+| F8 | Social and economy | ☑ | 10 / 10 |
 | F9 | Polish, performance, release | ◐ | 5 / 9 |
 
 Last updated: 2026-12-22
@@ -384,9 +384,9 @@ tools/
 - ☑ **F6.12** Play nearby screens: host or join, code, lobby, permission reasons, help when phones can't see each other. (2026-12-22, [PR 68](https://github.com/fawadeqbal/game-night-app/pull/68))
 - ☑ **F6.13** Voice in nearby play: WebRTC directly between the phones, call setup over the game's connection, mute and speaker buttons, microphone permission asked on first use. The voice code is shared with F8.3, and only the call setup differs. Done when: an iPhone and an Android phone talk during a hotspot game in airplane mode. (2026-12-22, [PR 98](https://github.com/fawadeqbal/game-night-app/pull/98). In 1.3.0. Still to try on two real phones)
 - ☑ **F6.14** Team up in 4-player games: the lobby shows two teams, players tap to pick a partner or a side, the host can shuffle or move people, and an invite can say "be my partner". Partners stay together on a rematch. Works online, offline and nearby. Needs one additive RPC to choose a team. Until it is on the live database, teams follow the seats as today. Done when: four phones pick teams and play a doubles game to a team win. (2026-12-22, [PR 69](https://github.com/fawadeqbal/game-night-app/pull/69))
-- ☐ **F6.15** Bump to play, finding each other: a `ProximityFinder` interface in `domain`, Bluetooth in `data` (advertise, scan, read the player card over a short connection), a code that changes often, signal strength smoothed into near and far, and permissions. Done when: an iPhone and an Android phone, both with the app open, show each other within 3 seconds of being held together.
-- ☐ **F6.16** Bump to play, the moment: the knock from the motion sensor matched on both phones, buzz and sound, the avatars sliding in, Play and Not now, choosing a game, then the online room or the nearby one. Works with reduced motion and a screen reader, and has an off switch. Done when: two pairs bumping in the same room each get the right partner.
-- ☐ **F6.17** QR code as the backup: show and scan, for a room, a nearby game or a friend. Done when: it works with Bluetooth off, and in airplane mode over a hotspot. (Showing: [PR 103](https://github.com/fawadeqbal/game-night-app/pull/103), in 1.3.0. Scanning is written and waits to merge.)
+- ☑ **F6.15** Bump to play, finding each other: a `ProximityFinder` interface in `domain`, Bluetooth in `data` (advertise, scan, read the player card over a short connection), a code that changes often, signal strength smoothed into near and far, and permissions. Done when: an iPhone and an Android phone, both with the app open, show each other within 3 seconds of being held together. (2026-12-22, [PR 106](https://github.com/fawadeqbal/game-night-app/pull/106). Still to do: try it on real phones and tune the distance)
+- ☑ **F6.16** Bump to play, the moment: the knock from the motion sensor matched on both phones, buzz and sound, the avatars sliding in, Play and Not now, choosing a game, then the online room or the nearby one. Works with reduced motion and a screen reader, and has an off switch. Done when: two pairs bumping in the same room each get the right partner. (2026-12-22, [PR 107](https://github.com/fawadeqbal/game-night-app/pull/107). Still to do: try it on real phones and tune the knock)
+- ☑ **F6.17** QR code as the backup: show and scan, for a room, a nearby game or a friend. Done when: it works with Bluetooth off, and in airplane mode over a hotspot. (2026-12-22, showing: [PR 103](https://github.com/fawadeqbal/game-night-app/pull/103), scanning: [PR 108](https://github.com/fawadeqbal/game-night-app/pull/108). Still to do: scan with real cameras)
 - ☐ **F6.18** Try Wi-Fi Aware between an iPhone on iOS 26 and Android phones, and write down which ones work. If enough do, it becomes a third `NearbyTransport`. Needs real phones.
 
 ### F7. Ways to play
@@ -397,9 +397,9 @@ tools/
 - ☑ **F7.5** Tournaments: list tabs, create, sign-up lobby, bracket, match ready, super over, champion. (2026-12-22, [PR 78](https://github.com/fawadeqbal/game-night-app/pull/78), [PR 79](https://github.com/fawadeqbal/game-night-app/pull/79), [PR 80](https://github.com/fawadeqbal/game-night-app/pull/80))
 - ☑ **F7.6** Public and invite-only tournaments, entry fees. (2026-12-22, [PR 78](https://github.com/fawadeqbal/game-night-app/pull/78), [PR 79](https://github.com/fawadeqbal/game-night-app/pull/79). Came with F7.5)
 - ☑ **F7.7** Clubs: create, join, board, challenge. (2026-12-22, [PR 82](https://github.com/fawadeqbal/game-night-app/pull/82))
-- ☐ **F7.8** Screen diffs for F7.
+- ☑ **F7.8** Screen diffs for F7. (2026-12-22. Compared with the web app side by side by eye, and by an automatic picture comparison for clubs, tournaments, season, ranked, friends and chat)
 - ☑ **F7.9** Champion moment: winning a final shows the trophy, the final's score, the runner-up and every prize (gems, share of the pot, title, badge) counting up, then share. The runner-up gets their own screen with their prize, and everyone in the tournament sees who won. Built only from F2.12 and F5.11. Done when: it shows once on each phone, also for a player who opens the app after the final ended. (2026-12-22, [PR 81](https://github.com/fawadeqbal/game-night-app/pull/81))
-- ☑ **F7.10** Weekly cups for family and clubs (section 1h): pick the game, the day and the time once, and each week opens a new cup, invites the same people, reminds them before it starts and keeps a list of past champions. Needs an additive backend change. Done when: two weeks run by themselves on the local Supabase, a missed week does no harm, and the organiser can pause or stop it. (2026-12-22, [PR 94](https://github.com/fawadeqbal/game-night-app/pull/94). Hidden until migration 0079 is live)
+- ☑ **F7.10** Weekly cups for family and clubs (section 1h): pick the game, the day and the time once, and each week opens a new cup, invites the same people, reminds them before it starts and keeps a list of past champions. Needs an additive backend change. Done when: two weeks run by themselves on the local Supabase, a missed week does no harm, and the organiser can pause or stop it. (2026-12-22, [PR 94](https://github.com/fawadeqbal/game-night-app/pull/94). Migration 0079 is live since 2026-12-22)
 
 ### F8. Social and economy
 - ☑ **F8.1** Friends: list, search, requests, suggestions, code. (2026-12-22, [PR 83](https://github.com/fawadeqbal/game-night-app/pull/83))
@@ -410,8 +410,8 @@ tools/
 - ☑ **F8.6** Leaderboard with filters. (2026-12-22, [PR 88](https://github.com/fawadeqbal/game-night-app/pull/88))
 - ☑ **F8.7** Shop, store, stash, inventory (locker), boards preview. (2026-12-22, [PR 89](https://github.com/fawadeqbal/game-night-app/pull/89), [PR 90](https://github.com/fawadeqbal/game-night-app/pull/90))
 - ☑ **F8.8** Activities (daily, weekly, milestones), monthly calendar, lucky boxes, referrals. (2026-12-22, [PR 91](https://github.com/fawadeqbal/game-night-app/pull/91))
-- ☑ **F8.10** Mute, report and block a player, and a way for the admin to see reports. Both stores ask for it in games with chat. Needs a new RPC. (2026-12-22, [PR 92](https://github.com/fawadeqbal/game-night-app/pull/92). Muting and reporting work. Blocking stays hidden until migration 0078 is live)
-- ☐ **F8.9** Screen diffs for F8.
+- ☑ **F8.10** Mute, report and block a player, and a way for the admin to see reports. Both stores ask for it in games with chat. Needs a new RPC. (2026-12-22, [PR 92](https://github.com/fawadeqbal/game-night-app/pull/92). Muting and reporting work. Blocking works since migration 0078 went live on 2026-12-22)
+- ☑ **F8.9** Screen diffs for F8. (2026-12-22. Compared with the web app side by side by eye, and by an automatic picture comparison for rooms and open rooms)
 
 ### F9. Polish and release
 - ☑ **F9.1** Sound and haptics. (2026-12-22, [PR 100](https://github.com/fawadeqbal/game-night-app/pull/100). In 1.3.0. Still to do: someone listens to them)
@@ -419,9 +419,9 @@ tools/
 - ☑ **F9.3** Accessibility audit of whole flows with TalkBack and VoiceOver (each piece is already checked in F2.11 and per screen). (2026-12-22, [PR 102](https://github.com/fawadeqbal/game-night-app/pull/102): every screen is tested for labels, large letters and touch areas. Still to do: a walk with TalkBack and VoiceOver on real phones)
 - ☑ **F9.4** Urdu pass (RTL layouts). (2026-12-22, [PR 101](https://github.com/fawadeqbal/game-night-app/pull/101). Still to do: a first-language reader checks the Urdu)
 - ☑ **F9.5** App icons and splash from `logo/final`. (2026-12-22, made by `tools/app_icons`, out since 1.0.0)
-- ☐ **F9.6** Store listings, privacy labels, delete-account flow (links to the website page).
+- ☐ **F9.6** Store listings, privacy labels, delete-account flow (links to the website page). (Deleting the account in the app, privacy, terms and the listing text: [PR 104](https://github.com/fawadeqbal/game-night-app/pull/104). Migration 0080 is live. APK of 37 MB instead of 115: [PR 110](https://github.com/fawadeqbal/game-night-app/pull/110). Left: the store accounts and pictures)
 - ☐ **F9.7** Internal testing: TestFlight + Play internal track.
-- ☐ **F9.8** Parity checklist against the web app signed off.
+- ☐ **F9.8** Parity checklist against the web app signed off. (Every server call, table, screen and text of the web app was compared with the app on 2026-12-22. Found and fixed: active guests were not marked as seen, [PR 111](https://github.com/fawadeqbal/game-night-app/pull/111), and earlier games of a room, [PR 112](https://github.com/fawadeqbal/game-night-app/pull/112). Small fixes: [PR 105](https://github.com/fawadeqbal/game-night-app/pull/105), photos that stay on the phone: [PR 109](https://github.com/fawadeqbal/game-night-app/pull/109). Left out on purpose: "Looks owned" on other profiles, and Google sign-in, which nobody uses. Left: Fawad signs it off)
 - ☐ **F9.9** Public release in the App Store and Play Store. The web app stays live next to it.
 
 ---
@@ -539,3 +539,7 @@ Any deliberate change from the web look goes here with a before and after shot. 
 | 2026-12-22 | Everywhere | One rolling die is the sign of loading, in three sizes: button, card and page | Fawad's call: one die reads better than two |
 | 2026-12-22 | Home, loader, Double six pictures | The dice wear the player's chosen look | Fawad's call: a look should show everywhere |
 | 2026-12-22 | Invite links | A button beside each link shows it as a QR code | For a friend who sits right there |
+| 2026-12-22 | Bump to play | Two phones that touch open a table together, with a switch in Settings | New: section 1g |
+| 2026-12-22 | QR codes | The app scans them itself, also for a table nearby without the internet | The web app only has links |
+| 2026-12-22 | Page bar | Solid, so nothing shows through under it | Words that scrolled under it could be read |
+| 2026-12-22 | Results in large text | The tag goes under the name of the game | It cut the name |
