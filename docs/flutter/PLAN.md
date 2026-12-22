@@ -14,10 +14,10 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 | F3 | Data layer, offline first | ☑ | 13 / 13 |
 | F4 | App shell: sign-in, home, navigation | ☑ | 10 / 10 |
 | F5 | First game end to end: Double six | ☑ | 13 / 13 |
-| F6 | Snakes, Kat, Carrom, offline, nearby play and Bump to play | ◐ | 8 / 18 |
-| F7 | Ways to play: quick match, coin tables, ranked, tournaments, clubs | ☐ | 0 / 10 |
-| F8 | Social and economy | ☐ | 0 / 10 |
-| F9 | Polish, performance, release | ☐ | 0 / 9 |
+| F6 | Snakes, Kat, Carrom, offline, nearby play and Bump to play | ◐ | 13 / 18 |
+| F7 | Ways to play: quick match, coin tables, ranked, tournaments, clubs | ◐ | 9 / 10 |
+| F8 | Social and economy | ◐ | 9 / 10 |
+| F9 | Polish, performance, release | ◐ | 1 / 9 |
 
 Last updated: 2026-12-22
 
@@ -377,12 +377,12 @@ tools/
 - ☑ **F6.5** Carrom table in Flame: physics, 8-Ball-Pool aim (drag, power bar, fine-aim wheel), others' aim on their side. Drawn in plain Flutter, not Flame: the engine gives every frame, and one painter draws it.
 - ☑ **F6.6** Replays on the game's own board (slow, medium, fast) and clip mode.
 - ☐ **F6.7** Screen diffs + perf check on a low-end Android for Snakes and Carrom.
-- ☑ **F6.8** All four games offline: Vs computer and pass the phone, resume a half-played game, results, replays and rules. Done when: airplane-mode tests play each game to its end.
+- ☑ **F6.8** All four games offline: Vs computer and pass the phone, resume a half-played game, results, replays and rules. Done when: airplane-mode tests play each game to its end. Leaving asks to save or end the game ([PR 95](https://github.com/fawadeqbal/game-night-app/pull/95)).
 - ☑ **F6.9** Nearby play, the shared part: `NearbyTransport` interface, versioned move protocol, host as referee on the offline engine, rejoin and resume. Done when: a test plays every game to its end between fake phones, with drops and reconnects. The package is `gn_nearby`.
 - ☑ **F6.10** Same Wi-Fi or hotspot: host, find by mDNS, join by code, sockets, Local Network permission. Done when: an iPhone and an Android phone finish a game in airplane mode with one phone's hotspot on. (2026-12-22, [PR 65](https://github.com/fawadeqbal/game-night-app/pull/65), [PR 71](https://github.com/fawadeqbal/game-night-app/pull/71). It worked between two real phones over a hotspot. Still to try: an iPhone with an Android phone, both without mobile data)
 - ☑ **F6.11** Android Nearby Connections as a second transport. Done when: two Android phones finish a game with no Wi-Fi or mobile data and no setup. (2026-12-22, [PR 66](https://github.com/fawadeqbal/game-night-app/pull/66). Still to try: two real phones without any network)
 - ☑ **F6.12** Play nearby screens: host or join, code, lobby, permission reasons, help when phones can't see each other. (2026-12-22, [PR 68](https://github.com/fawadeqbal/game-night-app/pull/68))
-- ☐ **F6.13** Voice in nearby play: WebRTC directly between the phones, call setup over the game's connection, mute and speaker buttons, microphone permission asked on first use. The voice code is shared with F8.3, and only the call setup differs. Done when: an iPhone and an Android phone talk during a hotspot game in airplane mode.
+- ☑ **F6.13** Voice in nearby play: WebRTC directly between the phones, call setup over the game's connection, mute and speaker buttons, microphone permission asked on first use. The voice code is shared with F8.3, and only the call setup differs. Done when: an iPhone and an Android phone talk during a hotspot game in airplane mode. (2026-12-22, [PR 98](https://github.com/fawadeqbal/game-night-app/pull/98). In 1.3.0. Still to try on two real phones)
 - ☑ **F6.14** Team up in 4-player games: the lobby shows two teams, players tap to pick a partner or a side, the host can shuffle or move people, and an invite can say "be my partner". Partners stay together on a rematch. Works online, offline and nearby. Needs one additive RPC to choose a team. Until it is on the live database, teams follow the seats as today. Done when: four phones pick teams and play a doubles game to a team win. (2026-12-22, [PR 69](https://github.com/fawadeqbal/game-night-app/pull/69))
 - ☐ **F6.15** Bump to play, finding each other: a `ProximityFinder` interface in `domain`, Bluetooth in `data` (advertise, scan, read the player card over a short connection), a code that changes often, signal strength smoothed into near and far, and permissions. Done when: an iPhone and an Android phone, both with the app open, show each other within 3 seconds of being held together.
 - ☐ **F6.16** Bump to play, the moment: the knock from the motion sensor matched on both phones, buzz and sound, the avatars sliding in, Play and Not now, choosing a game, then the online room or the nearby one. Works with reduced motion and a screen reader, and has an off switch. Done when: two pairs bumping in the same room each get the right partner.
@@ -399,12 +399,12 @@ tools/
 - ☑ **F7.7** Clubs: create, join, board, challenge. (2026-12-22, [PR 82](https://github.com/fawadeqbal/game-night-app/pull/82))
 - ☐ **F7.8** Screen diffs for F7.
 - ☑ **F7.9** Champion moment: winning a final shows the trophy, the final's score, the runner-up and every prize (gems, share of the pot, title, badge) counting up, then share. The runner-up gets their own screen with their prize, and everyone in the tournament sees who won. Built only from F2.12 and F5.11. Done when: it shows once on each phone, also for a player who opens the app after the final ended. (2026-12-22, [PR 81](https://github.com/fawadeqbal/game-night-app/pull/81))
-- ☐ **F7.10** Weekly cups for family and clubs (section 1h): pick the game, the day and the time once, and each week opens a new cup, invites the same people, reminds them before it starts and keeps a list of past champions. Needs an additive backend change. Done when: two weeks run by themselves on the local Supabase, a missed week does no harm, and the organiser can pause or stop it.
+- ☑ **F7.10** Weekly cups for family and clubs (section 1h): pick the game, the day and the time once, and each week opens a new cup, invites the same people, reminds them before it starts and keeps a list of past champions. Needs an additive backend change. Done when: two weeks run by themselves on the local Supabase, a missed week does no harm, and the organiser can pause or stop it. (2026-12-22, [PR 94](https://github.com/fawadeqbal/game-night-app/pull/94). Hidden until migration 0079 is live)
 
 ### F8. Social and economy
 - ☑ **F8.1** Friends: list, search, requests, suggestions, code. (2026-12-22, [PR 83](https://github.com/fawadeqbal/game-night-app/pull/83))
 - ☑ **F8.2** Watch friends live, cheers, who's watching. (2026-12-22, [PR 84](https://github.com/fawadeqbal/game-night-app/pull/84))
-- ☐ **F8.3** Voice in rooms.
+- ☑ **F8.3** Voice in rooms. (2026-12-22, [PR 97](https://github.com/fawadeqbal/game-night-app/pull/97). In 1.3.0. Still to try on real phones)
 - ☑ **F8.4** Notification center + native push. (2026-12-22, [PR 85](https://github.com/fawadeqbal/game-night-app/pull/85). The inbox and the cards. Push comes when the Firebase and Apple keys are there)
 - ☑ **F8.5** Profile, player profile, badges, achievements, history, scorecard. (2026-12-22, [PR 86](https://github.com/fawadeqbal/game-night-app/pull/86), [PR 87](https://github.com/fawadeqbal/game-night-app/pull/87))
 - ☑ **F8.6** Leaderboard with filters. (2026-12-22, [PR 88](https://github.com/fawadeqbal/game-night-app/pull/88))
@@ -415,7 +415,7 @@ tools/
 
 ### F9. Polish and release
 - ☐ **F9.1** Sound and haptics.
-- ☐ **F9.2** Performance pass against the budgets in section 5.
+- ☑ **F9.2** Performance pass against the budgets in section 5. (2026-12-22, [PR 93](https://github.com/fawadeqbal/game-night-app/pull/93) for drawing and the Graphics setting, [PR 96](https://github.com/fawadeqbal/game-night-app/pull/96) for quick taps, screens and answers. Still to measure on real phones, F6.7) [PR 99](https://github.com/fawadeqbal/game-night-app/pull/99) made the locker, the inventory and trying looks light to draw, and a test keeps every screen under a limit.
 - ☐ **F9.3** Accessibility audit of whole flows with TalkBack and VoiceOver (each piece is already checked in F2.11 and per screen).
 - ☐ **F9.4** Urdu pass (RTL layouts).
 - ☐ **F9.5** App icons and splash from `logo/final`.
@@ -502,7 +502,7 @@ Any deliberate change from the web look goes here with a before and after shot. 
 | 2026-12-22 | Carrom | One light from the top left, full frame rate, and all controls work with a screen reader | Shadows pointed different ways |
 | 2026-12-22 | Replays | Speed buttons are 48 px, and nothing asks to play | They were 44 px |
 | 2026-12-22 | Offline | A game that is left can be gone on with, for each game and way to play | It ended |
-| 2026-12-22 | Everywhere | Two rolling dice are the one sign of loading, and pages are pulled down to refresh | Spinners differed, and a page could not be asked again |
+| 2026-12-22 | Everywhere | Two rolling dice (one since 1.2.2) are the one sign of loading, and pages are pulled down to refresh | Spinners differed, and a page could not be asked again |
 | 2026-12-22 | Quick match | Back cancels the search, the buttons are in the dock, one VS badge, more contrast | The way out was hard to find |
 | 2026-12-22 | Coin tables | The pot fills coin by coin, and shows in the scores and in the leave sheet | Players should see what is at stake |
 | 2026-12-22 | Rewards | Collect waits for a tap. Season news is a celebration, with a row of medals | It closed before it was read |
@@ -529,3 +529,12 @@ Any deliberate change from the web look goes here with a before and after shot. 
 | 2026-12-22 | Lucky dice | The buttons are in the dock, the pay table stands under the dice, and the dice are the player's own | They were below the screen |
 | 2026-12-22 | Invites | The code is on a card with the link, and the page of an invited player has one button | Two buttons did the same |
 | 2026-12-22 | Safety | A line of the chat can be tapped to mute, block or report | New: neither app had it |
+| 2026-12-22 | Weekly cups | A Repeat row in the sign-up settings, and cards on the Tournaments page | New: section 1h |
+| 2026-12-22 | Computer and one-phone games | Leaving asks: keep playing, save and leave, or end the game | Dice and Snakes had no way to end one |
+| 2026-12-22 | Dice | They turn without a jump from the throw to the landing | They jumped at each step of the throw |
+| 2026-12-22 | Settings | Graphics: Automatic, Smooth or Full detail | Older phones could not keep up |
+| 2026-12-22 | Buttons | They look pressed at once and come back gently | They answered 0.1 s late in a page that scrolls |
+| 2026-12-22 | Screens | They come in from the side in 0.22 s, and show what they had when opened again | They took 0.45 s and started empty |
+| 2026-12-22 | Top bar | No frosted glass, nearly solid felt | Blurring it in every picture is dear and barely seen |
+| 2026-12-22 | Everywhere | One rolling die is the sign of loading, in three sizes: button, card and page | Fawad's call: one die reads better than two |
+| 2026-12-22 | Home, loader, Double six pictures | The dice wear the player's chosen look | Fawad's call: a look should show everywhere |
