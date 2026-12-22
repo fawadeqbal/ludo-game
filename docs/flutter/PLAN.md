@@ -10,13 +10,13 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 |---|---|---|---|
 | F0 | Decisions and reference capture | ◐ | 5 / 6 |
 | F1 | Foundation: repo, packages, CI | ☑ | 8 / 8 |
-| F2 | Design system, pixel perfect | ◐ | 11 / 12 |
-| F3 | Data layer, offline first | ◐ | 12 / 13 |
-| F4 | App shell: sign-in, home, navigation | ☐ | 0 / 10 |
-| F5 | First game end to end: Double six | ☐ | 0 / 13 |
-| F6 | Snakes, Kat, Carrom, offline, nearby play and Bump to play | ☐ | 0 / 18 |
+| F2 | Design system, pixel perfect | ☑ | 12 / 12 |
+| F3 | Data layer, offline first | ☑ | 13 / 13 |
+| F4 | App shell: sign-in, home, navigation | ☑ | 10 / 10 |
+| F5 | First game end to end: Double six | ☑ | 13 / 13 |
+| F6 | Snakes, Kat, Carrom, offline, nearby play and Bump to play | ◐ | 8 / 18 |
 | F7 | Ways to play: quick match, coin tables, ranked, tournaments, clubs | ☐ | 0 / 10 |
-| F8 | Social and economy | ☐ | 0 / 9 |
+| F8 | Social and economy | ☐ | 0 / 10 |
 | F9 | Polish, performance, release | ☐ | 0 / 9 |
 
 Last updated: 2026-12-22
@@ -325,7 +325,7 @@ tools/
 - ☑ **F2.9** Results pieces: ResultHero (victory, defeat), rewards card, result row. (2026-12-22, [PR 17](https://github.com/fawadeqbal/game-night-app/pull/17))
 - ☑ **F2.10** Goldens: every component × 12 boards × light/dark. Done when: all pass in CI. (2026-12-22, [PR 18](https://github.com/fawadeqbal/game-night-app/pull/18))
 - ☑ **F2.11** Better than the web, shared pieces: safe areas in the game frame, top bar, sheets and toasts; 48 px touch targets; 200% text without clipping; contrast on all 12 boards; one empty, loading and error state. Done when: tests check insets, target sizes, text scale and contrast for every component in the Widgetbook, and each look change is in the Design changes log. (2026-12-22, [PR 19](https://github.com/fawadeqbal/game-night-app/pull/19))
-- ☐ **F2.12** Shared end-of-game pieces: `ResultScaffold`, `CelebrationMoment` (trophy, team and level-up versions) and rewards that count up, built on the F2.9 results pieces. Done when: goldens cover win, team win, tie, place, loss and champion on all 12 boards, and reduced motion shows the same facts without movement.
+- ☑ **F2.12** Shared end-of-game pieces: `ResultScaffold`, `CelebrationMoment` (trophy, team and level-up versions) and rewards that count up, built on the F2.9 results pieces. Done when: goldens cover win, team win, tie, place, loss and champion on all 12 boards, and reduced motion shows the same facts without movement.
 
 ### F3. Data layer
 - ☑ **F3.1** Supabase client wrapper + a typed RPC helper (`rpc<T>(name, params, decode)`) with mapped failures.
@@ -340,45 +340,45 @@ tools/
 - ☑ **F3.10** Sync engine: delta sync per repository on start, reconnect and resume; realtime writes into the same tables; cache limits; wipe on sign-out.
 - ☑ **F3.11** Outbox: queue safe actions with a `request_id`, send them in order on reconnect, drop and report refused ones. Never queue coin or game moves.
 - ☑ **F3.12** Backend (additive): one `act_once` RPC that carries a request id, so a retry of a queued action is applied only once. A new migration file, tested against both apps.
-- ☐ **F3.13** Offline tests: airplane-mode integration tests (open the app, browse, play Vs computer, change settings, reconnect, see the outbox flush).
+- ☑ **F3.13** Offline tests: airplane-mode integration tests (open the app, browse, play Vs computer, change settings, reconnect, see the outbox flush). The screens of it came with F4.9 and F6.8.
 
 ### F4. App shell
-- ☐ **F4.1** Router: full route tree (see the screen inventory), guards (signed in, guest limits), deep links.
-- ☐ **F4.2** Back behaviour: back walks up the tree to home, and a path never holds a screen twice.
-- ☐ **F4.3** Sign-in: email, code, wrong code, name, guest welcome.
-- ☐ **F4.4** Home: top row, play buttons, live strip, invite banner, dock, rejoin banner.
-- ☐ **F4.5** Menu sheet with groups, counts and red dots.
-- ☐ **F4.6** Settings: board, light/dark, language, sound, notifications, fair play.
-- ☐ **F4.7** Keep the screen awake in game and lobby, and handle app lifecycle (resume → resync).
-- ☐ **F4.9** Offline banner and states: every screen shows cached data with an "as of" note, online-only buttons explain why they're off, and Vs computer is offered.
-- ☐ **F4.8** Screen diffs pass for every F4 screen.
-- ☐ **F4.10** Instant updates: one shared way to show a safe change at once and undo it if refused, used by every feature. Done when: tests cover success, refusal and offline.
+- ☑ **F4.1** Router: full route tree (see the screen inventory), guards (signed in, guest limits), deep links.
+- ☑ **F4.2** Back behaviour: back walks up the tree to home, and a path never holds a screen twice.
+- ☑ **F4.3** Sign-in: email, code, wrong code, name, guest welcome.
+- ☑ **F4.4** Home: top row, play buttons, live strip, invite banner, dock, rejoin banner.
+- ☑ **F4.5** Menu sheet with groups, counts and red dots.
+- ☑ **F4.6** Settings: board, light/dark, language, sound, notifications, fair play. Notifications come with F8.4 and the graphics choice with F9.2.
+- ☑ **F4.7** Keep the screen awake in game and lobby, and handle app lifecycle (resume → resync).
+- ☑ **F4.9** Offline banner and states: every screen shows cached data with an "as of" note, online-only buttons explain why they're off, and Vs computer is offered.
+- ☑ **F4.8** Screen diffs pass for every F4 screen.
+- ☑ **F4.10** Instant updates: one shared way to show a safe change at once and undo it if refused, used by every feature. Done when: tests cover success, refusal and offline.
 
 ### F5. Double six end to end
-- ☐ **F5.1** `GameEngine` interface (state, legal actions, apply, outcome) + the registry.
-- ☐ **F5.2** Double six engine, tested against `tests/double_six_chase.mjs` cases.
-- ☐ **F5.3** New room flow: choose game, short New room, rules sheet, table cards.
-- ☐ **F5.4** Lobby: players, invite link and code, ready, add bot, chat strip.
-- ☐ **F5.5** Play screen: roll lock, timer, double-six chase, cancel stamp, auto roll.
-- ☐ **F5.6** Chat strip, emotes, stickers.
-- ☐ **F5.7** Results: hero, rewards, rematch (only when everyone says yes), room closes after 15 min.
-- ☐ **F5.8** Vs computer and offline (pass the phone) using the same engine.
-- ☐ **F5.9** Screen diffs + an integration test of a full 2-player match on the local Supabase.
-- ☐ **F5.10** Rules screen shared by all games: opens from the lobby and mid-game, pictures, English and Urdu, works offline. Double six's rules are the first.
-- ☐ **F5.11** `GameOutcome`: one place that decides win, team win, tie, place, left and walkover, used by every result, scorecard, history row, replay and shared text. Done when: tests cover each outcome for every game with 2, 3 and 4 players, and a doubles win never reads as a tie.
-- ☐ **F5.12** Invite straight into the room (section 1h): WhatsApp, share and copy buttons in the lobby and on an empty seat, one shared `InviteLink`, and the link kept through sign-in and the name step. Done when: tests cover a tap with the app closed, open and signed out, and a full, finished or unknown room, and a link sent from Flutter opens in the web app and the other way round.
-- ☐ **F5.13** Win card: one shared picture of the result for every game, on the player's board, in English and Urdu, shared from the result and from history. Built from F5.11, with the play again link. Done when: goldens cover win, team win, tie, place and loss, and it works in airplane mode.
+- ☑ **F5.1** `GameEngine` interface (state, legal actions, apply, outcome) + the registry. It answers `allows(move)` instead of listing every legal action, because Carrom has no end of them.
+- ☑ **F5.2** Double six engine, tested against `tests/double_six_chase.mjs` cases.
+- ☑ **F5.3** New room flow: choose game, short New room, rules sheet, table cards.
+- ☑ **F5.4** Lobby: players, invite link and code, ready, add bot, chat strip.
+- ☑ **F5.5** Play screen: roll lock, timer, double-six chase, cancel stamp, auto roll.
+- ☑ **F5.6** Chat strip, emotes, stickers.
+- ☑ **F5.7** Results: hero, rewards, rematch (only when everyone says yes), room closes after 15 min.
+- ☑ **F5.8** Vs computer and offline (pass the phone) using the same engine.
+- ☑ **F5.9** Screen diffs + an integration test of a full 2-player match on the local Supabase.
+- ☑ **F5.10** Rules screen shared by all games: opens from the lobby and mid-game, pictures, English and Urdu, works offline. Double six's rules are the first.
+- ☑ **F5.11** `GameOutcome`: one place that decides win, team win, tie, place, left and walkover, used by every result, scorecard, history row, replay and shared text. Done when: tests cover each outcome for every game with 2, 3 and 4 players, and a doubles win never reads as a tie.
+- ☑ **F5.12** Invite straight into the room (section 1h): WhatsApp, share and copy buttons in the lobby and on an empty seat, one shared `InviteLink`, and the link kept through sign-in and the name step. Done when: tests cover a tap with the app closed, open and signed out, and a full, finished or unknown room, and a link sent from Flutter opens in the web app and the other way round.
+- ☑ **F5.13** Win card: one shared picture of the result for every game, on the player's board, in English and Urdu, shared from the result and from history. Built from F5.11, with the play again link. Done when: goldens cover win, team win, tie, place and loss, and it works in airplane mode.
 
 ### F6. Other games, offline and nearby play
-- ☐ **F6.1** Snakes engine (Easy, Medium, Hard boards, exact roll, places for 3+ players).
-- ☐ **F6.2** Snakes board in Flame (ladder climb, snake bite, YOU marker, tap the die).
-- ☐ **F6.3** Kat engine + board (parity with `tests/kat-parity.js`).
-- ☐ **F6.4** Carrom rules engine (singles, doubles) ported from `carrom-rules.js`.
-- ☐ **F6.5** Carrom table in Flame: physics, 8-Ball-Pool aim (drag, power bar, fine-aim wheel), others' aim on their side.
-- ☐ **F6.6** Replays on the game's own board (slow, medium, fast) and clip mode.
+- ☑ **F6.1** Snakes engine (Easy, Medium, Hard boards, exact roll, places for 3+ players).
+- ☑ **F6.2** Snakes board in Flame (ladder climb, snake bite, YOU marker, tap the die). Drawn in plain Flutter, not Flame: the board only moves for a second at a time.
+- ☑ **F6.3** Kat engine + board (parity with `tests/kat-parity.js`).
+- ☑ **F6.4** Carrom rules engine (singles, doubles) ported from `carrom-rules.js`.
+- ☑ **F6.5** Carrom table in Flame: physics, 8-Ball-Pool aim (drag, power bar, fine-aim wheel), others' aim on their side. Drawn in plain Flutter, not Flame: the engine gives every frame, and one painter draws it.
+- ☑ **F6.6** Replays on the game's own board (slow, medium, fast) and clip mode.
 - ☐ **F6.7** Screen diffs + perf check on a low-end Android for Snakes and Carrom.
-- ☐ **F6.8** All four games offline: Vs computer and pass the phone, resume a half-played game, results, replays and rules. Done when: airplane-mode tests play each game to its end.
-- ☐ **F6.9** Nearby play, the shared part: `NearbyTransport` interface, versioned move protocol, host as referee on the offline engine, rejoin and resume. Done when: a test plays every game to its end between fake phones, with drops and reconnects.
+- ☑ **F6.8** All four games offline: Vs computer and pass the phone, resume a half-played game, results, replays and rules. Done when: airplane-mode tests play each game to its end.
+- ☑ **F6.9** Nearby play, the shared part: `NearbyTransport` interface, versioned move protocol, host as referee on the offline engine, rejoin and resume. Done when: a test plays every game to its end between fake phones, with drops and reconnects. The package is `gn_nearby`.
 - ☐ **F6.10** Same Wi-Fi or hotspot: host, find by mDNS, join by code, sockets, Local Network permission. Done when: an iPhone and an Android phone finish a game in airplane mode with one phone's hotspot on.
 - ☐ **F6.11** Android Nearby Connections as a second transport. Done when: two Android phones finish a game with no Wi-Fi or mobile data and no setup.
 - ☐ **F6.12** Play nearby screens: host or join, code, lobby, permission reasons, help when phones can't see each other.
@@ -410,6 +410,7 @@ tools/
 - ☐ **F8.6** Leaderboard with filters.
 - ☐ **F8.7** Shop, store, stash, inventory (locker), boards preview.
 - ☐ **F8.8** Activities (daily, weekly, milestones), monthly calendar, lucky boxes, referrals.
+- ☐ **F8.10** Mute, report and block a player, and a way for the admin to see reports. Both stores ask for it in games with chat. Needs a new RPC.
 - ☐ **F8.9** Screen diffs for F8.
 
 ### F9. Polish and release
@@ -464,6 +465,11 @@ Each screen needs a reference shot (F0.3) and a passing diff.
 | 2026-12-22 | State in the app is Riverpod without code generation | One build step less, and the providers stay short |
 | 2026-12-22 | F3.12 is one new `act_once` RPC instead of a new parameter on every RPC. Migration 0076 is live | The web app's RPCs stay untouched. Approved by Fawad |
 | 2026-12-22 | `packages/testing` holds the shared test helpers, for tests only | Pixel and fake helpers were needed by several packages |
+| 2026-12-22 | Boards are drawn in plain Flutter, not Flame | One painter per board is enough, starts faster and is easier to test. `game_render` stays the only place for it |
+| 2026-12-22 | Nearby play uses our own Kotlin on Android, not a plugin | The plugins were old, and we need two small parts of it |
+| 2026-12-22 | A hotspot is asked for directly, besides mDNS | Phones on a hotspot often block the search. The one that shares it is always at the same address |
+| 2026-12-22 | A game on one phone or nearby waits when it is left | Nobody loses a game because of a phone call |
+| 2026-12-22 | Mute, report and block get their own task (F8.10) | Neither app has it, and the stores ask for it |
 
 ## Design changes log
 
@@ -477,3 +483,20 @@ Any deliberate change from the web look goes here with a before and after shot. 
 | 2026-12-22 | Top bar | Buttons on the felt use the game bar's dark glass | Two different looks for the same button |
 | 2026-12-22 | Everywhere | Touch areas are at least 48 px. Secondary, felt, close and panel buttons are also drawn at that size | 40 to 44 px on the web |
 | 2026-12-22 | Everywhere with coins | The coin's mark is a star | The web's mark looks like a cross |
+| 2026-12-22 | Everywhere | The main button is always at the bottom of the screen | It was below the fold on small phones |
+| 2026-12-22 | Everywhere | Large text wraps and scrolls instead of being cut. Columns become rows | The web cuts it |
+| 2026-12-22 | Everywhere | The offline bar pushes the app down | It covered the top bar |
+| 2026-12-22 | Everywhere | A change shows at once and goes back if the server says no | The web waits |
+| 2026-12-22 | Settings | Even gaps, and one row for each choice | They were uneven |
+| 2026-12-22 | Lobby | The link fits, a tap copies it, and empty seats offer WhatsApp | Inviting took three steps |
+| 2026-12-22 | Chat | Messages show at once and carry the seat's colour. The sticker button is always there | Hard to tell who wrote what |
+| 2026-12-22 | Play | Messages are never cut off, and points stay up a little longer | They were gone before they were read |
+| 2026-12-22 | Play | Skip is only there without a timer | With one, the server already does it |
+| 2026-12-22 | How to play | Pictures and rules only for what this room plays | Too much to read during a game |
+| 2026-12-22 | Results | A new level has its own full screen. Tablets show two halves | It was a line in a list |
+| 2026-12-22 | One phone | Everyone goes by their name, also teams. No timer and no re-rolls | "You" says nothing when two hold the phone |
+| 2026-12-22 | Snakes | The line says who rolls, scores count to 100, and a screen reader hears the squares | Emoji and arrows carried the meaning |
+| 2026-12-22 | Kat | The flag opens one sheet for a draw and giving up. A refused tap says why | Two small buttons, and silence |
+| 2026-12-22 | Carrom | One light from the top left, full frame rate, and all controls work with a screen reader | Shadows pointed different ways |
+| 2026-12-22 | Replays | Speed buttons are 48 px, and nothing asks to play | They were 44 px |
+| 2026-12-22 | Offline | A game that is left can be gone on with, for each game and way to play | It ended |
