@@ -81,3 +81,14 @@ export const format = {
 
 export const flag = (cc: string | null | undefined): string =>
   cc && /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)) : "🌍";
+
+const lang = new Intl.DisplayNames(["en"], { type: "language" });
+/** "ur" → "Urdu". */
+export const langName = (l: string) => {
+  if (!/^[a-z]{2}$/.test(l)) return "Unknown";
+  try {
+    return lang.of(l) ?? l;
+  } catch {
+    return l;
+  }
+};

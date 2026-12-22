@@ -192,6 +192,45 @@ export interface WalletEntry {
   why: string;
 }
 
+/** A phone the app told about itself (0081). */
+export interface Device {
+  installId: string;
+  platform: "android" | "ios";
+  brand: string | null;
+  model: string | null;
+  os: string | null;
+  version: string | null;
+  build: string | null;
+  language: string | null;
+  zone: string | null;
+  screen: string | null;
+  /** MB. */
+  memory: number | null;
+  tablet: boolean;
+  emulator: boolean;
+  firstSeen: string;
+  lastSeen: string;
+  /** Other players on the same phone. */
+  others: number;
+}
+
+export interface DeviceRow extends Device {
+  player: { id: string; name: string; avatarPath: string | null };
+}
+
+export interface PlayerDevices {
+  phones: Device[];
+  browsers: { userAgent: string; signedInAt: string; lastUsedAt: string }[];
+}
+
+export interface DevicesOverview {
+  phones: number;
+  players: number;
+  new: number;
+  today: number;
+  splits: Partial<Record<"platforms" | "systems" | "versions" | "models" | "languages" | "memory", { name: string; phones: number }[]>>;
+}
+
 export interface PlayerFriend {
   id: string;
   name: string;
