@@ -383,6 +383,8 @@ const privacy = {
     <h3>Collected automatically</h3><ul>
       <li><b>Crash reports:</b> if the game hits an error, it sends the error message, the page and your browser's name and version.</li>
       <li><b>Activity:</b> when you were last online, so friends can see who's around and inactive guest accounts can be cleared.</li>
+      <li><b>Your devices:</b> when you open the app signed in, in versions that have it, it sends your phone's maker and model, its Android or iOS version, the app's version, your language and time zone, the screen size, the memory, whether it's a tablet or an emulator, and a random number the app made for this installation. We keep when each device was first and last used. We don't take your phone's name, phone number, serial number, advertising ID or location for this.</li>
+      <li><b>Where you're signed in:</b> for each sign-in, the sign-in system keeps the browser or app, the times and the IP address, until that sign-in ends.</li>
       <li><b>Notifications:</b> if you turn them on, your browser gives us an address to send them to.</li>
       <li><b>Technical data:</b> like every website, the services that deliver the game see your IP address and browser details when you connect.</li></ul>
     <h3 id="app">In the Android app</h3>
@@ -408,8 +410,8 @@ const privacy = {
 
     <h2>Why we use it</h2><ul>
       <li>To run the game: sign you in, save your progress, match you with players and show results.</li>
-      <li>To keep it fair and safe: check every roll on our servers, review reports, and stop cheating and abuse.</li>
-      <li>To fix problems, using crash reports.</li>
+      <li>To keep it fair and safe: check every roll on our servers, review reports, and stop cheating and abuse, such as one person using many accounts on one phone.</li>
+      <li>To fix problems, using crash reports and the devices players really have.</li>
       <li>To improve this website, using the visit counts above.</li>
       <li>To send notifications you turned on, such as a friend's invite or a tournament starting.</li></ul>
     <p>We rely on the agreement between us to provide the game, and on our legitimate interest in keeping it working, fair and safe. For notifications we rely on your consent, which you can withdraw at any time. For counting website visits we rely on our legitimate interest in knowing how the website is used; you can opt out as described above.</p>
@@ -417,7 +419,7 @@ const privacy = {
     <h2>Who can see it</h2><ul>
       <li><b>Other players</b> see your public profile, your games and results, and messages you send in their rooms.</li>
       <li><b>Shared links:</b> when you share an invite, room, tournament, club, profile or scorecard link, its preview shows your player name, photo and the game, so friends know what they are opening.</li>
-      <li><b>Game staff</b> can see account and game data to answer reports, fix problems and enforce the rules.</li>
+      <li><b>Game staff</b> can see account and game data, and the devices and browsers you use, to answer reports, fix problems and enforce the rules.</li>
       <li><b>Service providers</b> who run parts of the game for us, and only for that:
         <ul><li><b>Supabase</b> hosts the database, sign-in, file storage and sends sign-in emails.</li>
         <li><b>Vercel</b> hosts this website and its link previews, and tells our website which country, region and city a visit comes from. <b>GitHub</b> hosts the game's files and the Android app's download.</li>
@@ -432,6 +434,7 @@ const privacy = {
       <li>Room chat: deleted after about 7 days.</li>
       <li>Crash reports: from the game in your browser, deleted after 30 days. From the Android app, Google starts deleting them after 90 days.</li>
       <li>Website visits: each page view and click is deleted after about 90 days, and visit totals after about 13 months.</li>
+      <li>Your devices: deleted 12 months after you last used them, or with your account. We keep at most 10 for each player.</li>
       <li>Reports about players: kept while needed to keep the game safe.</li></ul>
 
     <h2>Your choices and rights</h2><ul>
@@ -534,7 +537,7 @@ const deleteAccount = {
       <li>We'll confirm it's your account, delete it within 30 days, and reply when it's done.</li></ol>
     <p><b>Guest accounts</b> have no email, so you can't ask by email from one. You can delete the account in the Android app, or leave it: a guest account is deleted on its own after 30 days without opening the game, or you can clear the game from your browser or uninstall the app.</p>
     <h2>What is deleted</h2>
-    <p>Your sign-in, email, profile, photo, friends, play money, items, chat messages and settings.</p>
+    <p>Your sign-in, email, profile, photo, friends, play money, items, chat messages, settings and the list of your devices.</p>
     <h2>What may stay</h2>
     <p>Results of games you played with others stay on their scorecards and leaderboards, without your name. They show "Deleted player" instead. Reports made about you may be kept while needed for safety. Crash reports are deleted on their own: after 30 days for the game in a browser, and from 90 days for the Android app.</p>
     <p>Deleting an account can't be undone, and its play money and items can't be restored.</p>
