@@ -365,7 +365,7 @@ const privacy = {
   crumbs: [{name: 'Privacy', path: '/privacy/'}],
   og: {title: 'Privacy policy', sub: 'What Game Night keeps, and why'},
   body: () => sec(`<article class="prose"><h1>Privacy policy</h1><p class="small">Last updated ${updated}</p>
-    <p>Game Night is a free game made and run by ${BRAND.by} ("we"). This policy explains what we collect when you use the game at gamenight.fawadiqbal.dev and this website, why we collect it, who helps us run the game, and the choices you have. We collect only what the game needs to work.</p>
+    <p>Game Night is a free game made and run by ${BRAND.by} ("we"). This policy explains what we collect when you use the game at gamenight.fawadiqbal.dev, the Game Night app for Android and this website, why we collect it, who helps us run the game, and the choices you have. We collect only what the game needs to work.</p>
 
     <h2>What we collect</h2>
     <h3>When you create an account</h3><ul>
@@ -384,10 +384,17 @@ const privacy = {
       <li><b>Activity:</b> when you were last online, so friends can see who's around and inactive guest accounts can be cleared.</li>
       <li><b>Notifications:</b> if you turn them on, your browser gives us an address to send them to.</li>
       <li><b>Technical data:</b> like every website, the services that deliver the game see your IP address and browser details when you connect.</li></ul>
+    <h3 id="app">In the Android app</h3>
+    <p>The app uses the same account and collects the same things as the game in your browser, listed above. These parts are different:</p><ul>
+      <li><b>Crash reports:</b> if the app crashes or hits an error, it can send a report through Firebase Crashlytics, a Google service. A report has the error and where in the app it happened, your phone's model and Android version, the time, a random number for this installation, and your Game Night account number, so we can find and fix the problem. We don't add your name, email or chat messages to it.</li>
+      <li><b>Kept on your phone:</b> your sign-in is stored encrypted. Your settings and a copy of your recent games, coins history and notifications are stored too, so the app opens quickly and works with a weak connection. Signing out removes everything except your settings, and uninstalling the app removes it all. None of it goes into your phone's cloud backup.</li>
+      <li><b>Permissions:</b> the app needs the internet. It doesn't ask for your location, contacts, camera or microphone. If a later version needs one of these for a feature, we'll update this policy first, and your phone will ask you before the app can use it.</li>
+      <li><b>Downloading the app:</b> the file comes from GitHub, which sees your IP address and browser details, as for any download.</li></ul>
+    <p>The app has no advertising and no outside analytics.</p>
     <h3>Visits to this website</h3>
     <p>This website (not the game) counts its own visits, so we can see which pages help and where visitors come from. For each visit we keep: the pages you open, whether you press a Play or download button, roughly how long you stay, the site or link that sent you (such as Google or a shared invite), your country, region and city as worked out from your network, your device type, system, browser and language. Your browser keeps a random visitor number in its local storage so a return visit isn't counted as a new person. We don't use cookies for this, we don't store your IP address, we don't link visits to your game account, and no outside analytics or advertising company is involved. Known bots aren't counted.</p>
     <p>To stop this browser being counted, open the website once with <code>?notrack=1</code> at the end of the address (for example play.fawadiqbal.dev/?notrack=1). Add <code>?notrack=0</code> to turn it back on. Clearing this site's data in your browser also removes the visitor number.</p>
-    <p>We don't use advertising or ad tracking, and we don't use cookies to track you. The game stores your sign-in and settings in your browser's local storage so you stay signed in.</p>
+    <p>We don't use advertising or ad tracking, and we don't use cookies to track you. In a browser, the game stores your sign-in and settings in local storage so you stay signed in.</p>
 
     <h2>Voice chat</h2>
     <p>Voice goes directly between players' devices when it can. When a network blocks that, it passes through a relay server, which forwards it without storing it. We never record voice chat.</p>
@@ -407,7 +414,7 @@ const privacy = {
       <li><b>Service providers</b> who run parts of the game for us, and only for that:
         <ul><li><b>Supabase</b> hosts the database, sign-in, file storage and sends sign-in emails.</li>
         <li><b>Vercel</b> hosts this website and its link previews, and tells our website which country, region and city a visit comes from. <b>GitHub</b> hosts the game's files and the Android app's download.</li>
-        <li><b>Google</b> provides Google sign-in, if you use it, and the game's fonts. <b>jsDelivr</b> delivers a code library the game loads.</li>
+        <li><b>Google</b> provides Google sign-in, if you use it, the game's fonts in a browser, and crash reports from the Android app (Firebase Crashlytics). <b>jsDelivr</b> delivers a code library the game loads.</li>
         <li><b>Your browser's push service</b> (from Google, Apple or Mozilla) delivers notifications you turned on.</li>
         <li>A <b>voice relay</b>, such as Cloudflare's, forwards voice when a direct connection isn't possible.</li></ul></li></ul>
     <p>We don't sell or rent your personal data, and we don't share it for advertising. We may share data if the law requires it, or to protect players and the game from harm. Some of these providers process data outside your country, under their own safeguards.</p>
@@ -416,7 +423,7 @@ const privacy = {
       <li>Your account and game history: until you delete your account.</li>
       <li>Guest accounts: deleted after 30 days without opening the game.</li>
       <li>Room chat: deleted after about 7 days.</li>
-      <li>Crash reports: deleted after 30 days.</li>
+      <li>Crash reports: from the game in your browser, deleted after 30 days. From the Android app, Google starts deleting them after 90 days.</li>
       <li>Website visits: each page view and click is deleted after about 90 days, and visit totals after about 13 months.</li>
       <li>Reports about players: kept while needed to keep the game safe.</li></ul>
 
@@ -510,11 +517,11 @@ const deleteAccount = {
       <li>Write to ${contactLink} from the email address you sign in with.</li>
       <li>Say "Delete my Game Night account" and include your player name or friend code.</li>
       <li>We'll confirm it's your account, delete it within 30 days, and reply when it's done.</li></ol>
-    <p><b>Guest accounts</b> have no email, so you can't ask from one. A guest account is deleted on its own after 30 days without opening the game, or you can clear the game from your browser.</p>
+    <p><b>Guest accounts</b> have no email, so you can't ask from one. A guest account is deleted on its own after 30 days without opening the game, or you can clear the game from your browser or uninstall the app.</p>
     <h2>What is deleted</h2>
     <p>Your sign-in, email, profile, photo, friends, play money, items, chat messages and settings.</p>
     <h2>What may stay</h2>
-    <p>Results of games you played with others stay on their scorecards and leaderboards, without your name. Reports made about you may be kept while needed for safety. Crash reports are deleted after 30 days anyway.</p>
+    <p>Results of games you played with others stay on their scorecards and leaderboards, without your name. Reports made about you may be kept while needed for safety. Crash reports are deleted on their own: after 30 days for the game in a browser, and from 90 days for the Android app.</p>
     <p>Deleting an account can't be undone, and its play money and items can't be restored.</p>
   </article>`)
 };
