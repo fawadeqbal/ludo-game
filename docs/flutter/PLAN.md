@@ -425,7 +425,7 @@ tools/
 - ☐ **F9.9** Public release in the App Store and Play Store. The web app stays live next to it.
 - ☐ **F9.10** Premium looks: Royal Onyx, Mughal Garden and Truck Art, each with dice, a board (dice table, carrom board and striker, snakes tiles) and an avatar frame. Drawn once as pictures by `tools/art/premium_looks`, about 1 MB. Only in the app: the web shows the classic look instead. Prices are 2 million coins for dice, 5 million for a board and 1 million for a frame, and they never come in a daily deal or a lucky box. Migration 0082 adds them switched off. Done when: the migration is live, a release with them is out, and Fawad has put them on sale in the admin panel.
 - ☑ **F9.11** Devices in the admin panel. (2026-12-22. The app says which phone it runs on once per start: [PR 117](https://github.com/fawadeqbal/game-night-app/pull/117). Table, panel pages: [ludo-game PR 149](https://github.com/fawadeqbal/ludo-game/pull/149), migration 0081 is live. Privacy page is live)
-- ☐ **F9.12** Home screen widgets, Android first. ([PR 119](https://github.com/fawadeqbal/game-night-app/pull/119), for 1.5.0)
+- ☐ **F9.12** Home screen widgets. (Android: done on 2026-12-22, [PR 119](https://github.com/fawadeqbal/game-night-app/pull/119), in 1.5.0. Left: the iPhone widgets, in their own PR, and a try on real phones)
 - ☑ **F9.13** Every timer runs out smoothly, from one element (`Countdown`, `RunDown`, `CountdownRing`). (2026-12-22, [PR 115](https://github.com/fawadeqbal/game-night-app/pull/115))
 
 ---
