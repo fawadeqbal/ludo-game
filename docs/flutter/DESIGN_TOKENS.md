@@ -112,3 +112,148 @@ In Flutter, use one `Breakpoints` class with these values, and read it through `
 - **Logo, app icons and maskable icons:** `docs/logo/final/` in the project files. The SVG and PNG files are already made.
 - **Board art** is drawn in code today (SVG and CSS gradients). Port it to `CustomPainter` or Flame components, not bitmaps, so it stays sharp and follows the theme.
 - **Fonts:** bundle Lilita One and Nunito (OFL licence) in `design_system/fonts`.
+
+## 7. Game pieces
+
+The same on every board theme, from the web's canvases. Written as in Dart, with the opacity first (`AARRGGBB`).
+
+### Snakes and ladders (`snakes_colors.dart`)
+
+| Name | Value |
+|---|---|
+| `light` | `FFFFFFFF` |
+| `dark` | `FF000000` |
+| `eyeLight` | `FFFFF6C0` |
+| `eyeEdge` | `FF8A5A10` |
+| `pupil` | `FF050505` |
+| `nostril` | `FF120A04` |
+| `tongue` | `FFB5122A` |
+| `scaleDark` | `4D000000` |
+| `scaleLight` | `33FFFFFF` |
+| `shadow` | `80120A04` |
+| `railEdge` | `FF4A2A12` |
+| `wood` | `FFA8703C` `FF8A5629` `FFA8703C` |
+| `railLight` | `CCE2B07A` |
+| `rung` | `FF5A3519` |
+| `rungLight` | `FFC8915A` |
+| `goalTile` | `FFD6A43C` |
+| `crown` | `FFF6DC8A` |
+| `crownBand` | `FFE9C66A` |
+| `crownEdge` | `FF6B4510` |
+| `crownGem` | `FFB5122A` |
+| `start` | `B32A180A` |
+| `tileLight` | `38FFF0D2` |
+| `tileDark` | `471E0F05` |
+| `dust` | `14000000` |
+| `lamp` | `33FFF4DC` `00FFF4DC` `61000000` |
+| `trail` | `29FFFFFF` |
+| `trailEnd` | `52FFFFFF` |
+| `trailEdge` | `8CFFFFFF` |
+| `frame` | `FF6B3F1F` `FF5A3319` `FF74461F` `FF5E361A` `FF6E4220` |
+| `frameShine` | `47FFE6BE` `00FFE6BE` `00000000` `59000000` |
+| `frameTop` | `59FFE1B4` |
+| `frameBottom` | `66000000` |
+| `frameDrop` | `99000000` |
+| `frameNear` | `66000000` |
+| `frameFoot` | `FF1A0E06` |
+| `arcadeEdge` | `FFFF2BD6` |
+| `arcadeGlow` | `99FF2BD6` |
+| `groove` | `FF2C170A` |
+| `grooveLight` | `1FFFDCAA` |
+| `table` | `FF3D2616` `FF2B1A0F` `FF24150C` |
+| `tableDark` | `FF2A1A10` |
+| `none` | `00000000` |
+| `boardGap` | `1F000000` |
+| `boardLight` | `08FFDCAA` |
+| `boardShade` | `14000000` |
+| `tableGlow` | `29FFD6A0` |
+| `tableEdge` | `8C000000` |
+| `pawnShadow` | `9E0A0500` |
+| `pawnGlow` | `BFFFF0BE` `59FFD678` `00FFD678` |
+| `badge` | `FF1B120B` |
+| `tagInk` | `FF17120B` |
+| `tagShadow` | `59000000` |
+
+### Kat (`kat_colors.dart`)
+
+| Name | Value |
+|---|---|
+| `light` | `FFE9DCC2` `FFA8916A` `8CA8916A` `73FFFFFF` |
+| `dark` | `FF241A17` `FF060403` `E65B4A44` `38FFFFFF` |
+| `pieceFoot` | `59000000` |
+| `pieceShadow` | `73000000` |
+| `frame` | `FF8E5326` |
+| `frameEdge` | `59000000` |
+| `grain` | `2E5A2D0C` |
+| `wood` | `FFE2B27A` |
+| `woodEdge` | `33000000` |
+| `line` | `FF3B1D0A` |
+| `lineLight` | `38FFFFFF` |
+| `open` | `FFFFE082` |
+| `chosen` | `FFFFFFFF` |
+| `taken` | `FFFF4D3D` |
+| `takenBright` | `FFFF9A8A` |
+| `mill` | `FFFFD34D` |
+| `boardFoot` | `FF1A0A04` |
+| `boardDrop` | `99000000` |
+| `boardNear` | `66000000` |
+| `table` | `FF1D130C` |
+| `tableEnd` | `FF140C06` |
+| `tableGlow` | `2EFFD696` |
+| `tableEdge` | `99000000` |
+| `thread` | `05FFFFFF` |
+| `none` | `00000000` |
+
+### Carrom (`carrom_colors.dart`)
+
+| Name | Value |
+|---|---|
+| `white` | `FFFFFDF6` `FFEFE3C8` `FFB9A47C` `8C785F37` `FFFFFFFF` |
+| `black` | `FF5A5050` `FF2A2424` `FF0C0909` `29FFFFFF` `8CFFFFFF` |
+| `queen` | `FFFF7A6A` `FFC81E24` `FF6E0A0C` `80460000` `E6FFE6DC` |
+| `teams` | `FF2EC4B6` `FFFFC94D` |
+| `striker` | `FFFFFFFF` `FFE4EEF4` `FF9FB2C0` |
+| `strikerEdge` | `8C5A6E82` |
+| `strikerRing` | `59FFFFFF` |
+| `discShadow` | `732A1404` |
+| `blocked` | `FFFF3B30` |
+| `frame` | `FF6E2F16` `FF4A1D0C` `FF2E1206` |
+| `frameLine` | `38FFC896` |
+| `frameInner` | `FF1E0B04` |
+| `surface` | `FFF3DCAA` `FFE7C488` `FFD6AD6C` |
+| `surfaceEdge` | `8C1E0C04` |
+| `lampNear` | `61FFF6E0` |
+| `lampNone` | `00FFF6E0` |
+| `lampFar` | `4D3A1C06` |
+| `line` | `FF2A140A` |
+| `circle` | `6BA52D1E` |
+| `starRed` | `21A01E1E` |
+| `starDark` | `1428140A` |
+| `pocketRim` | `8C3A2414` |
+| `pocket` | `FF000000` `FF0D0705` `FF24150C` |
+| `pocketLine` | `FF120804` |
+| `pocketShine` | `29FFDCAA` |
+| `aim` | `FFFFFFFF` |
+| `aimEdge` | `52281204` |
+| `aimGhost` | `29FFFFFF` |
+| `foul` | `FFFF5A4A` |
+| `foulGhost` | `2EFF5A4A` |
+| `boardFoot` | `FF1A0A04` |
+| `boardDrop` | `A6000000` |
+| `boardNear` | `73000000` |
+| `groove` | `FF24130A` `FF3B2011` `FF24130A` |
+| `grooveShade` | `BF000000` |
+| `grooveLine` | `33FFD6A0` |
+| `grooveDrop` | `73000000` |
+| `power` | `FF6FE07F` `FFFFD23F` `FFFF5A4A` |
+| `knobInk` | `FF174A40` |
+| `knobDrop` | `8C000000` |
+| `wheel` | `FF161616` `FF4D4D4D` `FF161616` |
+| `wheelNotch` | `47FFFFFF` |
+| `rail` | `FF8A4A24` `FF5A2A10` |
+| `railShade` | `8C000000` |
+| `railLight` | `40FFDCB4` |
+| `table` | `FF183A31` `FF10271F` `FF0B1B16` |
+| `tableGap` | `FF10241F` |
+| `tableGlow` | `33FFE2AA` |
+| `tableEdge` | `99000000` |
