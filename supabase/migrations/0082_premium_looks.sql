@@ -1,6 +1,6 @@
 -- Three premium looks for the Flutter app (F9.10): Royal Onyx, Mughal Garden and Truck Art, each with dice, a board
 -- and an avatar frame. A board brings its own carrom board and striker.
--- Run after 0080_delete_account.sql. Safe to run again: it never changes a price someone set since.
+-- Run after 0081_devices.sql. Safe to run again: it never changes a price someone set since.
 -- They cost millions of coins: 2,000,000 for dice, 5,000,000 for a board and 1,000,000 for a frame.
 -- They start switched off, so nothing changes for players until they are put on sale in the admin panel. That should
 -- wait until the app version that can draw them is out.

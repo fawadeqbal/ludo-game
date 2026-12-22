@@ -1,4 +1,4 @@
--- The premium looks (0081), on a local Postgres.
+-- The premium looks (0082), on a local Postgres.
 -- psql -X -v ON_ERROR_STOP=1 -f tests/sql/premium_looks.sql   (after tests/sql/supabase-stub.sql and supabase/migrations/*.sql)
 -- Every check raises an error when it fails; the last line prints "premium looks: ok".
 create or replace function pg_temp.as_user(c text) returns void language sql as $$
