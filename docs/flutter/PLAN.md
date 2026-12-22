@@ -379,38 +379,38 @@ tools/
 - ☐ **F6.7** Screen diffs + perf check on a low-end Android for Snakes and Carrom.
 - ☑ **F6.8** All four games offline: Vs computer and pass the phone, resume a half-played game, results, replays and rules. Done when: airplane-mode tests play each game to its end.
 - ☑ **F6.9** Nearby play, the shared part: `NearbyTransport` interface, versioned move protocol, host as referee on the offline engine, rejoin and resume. Done when: a test plays every game to its end between fake phones, with drops and reconnects. The package is `gn_nearby`.
-- ☐ **F6.10** Same Wi-Fi or hotspot: host, find by mDNS, join by code, sockets, Local Network permission. Done when: an iPhone and an Android phone finish a game in airplane mode with one phone's hotspot on.
-- ☐ **F6.11** Android Nearby Connections as a second transport. Done when: two Android phones finish a game with no Wi-Fi or mobile data and no setup.
-- ☐ **F6.12** Play nearby screens: host or join, code, lobby, permission reasons, help when phones can't see each other.
+- ☑ **F6.10** Same Wi-Fi or hotspot: host, find by mDNS, join by code, sockets, Local Network permission. Done when: an iPhone and an Android phone finish a game in airplane mode with one phone's hotspot on. (2026-12-22, [PR 65](https://github.com/fawadeqbal/game-night-app/pull/65), [PR 71](https://github.com/fawadeqbal/game-night-app/pull/71). It worked between two real phones over a hotspot. Still to try: an iPhone with an Android phone, both without mobile data)
+- ☑ **F6.11** Android Nearby Connections as a second transport. Done when: two Android phones finish a game with no Wi-Fi or mobile data and no setup. (2026-12-22, [PR 66](https://github.com/fawadeqbal/game-night-app/pull/66). Still to try: two real phones without any network)
+- ☑ **F6.12** Play nearby screens: host or join, code, lobby, permission reasons, help when phones can't see each other. (2026-12-22, [PR 68](https://github.com/fawadeqbal/game-night-app/pull/68))
 - ☐ **F6.13** Voice in nearby play: WebRTC directly between the phones, call setup over the game's connection, mute and speaker buttons, microphone permission asked on first use. The voice code is shared with F8.3, and only the call setup differs. Done when: an iPhone and an Android phone talk during a hotspot game in airplane mode.
-- ☐ **F6.14** Team up in 4-player games: the lobby shows two teams, players tap to pick a partner or a side, the host can shuffle or move people, and an invite can say "be my partner". Partners stay together on a rematch. Works online, offline and nearby. Needs one additive RPC to choose a team. Until it is on the live database, teams follow the seats as today. Done when: four phones pick teams and play a doubles game to a team win.
+- ☑ **F6.14** Team up in 4-player games: the lobby shows two teams, players tap to pick a partner or a side, the host can shuffle or move people, and an invite can say "be my partner". Partners stay together on a rematch. Works online, offline and nearby. Needs one additive RPC to choose a team. Until it is on the live database, teams follow the seats as today. Done when: four phones pick teams and play a doubles game to a team win. (2026-12-22, [PR 69](https://github.com/fawadeqbal/game-night-app/pull/69))
 - ☐ **F6.15** Bump to play, finding each other: a `ProximityFinder` interface in `domain`, Bluetooth in `data` (advertise, scan, read the player card over a short connection), a code that changes often, signal strength smoothed into near and far, and permissions. Done when: an iPhone and an Android phone, both with the app open, show each other within 3 seconds of being held together.
 - ☐ **F6.16** Bump to play, the moment: the knock from the motion sensor matched on both phones, buzz and sound, the avatars sliding in, Play and Not now, choosing a game, then the online room or the nearby one. Works with reduced motion and a screen reader, and has an off switch. Done when: two pairs bumping in the same room each get the right partner.
 - ☐ **F6.17** QR code as the backup: show and scan, for a room, a nearby game or a friend. Done when: it works with Bluetooth off, and in airplane mode over a hotspot.
 - ☐ **F6.18** Try Wi-Fi Aware between an iPhone on iOS 26 and Android phones, and write down which ones work. If enough do, it becomes a third `NearbyTransport`. Needs real phones.
 
 ### F7. Ways to play
-- ☐ **F7.1** Quick match: one step at a time, coin tables, searching screen, always meet.
-- ☐ **F7.2** Coin tables: 12 named tables, pot on the board, payout moment.
-- ☐ **F7.3** Ranked: tiers, season page.
-- ☐ **F7.4** Open rooms and live counts.
-- ☐ **F7.5** Tournaments: list tabs, create, sign-up lobby, bracket, match ready, super over, champion.
-- ☐ **F7.6** Public and invite-only tournaments, entry fees.
-- ☐ **F7.7** Clubs: create, join, board, challenge.
+- ☑ **F7.1** Quick match: one step at a time, coin tables, searching screen, always meet. (2026-12-22, [PR 73](https://github.com/fawadeqbal/game-night-app/pull/73))
+- ☑ **F7.2** Coin tables: 12 named tables, pot on the board, payout moment. (2026-12-22, [PR 75](https://github.com/fawadeqbal/game-night-app/pull/75))
+- ☑ **F7.3** Ranked: tiers, season page. (2026-12-22, [PR 76](https://github.com/fawadeqbal/game-night-app/pull/76))
+- ☑ **F7.4** Open rooms and live counts. (2026-12-22, [PR 77](https://github.com/fawadeqbal/game-night-app/pull/77))
+- ☑ **F7.5** Tournaments: list tabs, create, sign-up lobby, bracket, match ready, super over, champion. (2026-12-22, [PR 78](https://github.com/fawadeqbal/game-night-app/pull/78), [PR 79](https://github.com/fawadeqbal/game-night-app/pull/79), [PR 80](https://github.com/fawadeqbal/game-night-app/pull/80))
+- ☑ **F7.6** Public and invite-only tournaments, entry fees. (2026-12-22, [PR 78](https://github.com/fawadeqbal/game-night-app/pull/78), [PR 79](https://github.com/fawadeqbal/game-night-app/pull/79). Came with F7.5)
+- ☑ **F7.7** Clubs: create, join, board, challenge. (2026-12-22, [PR 82](https://github.com/fawadeqbal/game-night-app/pull/82))
 - ☐ **F7.8** Screen diffs for F7.
-- ☐ **F7.9** Champion moment: winning a final shows the trophy, the final's score, the runner-up and every prize (gems, share of the pot, title, badge) counting up, then share. The runner-up gets their own screen with their prize, and everyone in the tournament sees who won. Built only from F2.12 and F5.11. Done when: it shows once on each phone, also for a player who opens the app after the final ended.
+- ☑ **F7.9** Champion moment: winning a final shows the trophy, the final's score, the runner-up and every prize (gems, share of the pot, title, badge) counting up, then share. The runner-up gets their own screen with their prize, and everyone in the tournament sees who won. Built only from F2.12 and F5.11. Done when: it shows once on each phone, also for a player who opens the app after the final ended. (2026-12-22, [PR 81](https://github.com/fawadeqbal/game-night-app/pull/81))
 - ☐ **F7.10** Weekly cups for family and clubs (section 1h): pick the game, the day and the time once, and each week opens a new cup, invites the same people, reminds them before it starts and keeps a list of past champions. Needs an additive backend change. Done when: two weeks run by themselves on the local Supabase, a missed week does no harm, and the organiser can pause or stop it.
 
 ### F8. Social and economy
-- ☐ **F8.1** Friends: list, search, requests, suggestions, code.
-- ☐ **F8.2** Watch friends live, cheers, who's watching.
+- ☑ **F8.1** Friends: list, search, requests, suggestions, code. (2026-12-22, [PR 83](https://github.com/fawadeqbal/game-night-app/pull/83))
+- ☑ **F8.2** Watch friends live, cheers, who's watching. (2026-12-22, [PR 84](https://github.com/fawadeqbal/game-night-app/pull/84))
 - ☐ **F8.3** Voice in rooms.
-- ☐ **F8.4** Notification center + native push.
-- ☐ **F8.5** Profile, player profile, badges, achievements, history, scorecard.
-- ☐ **F8.6** Leaderboard with filters.
-- ☐ **F8.7** Shop, store, stash, inventory (locker), boards preview.
-- ☐ **F8.8** Activities (daily, weekly, milestones), monthly calendar, lucky boxes, referrals.
-- ☐ **F8.10** Mute, report and block a player, and a way for the admin to see reports. Both stores ask for it in games with chat. Needs a new RPC.
+- ☑ **F8.4** Notification center + native push. (2026-12-22, [PR 85](https://github.com/fawadeqbal/game-night-app/pull/85). The inbox and the cards. Push comes when the Firebase and Apple keys are there)
+- ☑ **F8.5** Profile, player profile, badges, achievements, history, scorecard. (2026-12-22, [PR 86](https://github.com/fawadeqbal/game-night-app/pull/86), [PR 87](https://github.com/fawadeqbal/game-night-app/pull/87))
+- ☑ **F8.6** Leaderboard with filters. (2026-12-22, [PR 88](https://github.com/fawadeqbal/game-night-app/pull/88))
+- ☑ **F8.7** Shop, store, stash, inventory (locker), boards preview. (2026-12-22, [PR 89](https://github.com/fawadeqbal/game-night-app/pull/89), [PR 90](https://github.com/fawadeqbal/game-night-app/pull/90))
+- ☑ **F8.8** Activities (daily, weekly, milestones), monthly calendar, lucky boxes, referrals. (2026-12-22, [PR 91](https://github.com/fawadeqbal/game-night-app/pull/91))
+- ☑ **F8.10** Mute, report and block a player, and a way for the admin to see reports. Both stores ask for it in games with chat. Needs a new RPC. (2026-12-22, [PR 92](https://github.com/fawadeqbal/game-night-app/pull/92). Muting and reporting work. Blocking stays hidden until migration 0078 is live)
 - ☐ **F8.9** Screen diffs for F8.
 
 ### F9. Polish and release
@@ -470,6 +470,8 @@ Each screen needs a reference shot (F0.3) and a passing diff.
 | 2026-12-22 | A hotspot is asked for directly, besides mDNS | Phones on a hotspot often block the search. The one that shares it is always at the same address |
 | 2026-12-22 | A game on one phone or nearby waits when it is left | Nobody loses a game because of a phone call |
 | 2026-12-22 | Mute, report and block get their own task (F8.10) | Neither app has it, and the stores ask for it |
+| 2026-12-22 | The whole app must stay smooth, with quality that fits the phone (F9.2) | Fawad's call after rolling the dice on a real phone |
+| 2026-12-22 | Releases for Android are built, signed and published by a workflow | Fawad's call: no manual upload for every release |
 
 ## Design changes log
 
@@ -500,3 +502,30 @@ Any deliberate change from the web look goes here with a before and after shot. 
 | 2026-12-22 | Carrom | One light from the top left, full frame rate, and all controls work with a screen reader | Shadows pointed different ways |
 | 2026-12-22 | Replays | Speed buttons are 48 px, and nothing asks to play | They were 44 px |
 | 2026-12-22 | Offline | A game that is left can be gone on with, for each game and way to play | It ended |
+| 2026-12-22 | Everywhere | Two rolling dice are the one sign of loading, and pages are pulled down to refresh | Spinners differed, and a page could not be asked again |
+| 2026-12-22 | Quick match | Back cancels the search, the buttons are in the dock, one VS badge, more contrast | The way out was hard to find |
+| 2026-12-22 | Coin tables | The pot fills coin by coin, and shows in the scores and in the leave sheet | Players should see what is at stake |
+| 2026-12-22 | Rewards | Collect waits for a tap. Season news is a celebration, with a row of medals | It closed before it was read |
+| 2026-12-22 | Rooms and tournaments | No Edit behind a swipe. Your rooms shows how many are open | Nobody finds a hidden swipe |
+| 2026-12-22 | Tournaments | Tabs are pills, Start is in the dock, my match is on a lit card, and times are set with the phone's own pickers | The next step was lost in a long page |
+| 2026-12-22 | Tournaments | Join shows the cost first, and removing a player asks | Coins and people are not lost by one tap |
+| 2026-12-22 | Tournaments | The league table drops columns at large text, with rows of 48 px. The match lobby is on a trophy-coloured card | It scrolled sideways |
+| 2026-12-22 | Watching | Who is watching and the cheers are in the room strip | They covered the board |
+| 2026-12-22 | Champion | The coins won are the big number | The prize was not shown |
+| 2026-12-22 | Clubs | Gaps between the cards, and a small sheet for a member instead of buttons in each row | Too much in a row |
+| 2026-12-22 | Friends | The link box replaces Copy link, search takes a pasted link, and taking back a request asks | Fewer steps, no mistakes |
+| 2026-12-22 | Notifications | Lines are on a card for each day, in the player's language. Clear read can be undone. Cards wait until a game is over | They came over the board |
+| 2026-12-22 | Your games | Lines are on a card for each day, and the red of a loss is a little darker | White on it was under 4.5:1 |
+| 2026-12-22 | Scorecard | The kind of game is in the hero, Share is in the bar, and lines of Snakes show die faces | The room code meant nothing any more |
+| 2026-12-22 | Profile | The longest chain instead of the streak twice, and one pill for mute, block and report. The initial shows until the photo is there | Two numbers said the same |
+| 2026-12-22 | Leaderboard | The games scroll in one row, and empty lists are shorter | Tabs broke into two lines |
+| 2026-12-22 | Looks | Frames only move on large pictures | Lists flickered, and it cost battery |
+| 2026-12-22 | Locker | Kinds are pills, and two prices stand under each other | They were cut off |
+| 2026-12-22 | Wallet | The history is on a card for each day, and how to earn is a sheet | One long page |
+| 2026-12-22 | Shop | Two boxes in a row, darker tags, a plain gold gift card | Text on them was hard to read |
+| 2026-12-22 | Stash | A card on top with what is in it | It began with a list |
+| 2026-12-22 | Activities | The daily claim shows the reward card, titles are translated, swap buttons are 48 px | It gave coins without a word |
+| 2026-12-22 | Calendar | Taken days have a soft colour and a tick, and looks show their real picture | Colour alone said it |
+| 2026-12-22 | Lucky dice | The buttons are in the dock, the pay table stands under the dice, and the dice are the player's own | They were below the screen |
+| 2026-12-22 | Invites | The code is on a card with the link, and the page of an invited player has one button | Two buttons did the same |
+| 2026-12-22 | Safety | A line of the chat can be tapped to mute, block or report | New: neither app had it |

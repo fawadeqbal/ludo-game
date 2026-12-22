@@ -257,3 +257,86 @@ The same on every board theme, from the web's canvases. Written as in Dart, with
 | `tableGap` | `FF10241F` |
 | `tableGlow` | `33FFE2AA` |
 | `tableEdge` | `99000000` |
+
+## 8. Colours of single pieces
+
+Each belongs to one widget, stays the same on every board, and is a constant next to where it is drawn. Written as `AARRGGBB`, with the opacity first.
+
+| File in `design_system/lib/src` | Colours |
+|---|---|
+| `brand/brand_mark.dart` | moon `FFFFD35C`, face `FFFFFAF0`, edge `FFE9D8C0`, pip `FF2A1418`, one `FFC8283D`, shadow `38000000` |
+| `brand/title_mark.dart` | black `FF000000` |
+| `economy/balance_card.dart` | goldInk `FF3A2200`, goldEdge `FFC9962A`, iceInk `FF0B3C50`, iceEdge `FF3F9FBD` |
+| `economy/calendar_parts.dart` | rareQuiet `FFF3DCFF` |
+| `economy/corner_tag.dart` | fill `FFD42B3F`, ink `FFFFFFFF` |
+| `economy/lucky_parts.dart` | tagFill `59000000` |
+| `economy/offer_row.dart` | gold `FFFFD87A` |
+| `economy/referral_parts.dart` | warm `FFFF8A4C` |
+| `economy/reward_chips.dart` | onDark `29FFFFFF` |
+| `game/board_pop.dart` | stampInk `FFFF6B5B`, stampFill `B3280509`, shade `FF7A4F0A`, liftInk `FFB9F0A0`, liftEdge `FF6BBF59`, liftShade `FF1F4A1A` |
+| `game/board_shell.dart` | dash `1FFFFFFF`, arcadeGlow `8CFF2BD6`, dropColor `59000000` |
+| `game/clip_parts.dart` | shade `73000000`, ground `F014080C` |
+| `game/dice_table.dart` | chipInk `FF1D1416` |
+| `game/die.dart` | shadow `59000000` |
+| `game/die_button.dart` | edge `33FFDCAA` |
+| `game/die_face.dart` | luckyFill `FFFFF4C9`, onePip `FFC42A40`, rim `1F000000`, gloss `E6FFFFFF`, softGloss `59FFFFFF`, luckyGloss `2EFFFFFF`, pipShade `99000000` |
+| `game/game_art.dart` | ground `4D000000`, white `FFFFFAF0`, gold `FFFFC94D`, pip `FF1D1416`, goldPip `FF2A1418` |
+| `game/game_bar.dart` | fill `42000000`, shine `1FFFFFFF` |
+| `game/game_frame.dart` | shine `1AFFFFFF` |
+| `game/goal_strip.dart` | fill `47000000` |
+| `game/hint_pill.dart` | waiting `66000000` |
+| `game/player_seat.dart` | fill `47000000`, edge `17FFFFFF`, activeGlow `40FFC94D` |
+| `game/question_bar.dart` | fill `F0180E08` |
+| `game/replay_bar.dart` | track `29FFFFFF`, plain `24FFFFFF`, plainEdge `2E000000` |
+| `game/reroll_button.dart` | light `FFC9F3FF`, deep `FF5CC8EA`, ink `FF0B3C50` |
+| `game/roll_button.dart` | edge `FFA8761F`, light `FFFFE7A3`, deep `FFE9A520`, gloss `99FFFFFF`, halo `33FFC94D` |
+| `game/room_strip.dart` | fill `38000000`, fill `1FFFFFFF` |
+| `game/round_card.dart` | veil `8C0A1410`, top `FF24463B`, bottom `FF13291F` |
+| `game/seat_ring.dart` | track `2EFFFFFF`, halo `D9FFC94D`, tickEdge `FF7D1426` |
+| `game/table_art.dart` | lamp `FFFFF6D8` |
+| `game/table_card.dart` | ink `FF0D0A10`, deep `FF07050A`, grandRim `FFFFD36A`, clear `00000000`, emblemEdge `2EFFFFFF`, emblemTint `14FFFFFF`, fill `57000000`, edge `14FFFFFF`, divider `2EFFFFFF` |
+| `game/table_card_parts.dart` | fill `B80A080E`, ring `59FFFFFF`, warm `29FFECBE` |
+| `game/turn_clock.dart` | hurry `FFFF4D5E`, hurryFill `FFD32F3D`, track `33FFFFFF`, hurryTrack `59FFFFFF`, edgeTrack `26FFFFFF` |
+| `game/turn_pill.dart` | fill `B3120C08`, hard `FFFFB3A8`, left `33FFFFFF`, halo `4DFFFFFF`, cancelled `FF2A0A10`, cancelledEdge `FFFF7A6B` |
+| `history/game_row.dart` | winLight `FF157A3C`, winDark `FF5AD68C` |
+| `home/continue_card.dart` | cupCaption `FFF7E2B5`, liveCaption `FFFFC2C9` |
+| `looks/dice_skin.dart` | light `FFC9925A`, dark `FFB98049`, warm `FFD3A06A` |
+| `match/coin_pile.dart` | gold `FFFFC94D`, edge `FFB8862A`, crown `FFFFE08A`, star `EBFFFFFF` |
+| `match/lit_card.dart` | light `14FFFFFF`, unlit `00FFFFFF`, rim `24FFFFFF`, gold `FFFFE08A`, fill `42000000`, ring `1FFFFFFF`, goldRing `8CFFC94D` |
+| `match/match_card.dart` | fill `38000000`, ring `40FFFFFF` |
+| `match/match_face.dart` | fill `2EFFFFFF` |
+| `match/ready_card.dart` | artFill `38000000`, track `2EFFFFFF`, from `FFFFE08A` |
+| `match/searching.dart` | still `33FFFFFF` |
+| `match/versus_badge.dart` | light `FFFFD977`, dark `FFE0A92C` |
+| `profile/profile_tiles.dart` | goldLight `FF875C00` |
+| `profile/trophies.dart` | shine `FFFFF3C4` |
+| `rank/tier.dart` | shadow `4D000000`, gem `D9FFFFFF`, gemTop `FFE6FBFF` |
+| `results/celebration_art.dart` | light `8CFFD666`, edge `00FFC94D`, stem `FFE0A92C`, foot `FF7A4A2A`, starInk `FFFFF6D8`, rim `FFE0A92C`, face `FFFFE08A` |
+| `results/celebration_moment.dart` | light `E6522406`, dark `F5080302`, gold `FFFFD666`, goldDark `FF8A5A12`, drop `80000000` |
+| `results/crown.dart` | band `FFE0A92C`, ruby `FFC42A40`, jade `FF2EC4B6` |
+| `results/moment_parts.dart` | fill `73000000`, ring `80FFD666` |
+| `results/podium.dart` | silver `FFDFE3EA`, bronze `FFE9A86C`, ring `40FFFFFF`, blockEdge `14000000`, mine `1FFFFFFF` |
+| `results/pot_note.dart` | goldInk `FF3A2206`, glow `73FFC94D` |
+| `results/result_hero.dart` | soft `4D000000`, hard `40000000`, black `FF000000`, rim `1AFFFFFF` |
+| `results/result_tag.dart` | rim `24FFFFFF`, open `33FFFFFF`, rim `1AFFFFFF` |
+| `results/rewards_card.dart` | upTrack `26000000` |
+| `rooms/live_counts.dart` | fill `38000000` |
+| `talk/talk_pop.dart` | fill `29FFFFFF` |
+| `tournaments/bracket.dart` | light `FFFFE39A` |
+| `tournaments/tournament_hero.dart` | ink `FFF7E2B5`, light `FFFFF3C4`, dark `FFE0A92C` |
+| `widgets/action_dock.dart` | lockedFill `FFD8CFC4`, lockedInk `FF3A2A2C`, lockedEdge `FFA8998C` |
+| `widgets/big_button.dart` | quickHue `FFF26B4A`, rankedHue `FF4A9BE0`, cpuHue `FF9D84F2` |
+| `widgets/chips.dart` | onFelt `47000000`, gemFill `FFBFF0FF`, gemInk `FF0B3C50`, urgent `8CC81E24`, track `2EFFFFFF`, goldTrack `47000000`, mint `FF8FF0E6`, white `FFFFFFFF` |
+| `widgets/connection_bar.dart` | off `FF3B2A2C`, back `FF17784F` |
+| `widgets/count_badge.dart` | alertFill `FFFF3B4F`, liveFill `FF31C46C`, liveInk `FF06301A` |
+| `widgets/felt_note.dart` | ink `D9FFFFFF`, fill `40000000` |
+| `widgets/felt_pill.dart` | rim `24FFFFFF` |
+| `widgets/game_avatar.dart` | online `FF2FBF62` |
+| `widgets/menu_tiles.dart` | fill `38000000`, shine `1AFFFFFF` |
+| `widgets/player_rows.dart` | goodLight `FF14703A`, goodDark `FF5AD68C` |
+| `widgets/pulse_dot.dart` | online `FF31C46C`, off `FF9A8A8C` |
+| `widgets/rolling_dice.dart` | edge `1F000000`, shadow `40000000` |
+| `widgets/rule_steps.dart` | edge `FFFFFFFF`, ink `FFD32F3D` |
+| `widgets/screen_bar.dart` | line `14FFFFFF`, pressed `24FFFFFF` |
+| `widgets/team_table.dart` | first `FF2EC4B6`, second `FFFFC94D` |
+| `widgets/toast.dart` | okGreen `FF1F9D6B` |
