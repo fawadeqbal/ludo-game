@@ -17,7 +17,7 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 | F6 | Snakes, Kat, Carrom, offline, nearby play and Bump to play | ◐ | 13 / 18 |
 | F7 | Ways to play: quick match, coin tables, ranked, tournaments, clubs | ◐ | 9 / 10 |
 | F8 | Social and economy | ◐ | 9 / 10 |
-| F9 | Polish, performance, release | ◐ | 1 / 9 |
+| F9 | Polish, performance, release | ◐ | 5 / 9 |
 
 Last updated: 2026-12-22
 
@@ -386,7 +386,7 @@ tools/
 - ☑ **F6.14** Team up in 4-player games: the lobby shows two teams, players tap to pick a partner or a side, the host can shuffle or move people, and an invite can say "be my partner". Partners stay together on a rematch. Works online, offline and nearby. Needs one additive RPC to choose a team. Until it is on the live database, teams follow the seats as today. Done when: four phones pick teams and play a doubles game to a team win. (2026-12-22, [PR 69](https://github.com/fawadeqbal/game-night-app/pull/69))
 - ☐ **F6.15** Bump to play, finding each other: a `ProximityFinder` interface in `domain`, Bluetooth in `data` (advertise, scan, read the player card over a short connection), a code that changes often, signal strength smoothed into near and far, and permissions. Done when: an iPhone and an Android phone, both with the app open, show each other within 3 seconds of being held together.
 - ☐ **F6.16** Bump to play, the moment: the knock from the motion sensor matched on both phones, buzz and sound, the avatars sliding in, Play and Not now, choosing a game, then the online room or the nearby one. Works with reduced motion and a screen reader, and has an off switch. Done when: two pairs bumping in the same room each get the right partner.
-- ☐ **F6.17** QR code as the backup: show and scan, for a room, a nearby game or a friend. Done when: it works with Bluetooth off, and in airplane mode over a hotspot.
+- ☐ **F6.17** QR code as the backup: show and scan, for a room, a nearby game or a friend. Done when: it works with Bluetooth off, and in airplane mode over a hotspot. (Showing: [PR 103](https://github.com/fawadeqbal/game-night-app/pull/103), in 1.3.0. Scanning is written and waits to merge.)
 - ☐ **F6.18** Try Wi-Fi Aware between an iPhone on iOS 26 and Android phones, and write down which ones work. If enough do, it becomes a third `NearbyTransport`. Needs real phones.
 
 ### F7. Ways to play
@@ -414,11 +414,11 @@ tools/
 - ☐ **F8.9** Screen diffs for F8.
 
 ### F9. Polish and release
-- ☐ **F9.1** Sound and haptics.
+- ☑ **F9.1** Sound and haptics. (2026-12-22, [PR 100](https://github.com/fawadeqbal/game-night-app/pull/100). In 1.3.0. Still to do: someone listens to them)
 - ☑ **F9.2** Performance pass against the budgets in section 5. (2026-12-22, [PR 93](https://github.com/fawadeqbal/game-night-app/pull/93) for drawing and the Graphics setting, [PR 96](https://github.com/fawadeqbal/game-night-app/pull/96) for quick taps, screens and answers. Still to measure on real phones, F6.7) [PR 99](https://github.com/fawadeqbal/game-night-app/pull/99) made the locker, the inventory and trying looks light to draw, and a test keeps every screen under a limit.
-- ☐ **F9.3** Accessibility audit of whole flows with TalkBack and VoiceOver (each piece is already checked in F2.11 and per screen).
-- ☐ **F9.4** Urdu pass (RTL layouts).
-- ☐ **F9.5** App icons and splash from `logo/final`.
+- ☑ **F9.3** Accessibility audit of whole flows with TalkBack and VoiceOver (each piece is already checked in F2.11 and per screen). (2026-12-22, [PR 102](https://github.com/fawadeqbal/game-night-app/pull/102): every screen is tested for labels, large letters and touch areas. Still to do: a walk with TalkBack and VoiceOver on real phones)
+- ☑ **F9.4** Urdu pass (RTL layouts). (2026-12-22, [PR 101](https://github.com/fawadeqbal/game-night-app/pull/101). Still to do: a first-language reader checks the Urdu)
+- ☑ **F9.5** App icons and splash from `logo/final`. (2026-12-22, made by `tools/app_icons`, out since 1.0.0)
 - ☐ **F9.6** Store listings, privacy labels, delete-account flow (links to the website page).
 - ☐ **F9.7** Internal testing: TestFlight + Play internal track.
 - ☐ **F9.8** Parity checklist against the web app signed off.
@@ -538,3 +538,4 @@ Any deliberate change from the web look goes here with a before and after shot. 
 | 2026-12-22 | Top bar | No frosted glass, nearly solid felt | Blurring it in every picture is dear and barely seen |
 | 2026-12-22 | Everywhere | One rolling die is the sign of loading, in three sizes: button, card and page | Fawad's call: one die reads better than two |
 | 2026-12-22 | Home, loader, Double six pictures | The dice wear the player's chosen look | Fawad's call: a look should show everywhere |
+| 2026-12-22 | Invite links | A button beside each link shows it as a QR code | For a friend who sits right there |
