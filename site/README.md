@@ -18,11 +18,12 @@ node site/tools/shots.mjs kat lobby  # only these
 They're saved in `src/assets/img/shots/`, with larger copies in `og-assets/` for the share pictures. Run it again after the
 game's screens change, and raise `ASSET_V` in `lib/layout.mjs` so visitors get the new ones.
 
-## The Android app's download button
+## The app's download buttons
 Every "Get the app" button leads to `/download/`, or straight to the APK on an Android phone. The link is set in the
 admin panel under **Website > Android app** (saved by `supabase/migrations/0077_site_download.sql`).
 - A link like `https://github.com/OWNER/REPO/releases/latest` always gives the newest release's APK: `lib/app.mjs` looks it up.
 - While it's off, or no APK is there yet, the site says the app is coming soon and shows how to add the game to the home screen.
+- The newest iPhone file (`.ipa`) in the same releases shows up on `/download/` by itself, with how to install it. No release has one: the page doesn't mention it. `/get/iphone/` sends people to it.
 - `/get/android/` is the one address that sends people to the APK, for buttons and QR codes. `/api/app` says which version it is.
 - Each download is counted on the Website page, by button and page.
 

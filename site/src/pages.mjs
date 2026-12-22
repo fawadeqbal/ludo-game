@@ -365,7 +365,7 @@ const privacy = {
   crumbs: [{name: 'Privacy', path: '/privacy/'}],
   og: {title: 'Privacy policy', sub: 'What Game Night keeps, and why'},
   body: () => sec(`<article class="prose"><h1>Privacy policy</h1><p class="small">Last updated ${updated}</p>
-    <p>Game Night is a free game made and run by ${BRAND.by} ("we"). This policy explains what we collect when you use the game at gamenight.fawadiqbal.dev, the Game Night app for Android and this website, why we collect it, who helps us run the game, and the choices you have. We collect only what the game needs to work.</p>
+    <p>Game Night is a free game made and run by ${BRAND.by} ("we"). This policy explains what we collect when you use the game at gamenight.fawadiqbal.dev, the Game Night app for Android and iPhone, and this website, why we collect it, who helps us run the game, and the choices you have. We collect only what the game needs to work.</p>
 
     <h2>What we collect</h2>
     <h3>When you create an account</h3><ul>
@@ -385,18 +385,19 @@ const privacy = {
       <li><b>Activity:</b> when you were last online, so friends can see who's around and inactive guest accounts can be cleared.</li>
       <li><b>Notifications:</b> if you turn them on, your browser gives us an address to send them to.</li>
       <li><b>Technical data:</b> like every website, the services that deliver the game see your IP address and browser details when you connect.</li></ul>
-    <h3 id="app">In the Android app</h3>
+    <h3 id="app">In the Android and iPhone apps</h3>
     <p>The app uses the same account and collects the same things as the game in your browser, listed above. These parts are different:</p><ul>
-      <li><b>Crash reports:</b> if the app crashes or hits an error, it can send a report through Firebase Crashlytics, a Google service. A report has the error and where in the app it happened, your phone's model and Android version, the time, a random number for this installation, and your Game Night account number, so we can find and fix the problem. We don't add your name, email or chat messages to it.</li>
-      <li><b>Kept on your phone:</b> your sign-in is stored encrypted. Your settings and a copy of your recent games, coins history and notifications are stored too, so the app opens quickly and works with a weak connection. Newer versions also keep the photos of players you've seen, so faces show without a connection. Signing out removes everything except your settings and those photos, and uninstalling the app removes it all. None of it goes into your phone's cloud backup.</li>
-      <li><b>Permissions:</b> the app needs the internet, and can see whether you're on Wi-Fi. For playing with phones around you, it also declares Nearby devices (Android 12 and newer) and Location (Android 12 and older, where Android counts finding nearby phones as location). Your phone asks you before the app can use these, only when you open Play nearby or turn on Bump to play, and you can say no and still play online. We never read, store or share where you are.</li>
-      <li><b>Play nearby</b>, in versions of the app that have it: phones find each other over Wi-Fi, a hotspot or Bluetooth. While your table is open, phones close by can see your player name and which game it is. The players at the table get your player name and number, your moves and your chat straight from your phone. The game isn't sent to our servers. Without a shared Wi-Fi, this uses Nearby Connections, part of Google Play services on your phone.</li>
+      <li><b>Crash reports:</b> if the app crashes or hits an error, it can send a report through Firebase Crashlytics, a Google service. A report has the error and where in the app it happened, your phone's model and system version, the time, a random number for this installation, and your Game Night account number, so we can find and fix the problem. We don't add your name, email or chat messages to it.</li>
+      <li><b>Kept on your phone:</b> your sign-in is stored encrypted. Your settings and a copy of your recent games, coins history and notifications are stored too, so the app opens quickly and works with a weak connection. Newer versions also keep the photos of players you've seen, so faces show without a connection. Signing out removes everything except your settings and those photos, and uninstalling the app removes it all. On Android, none of it goes into your phone's cloud backup. On an iPhone, it can be part of your own iCloud or computer backup, and your sign-in can stay in the phone's keychain after you delete the app, so sign out first.</li>
+      <li><b>Permissions on Android:</b> the app needs the internet, and can see whether you're on Wi-Fi. For playing with phones around you, it also declares Nearby devices (Android 12 and newer) and Location (Android 12 and older, where Android counts finding nearby phones as location). Your phone asks you before the app can use these, only when you open Play nearby or turn on Bump to play, and you can say no and still play online. We never read, store or share where you are.</li>
+      <li><b>Permissions on iPhone:</b> your phone asks you before the app can use the microphone (voice chat), the camera (scanning a friend's QR code), Bluetooth (Bump to play) and your local network (Play nearby). It asks when you first use that feature. You can say no and still play online. The app doesn't ask for your location.</li>
+      <li><b>Play nearby</b>, in versions of the app that have it: phones find each other over Wi-Fi or a hotspot, and on Android also over Bluetooth. While your table is open, phones close by can see your player name and which game it is. The players at the table get your player name and number, your moves and your chat straight from your phone. The game isn't sent to our servers. Without a shared Wi-Fi, Android phones use Nearby Connections, part of Google Play services.</li>
       <li><b>Bump to play</b>, in versions of the app that have it: two phones held together find each other over Bluetooth. It's off until you turn it on. Your phone shows others only a random code, which changes every ten minutes. Your player name and account number go straight to a phone that is held close, and to no other. To show that player's photo, the app asks our server for it by account number, as on any other screen. We don't keep a list of who you were close to. If you both choose to play online, the game is an online room like any other. The app reads the motion sensor only to notice the two phones touching, and doesn't keep or send what it reads.</li>
-      <li><b>Scanning a friend's QR code</b>, in versions of the app that have it: Google Play services on your phone opens the camera and gives the app only what the code says. The app gets no picture.</li>
+      <li><b>Scanning a friend's QR code</b>, in versions of the app that have it: on Android, Google Play services opens the camera and gives the app only what the code says. On an iPhone, the app opens the camera itself and reads the code on your phone. No picture is kept or sent.</li>
       <li><b>Voice chat</b>, in versions of the app that have it: your phone asks for the microphone the first time you join voice, never before. You can say no and still listen and play. The app uses the microphone only while you're in voice, and never records it. In Play nearby, your voice stays on the local network between the phones. See <a href="#voice">Voice chat</a> below for online rooms.</li>
       <li><b>Weekly cups</b>, in versions of the app that have them: if you set one up, we keep your phone's time zone with it, so it starts at the right hour.</li>
-      <li><b>Not used:</b> the app doesn't ask for your contacts, and it has no camera permission. If you choose a profile photo, your phone's photo picker gives the app only that photo. If a later version needs another permission for a feature, we'll update this policy first, and your phone will ask you before the app can use it.</li>
-      <li><b>Downloading the app:</b> the file comes from GitHub, which sees your IP address and browser details, as for any download.</li></ul>
+      <li><b>Not used:</b> the app doesn't ask for your contacts, and on Android it has no camera permission. If you choose a profile photo, your phone's photo picker gives the app only that photo. If a later version needs another permission for a feature, we'll update this policy first, and your phone will ask you before the app can use it.</li>
+      <li><b>Downloading the app:</b> the file comes from GitHub, which sees your IP address and browser details, as for any download. The iPhone test version is installed with Sideloadly, a tool from another company. The Apple ID you type there doesn't come to us.</li></ul>
     <p>The app has no advertising and no outside analytics.</p>
     <h3>Visits to this website</h3>
     <p>This website (not the game) counts its own visits, so we can see which pages help and where visitors come from. For each visit we keep: the pages you open, whether you press a Play or download button, roughly how long you stay, the site or link that sent you (such as Google or a shared invite), your country, region and city as worked out from your network, your device type, system, browser and language. Your browser keeps a random visitor number in its local storage so a return visit isn't counted as a new person. We don't use cookies for this, we don't store your IP address, we don't link visits to your game account, and no outside analytics or advertising company is involved. Known bots aren't counted.</p>
@@ -420,8 +421,8 @@ const privacy = {
       <li><b>Game staff</b> can see account and game data to answer reports, fix problems and enforce the rules.</li>
       <li><b>Service providers</b> who run parts of the game for us, and only for that:
         <ul><li><b>Supabase</b> hosts the database, sign-in, file storage and sends sign-in emails.</li>
-        <li><b>Vercel</b> hosts this website and its link previews, and tells our website which country, region and city a visit comes from. <b>GitHub</b> hosts the game's files and the Android app's download.</li>
-        <li><b>Google</b> provides Google sign-in, if you use it, the game's fonts in a browser, crash reports from the Android app (Firebase Crashlytics), and the connection between nearby Android phones and the QR code scanner (Google Play services). <b>jsDelivr</b> delivers a code library the game loads.</li>
+        <li><b>Vercel</b> hosts this website and its link previews, and tells our website which country, region and city a visit comes from. <b>GitHub</b> hosts the game's files and the downloads of the Android and iPhone apps.</li>
+        <li><b>Google</b> provides Google sign-in, if you use it, the game's fonts in a browser, crash reports from the Android and iPhone apps (Firebase Crashlytics), and the connection between nearby Android phones and the QR code scanner (Google Play services). <b>jsDelivr</b> delivers a code library the game loads.</li>
         <li><b>Your browser's push service</b> (from Google, Apple or Mozilla) delivers notifications you turned on.</li>
         <li>A <b>voice relay</b>, such as Cloudflare's, forwards voice when a direct connection isn't possible.</li></ul></li></ul>
     <p>We don't sell or rent your personal data, and we don't share it for advertising. We may share data if the law requires it, or to protect players and the game from harm. Some of these providers process data outside your country, under their own safeguards.</p>
@@ -430,14 +431,14 @@ const privacy = {
       <li>Your account and game history: until you delete your account.</li>
       <li>Guest accounts: deleted after 30 days without opening the game.</li>
       <li>Room chat: deleted after about 7 days.</li>
-      <li>Crash reports: from the game in your browser, deleted after 30 days. From the Android app, Google starts deleting them after 90 days.</li>
+      <li>Crash reports: from the game in your browser, deleted after 30 days. From the apps, Google starts deleting them after 90 days.</li>
       <li>Website visits: each page view and click is deleted after about 90 days, and visit totals after about 13 months.</li>
       <li>Reports about players: kept while needed to keep the game safe.</li></ul>
 
     <h2>Your choices and rights</h2><ul>
       <li>Change your name and photo, turn notifications off, and stop friends watching your games, in the game's Settings.</li>
       <li>Ask for a copy of your data, or ask us to correct it.</li>
-      <li>Delete your account, in the Android app from version 1.4.0 or by writing to us. See <a href="/delete-account/">Delete your account</a>.</li>
+      <li>Delete your account, in the app from version 1.4.0 or by writing to us. See <a href="/delete-account/">Delete your account</a>.</li>
       <li>Depending on where you live, you may also have the right to object to or limit how we use your data, and to complain to your data protection authority.</li></ul>
     <p>Write to ${contactLink} for any of these. We'll reply within 30 days.</p>
 
@@ -521,8 +522,8 @@ const deleteAccount = {
   crumbs: [{name: 'Delete your account', path: '/delete-account/'}],
   og: {title: 'Delete your account', sub: 'How it works and what is removed'},
   body: () => sec(`<article class="prose"><h1>Delete your Game Night account</h1><p class="small">Last updated ${updated}</p>
-    <h2>In the Android app</h2>
-    <p>From version 1.4.0 you can delete your account yourself, and it happens right away. This works for guest accounts too.</p><ol>
+    <h2>In the app</h2>
+    <p>From version 1.4.0 of the Android or iPhone app, you can delete your account yourself, and it happens right away. This works for guest accounts too.</p><ol>
       <li>Open <b>Settings</b> and tap <b>Delete account</b>.</li>
       <li>Read what goes and what stays, then tap <b>Delete my account</b>.</li>
       <li>Tap it again to confirm.</li></ol>
@@ -532,11 +533,11 @@ const deleteAccount = {
       <li>Write to ${contactLink} from the email address you sign in with.</li>
       <li>Say "Delete my Game Night account" and include your player name or friend code.</li>
       <li>We'll confirm it's your account, delete it within 30 days, and reply when it's done.</li></ol>
-    <p><b>Guest accounts</b> have no email, so you can't ask by email from one. You can delete the account in the Android app, or leave it: a guest account is deleted on its own after 30 days without opening the game, or you can clear the game from your browser or uninstall the app.</p>
+    <p><b>Guest accounts</b> have no email, so you can't ask by email from one. You can delete the account in the app, or leave it: a guest account is deleted on its own after 30 days without opening the game, or you can clear the game from your browser or uninstall the app.</p>
     <h2>What is deleted</h2>
     <p>Your sign-in, email, profile, photo, friends, play money, items, chat messages and settings.</p>
     <h2>What may stay</h2>
-    <p>Results of games you played with others stay on their scorecards and leaderboards, without your name. They show "Deleted player" instead. Reports made about you may be kept while needed for safety. Crash reports are deleted on their own: after 30 days for the game in a browser, and from 90 days for the Android app.</p>
+    <p>Results of games you played with others stay on their scorecards and leaderboards, without your name. They show "Deleted player" instead. Reports made about you may be kept while needed for safety. Crash reports are deleted on their own: after 30 days for the game in a browser, and from 90 days for the apps.</p>
     <p>Deleting an account can't be undone, and its play money and items can't be restored.</p>
   </article>`)
 };
@@ -569,11 +570,12 @@ const APK = abs('/get/android/');
 const qr = await QRCode.toString(APK, {type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: {dark: '#2b1414', light: '#ffffff'}});
 const download = {
   path: '/download/', title: 'Get Game Night on your Android phone or iPhone', noBar: true,
-  description: 'Put Game Night on your phone. Get the Android app, or add the game to your home screen on Android and iPhone in a few taps. Free.',
+  description: 'Put Game Night on your phone. Get the Android app, add the game to your iPhone\'s home screen, or try the iPhone test version. Free.',
   crumbs: [{name: 'Get the app', path: '/download/'}],
   og: {title: 'Get Game Night', sub: 'On your home screen, one tap from your next game', shot: 'home'},
   body: () => `<section class="hero"><div class="wrap heroin"><div class="copy"><h1>Game Night on your phone</h1>
       <p class="lead">One tap from your home screen to your next game, full screen.</p>
+      <p class="os">On an iPhone? <a href="#home-screen">Add it to your home screen</a><span data-iphone hidden> or <a href="#iphone">try the test app</a></span>.</p>
       <div class="getbox" data-get="off"><h2>Android app: coming soon</h2><p>We're finishing it now. Until then, add the game to your home screen. It takes a few taps, and it's the full game.</p><div class="ctas"><a class="btn gold" href="#home-screen">${icon.get}<span>Add to home screen</span></a>${soft('Play in the browser', GAME_URL)}</div></div>
       <div class="getbox" data-get="on" hidden><h2>Game Night for Android</h2><p class="getmeta"></p><div class="getrow"><div><a class="btn gold" href="/get/android/" data-apk="download_page">${icon.get}<span>Download the APK</span></a><p class="small">Free. Always the latest version.</p></div><div class="qr"><div>${qr}</div><span>On a computer? Scan with your Android phone.</span></div></div></div>
     </div><div class="shots">${shot('home', 'The Game Night home screen', '', true)}</div></div></section>`
@@ -587,6 +589,18 @@ const download = {
       <div class="feat"><h3>Android, in Chrome</h3><ol><li>Open <a href="${esc(GAME_URL)}">gamenight.fawadiqbal.dev</a>.</li><li>Tap the ⋮ menu at the top right.</li><li>Tap <b>Add to home screen</b>, then <b>Install</b>.</li></ol></div>
       <div class="feat"><h3>iPhone, in Safari</h3><ol><li>Open <a href="${esc(GAME_URL)}">gamenight.fawadiqbal.dev</a>.</li><li>Tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol></div></div>
       <div class="center">${playBtn('Open the game')}</div></div>`, 'tint')
+    + `<div data-iphone hidden>${sec(`<div id="iphone"><h2 class="center">Game Night for iPhone, test version</h2>
+      <p class="sub center">The iPhone app isn't on the App Store yet. You can try an early version now, if you have a computer. For most people the home screen is easier: it's the full game, and it doesn't stop after a week.</p>
+      <div class="center"><a class="btn gold" href="/get/iphone/" data-apk="iphone_file" data-os="iphone">${icon.get}<span>Download the iPhone file</span></a><p class="getmeta"></p></div>
+      <div class="two"><div class="feat"><h3>You need</h3><ul><li>An iPhone with iOS 15 or newer, and its cable.</li><li>A Windows PC or a Mac.</li><li>An Apple ID. A free one works.</li></ul></div>
+      <div class="feat"><h3>Good to know</h3><ul><li>With a free Apple ID the app stops opening after 7 days. Install it again the same way, without deleting it. Sideloadly can also renew it from your computer.</li><li>Sideloadly is made by another company, not by Apple or us. You type your Apple ID into it, and we never see it.</li></ul></div></div>
+      <ol class="steps">
+      <li><b>Get Sideloadly</b><span>On your computer, install it from <a href="https://sideloadly.io" rel="noopener">sideloadly.io</a>. A Windows PC also needs iTunes and iCloud from the links on that page, not from the Microsoft Store.</span></li>
+      <li><b>Connect your iPhone</b><span>Download the iPhone file above on the computer. Plug in your iPhone and tap Trust.</span></li>
+      <li><b>Install</b><span>Open the file in Sideloadly, enter your Apple ID and press Start.</span></li>
+      <li><b>Trust it</b><span>On the iPhone, open Settings, General, VPN &amp; Device Management. Tap your Apple ID, then Trust.</span></li>
+      <li><b>Turn on Developer Mode</b><span>On iOS 16 or newer, open Settings, Privacy &amp; Security, Developer Mode. Turn it on and restart.</span></li>
+      <li><b>Play</b><span>Open Game Night and sign in with your email to find your progress.</span></li></ol></div>`)}</div>`
 };
 
 const contact = {

@@ -45,17 +45,25 @@ document.querySelectorAll('[data-try]').forEach(el => {
   [first, foot].forEach(x => x && io.observe(x));
 })();
 
-// The Android app. /api/app says whether there is one to download, and its version. On an Android phone every
+// The app. /api/app says whether there is one to download for Android and for iPhone, and its version. On an Android phone every
 // "Get the app" button then downloads the newest APK; everywhere else it opens the download page, which has a QR code.
 (() => {
   const android = /Android/i.test(navigator.userAgent), page = document.querySelector('[data-get]');
   if (!android && !page) return;
   fetch('/api/app').then(r => r.ok ? r.json() : null).then(d => {
-    const app = d && d.android; if (!app) return;
+    const meta = app => {
+      const mb = app.size ? `${(app.size / 1048576).toFixed(app.size < 10485760 ? 1 : 0)} MB` : '', day = app.date && new Date(app.date);
+      return [app.version && `Version ${app.version}`, mb, day && !isNaN(day) && day.toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric'})].filter(Boolean).join(' · ');
+    };
+    const app = d && d.android, iphone = d && d.iphone;
+    if (page && iphone) {
+      document.querySelectorAll('[data-iphone]').forEach(x => { x.hidden = false; });
+      document.querySelector('#iphone .getmeta').textContent = meta(iphone);
+    }
+    if (!app) return;
     if (page) {
       document.querySelectorAll('[data-get]').forEach(x => { x.hidden = x.dataset.get !== 'on'; });
-      const mb = app.size ? `${(app.size / 1048576).toFixed(app.size < 10485760 ? 1 : 0)} MB` : '', day = app.date && new Date(app.date);
-      document.querySelector('.getmeta').textContent = [app.version && `Version ${app.version}`, mb, day && !isNaN(day) && day.toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric'})].filter(Boolean).join(' · ');
+      document.querySelector('.getbox .getmeta').textContent = meta(app);
     }
     if (android) document.querySelectorAll('[data-app]').forEach(a => { a.href = '/get/android/'; a.dataset.apk = a.dataset.app; const s = a.querySelector('span'); if (s) s.textContent = 'Download app'; });
   }).catch(() => {});
@@ -90,7 +98,7 @@ document.querySelectorAll('[data-try]').forEach(el => {
     const a = ev.target.closest && ev.target.closest('a[href]');
     if (a && a.dataset.apk) {
       ls.set('gn.visit', JSON.stringify({...v, last: Date.now()}));
-      return send({k: 'download', p: location.pathname, b: a.dataset.apk, t: 'android'});
+      return send({k: 'download', p: location.pathname, b: a.dataset.apk, t: a.dataset.os || 'android'});
     }
     if (!a || !a.href.startsWith(GAME)) return;
     const where = a.closest('header') ? 'header' : a.closest('footer') ? 'footer' : 'page';
