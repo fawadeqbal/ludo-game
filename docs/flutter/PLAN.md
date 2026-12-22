@@ -423,6 +423,7 @@ tools/
 - ☐ **F9.7** Internal testing: TestFlight + Play internal track.
 - ☐ **F9.8** Parity checklist against the web app signed off. (Every server call, table, screen and text of the web app was compared with the app on 2026-12-22. Found and fixed: active guests were not marked as seen, [PR 111](https://github.com/fawadeqbal/game-night-app/pull/111), and earlier games of a room, [PR 112](https://github.com/fawadeqbal/game-night-app/pull/112). Small fixes: [PR 105](https://github.com/fawadeqbal/game-night-app/pull/105), photos that stay on the phone: [PR 109](https://github.com/fawadeqbal/game-night-app/pull/109). Left out on purpose: "Looks owned" on other profiles, and Google sign-in, which nobody uses. Left: Fawad signs it off)
 - ☐ **F9.9** Public release in the App Store and Play Store. The web app stays live next to it.
+- ☐ **F9.10** Premium looks: Royal Onyx, Mughal Garden and Truck Art, each with dice, a board (dice table, carrom board and striker, snakes tiles) and an avatar frame. Drawn once as pictures by `tools/art/premium_looks`, about 1 MB. Only in the app: the web shows the classic look instead. Prices are 2 million coins for dice, 5 million for a board and 1 million for a frame, and they never come in a daily deal or a lucky box. Migration 0082 adds them switched off. Done when: the migration is live, a release with them is out, and Fawad has put them on sale in the admin panel.
 
 ---
 
@@ -472,6 +473,7 @@ Each screen needs a reference shot (F0.3) and a passing diff.
 | 2026-12-22 | Mute, report and block get their own task (F8.10) | Neither app has it, and the stores ask for it |
 | 2026-12-22 | The whole app must stay smooth, with quality that fits the phone (F9.2) | Fawad's call after rolling the dice on a real phone |
 | 2026-12-22 | Releases for Android are built, signed and published by a workflow | Fawad's call: no manual upload for every release |
+| 2026-12-23 | Three premium collections, for millions of coins each | Fawad's call: more elegant looks that give players something to play for |
 
 ## Design changes log
 
