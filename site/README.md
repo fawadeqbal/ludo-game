@@ -9,6 +9,30 @@ All page text is in `src/pages.mjs`, the shared header, footer and `<head>` tags
 `src/assets/site.css`. `node build.mjs` writes every page to `dist/`, plus a share picture for each page (`dist/og/*.png`,
 drawn by `lib/og.mjs`), `sitemap.xml` and `robots.txt`. Only describe what the game really does: no made-up player counts or reviews.
 
+## Photos
+Every phone photo is taken from the real game with sample players, so nobody's data is in them:
+```
+node site/tools/shots.mjs            # all of them (Playwright with Chromium needed)
+node site/tools/shots.mjs kat lobby  # only these
+```
+They're saved in `src/assets/img/shots/`, with larger copies in `og-assets/` for the share pictures. Run it again after the
+game's screens change, and raise `ASSET_V` in `lib/layout.mjs` so visitors get the new ones.
+
+## The Android app's download button
+Every "Get the app" button leads to `/download/`, or straight to the APK on an Android phone. The link is set in the
+admin panel under **Website > Android app** (saved by `supabase/migrations/0077_site_download.sql`).
+- A link like `https://github.com/OWNER/REPO/releases/latest` always gives the newest release's APK: `lib/app.mjs` looks it up.
+- While it's off, or no APK is there yet, the site says the app is coming soon and shows how to add the game to the home screen.
+- `/get/android/` is the one address that sends people to the APK, for buttons and QR codes. `/api/app` says which version it is.
+- Each download is counted on the Website page, by button and page.
+
+`npm test` checks what visitors get for each kind of link.
+
+## Search engines
+Titles, descriptions, structured data, the sitemap with its pictures, and share pictures are made by `build.mjs`. To see how
+the site does in search, add it to Google Search Console and Bing Webmaster Tools, set the codes they give you as
+`GOOGLE_SITE_VERIFICATION` and `BING_SITE_VERIFICATION` on Vercel, redeploy, and submit `/sitemap.xml` there.
+
 ## Run it locally
 ```
 cd site
@@ -21,7 +45,8 @@ npx serve dist -l 8080      # or: cd dist && python3 -m http.server 8080
 1. In Vercel, **Add New > Project** and import the `ludo-game` repository.
 2. Set **Root Directory** to `site`. Framework preset: **Other**. Vercel reads the build command and output folder from `vercel.json`.
 3. Optional environment variables: `SITE_URL` (the site's final address, for links in the sitemap and share previews; without it the Vercel address is used),
-   `GAME_URL` (default `https://gamenight.fawadiqbal.dev`).
+   `GAME_URL` (default `https://gamenight.fawadiqbal.dev`), `GITHUB_TOKEN` (a read-only token, only needed if GitHub starts limiting how often the newest release is looked up),
+   `GOOGLE_SITE_VERIFICATION` and `BING_SITE_VERIFICATION` (see Search engines).
 4. Deploy. Then add the site's own domain under **Settings > Domains**, and set `SITE_URL` to it.
 
 Fonts in `og-assets/` and `src/assets/fonts/` are under the SIL Open Font License (see the `OFL-*.txt` files).

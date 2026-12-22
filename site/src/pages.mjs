@@ -1,6 +1,10 @@
 // Every page of the website. Only say what the game really does (see the README); no made-up numbers or reviews.
-import {esc, playBtn, shot, abs} from '../lib/layout.mjs';
+import QRCode from 'qrcode';
+import {esc, playBtn, appBtn, shot, abs, icon} from '../lib/layout.mjs';
 import {gameLink, GAME_URL, BRAND} from '../lib/config.mjs';
+
+// The day the words or photos last changed, for the sitemap. Bump it when you edit a page.
+export const UPDATED = '2026-12-22';
 
 const sec = (inner, cls = '') => `<section class="sec ${cls}"><div class="wrap">${inner}</div></section>`;
 const split = (h, p, img, flip = false, cta = '') => sec(`<div class="split${flip ? ' flip' : ''}"><div class="copy">${h}${p}${cta}</div><div class="shots">${img}</div></div>`);
@@ -13,14 +17,23 @@ const faqBlock = qs => `<div class="faq">${qs.map(([q, a]) => `<details><summary
 const faqLd = qs => ({'@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: qs.map(([q, a]) => ({'@type': 'Question', name: q, acceptedAnswer: {'@type': 'Answer', text: a.replace(/<[^>]+>/g, '')}}))});
 
 const GAMES = [
-  {href: '/games/double-six/', t: 'Double six', d: 'A dice chase like cricket: set a target, chase it, and settle ties in a super over.', img: 'rl6-double-six-your-turn', more: 'How to play'},
-  {href: '/games/snakes-and-ladders/', t: 'Snakes and ladders', d: 'The classic race to 100 on a wooden board with 8 snakes and 7 ladders.', img: 's3-board', more: 'How to play'},
-  {href: '/games/carrom/', t: 'Carrom (beta)', d: 'Aim the striker, pull back and let go. Pocket discs and the red queen for points.', img: 'cr3-board', more: 'How to play'}
+  {href: '/games/carrom/', t: 'Carrom', d: 'Drag to aim, pull the power bar and shoot. Singles, or doubles with teams you choose.', img: 'carrom', more: 'How to play'},
+  {href: '/games/snakes-and-ladders/', t: 'Snakes and ladders', d: 'The race to 100 on a wooden board. Pick Easy, Medium or Hard for more snakes.', img: 'snakes', more: 'How to play'},
+  {href: '/games/double-six/', t: 'Double six', d: 'A dice chase like cricket: set a target, chase it, and settle ties in a super over.', img: 'double-six-hit', more: 'How to play'},
+  {href: '/games/kat/', t: 'Kat', d: 'Nine Men\'s Morris. Three in a row is a kat, and takes one of their pieces.', img: 'kat', more: 'How to play'}
 ];
+
+// Tells search engines what each game is.
+const gameLd = (name, path, description, img, players, extra = {}) => ({'@context': 'https://schema.org', '@type': 'VideoGame', name: `${name} on ${BRAND.name}`, url: abs(path), description,
+  image: abs(`/assets/img/shots/${img}.webp`), genre: 'Board game', gamePlatform: ['Web browser', 'Android', 'iOS'], applicationCategory: 'GameApplication', operatingSystem: 'Any', playMode: ['MultiPlayer', 'SinglePlayer'], inLanguage: ['en', 'ur'],
+  numberOfPlayers: {'@type': 'QuantitativeValue', minValue: players[0], maxValue: players[1]}, author: {'@type': 'Person', name: BRAND.by}, offers: {'@type': 'Offer', price: '0', priceCurrency: 'USD'}, ...extra});
+
+// "Take it with you", near the end of the main pages.
+const appBand = cta => sec(`<div class="appband"><div class="copy"><h2>Keep Game Night on your phone</h2><p>Open it from your home screen, full screen, and jump back into your match in one tap.</p><div class="ctas">${appBtn(cta, 'gold')}${soft('Play in the browser', GAME_URL)}</div></div><div class="shots duo">${shot('home', 'The Game Night home screen')}${shot('chat', 'Chatting during a game of Snakes and ladders')}</div></div>`, 'app');
 
 export const FAQ = [
   ['Is Game Night free?', 'Yes. Game Night is free to play, and nothing in it costs real money. Coins and gems are play money you earn by playing.'],
-  ['Do I need to download anything?', 'No. Game Night runs in your phone or computer browser. You can add it to your home screen to open it like an app.'],
+  ['Do I need to download anything?', 'No. Game Night runs in your phone or computer browser. If you like, keep it on your home screen and open it like an app. <a href="/download/">How to get it on your phone</a>.'],
   ['Do I need an account?', 'You can start as a guest and play the computer, join friends\' rooms and play free quick matches. Save your progress with your email (or Google) to unlock ranked, tournaments, clubs, coin tables and friends. Everything you earned as a guest stays.'],
   ['How do I play with friends?', `Make a room, pick the game and rules, then share the invite link on WhatsApp or anywhere. Your friends open it and join on their own phones. <a href="/play-with-friends/">More about playing with friends</a>.`],
   ['Is the dice fair?', `Every roll in an online game is made on the server, not on anyone's phone, so nobody can fake a roll or roll out of turn. The Fair dice page in the game shows how often each face has come up. <a href="/fair-play/">How fair play works</a>.`],
@@ -28,7 +41,7 @@ export const FAQ = [
   ['Can I play without internet?', 'The offline mode lets everyone take turns on one phone passed around the table, and you can practise against the computer.'],
   ['Is there voice chat?', 'Yes. Rooms have text chat, emotes, stickers and live voice for up to 8 people. Voice goes phone to phone and Game Night doesn\'t record it.'],
   ['Can I play in Urdu?', 'Yes. Pick اردو under Language in your profile, and the menus and buttons switch to Urdu.'],
-  ['Which games can I play?', 'Double six (a dice chase), Snakes and ladders, and Carrom, which is in beta.'],
+  ['Which games can I play?', 'Carrom (singles and doubles), Snakes and ladders, Double six (a dice chase) and Kat (Nine Men\'s Morris).'],
   ['Who makes Game Night?', `Game Night is made by ${BRAND.by}.`]
 ];
 
@@ -36,146 +49,213 @@ const ICON = {
   dice: '🎲', friends: '👥', trophy: '🏆', club: '🛡️', chat: '💬', eye: '👀', replay: '🎬', gift: '🎁', shield: '✅', globe: '🌐', bot: '🤖', phone: '📱', bolt: '⚡', star: '⭐', cal: '📅'
 };
 
+// The phone in the hero: tap a name to see that screen.
+const TOUR = [
+  ['home', 'Home', 'The Game Night home screen with Play, Quick match, Ranked and Tournament buttons'],
+  ['carrom', 'Carrom', 'Lining up a shot in Carrom'],
+  ['snakes', 'Snakes', 'A three-player race in Snakes and ladders'],
+  ['double-six-hit', 'Double six', 'A double six, so you roll again'],
+  ['kat', 'Kat', 'A game of Kat, with eight pieces placed']
+];
+const tour = () => `<div class="tour" data-tour><figure class="phone">${TOUR.map(([n, , alt], i) => `<img src="/assets/img/shots/${n}.webp" alt="${esc(alt)}" width="520" height="1126" decoding="async" id="t-${n}" ${i ? 'loading="lazy" hidden' : 'fetchpriority="high"'}>`).join('')}</figure>
+  <div class="tabs" role="group" aria-label="Look inside the game">${TOUR.map(([n, label], i) => `<button type="button" data-show="t-${n}" aria-pressed="${!i}">${label}</button>`).join('')}</div></div>`;
+
+// Two dice to try on the page, with Double six's own rule. site.js rolls them.
+const die = () => `<span class="die" data-n="6">${'<i></i>'.repeat(9)}</span>`;
+const tryDice = () => `<div class="try" data-try><button type="button" class="dice" aria-label="Roll the dice">${die()}${die()}</button>
+  <p class="trysay" role="status" aria-live="polite">Tap the dice.</p><p class="trysum" aria-hidden="true"></p></div>`;
+
+// A strip of photos to swipe through.
+const reel = items => `<div class="reel" tabindex="0" role="group" aria-label="Photos of new features. Scroll sideways.">${items.map(([n, t, d]) => `<article>${shot(n, t)}<h3>${esc(t)}</h3><p>${esc(d)}</p></article>`).join('')}</div>`;
+
 const home = {
-  path: '/', fullTitle: 'Game Night: play dice and board games with friends online, free',
-  title: 'Play dice and board games with friends online',
-  description: 'Play Double six, Snakes and ladders and Carrom with friends in your browser. Make a room, share the link on WhatsApp and play live on every phone. Free, no download.',
-  og: {title: 'Game Night', sub: 'Dice and board games with friends, live on every phone'},
+  path: '/', fullTitle: 'Game Night: play Carrom, Snakes and ladders and dice with friends online, free',
+  title: 'Carrom, dice and board games with friends',
+  description: 'Play Carrom, Snakes and ladders, Double six and Kat with friends in your browser. Make a room, share the link on WhatsApp and play live on every phone. Free.',
+  og: {title: 'Game Night', sub: 'Carrom, Snakes and ladders, dice and Kat with friends, live on every phone', shot: 'home'},
   ld: [
-    {'@context': 'https://schema.org', '@type': 'WebSite', name: BRAND.name, url: abs('/')},
+    {'@context': 'https://schema.org', '@type': 'WebSite', name: BRAND.name, url: abs('/'), inLanguage: 'en'},
+    {'@context': 'https://schema.org', '@type': 'Organization', name: BRAND.name, url: abs('/'), logo: abs('/assets/img/icon-512.png'), founder: {'@type': 'Person', name: BRAND.by}, contactPoint: {'@type': 'ContactPoint', contactType: 'customer support', url: abs('/contact/')}},
     {'@context': 'https://schema.org', '@type': 'SoftwareApplication', name: BRAND.name, applicationCategory: 'GameApplication', operatingSystem: 'Web browser, Android, iOS',
-      url: abs('/'), description: 'Free online dice and board games with friends: Double six, Snakes and ladders and Carrom.', author: {'@type': 'Person', name: BRAND.by},
-      offers: {'@type': 'Offer', price: '0', priceCurrency: 'USD'}}
+      url: abs('/'), description: 'Free online board and dice games with friends: Carrom, Snakes and ladders, Double six and Kat.', author: {'@type': 'Person', name: BRAND.by},
+      screenshot: ['home', 'carrom', 'snakes', 'double-six-hit', 'kat'].map(n => abs(`/assets/img/shots/${n}.webp`)), offers: {'@type': 'Offer', price: '0', priceCurrency: 'USD'}}
   ],
   body: () => hero('Game night with friends, on every phone',
-    'Play Double six, Snakes and ladders and Carrom together online. Make a room, send the link on WhatsApp, and everyone plays live on their own phone.',
-    playBtn('Play now') + soft('See the games', '/games/'),
-    shot('e1-home', 'The Game Night main menu with Play, Quick match, Ranked and Tournament buttons', 'tilt'),
-    'Free · No download · Works on any phone')
-  + `<div class="strip"><div class="wrap"><span>${ICON.dice} Rolls made on the server</span><span>${ICON.globe} English and اردو</span><span>${ICON.phone} Install it like an app</span><span>${ICON.gift} No real money, ever</span></div></div>`
-  + sec(`<h2 class="center">Pick your game</h2><p class="sub center">Three games, one place, the same friends.</p>${cards(GAMES)}`)
+    'Play Carrom, Snakes and ladders, Double six and Kat together online. Make a room, send the link on WhatsApp, and everyone plays live on their own phone.',
+    playBtn('Play now', GAME_URL, '', 'hero_play') + appBtn('hero'),
+    tour(), 'Free · Works on any phone')
+  + `<div class="strip"><div class="wrap"><span>${ICON.dice} Rolls made on the server</span><span>${ICON.globe} English and اردو</span><span>${ICON.phone} Opens like an app</span><span>${ICON.gift} No real money, ever</span></div></div>`
+  + sec(`<h2 class="center">Pick your game</h2><p class="sub center">Four games, one place, the same friends.</p>${cards(GAMES)}`)
+  + sec(`<div class="split"><div class="copy"><h2>Go on, roll</h2><p>In Double six, a pair of sixes rolls again and adds to the same roll. Three in a row and you lose it all.</p><p class="small">These two dice roll here on the page, just for fun. In an online game, every roll is made on our server.</p><div class="ctas">${playBtn('Play it for real', gameLink('play'), '', 'dice_play')}</div></div>${tryDice()}</div>`, 'felt')
+  + sec(`<h2 class="center">New in Game Night</h2><p class="sub center">Fresh from the last few updates.</p>${reel([
+      ['teams', 'Choose your team', 'Four players in Carrom doubles. Tap a place to join a friend, or let the host shuffle.'],
+      ['tables', 'Tables to play at', 'Swipe through the coin tables. Two players put in the same play coins, and the winner takes the pot.'],
+      ['champion', 'A real champion moment', 'Win the final and lift the cup, with every prize counted up in front of you.'],
+      ['pick-game', 'Swipe to pick a game', 'Each game sits on its own table. Stop on the one you want and go.'],
+      ['snakes-ladder', 'Three snakes boards', 'Easy has 3 short snakes, Medium has 5 and Hard has 8. The ladders stay the same.'],
+      ['home-dark', 'Light or dark', 'Follow your phone or choose for yourself, then pick a board colour to match.'],
+      ['history', 'Every game remembered', 'Wins, losses and scores at a glance. Open any game to see it again, move by move.']
+    ])}`)
   + sec(`<h2 class="center">Playing takes a minute</h2><ol class="steps">
       <li><b>Open Game Night</b><span>Play as a guest, or sign in with a code we email you. No passwords.</span></li>
-      <li><b>Make a room</b><span>Pick the game and the rules, like how many rolls or the roll timer.</span></li>
+      <li><b>Make a room</b><span>Pick the game and the rules, like the board, the teams or the turn timer.</span></li>
       <li><b>Share the link</b><span>Send it on WhatsApp or anywhere. Friends tap it and they're in.</span></li>
-      <li><b>Play live</b><span>Everyone sees every roll as it happens, and chats or talks while they play.</span></li></ol>
+      <li><b>Play live</b><span>Everyone sees every move as it happens, and chats or talks while they play.</span></li></ol>
       <div class="center">${playBtn('Make a room', gameLink('play'))}</div>`, 'tint')
-  + split('<h2>Feels like a real game</h2>', list([
-        '<b>Big, clear buttons:</b> Play, Quick match, Ranked and Tournament right on the home screen.',
-        '<b>One menu for everything:</b> seasons, rewards, the shop, friends, clubs and settings, in tidy groups.',
-        '<b>Red dots and counts:</b> you see at a glance when a reward is ready or something is new.',
-        '<b>Your board, everywhere:</b> pick a board theme and light or dark mode, and every screen takes its colours.'
-      ]), shot('m1-menu', 'The Game Night menu with every option in groups'), true)
+  + split('<h2>One link, everyone in</h2>', list([
+        '<b>Send it anywhere:</b> WhatsApp, a text or a room code read out loud.',
+        '<b>Nobody left waiting:</b> the game starts when every player\'s board is up.',
+        '<b>Chat and voice:</b> messages, stickers and live voice stay open while you play.',
+        '<b>Rematch:</b> when everyone says yes, the next game starts with the same players.'
+      ]), shot('lobby', 'A room with four players and its invite link'), true, soft('Play with friends', '/play-with-friends/'))
   + sec(`<h2 class="center">Everything a game night needs</h2>${feats([
       {i: ICON.friends, t: 'Rooms with friends', d: 'Public or invite-only rooms, invite links and open rooms anyone can join with one tap.', href: '/play-with-friends/'},
-      {i: ICON.bolt, t: 'Quick match and ranked', d: 'Get matched with a player in seconds, or climb Bronze to Diamond in monthly seasons.', href: '/ranked/'},
+      {i: ICON.bolt, t: 'Quick match and ranked', d: 'Sit at a table, meet a player, and climb from Bronze to Diamond in monthly seasons.', href: '/ranked/'},
       {i: ICON.trophy, t: 'Tournaments', d: 'Knockout cups up to 32 players, round robins and leagues, with live brackets.', href: '/tournaments/'},
       {i: ICON.club, t: 'Clubs', d: 'Team up with up to 30 players, earn club points and challenge other clubs.', href: '/clubs/'},
-      {i: ICON.chat, t: 'Chat, emotes and voice', d: 'Text chat, stickers, quick emotes and live voice in every room.', href: '/play-with-friends/'},
-      {i: ICON.eye, t: 'Watch live', d: 'Watch friends and tournament matches roll by roll, and send cheers.', href: '/tournaments/'},
-      {i: ICON.replay, t: 'Results and replays', d: 'Every game ends on a results screen with your place, a podium and every roll. Play it back or share a clip.'},
-      {i: ICON.gift, t: 'Daily rewards', d: 'A daily reward, a monthly rewards calendar, missions, lucky boxes and a shop of looks.', href: '/rewards/'},
+      {i: ICON.eye, t: 'Watch live', d: 'Watch friends and tournament matches move by move, and send cheers.', href: '/tournaments/'},
+      {i: ICON.replay, t: 'Results and replays', d: 'Every game ends on a podium. Play it back, or record a clip to share.', href: '/play-with-friends/'},
+      {i: ICON.gift, t: 'Daily rewards', d: 'A daily reward, a monthly calendar, missions, lucky boxes and a shop of looks.', href: '/rewards/'},
       {i: ICON.bot, t: 'Vs computer and offline', d: 'Practise against the computer, or pass one phone around the table.'}
     ])}`)
   + split('<h2>Fair by design</h2>', `<p>In online games every roll is made on the server, and the game checks whose turn it is. Nobody can fake a roll, roll for someone else or roll out of turn.</p><p>Want proof? The Fair dice page in the game shows how often each face has come up, for everyone and for you.</p>`,
-      shot('w5-watching-double-six', 'Watching a live Double six game, with a double six landing'), true, `<a class="btn soft" href="/fair-play/">How fair play works</a>`)
+      shot('chase', 'Chasing a target in Double six: need 15 from 2 rolls'), false, `<a class="btn soft" href="/fair-play/">How fair play works</a>`)
+  + appBand('home_band')
   + sec(`<h2 class="center">Questions</h2>${faqBlock(FAQ.slice(0, 5))}<p class="center"><a href="/faq/">All questions →</a></p>`, 'tint')
 };
 
 const gamesIndex = {
-  path: '/games/', title: 'Games: Double six, Snakes and ladders and Carrom',
-  description: 'The games in Game Night: Double six, a dice chase like cricket; classic Snakes and ladders; and Carrom in beta. Play with friends, against the computer or in tournaments.',
+  path: '/games/', title: 'Carrom, Snakes and ladders, dice and Kat',
+  description: 'Four games to play with friends online: Carrom in singles and doubles, Snakes and ladders, Double six, a dice chase like cricket, and Kat (Nine Men\'s Morris).',
   crumbs: [{name: 'Games', path: '/games/'}],
-  og: {title: 'The games', sub: 'Double six · Snakes and ladders · Carrom'},
-  body: () => hero('The games', 'Every game works with rooms, invite links, watching live, history and the leaderboard. Pick one and play.', playBtn('Play now'), shot('s1-choose-game', 'Choosing a game in Game Night'))
-    + sec(cards(GAMES))
+  og: {title: 'The games', sub: 'Carrom · Snakes and ladders · Double six · Kat', shot: 'carrom'},
+  body: () => hero('The games', 'Every game works with rooms, invite links, quick match, tournaments, watching live and the leaderboard. Pick one and play.', playBtn('Play now') + appBtn('games_hero'), shot('pick-game', 'Choosing a game in Game Night', '', true))
+    + sec(cards(GAMES)) + appBand('games_band')
 };
 
 const doubleSix = {
   path: '/games/double-six/', title: 'Double six: the online dice chase game',
-  description: 'Double six is a dice game played like a cricket chase: the first player sets a target, the next chases it, a double six rolls again and ties go to a super over. Play free with friends.',
+  description: 'A dice game played like a cricket chase: set a target, chase it, roll again on a double six and settle ties in a super over. Play free with friends.',
   crumbs: [{name: 'Games', path: '/games/'}, {name: 'Double six', path: '/games/double-six/'}],
-  og: {title: 'Double six', sub: 'The dice chase: set a target, chase it, win the super over'},
+  og: {title: 'Double six', sub: 'The dice chase: set a target, chase it, win the super over', shot: 'double-six-hit'},
+  ld: [gameLd('Double six', '/games/double-six/', 'A dice game played like a cricket chase.', 'double-six-hit', [2, 8], {genre: 'Dice game'})],
   body: () => hero('Double six', 'A dice game that plays like a cricket chase. Set a target, chase it down, and keep rolling every time a double six lands.',
-      playBtn('Play Double six', gameLink('play')) + soft('Practise vs computer', gameLink('cpu')), shot('rl6-double-six-your-turn', 'Your turn in Double six with two dice'), 'Dice game · 2 or more players')
+      playBtn('Play Double six', gameLink('play')) + soft('Practise vs computer', gameLink('cpu')), shot('double-six-hit', 'A double six, so you roll again', '', true), 'Dice game · 2 or more players')
     + split('<h2>How to play</h2>', list([
         'The host picks <b>1 or 2 dice</b>, how many rolls each player gets, and the time for each roll.',
         'Players take turns in the order they joined. Your score is the sum of your rolls.',
         'With 2 dice, a <b>double six</b> rolls again and adds to the same roll. Example: 6+6, 6+6, 6+3 = 33.',
         'A <b>third double six in a row cancels</b> that roll: it scores 0. With 1 die, three 6s in a row do the same.'
-      ]), shot('c2-chasing-need', 'Chasing a target: need 12 from 2 rolls'))
-    + split('<h2>It\'s a chase</h2>', `<p>The first player rolls all their rolls and sets the target. Each next player chases the highest total so far and sees what they need, like "Target 22 · Need 12 from 2 rolls". Pass it and your turn ends there.</p><p>A tie at the top goes to a <b>super over</b>: one more roll each, until one player is ahead. Every game has one winner.</p>`,
-      shot('c4-super-over', 'A super over to settle a tie'), true)
+      ]), shot('chase', 'Chasing a target of 25: need 15 from 2 rolls'))
+    + split('<h2>It\'s a chase</h2>', `<p>The first player rolls all their rolls and sets the target. Each next player chases the highest total so far and sees what they need, like "Target 25 · Need 15 from 2 rolls". The last player stops the moment they pass it.</p><p>A tie at the top goes to a <b>super over</b>: one more roll each, until one player is ahead. Every game has one winner.</p>`,
+      shot('results', 'The results, with a podium and rewards'), true)
     + split('<h2>No waiting on anyone</h2>', `<p>Every roll has its own countdown. When it runs out, the server rolls for that player, so a game never gets stuck. Rolls are made on the server, so nobody can fake one.</p>`,
-      shot('15-scorecard', 'A Double six results screen with the podium and scores'), false, playBtn('Start a game', gameLink('play')))
+      shot('leaderboard', 'The Double six leaderboard'), false, playBtn('Start a game', gameLink('play'))) + appBand('double_six_band')
 };
 
 const snakes = {
   path: '/games/snakes-and-ladders/', title: 'Snakes and ladders online with friends',
-  description: 'Play Snakes and ladders online with friends: a wooden board with 8 snakes and 7 ladders, live on every phone. Free, in your browser, with invite links and voice chat.',
+  description: 'Play Snakes and ladders online with friends: a wooden board, three levels of snakes, live on every phone. Free, in your browser, with invite links and voice chat.',
   crumbs: [{name: 'Games', path: '/games/'}, {name: 'Snakes and ladders', path: '/games/snakes-and-ladders/'}],
-  og: {title: 'Snakes and ladders', sub: 'The classic race to 100, live with friends'},
-  body: () => hero('Snakes and ladders', 'The classic race to square 100, on a wooden board with 8 snakes and 7 ladders. Play live with friends on every phone.',
-      playBtn('Play Snakes and ladders', gameLink('play')) + soft('Practise vs computer', gameLink('cpu')), shot('s3-board', 'The Snakes and ladders board'), 'Board game · 2 or more players')
+  og: {title: 'Snakes and ladders', sub: 'The classic race to 100, live with friends', shot: 'snakes'},
+  ld: [gameLd('Snakes and ladders', '/games/snakes-and-ladders/', 'The classic race to square 100, live with friends.', 'snakes', [2, 8])],
+  body: () => hero('Snakes and ladders', 'The classic race to square 100, on a wooden board with 7 ladders and as many snakes as you dare. Play live with friends on every phone.',
+      playBtn('Play Snakes and ladders', gameLink('play')) + soft('Practise vs computer', gameLink('cpu')), shot('snakes', 'A three-player race in Snakes and ladders', '', true), 'Board game · 2 or more players')
     + split('<h2>How to play</h2>', list([
         'Everyone rolls one die in turn and races their pawn to square 100.',
         'Land at the foot of a ladder and climb it. Land on a snake\'s head and slide down to its tail.',
+        '<b>Pick the board:</b> Easy has 3 short snakes, Medium has 5, and Hard is the classic with 8.',
         '<b>Rolling a 6</b> rolls again (a room rule, on by default). Three 6s in a row end your turn.',
         '<b>Finishing:</b> the host picks exact roll (overshoot and you stay put) or any roll that reaches 100.'
-      ]), shot('s4-ladder-climb', 'Climbing a ladder'))
+      ]), shot('snakes-ladder', 'Climbing a ladder from 8 to 34'))
     + split('<h2>Fair moves, live</h2>', `<p>The die is rolled and the pawns are moved on the server, so nobody can fake a roll or a position. The roll timer keeps the game moving: when time runs out, the server rolls for you.</p><p>Rooms, invite links, tournaments, watching live, history and the leaderboard all work for Snakes and ladders too.</p>`,
-      shot('s5-snake-bite', 'Sliding down a snake'), true, playBtn('Make a room', gameLink('play')))
+      shot('snake-bite', 'A snake bite, sliding from 17 down to 7'), true, playBtn('Make a room', gameLink('play'))) + appBand('snakes_band')
 };
 
 const carrom = {
-  path: '/games/carrom/', title: 'Carrom online with friends (beta)',
-  description: 'Play Carrom online with friends in your browser: aim the striker, pull back and shoot. Pocket white, black and the red queen. Friendly rooms, tournaments and practice vs computer.',
+  path: '/games/carrom/', title: 'Carrom online with friends: singles and doubles',
+  description: 'Play Carrom online with friends in your browser. Drag to aim, pull the power bar and shoot. Singles, doubles, quick match and tournaments.',
   crumbs: [{name: 'Games', path: '/games/'}, {name: 'Carrom', path: '/games/carrom/'}],
-  og: {title: 'Carrom (beta)', sub: 'Aim, pull back, pocket the queen'},
-  body: () => hero('Carrom', 'Slide the striker along your line, pull back on the board and let go. Carrom is in beta: friendly rooms, invites, tournaments and practice are all ready.',
-      playBtn('Play Carrom', gameLink('play')) + soft('Practise vs computer', gameLink('cpu')), shot('cr3-board', 'The Carrom board'), 'Board game · Beta')
+  og: {title: 'Carrom', sub: 'Drag to aim, pull the power bar, cover the queen', shot: 'carrom'},
+  ld: [gameLd('Carrom', '/games/carrom/', 'Carrom online, singles or doubles.', 'carrom', [2, 4])],
+  body: () => hero('Carrom', 'Drag on the board to line up your shot, pull the power bar and let go. Play one on one, or two against two.',
+      playBtn('Play Carrom', gameLink('new/carrom')) + appBtn('carrom_hero'), shot('carrom', 'Lining up a shot in Carrom', '', true), 'Board game · 2 or 4 players')
     + split('<h2>How to play</h2>', list([
-        'White discs are 20 points, black 10, and the red queen 50.',
-        'Pocket anything and you shoot again.',
-        'Pocket the striker and it\'s a foul: −10, and that shot\'s discs go back to the middle.',
-        'After 5, 8, 12 or 15 turns each, or once the board is clear, the most points wins.'
-      ]), shot('cr4-aiming', 'Aiming the striker'))
-    + split('<h2>Watch every shot</h2>', `<p>When you play with friends, the others see your striker and aim move live. Your phone works out each shot and the server checks it and keeps the score.</p><p>During the beta, Carrom is in friendly rooms, invites, tournaments and practice, but not yet in quick match, ranked, clubs or coin tables.</p>`,
-      shot('cr6-pocketed', 'A disc pocketed, shoot again'), true, playBtn('Make a Carrom room', gameLink('play')))
+        'Whoever breaks plays white, and the other side plays black.',
+        'Pocket one of yours and you shoot again.',
+        '<b>The queen:</b> once one of yours is down, you may take her. Cover her with one of yours on the same shot or the next, or she goes back.',
+        '<b>Fouls:</b> pocket the striker and your turn ends, and one of your pieces comes back out.',
+        '<b>Winning a board:</b> clear all of yours. You get a point for each piece they have left, and 3 for the queen.'
+      ]), shot('carrom-break', 'A Carrom board set up for the break'))
+    + split('<h2>Doubles, your way</h2>', `<p>Set the room to four players and the lobby shows two teams. Tap a free place to join a friend. The host can swap players or shuffle everyone, and the teams stay together for the rematch.</p><p>Partners sit opposite each other and win together.</p>`,
+      shot('teams', 'Choosing teams for Carrom doubles'), true, playBtn('Make a Carrom room', gameLink('new/carrom')))
+    + split('<h2>Aim that stays put</h2>', list([
+        '<b>One clear line</b> shows where the striker goes and which way the piece will leave.',
+        '<b>A power bar</b> beside the board. Pull it down to shoot, or push it back up to call the shot off.',
+        '<b>A fine-aim wheel</b> for the last hair of a degree.',
+        '<b>Everyone sees it live:</b> friends watch your aim move and your power fill.'
+      ]), shot('tables', 'Picking a Carrom table in Quick match'), false, soft('Practise vs computer', gameLink('cpu')))
+    + appBand('carrom_band')
+};
+
+const kat = {
+  path: '/games/kat/', title: 'Kat: play Nine Men\'s Morris online with friends',
+  description: 'Play Kat, also called Nine Men\'s Morris or Mill, online with friends. Three in a row takes a piece. Boards with three, six, nine or twelve pieces.',
+  crumbs: [{name: 'Games', path: '/games/'}, {name: 'Kat', path: '/games/kat/'}],
+  og: {title: 'Kat', sub: 'Nine Men\'s Morris with friends. Three in a row takes a piece', shot: 'kat'},
+  ld: [gameLd('Kat', '/games/kat/', 'Nine Men\'s Morris online with friends.', 'kat', [2, 2], {alternateName: ['Nine Men\'s Morris', 'Mill', 'Mühle', 'Merels', 'کاٹ']})],
+  body: () => hero('Kat', 'You may know it as Nine Men\'s Morris, Mill or Mühle. Place your pieces, line up three, and take one of theirs.',
+      playBtn('Play Kat', gameLink('new/kat')) + appBtn('kat_hero'), shot('kat', 'A game of Kat with eight pieces placed', '', true), 'Board game · 2 players')
+    + split('<h2>How to play</h2>', list([
+        '<b>Place:</b> light goes first. Take turns putting your nine pieces on empty points.',
+        '<b>Make a kat:</b> three of your pieces in a row along a line takes one of theirs.',
+        '<b>Move:</b> once every piece is down, slide one along a line to the next empty point.',
+        '<b>Win:</b> bring them down to two pieces, or leave them with no move.'
+      ]), shot('tables-kat', 'Picking a Kat table in Quick match'))
+    + split('<h2>Four boards, your rules</h2>', list([
+        '<b>Three, Six, Nine or Twelve:</b> from a two-minute game to a long think, with diagonal lines on Twelve.',
+        '<b>Flying:</b> choose whether your last three pieces may jump anywhere.',
+        '<b>Taking:</b> choose whether pieces in a kat are safe.',
+        '<b>Practise:</b> play the computer at three levels, or a friend on the same phone.'
+      ]), shot('history', 'Your games, with wins and losses'), true, playBtn('Make a Kat room', gameLink('new/kat')))
+    + appBand('kat_band')
 };
 
 const friends = {
-  path: '/play-with-friends/', title: 'Play games with friends online: rooms, invite links and voice',
-  description: 'Make a room, share the invite link on WhatsApp and play live with friends on every phone. Public or invite-only rooms, chat, emotes, stickers, voice chat, rematches and replays.',
+  path: '/play-with-friends/', title: 'Play online with friends: rooms and voice chat',
+  description: 'Make a room, share the invite link on WhatsApp and play live on every phone. Public or invite-only rooms, chat, stickers, voice, rematches and replays.',
   crumbs: [{name: 'Play with friends', path: '/play-with-friends/'}],
-  og: {title: 'Play with friends', sub: 'One link, everyone in, live on every phone'},
-  body: () => hero('Play with friends', 'One link and everyone is in. Each player uses their own phone, and every roll shows up for everyone the moment it lands.',
-      playBtn('Make a room', gameLink('play')) + soft('Browse open rooms', gameLink('open')), shot('lv6-lobby-public', 'A room lobby with an invite link'))
+  og: {title: 'Play with friends', sub: 'One link, everyone in, live on every phone', shot: 'lobby'},
+  body: () => hero('Play with friends', 'One link and everyone is in. Each player uses their own phone, and every move shows up for everyone the moment it lands.',
+      playBtn('Make a room', gameLink('play')) + soft('Browse open rooms', gameLink('open')), shot('lobby', 'A room with four players and its invite link', '', true))
     + split('<h2>Rooms your way</h2>', list([
         '<b>Invite link:</b> share it on WhatsApp, copy it, or send the room code.',
         '<b>Public or invite only:</b> public rooms show under Open rooms, so anyone can join with one tap.',
         '<b>Bots for empty seats:</b> the host can add computer players to a friendly room, and a bot takes the seat of anyone who leaves.',
-        '<b>Rematch:</b> after a game, one tap starts the next with the same players.',
+        '<b>Rematch:</b> when everyone says yes, the next game starts with the same players.',
         '<b>Rejoin:</b> if your phone locks mid-game, you land back in your match.'
-      ]), shot('lv3-open-rooms', 'Open rooms anyone can join'))
+      ]), shot('teams', 'Four players choosing teams in a room'))
     + split('<h2>Talk while you play</h2>', `<p>Every room has text chat, quick emotes and stickers that float up from the sender's avatar. Tap Voice for live voice chat with up to 8 people. Voice goes phone to phone, and Game Night doesn't record it.</p>`,
-      shot('r2-strip-in-voice', 'Voice chat in a Snakes and ladders room'), true)
+      shot('chat', 'Chat open during a game of Snakes and ladders'), true)
+    + split('<h2>Bring a friend, both win</h2>', `<p>Share your invite code. When a new friend joins and plays, you both get coins, gems and lucky boxes, in three steps.</p>`,
+      shot('invite', 'Inviting friends with a code'), false, playBtn('Get your invite link', gameLink('invite')))
     + split('<h2>Friends, history and replays</h2>', list([
         'Add friends by name or friend code, see who\'s online, and invite them to a game.',
         'Watch a friend\'s game live from their profile (they can turn this off).',
         'Your games list shows each result at a glance: win or loss, who you played and the score.',
-        'Every finished game opens on a results screen with a podium, then every roll for each player.',
-        'Play any game back, or make a short clip to share.'
-      ]), shot('g1-your-games', 'Your games list with each win or loss, who you played and the score'), false, playBtn('Play with friends', gameLink('play')))
+        'Every finished game opens on a results screen with a podium.',
+        'Play any game back on the real board, or record a clip of it to share.'
+      ]), shot('friends', 'Your friends, with a button to invite each one'), true, playBtn('Play with friends', gameLink('play')))
+    + appBand('friends_band')
 };
 
 const rewards = {
-  path: '/rewards/', title: 'Rewards: daily reward, monthly calendar, missions and lucky boxes',
-  description: 'Earn coins, gems and looks in Game Night: a daily reward, a monthly rewards calendar with rare days, daily and weekly missions, lucky boxes, and a shop of dice, boards and frames. No real money.',
+  path: '/rewards/', title: 'Daily rewards, missions and lucky boxes',
+  description: 'Earn coins, gems and looks: a daily reward, a monthly calendar, missions, lucky boxes, and a shop of dice, boards and frames. No real money.',
   crumbs: [{name: 'Rewards', path: '/rewards/'}],
   og: {title: 'Rewards', sub: 'Daily reward · Monthly calendar · Missions · Lucky boxes'},
   body: () => hero('Rewards every day', 'Play, claim and collect. Everything is earned in the game: coins and gems are play money, and nothing costs real money.',
-      playBtn('Claim today\'s reward'), shot('e6-activities-daily', 'Daily activities and missions'))
+      playBtn('Claim today\'s reward'), shot('rewards', 'The daily reward, challenges and missions', '', true))
     + sec(feats([
         {i: ICON.gift, t: 'Daily reward', d: 'Claim it once a day. It grows over a 7-day streak, and day 7 is the big one.'},
         {i: ICON.cal, t: 'Monthly rewards calendar', d: 'A reward for each day you play this month. Missed days aren\'t lost, and days 7, 14, 21, 28 and the last day are rare days with looks, gems and boxes.'},
@@ -187,55 +267,57 @@ const rewards = {
         {i: ICON.friends, t: 'Invite friends', d: 'Share your invite code. When a new friend joins and plays, you both get rewards, in three steps.'}
       ]))
     + split('<h2>A stash for everything you win</h2>', `<p>Season rewards, tournament prizes, level-ups and finished missions all land in your stash. Claim them one by one, or all at once.</p><p class="small">The exact amounts can change from time to time. The game always shows the current ones.</p>`,
-      shot('e13-shop', 'The shop with daily deals'), true, playBtn('Open Game Night'))
+      shot('shop', 'The shop with a free gift and daily deals'), true, playBtn('Open Game Night')) + appBand('rewards_band')
 };
 
 const ranked = {
-  path: '/ranked/', title: 'Ranked and monthly seasons: climb from Bronze to Diamond',
-  description: 'Quick match finds you a player in seconds. Ranked earns points toward Bronze, Silver, Gold and Diamond tiers, with a fresh leaderboard and tier rewards every month.',
+  path: '/ranked/', title: 'Ranked seasons: climb from Bronze to Diamond',
+  description: 'Sit at a table, meet a player and win ranked points toward Bronze, Silver, Gold and Diamond tiers, with a fresh leaderboard and tier rewards every month.',
   crumbs: [{name: 'Ranked', path: '/ranked/'}],
   og: {title: 'Ranked seasons', sub: 'Bronze · Silver · Gold · Diamond, every month'},
-  body: () => hero('Ranked and seasons', 'Get matched in seconds, win ranked points and climb the tiers. Every month starts a new season.',
-      playBtn('Play ranked', gameLink('quick/ranked')) + soft('Quick match', gameLink('quick')), shot('e5-quick-match', 'Quick match'))
+  body: () => hero('Ranked and seasons', 'Pick a table, meet another player, win ranked points and climb the tiers. Every month starts a new season.',
+      playBtn('Play ranked', gameLink('ranked')) + soft('Quick match', gameLink('quick')), shot('tables', 'Picking a table in Quick match', '', true))
     + split('<h2>How ranked works</h2>', list([
-        '<b>Quick match</b> pairs you with a random player who\'s also looking. No one free? Keep looking or play the computer.',
-        '<b>Ranked</b> uses the same matchmaking for points: win to climb, lose a few back.',
+        '<b>Quick match</b> pairs you with a player at the same coin table. No one free? Keep looking or play the computer.',
+        '<b>Every table is ranked:</b> a win is +25 points and a loss is −15.',
+        '<b>Coins are play money:</b> each player puts in the same amount and the winner takes the pot.',
         '<b>Tiers:</b> Bronze, Silver, Gold and Diamond.',
         'Only your first few ranked games a day against the same player count, so points are earned fairly.'
-      ]), shot('16-leaderboard', 'The leaderboard'))
+      ]), shot('season', 'Your tier this season, with the points to the next one'))
     + split('<h2>A new season every month</h2>', `<p>Each month (Pakistan time) starts a fresh ranked leaderboard. When it ends, every tier earns coins and gems, and the top 3 keep a season badge on their profile.</p><p>The leaderboard ranks everyone by games, wins, win rate, best game and more, for all time or the last 7 or 30 days, and can show just your friends.</p>`,
-      shot('p2-player-profile', 'A player profile with tier and trophies'), true, playBtn('Climb the tiers', gameLink('quick/ranked')))
+      shot('standings', 'The standings for this month\'s season'), true, playBtn('Climb the tiers', gameLink('ranked'))) + appBand('ranked_band')
 };
 
 const tournaments = {
-  path: '/tournaments/', title: 'Online dice tournaments: knockout cups, round robins and leagues',
+  path: '/tournaments/', title: 'Online Carrom, dice and board game tournaments',
   description: 'Run your own Game Night tournament: knockout cups up to 32 players, round robins and leagues up to 12, live brackets, watch every match live and crown a champion.',
   crumbs: [{name: 'Tournaments', path: '/tournaments/'}],
-  og: {title: 'Tournaments', sub: 'Knockout cups · Round robins · Leagues'},
+  og: {title: 'Tournaments', sub: 'Knockout cups · Round robins · Leagues', shot: 'champion'},
   body: () => hero('Tournaments', 'Make a cup for your friends, family or office. Invite with one link, draw the bracket and play every match live.',
-      playBtn('Create a tournament', gameLink('tournaments')), shot('t6b-bracket', 'A knockout bracket'))
+      playBtn('Create a tournament', gameLink('tournaments')), shot('bracket', 'A knockout cup with the final ready to play', '', true))
     + split('<h2>Three formats</h2>', list([
         '<b>Knockout:</b> up to 32 players, from Round 1 to the Final. Byes are handed out when numbers aren\'t even.',
         '<b>Round robin:</b> everyone plays everyone once, up to 12 players.',
         '<b>League:</b> everyone plays everyone twice, home and away, up to 12 players.',
         'Wins are 3 points and draws 1, and the table sorts itself as results come in.'
-      ]), shot('t5b-registration', 'The sign-up lobby'))
+      ]), shot('sign-up', 'A cup open for sign-up, with its invite link'))
     + split('<h2>Every match, live</h2>', list([
+        '<b>Public or invite only:</b> let anyone join, or keep it to people with the link.',
         'Each match has its own room, and starts when both players press Start.',
         'A tie in Double six goes to a super over, so every match has a winner.',
         'Everyone in the tournament can watch any match live and send cheers.',
         'Set a start time and players get a reminder before it begins.',
-        'The champion gets a banner, confetti and a title on their profile.'
-      ]), shot('w3-live-now', 'A live match on the tournament page'), true, playBtn('Start a tournament', gameLink('tournaments')))
+        'Win the final for the champion moment: the cup, the score and every prize, plus a title on your profile.'
+      ]), shot('champion', 'The champion moment, with the cup and prizes'), true, playBtn('Start a tournament', gameLink('tournaments'))) + appBand('tournaments_band')
 };
 
 const clubs = {
-  path: '/clubs/', title: 'Clubs: team up, earn points and challenge other clubs',
+  path: '/clubs/', title: 'Clubs: team up and challenge other clubs',
   description: 'Start or join a Game Night club of up to 30 players. Earn club points every game, top the monthly club board and challenge other clubs to club matches.',
   crumbs: [{name: 'Clubs', path: '/clubs/'}],
   og: {title: 'Clubs', sub: 'Team up · Earn points · Challenge other clubs'},
   body: () => hero('Clubs', 'Team up with up to 30 players under one name, tag and emblem. Play, earn points for your club and climb the monthly club board.',
-      playBtn('Find a club', gameLink('clubs')), shot('t14b-champion', 'A champion banner'))
+      playBtn('Find a club', gameLink('clubs')), shot('tournaments', 'Tournaments, with a match ready to play', '', true))
     + sec(feats([
         {i: ICON.club, t: 'Your club, your tag', d: 'Pick a name, a 2 to 4 letter tag and an emblem. The tag shows next to members\' names everywhere.'},
         {i: ICON.star, t: 'Club points', d: 'Every game a member plays with others earns points: more for a win, some just for playing.'},
@@ -246,8 +328,8 @@ const clubs = {
 };
 
 const fair = {
-  path: '/fair-play/', title: 'Fair play: how Game Night keeps every roll honest',
-  description: 'In Game Night online games, every roll is made on the server, turns are checked, and the Fair dice page shows how often each face came up. Coins are play money and can\'t be bought or cashed out.',
+  path: '/fair-play/', title: 'Fair play: how every roll stays honest',
+  description: 'Every online roll is made on the server, turns are checked, and the Fair dice page shows how often each face came up. Coins are play money only.',
   crumbs: [{name: 'Fair play', path: '/fair-play/'}],
   og: {title: 'Fair play', sub: 'Every roll made on the server'},
   body: () => sec(`<h1>Fair play</h1><p class="lead">A game night is only fun when everyone trusts the dice. Here is how Game Night keeps it honest.</p>`, 'pagehead')
@@ -268,12 +350,12 @@ const faq = {
   crumbs: [{name: 'FAQ', path: '/faq/'}],
   og: {title: 'Questions and answers', sub: 'Everything about Game Night'},
   ld: [faqLd(FAQ)],
-  body: () => sec(`<h1>Questions and answers</h1>${faqBlock(FAQ)}<div class="center">${playBtn('Play now')}</div>`, 'pagehead')
+  body: () => sec(`<h1>Questions and answers</h1>${faqBlock(FAQ)}<div class="center">${playBtn('Play now')}</div>`, 'pagehead') + appBand('faq_band')
 };
 
 // Legal pages, written from what the game and its servers actually do (see the repo's js/ and supabase/).
 // CONTACT is the address players write to for privacy questions and account deletion.
-const updated = 'December 16, 2026';
+const updated = 'December 22, 2026';
 const CONTACT = BRAND.contact;
 const contactLink = CONTACT ? `<a href="mailto:${CONTACT}">${CONTACT}</a>` : `${BRAND.by}`;
 
@@ -303,7 +385,7 @@ const privacy = {
       <li><b>Notifications:</b> if you turn them on, your browser gives us an address to send them to.</li>
       <li><b>Technical data:</b> like every website, the services that deliver the game see your IP address and browser details when you connect.</li></ul>
     <h3>Visits to this website</h3>
-    <p>This website (not the game) counts its own visits, so we can see which pages help and where visitors come from. For each visit we keep: the pages you open, whether you press a Play button, roughly how long you stay, the site or link that sent you (such as Google or a shared invite), your country, region and city as worked out from your network, your device type, system, browser and language. Your browser keeps a random visitor number in its local storage so a return visit isn't counted as a new person. We don't use cookies for this, we don't store your IP address, we don't link visits to your game account, and no outside analytics or advertising company is involved. Known bots aren't counted.</p>
+    <p>This website (not the game) counts its own visits, so we can see which pages help and where visitors come from. For each visit we keep: the pages you open, whether you press a Play or download button, roughly how long you stay, the site or link that sent you (such as Google or a shared invite), your country, region and city as worked out from your network, your device type, system, browser and language. Your browser keeps a random visitor number in its local storage so a return visit isn't counted as a new person. We don't use cookies for this, we don't store your IP address, we don't link visits to your game account, and no outside analytics or advertising company is involved. Known bots aren't counted.</p>
     <p>To stop this browser being counted, open the website once with <code>?notrack=1</code> at the end of the address (for example play.fawadiqbal.dev/?notrack=1). Add <code>?notrack=0</code> to turn it back on. Clearing this site's data in your browser also removes the visitor number.</p>
     <p>We don't use advertising or ad tracking, and we don't use cookies to track you. The game stores your sign-in and settings in your browser's local storage so you stay signed in.</p>
 
@@ -324,7 +406,7 @@ const privacy = {
       <li><b>Game staff</b> can see account and game data to answer reports, fix problems and enforce the rules.</li>
       <li><b>Service providers</b> who run parts of the game for us, and only for that:
         <ul><li><b>Supabase</b> hosts the database, sign-in, file storage and sends sign-in emails.</li>
-        <li><b>Vercel</b> hosts this website and its link previews, and tells our website which country, region and city a visit comes from. <b>GitHub</b> hosts the game's files.</li>
+        <li><b>Vercel</b> hosts this website and its link previews, and tells our website which country, region and city a visit comes from. <b>GitHub</b> hosts the game's files and the Android app's download.</li>
         <li><b>Google</b> provides Google sign-in, if you use it, and the game's fonts. <b>jsDelivr</b> delivers a code library the game loads.</li>
         <li><b>Your browser's push service</b> (from Google, Apple or Mozilla) delivers notifications you turned on.</li>
         <li>A <b>voice relay</b>, such as Cloudflare's, forwards voice when a direct connection isn't possible.</li></ul></li></ul>
@@ -446,7 +528,7 @@ const about = {
   body: () => sec(`<h1>About Game Night</h1><p class="lead">Game Night brings the board games you play at home to every phone, so friends and family can play together wherever they are.</p>`, 'pagehead')
     + sec(`<article class="prose">
     <h2>What it is</h2>
-    <p>Game Night is a free set of dice and board games: Double six, Snakes and ladders, and Carrom, which is in beta. One person makes a room, shares the link, and everyone plays live on their own phone, with chat and voice.</p>
+    <p>Game Night is a free set of dice and board games: Carrom, Snakes and ladders, Double six and Kat. One person makes a room, shares the link, and everyone plays live on their own phone, with chat and voice.</p>
     <h2>Who makes it</h2>
     <p>Game Night is made and run by ${BRAND.by}, an independent developer in Pakistan. It is built to be quick to open on any phone, with no download needed, and it works in English and Urdu.</p>
     <h2>What we care about</h2></article>`)
@@ -457,6 +539,32 @@ const about = {
         {i: ICON.friends, t: 'Friendly tables', d: 'Signed-in players can report anyone from their profile, and the team looks at every report.', href: '/terms/', more: 'Community rules'}
       ]))
     + sec(`<div class="center"><p class="lead">Questions or ideas? <a href="/contact/">Contact us</a>.</p>${playBtn('Play Game Night')}</div>`)
+};
+
+// The page behind every "Get the app" button. site.js shows the download when there is one (api/app.js),
+// and "coming soon" until then. Everything else on the page works today.
+const APK = abs('/get/android/');
+const qr = await QRCode.toString(APK, {type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: {dark: '#2b1414', light: '#ffffff'}});
+const download = {
+  path: '/download/', title: 'Get Game Night on your Android phone or iPhone', noBar: true,
+  description: 'Put Game Night on your phone. Get the Android app, or add the game to your home screen on Android and iPhone in a few taps. Free.',
+  crumbs: [{name: 'Get the app', path: '/download/'}],
+  og: {title: 'Get Game Night', sub: 'On your home screen, one tap from your next game', shot: 'home'},
+  body: () => `<section class="hero"><div class="wrap heroin"><div class="copy"><h1>Game Night on your phone</h1>
+      <p class="lead">One tap from your home screen to your next game, full screen.</p>
+      <div class="getbox" data-get="off"><h2>Android app: coming soon</h2><p>We're finishing it now. Until then, add the game to your home screen. It takes a few taps, and it's the full game.</p><div class="ctas"><a class="btn gold" href="#home-screen">${icon.get}<span>Add to home screen</span></a>${soft('Play in the browser', GAME_URL)}</div></div>
+      <div class="getbox" data-get="on" hidden><h2>Game Night for Android</h2><p class="getmeta"></p><div class="getrow"><div><a class="btn gold" href="/get/android/" data-apk="download_page">${icon.get}<span>Download the APK</span></a><p class="small">Free. Always the latest version.</p></div><div class="qr"><div>${qr}</div><span>On a computer? Scan with your Android phone.</span></div></div></div>
+    </div><div class="shots">${shot('home', 'The Game Night home screen', '', true)}</div></div></section>`
+    + `<div data-get="on" hidden>${sec(`<h2 class="center">Install it on Android</h2><ol class="steps">
+      <li><b>Download</b><span>Tap Download the APK. Your browser may ask you to confirm, because the file is an app.</span></li>
+      <li><b>Open the file</b><span>Tap the download when it finishes, or find it in your Downloads folder.</span></li>
+      <li><b>Allow it once</b><span>Android may ask to allow installs from your browser. Turn it on, go back and tap Install.</span></li>
+      <li><b>Play</b><span>Open Game Night and sign in with your email to find your progress.</span></li></ol>
+      <p class="center small">Only install Game Night from this page. To update, download it again: it installs over the old one and keeps your account.</p>`)}</div>`
+    + sec(`<div id="home-screen"><h2 class="center">Add the game to your home screen</h2><p class="sub center">No app store and no file to install. It works today on Android and iPhone.</p><div class="two">
+      <div class="feat"><h3>Android, in Chrome</h3><ol><li>Open <a href="${esc(GAME_URL)}">gamenight.fawadiqbal.dev</a>.</li><li>Tap the ⋮ menu at the top right.</li><li>Tap <b>Add to home screen</b>, then <b>Install</b>.</li></ol></div>
+      <div class="feat"><h3>iPhone, in Safari</h3><ol><li>Open <a href="${esc(GAME_URL)}">gamenight.fawadiqbal.dev</a>.</li><li>Tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol></div></div>
+      <div class="center">${playBtn('Open the game')}</div></div>`, 'tint')
 };
 
 const contact = {
@@ -487,5 +595,5 @@ const notFound = {
   body: () => sec(`<div class="center pad"><h1>That page isn't here</h1><p class="lead">The link may be old. The game is one tap away.</p><div class="ctas center">${playBtn('Play now')}<a class="btn soft" href="/">Home</a></div></div>`)
 };
 
-export const PAGES = [home, gamesIndex, doubleSix, snakes, carrom, friends, rewards, ranked, tournaments, clubs, fair, faq, about, contact, privacy, terms, deleteAccount, notFound];
+export const PAGES = [home, gamesIndex, carrom, snakes, doubleSix, kat, friends, rewards, ranked, tournaments, clubs, fair, faq, download, about, contact, privacy, terms, deleteAccount, notFound];
 export {GAME_URL};

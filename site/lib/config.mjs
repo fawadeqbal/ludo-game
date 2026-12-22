@@ -15,6 +15,9 @@ export const SITE_URL = trim(env.SITE_URL || (env.VERCEL_ENV === 'production' ? 
 export const SUPABASE_URL = trim(env.SUPABASE_URL || 'https://idbnrpfrdznyaiggncnx.supabase.co');
 export const SUPABASE_KEY = env.SUPABASE_KEY || 'sb_publishable_XWEDOcY4Pe3V3bwyf0hYlA_fxViGRjw';
 
+// Search consoles: set these on Vercel to the code each one gives you, and the site carries the tag that proves it's yours.
+export const VERIFY = {google: env.GOOGLE_SITE_VERIFICATION || '', bing: env.BING_SITE_VERIFICATION || ''};
+
 export const BRAND = {
   name: 'Game Night',
   by: 'Fawad Iqbal',
