@@ -12,6 +12,14 @@
   },
   "rewrites": [
     {
+      "source": "/get/android",
+      "destination": "/api/apk"
+    },
+    {
+      "source": "/get/android/",
+      "destination": "/api/apk"
+    },
+    {
       "source": "/og/l/:kind/:code.png",
       "destination": "/api/og?kind=:kind&code=:code"
     },

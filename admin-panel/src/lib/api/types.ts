@@ -240,9 +240,22 @@ export interface SiteTotals {
   clicks: number;
   /** Saw one page and left without pressing Play. */
   bounced: number;
+  /** App downloads, and the visits they came from. Missing until migration 0077 has run. */
+  downloads?: number;
+  downloaded?: number;
   medianSeconds: number;
 }
 type SiteNamed = { name: string; visitors: number };
+/** The Android app on the website (admin_site_app, 0077). buttons: which download buttons got pressed, and on which page. */
+export interface SiteApp {
+  on: boolean;
+  url: string | null;
+  version: string | null;
+  updatedAt: string;
+  updatedBy: string | null;
+  buttons: { button: string; path: string; downloads: number; visits: number }[];
+}
+
 export interface SiteAnalytics {
   days: number;
   generatedAt: string;

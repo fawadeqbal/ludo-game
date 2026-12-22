@@ -3,7 +3,7 @@
 // a landing page with one button into the game, and its own share picture.
 import {SUPABASE_URL, SUPABASE_KEY, gameLink} from './config.mjs';
 
-export const GAME_NAMES = {double_six: 'Double six', snakes: 'Snakes and ladders', carrom: 'Carrom'};
+export const GAME_NAMES = {double_six: 'Double six', snakes: 'Snakes and ladders', carrom: 'Carrom', kat: 'Kat'};
 const gname = g => GAME_NAMES[g] || 'a game';
 const FORMATS = {knockout: 'Knockout cup', round_robin: 'Round robin', league: 'League', clubs: 'Club match'};
 
@@ -72,7 +72,7 @@ export function describe(kind, code, v) {
   }
   if (kind === 'friend') {
     if (!v) return {...base, title: 'Add a friend on Game Night', sub: `Friend code ${code}.`, cta: 'Add friend'};
-    return {...base, title: `Add ${v.name} on Game Night`, sub: `Play Double six, Snakes and ladders and Carrom together.${v.games ? ` ${v.name} has played ${n(v.games, 'game', 'games')}.` : ''}`, cta: 'Add friend', avatar: v.avatar, initial: initial(v.name)};
+    return {...base, title: `Add ${v.name} on Game Night`, sub: `Play Carrom, Snakes and ladders, Double six and Kat together.${v.games ? ` ${v.name} has played ${n(v.games, 'game', 'games')}.` : ''}`, cta: 'Add friend', avatar: v.avatar, initial: initial(v.name)};
   }
   if (kind === 'invite') {
     if (!v) return {...base, title: 'You\'re invited to Game Night', sub: `Use invite code ${code} when you join, and you both get rewards.`, cta: 'Accept the invite', chips: [`Code ${code}`]};

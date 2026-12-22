@@ -5,11 +5,13 @@
   "description": "The Game Night website: pages, share previews and shared game links. Deployed on Vercel.",
   "scripts": {
     "build": "node build.mjs",
-    "check": "node --check build.mjs && node --check api/link.js && node --check api/og.js && node --check api/e.js"
+    "check": "node --check build.mjs && node --check api/link.js && node --check api/og.js && node --check api/e.js && node --check api/app.js && node --check api/apk.js",
+    "test": "node --test test/*.test.mjs"
   },
   "engines": {"node": ">=20"},
   "dependencies": {
     "@resvg/resvg-js": "2.6.2",
+    "qrcode": "1.5.4",
     "satori": "0.65.0"
   }
 }

@@ -1,6 +1,6 @@
 // The page behind a shared game link, e.g. /join/ABC123 (see vercel.json for the routes).
 // Link-preview bots read its tags; people see who invited them and one button into the game.
-import {page, esc, abs, playBtn} from '../lib/layout.mjs';
+import {page, esc, abs, playBtn, appBtn} from '../lib/layout.mjs';
 import {KINDS, cleanCode, fetchPreview, describe, avatarUrl} from '../lib/links.mjs';
 import {GAME_URL} from '../lib/config.mjs';
 
@@ -23,12 +23,13 @@ export default async function handler(req, res) {
       ${d.rows ? `<ul class="scores">${d.rows.map(([a, b]) => `<li><span>${esc(a)}</span><b>${esc(b)}</b></li>`).join('')}</ul>` : ''}
       ${playBtn(d.cta, d.to)}
       <p class="small" style="margin:14px 0 0">Free to play in your browser. No download needed.</p>
+      ${appBtn('link', 'soft')}
     </div>
     <h2>New to Game Night?</h2>
-    <p>Play Double six, Snakes and ladders and Carrom with friends, live on every phone. <a href="/">See what's inside</a> or <a href="${esc(GAME_URL)}">open the game</a>.</p>
+    <p>Play Carrom, Snakes and ladders, Double six and Kat with friends, live on every phone. <a href="/">See what's inside</a> or <a href="${esc(GAME_URL)}">open the game</a>.</p>
   </div></section>`;
 
-  const html = page({path, title: d.title, fullTitle: `${d.title} | Game Night`, description: d.sub, body, noindex: true,
+  const html = page({path, title: d.title, fullTitle: `${d.title} | Game Night`, description: d.sub, body, noindex: true, noBar: true,
     ogImage: abs(`/og/l/${kind}/${code}.png`), ogTitle: d.title, ogDescription: d.sub});
   res.statusCode = 200;
   res.setHeader('Content-Type', 'text/html; charset=utf-8');

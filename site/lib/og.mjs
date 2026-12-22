@@ -43,7 +43,8 @@ export async function renderCard(card) {
       card.rows.slice(0, 4).map(([a, b], i) => h({justifyContent: 'space-between', fontFamily: 'Nunito, Naskh', fontWeight: 800, fontSize: 28, color: i === 0 ? BRAND.gold : '#fff', padding: '6px 0', borderBottom: '2px solid rgba(255,255,255,.15)'}, h({}, String(a)), h({}, String(b))))) : null
   );
   const right = h({width: 300, alignItems: 'center', justifyContent: 'center', flexDirection: 'column'},
-    card.avatar ? img(card.avatar, {width: 220, height: 220, borderRadius: 999, border: `8px solid ${BRAND.gold}`, objectFit: 'cover'})
+    card.shot ? h({width: 300, height: 520, borderRadius: 34, overflow: 'hidden', border: '9px solid #1b0a0d', marginTop: 20}, img('data:image/jpeg;base64,' + (await readFile(here(`../og-assets/shot-${card.shot}.jpg`))).toString('base64'), {width: 300, height: 649}))
+      : card.avatar ? img(card.avatar, {width: 220, height: 220, borderRadius: 999, border: `8px solid ${BRAND.gold}`, objectFit: 'cover'})
       : card.initial ? h({width: 220, height: 220, borderRadius: 999, background: BRAND.gold, color: '#4a1d00', alignItems: 'center', justifyContent: 'center', fontFamily: 'Lilita, Naskh', fontSize: 120}, card.initial)
       : img(mark, {width: 260, height: 260, borderRadius: 56})
   );
@@ -52,7 +53,7 @@ export async function renderCard(card) {
     h({alignItems: 'center', width: 1072, height: 60, marginTop: 10},
       img(mark, {width: 52, height: 52, borderRadius: 12}),
       h({fontFamily: 'Lilita', fontSize: 34, color: '#fff', marginLeft: 14}, BRAND.name),
-      h({fontFamily: 'Nunito', fontWeight: 700, fontSize: 24, color: '#ffe9c9', marginLeft: 'auto'}, card.footer || 'Free to play · No download'))
+      h({fontFamily: 'Nunito', fontWeight: 700, fontSize: 24, color: '#ffe9c9', marginLeft: 'auto'}, card.footer || 'Free to play in your browser'))
   );
   const svg = await satori(tree, {width: 1200, height: 630, fonts});
   return new Resvg(svg, {fitTo: {mode: 'width', value: 1200}}).render().asPng();

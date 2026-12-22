@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {page, abs} from './lib/layout.mjs';
 import {renderCard} from './lib/og.mjs';
 import {SITE_URL} from './lib/config.mjs';
-import {PAGES} from './src/pages.mjs';
+import {PAGES, UPDATED} from './src/pages.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const out = join(root, 'dist');
@@ -24,14 +24,15 @@ for (const p of PAGES) {
   const file = p.out ? join(out, p.out) : join(out, p.path, 'index.html');
   await mkdir(dirname(file), {recursive: true});
   await writeFile(file, html);
-  if (!skipOg && p.og) await writeFile(join(out, og), await renderCard({title: p.og.title, sub: p.og.sub}));
+  if (!skipOg && p.og) await writeFile(join(out, og), await renderCard(p.og));
 }
 
-const today = new Date().toISOString().slice(0, 10);
+// Each page's photos, so image search finds the games too.
+const photos = p => [...new Set(p.body().match(/\/assets\/img\/shots\/[\w-]+\.webp/g) || [])];
 const listed = PAGES.filter(p => !p.noindex);
 await writeFile(join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${listed.map(p => `  <url><loc>${abs(p.path)}</loc><lastmod>${today}</lastmod><priority>${p.path === '/' ? '1.0' : p.path.split('/').length > 3 ? '0.8' : '0.7'}</priority></url>`).join('\n')}
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+${listed.map(p => `  <url><loc>${abs(p.path)}</loc><lastmod>${p.updated || UPDATED}</lastmod>${photos(p).map(s => `<image:image><image:loc>${abs(s)}</image:loc></image:image>`).join('')}</url>`).join('\n')}
 </urlset>
 `);
 // Shared game links carry a noindex tag instead of a Disallow line, so link-preview bots can still read them.
