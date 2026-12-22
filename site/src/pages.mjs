@@ -390,7 +390,9 @@ const privacy = {
       <li><b>Kept on your phone:</b> your sign-in is stored encrypted. Your settings and a copy of your recent games, coins history and notifications are stored too, so the app opens quickly and works with a weak connection. Signing out removes everything except your settings, and uninstalling the app removes it all. None of it goes into your phone's cloud backup.</li>
       <li><b>Permissions:</b> the app needs the internet, and can see whether you're on Wi-Fi. For playing with phones around you, it also declares Nearby devices (Android 12 and newer) and Location (Android 12 and older, where Android counts finding nearby phones as location). Your phone asks you before the app can use these, only when you open Play nearby, and you can say no and still play online. We never read, store or share where you are.</li>
       <li><b>Play nearby</b>, in versions of the app that have it: phones find each other over Wi-Fi, a hotspot or Bluetooth. While your table is open, phones close by can see your player name and which game it is. The players at the table get your player name and number, your moves and your chat straight from your phone. The game isn't sent to our servers. Without a shared Wi-Fi, this uses Nearby Connections, part of Google Play services on your phone.</li>
-      <li><b>Not used:</b> the app doesn't ask for your contacts, camera or microphone. If a later version needs one of these for a feature, we'll update this policy first, and your phone will ask you before the app can use it.</li>
+      <li><b>Voice chat</b>, in versions of the app that have it: your phone asks for the microphone the first time you join voice, never before. You can say no and still listen and play. The app uses the microphone only while you're in voice, and never records it. In Play nearby, your voice stays on the local network between the phones. See <a href="#voice">Voice chat</a> below for online rooms.</li>
+      <li><b>Weekly cups</b>, in versions of the app that have them: if you set one up, we keep your phone's time zone with it, so it starts at the right hour.</li>
+      <li><b>Not used:</b> the app doesn't ask for your contacts or camera. If you choose a profile photo, your phone's photo picker gives the app only that photo. If a later version needs another permission for a feature, we'll update this policy first, and your phone will ask you before the app can use it.</li>
       <li><b>Downloading the app:</b> the file comes from GitHub, which sees your IP address and browser details, as for any download.</li></ul>
     <p>The app has no advertising and no outside analytics.</p>
     <h3>Visits to this website</h3>
@@ -398,8 +400,8 @@ const privacy = {
     <p>To stop this browser being counted, open the website once with <code>?notrack=1</code> at the end of the address (for example play.fawadiqbal.dev/?notrack=1). Add <code>?notrack=0</code> to turn it back on. Clearing this site's data in your browser also removes the visitor number.</p>
     <p>We don't use advertising or ad tracking, and we don't use cookies to track you. In a browser, the game stores your sign-in and settings in local storage so you stay signed in.</p>
 
-    <h2>Voice chat</h2>
-    <p>Voice goes directly between players' devices when it can. When a network blocks that, it passes through a relay server, which forwards it without storing it. We never record voice chat.</p>
+    <h2 id="voice">Voice chat</h2>
+    <p>In online rooms, voice goes directly between players' devices when it can, so those devices see each other's network address. When a network blocks that, it passes through a relay server, which forwards it without storing it. We never record voice chat.</p>
 
     <h2>Why we use it</h2><ul>
       <li>To run the game: sign you in, save your progress, match you with players and show results.</li>
