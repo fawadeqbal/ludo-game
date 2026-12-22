@@ -17,7 +17,7 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 | F6 | Snakes, Kat, Carrom, offline, nearby play and Bump to play | ◐ | 16 / 18 |
 | F7 | Ways to play: quick match, coin tables, ranked, tournaments, clubs | ☑ | 10 / 10 |
 | F8 | Social and economy | ☑ | 10 / 10 |
-| F9 | Polish, performance, release | ◐ | 5 / 9 |
+| F9 | Polish, performance, release | ◐ | 7 / 13 |
 
 Last updated: 2026-12-22
 
@@ -420,10 +420,13 @@ tools/
 - ☑ **F9.4** Urdu pass (RTL layouts). (2026-12-22, [PR 101](https://github.com/fawadeqbal/game-night-app/pull/101). Still to do: a first-language reader checks the Urdu)
 - ☑ **F9.5** App icons and splash from `logo/final`. (2026-12-22, made by `tools/app_icons`, out since 1.0.0)
 - ☐ **F9.6** Store listings, privacy labels, delete-account flow (links to the website page). (Deleting the account in the app, privacy, terms and the listing text: [PR 104](https://github.com/fawadeqbal/game-night-app/pull/104). Migration 0080 is live. APK of 37 MB instead of 115: [PR 110](https://github.com/fawadeqbal/game-night-app/pull/110). Left: the store accounts and pictures)
-- ☐ **F9.7** Internal testing: TestFlight + Play internal track.
+- ☐ **F9.7** Internal testing: TestFlight + Play internal track. (The release workflow can make an iPhone file for Sideloadly, behind its `iphone` switch: [PR 113](https://github.com/fawadeqbal/game-night-app/pull/113), [PR 116](https://github.com/fawadeqbal/game-night-app/pull/116). A new install starts signed out: [PR 114](https://github.com/fawadeqbal/game-night-app/pull/114). The iPhone release is on hold: Fawad, 2026-12-22. Left: the first iPhone file on a real phone, and the store accounts)
 - ☐ **F9.8** Parity checklist against the web app signed off. (Every server call, table, screen and text of the web app was compared with the app on 2026-12-22. Found and fixed: active guests were not marked as seen, [PR 111](https://github.com/fawadeqbal/game-night-app/pull/111), and earlier games of a room, [PR 112](https://github.com/fawadeqbal/game-night-app/pull/112). Small fixes: [PR 105](https://github.com/fawadeqbal/game-night-app/pull/105), photos that stay on the phone: [PR 109](https://github.com/fawadeqbal/game-night-app/pull/109). Left out on purpose: "Looks owned" on other profiles, and Google sign-in, which nobody uses. Left: Fawad signs it off)
 - ☐ **F9.9** Public release in the App Store and Play Store. The web app stays live next to it.
 - ☐ **F9.10** Premium looks: Royal Onyx, Mughal Garden and Truck Art, each with dice, a board (dice table, carrom board and striker, snakes tiles) and an avatar frame. Drawn once as pictures by `tools/art/premium_looks`, about 1 MB. Only in the app: the web shows the classic look instead. Prices are 2 million coins for dice, 5 million for a board and 1 million for a frame, and they never come in a daily deal or a lucky box. Migration 0082 adds them switched off. Done when: the migration is live, a release with them is out, and Fawad has put them on sale in the admin panel.
+- ☑ **F9.11** Devices in the admin panel. (2026-12-22. The app says which phone it runs on once per start: [PR 117](https://github.com/fawadeqbal/game-night-app/pull/117). Table, panel pages: [ludo-game PR 149](https://github.com/fawadeqbal/ludo-game/pull/149), migration 0081 is live. Privacy page is live)
+- ☐ **F9.12** Home screen widgets, Android first. ([PR 119](https://github.com/fawadeqbal/game-night-app/pull/119), for 1.5.0)
+- ☑ **F9.13** Every timer runs out smoothly, from one element (`Countdown`, `RunDown`, `CountdownRing`). (2026-12-22, [PR 115](https://github.com/fawadeqbal/game-night-app/pull/115))
 
 ---
 
@@ -545,3 +548,4 @@ Any deliberate change from the web look goes here with a before and after shot. 
 | 2026-12-22 | QR codes | The app scans them itself, also for a table nearby without the internet | The web app only has links |
 | 2026-12-22 | Page bar | Solid, so nothing shows through under it | Words that scrolled under it could be read |
 | 2026-12-22 | Results in large text | The tag goes under the name of the game | It cut the name |
+| 2026-12-22 | Timers | They empty on every frame, all from one element | They stepped five times a second |
