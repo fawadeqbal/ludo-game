@@ -5,6 +5,7 @@ import { EyeOff, Lightbulb, MousePointerClick, Radio, ThumbsDown, ThumbsUp } fro
 import * as React from "react";
 
 import { TimeSeriesChart } from "@/components/charts/time-series";
+import { Bars } from "@/components/common/bars";
 import { Time } from "@/components/common/bits";
 import { ErrorState, PageHeader } from "@/components/common/page";
 import { Button } from "@/components/ui/button";
@@ -12,7 +13,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Table, Td, Th, Tr } from "@/components/ui/table";
 import { rpc } from "@/lib/api/client";
 import type { SiteAnalytics } from "@/lib/api/types";
-import { flag, format } from "@/lib/format";
+import { flag, format, langName } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { DaysSwitch, Delta, KpiCard, pct, ratio } from "../dashboard/shared";
@@ -29,15 +30,6 @@ const countryName = (cc: string) => {
     return region.of(cc) ?? cc;
   } catch {
     return cc;
-  }
-};
-const lang = new Intl.DisplayNames(["en"], { type: "language" });
-const langName = (l: string) => {
-  if (!/^[a-z]{2}$/.test(l)) return "Unknown";
-  try {
-    return lang.of(l) ?? l;
-  } catch {
-    return l;
   }
 };
 const SOURCE_NAMES: Record<string, string> = { direct: "Direct", "shared link": "Shared game links", google: "Google", bing: "Bing", facebook: "Facebook", instagram: "Instagram", whatsapp: "WhatsApp", youtube: "YouTube", tiktok: "TikTok", x: "X", chatgpt: "ChatGPT" };
@@ -425,35 +417,6 @@ function Notes({ items, loading }: { items: { tone: Tone; text: string }[]; load
         );
       })}
     </ul>
-  );
-}
-
-function Bars({ title, items }: { title: string; items: { label: string; value: number }[] }) {
-  const total = items.reduce((a, b) => a + b.value, 0);
-  const max = Math.max(1, ...items.map((i) => i.value));
-  return (
-    <div>
-      <p className="mb-2 text-xs font-medium text-muted">{title}</p>
-      {items.length ? (
-        <ul className="space-y-2">
-          {items.slice(0, 8).map((i) => (
-            <li key={i.label}>
-              <div className="mb-0.5 flex items-baseline justify-between gap-2 text-sm">
-                <span className="truncate">{i.label}</span>
-                <span className="shrink-0 text-xs text-text-2 tabular-nums">
-                  {format.number(i.value)} · {share(i.value, total)}
-                </span>
-              </div>
-              <div className="h-1.5 rounded-full bg-surface-2">
-                <div className="h-full rounded-full bg-[var(--chart-1)]" style={{ width: `${(i.value / max) * 100}%` }} />
-              </div>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-sm text-muted">No data yet</p>
-      )}
-    </div>
   );
 }
 

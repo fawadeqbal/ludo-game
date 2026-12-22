@@ -24,6 +24,7 @@ import { avatarUrl } from "@/lib/supabase";
 
 import { playerKeys, usePlayer } from "./api";
 import { ItemsDialog, RenameDialog, RestrictDialog, WalletDialog } from "./player-dialogs";
+import { DevicesTab } from "./devices";
 import { ChatTab, FriendsTab, GamesTab, HistoryTab, NotesTab, WalletTab } from "./player-tabs";
 
 export function PlayerPage({ id }: { id: string }) {
@@ -42,6 +43,7 @@ function PlayerView({ player: p }: { player: PlayerDetail }) {
     { id: "wallet", label: "Wallet", show: wallet },
     { id: "friends", label: "Friends", count: p.counts.friends || undefined, show: true },
     { id: "chat", label: "Chat", count: p.counts.chat || undefined, show: can(P.ModerationView) },
+    { id: "devices", label: "Devices", count: undefined, show: true },
     { id: "notes", label: "Notes", count: p.counts.notes || undefined, show: true },
     { id: "history", label: "History", show: true },
   ].filter((t) => t.show);
@@ -147,6 +149,9 @@ function PlayerView({ player: p }: { player: PlayerDetail }) {
               </TabsContent>
               <TabsContent value="chat">
                 <ChatTab playerId={p.id} />
+              </TabsContent>
+              <TabsContent value="devices">
+                <DevicesTab playerId={p.id} />
               </TabsContent>
               <TabsContent value="notes">
                 <NotesTab playerId={p.id} />
