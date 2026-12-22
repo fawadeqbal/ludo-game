@@ -115,7 +115,7 @@ begin
         v_missed := w.missed + 1;
         perform private.notify(array[w.host_id], 'games', 'weekly_missed', w.name || ' didn''t have enough players',
           case when v_missed >= 4 then 'That was four weeks in a row, so it''s paused. Turn it on again when you like.' else 'It''s back next week.' end,
-          '#/tournaments', jsonb_build_object('title', w.name), 'wmiss:' || w.id);
+          '#/tournaments', jsonb_build_object('title', w.name, 'paused', v_missed >= 4), 'wmiss:' || w.id);
       end if;
     exception when others then
       -- Such as a game that is closed for tournaments. The next week is another chance.
