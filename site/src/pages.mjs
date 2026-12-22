@@ -378,6 +378,7 @@ const privacy = {
       <li><b>Play money:</b> your coins, gems, items and their history.</li>
       <li><b>Room chat:</b> messages, emotes and stickers you send in a room. Players in that room can see them.</li>
       <li><b>Reports:</b> if you report a player, we keep your report and who it is about so staff can review it.</li>
+      <li><b>Blocked players:</b> if you block someone, in versions of the app that have it, we keep who you blocked so the game can keep them away from you.</li>
       <li><b>Settings:</b> such as language, sound and whether friends may watch your games.</li></ul>
     <h3>Collected automatically</h3><ul>
       <li><b>Crash reports:</b> if the game hits an error, it sends the error message, the page and your browser's name and version.</li>
@@ -387,12 +388,14 @@ const privacy = {
     <h3 id="app">In the Android app</h3>
     <p>The app uses the same account and collects the same things as the game in your browser, listed above. These parts are different:</p><ul>
       <li><b>Crash reports:</b> if the app crashes or hits an error, it can send a report through Firebase Crashlytics, a Google service. A report has the error and where in the app it happened, your phone's model and Android version, the time, a random number for this installation, and your Game Night account number, so we can find and fix the problem. We don't add your name, email or chat messages to it.</li>
-      <li><b>Kept on your phone:</b> your sign-in is stored encrypted. Your settings and a copy of your recent games, coins history and notifications are stored too, so the app opens quickly and works with a weak connection. Signing out removes everything except your settings, and uninstalling the app removes it all. None of it goes into your phone's cloud backup.</li>
-      <li><b>Permissions:</b> the app needs the internet, and can see whether you're on Wi-Fi. For playing with phones around you, it also declares Nearby devices (Android 12 and newer) and Location (Android 12 and older, where Android counts finding nearby phones as location). Your phone asks you before the app can use these, only when you open Play nearby, and you can say no and still play online. We never read, store or share where you are.</li>
+      <li><b>Kept on your phone:</b> your sign-in is stored encrypted. Your settings and a copy of your recent games, coins history and notifications are stored too, so the app opens quickly and works with a weak connection. Newer versions also keep the photos of players you've seen, so faces show without a connection. Signing out removes everything except your settings and those photos, and uninstalling the app removes it all. None of it goes into your phone's cloud backup.</li>
+      <li><b>Permissions:</b> the app needs the internet, and can see whether you're on Wi-Fi. For playing with phones around you, it also declares Nearby devices (Android 12 and newer) and Location (Android 12 and older, where Android counts finding nearby phones as location). Your phone asks you before the app can use these, only when you open Play nearby or turn on Bump to play, and you can say no and still play online. We never read, store or share where you are.</li>
       <li><b>Play nearby</b>, in versions of the app that have it: phones find each other over Wi-Fi, a hotspot or Bluetooth. While your table is open, phones close by can see your player name and which game it is. The players at the table get your player name and number, your moves and your chat straight from your phone. The game isn't sent to our servers. Without a shared Wi-Fi, this uses Nearby Connections, part of Google Play services on your phone.</li>
+      <li><b>Bump to play</b>, in versions of the app that have it: two phones held together find each other over Bluetooth. It's off until you turn it on. Your phone shows others only a random code, which changes every ten minutes. Your player name and account number go straight to a phone that is held close, and to no other. To show that player's photo, the app asks our server for it by account number, as on any other screen. We don't keep a list of who you were close to. If you both choose to play online, the game is an online room like any other. The app reads the motion sensor only to notice the two phones touching, and doesn't keep or send what it reads.</li>
+      <li><b>Scanning a friend's QR code</b>, in versions of the app that have it: Google Play services on your phone opens the camera and gives the app only what the code says. The app gets no picture.</li>
       <li><b>Voice chat</b>, in versions of the app that have it: your phone asks for the microphone the first time you join voice, never before. You can say no and still listen and play. The app uses the microphone only while you're in voice, and never records it. In Play nearby, your voice stays on the local network between the phones. See <a href="#voice">Voice chat</a> below for online rooms.</li>
       <li><b>Weekly cups</b>, in versions of the app that have them: if you set one up, we keep your phone's time zone with it, so it starts at the right hour.</li>
-      <li><b>Not used:</b> the app doesn't ask for your contacts or camera. If you choose a profile photo, your phone's photo picker gives the app only that photo. If a later version needs another permission for a feature, we'll update this policy first, and your phone will ask you before the app can use it.</li>
+      <li><b>Not used:</b> the app doesn't ask for your contacts, and it has no camera permission. If you choose a profile photo, your phone's photo picker gives the app only that photo. If a later version needs another permission for a feature, we'll update this policy first, and your phone will ask you before the app can use it.</li>
       <li><b>Downloading the app:</b> the file comes from GitHub, which sees your IP address and browser details, as for any download.</li></ul>
     <p>The app has no advertising and no outside analytics.</p>
     <h3>Visits to this website</h3>
@@ -418,7 +421,7 @@ const privacy = {
       <li><b>Service providers</b> who run parts of the game for us, and only for that:
         <ul><li><b>Supabase</b> hosts the database, sign-in, file storage and sends sign-in emails.</li>
         <li><b>Vercel</b> hosts this website and its link previews, and tells our website which country, region and city a visit comes from. <b>GitHub</b> hosts the game's files and the Android app's download.</li>
-        <li><b>Google</b> provides Google sign-in, if you use it, the game's fonts in a browser, crash reports from the Android app (Firebase Crashlytics), and the connection between nearby Android phones (Google Play services). <b>jsDelivr</b> delivers a code library the game loads.</li>
+        <li><b>Google</b> provides Google sign-in, if you use it, the game's fonts in a browser, crash reports from the Android app (Firebase Crashlytics), and the connection between nearby Android phones and the QR code scanner (Google Play services). <b>jsDelivr</b> delivers a code library the game loads.</li>
         <li><b>Your browser's push service</b> (from Google, Apple or Mozilla) delivers notifications you turned on.</li>
         <li>A <b>voice relay</b>, such as Cloudflare's, forwards voice when a direct connection isn't possible.</li></ul></li></ul>
     <p>We don't sell or rent your personal data, and we don't share it for advertising. We may share data if the law requires it, or to protect players and the game from harm. Some of these providers process data outside your country, under their own safeguards.</p>
@@ -433,7 +436,8 @@ const privacy = {
 
     <h2>Your choices and rights</h2><ul>
       <li>Change your name and photo, turn notifications off, and stop friends watching your games, in the game's Settings.</li>
-      <li>Ask for a copy of your data, ask us to correct it, or ask us to delete your account. See <a href="/delete-account/">Delete your account</a>.</li>
+      <li>Ask for a copy of your data, or ask us to correct it.</li>
+      <li>Delete your account, in the Android app from version 1.4.0 or by writing to us. See <a href="/delete-account/">Delete your account</a>.</li>
       <li>Depending on where you live, you may also have the right to object to or limit how we use your data, and to complain to your data protection authority.</li></ul>
     <p>Write to ${contactLink} for any of these. We'll reply within 30 days.</p>
 
@@ -498,7 +502,7 @@ const terms = {
     <p>As far as the law allows, we aren't responsible for indirect losses, or for loss of play money, items or progress. Nothing in these terms limits rights you have by law that can't be limited.</p>
 
     <h2>Ending your account</h2>
-    <p>You can stop playing and ask us to delete your account at any time; see <a href="/delete-account/">Delete your account</a>. We may close accounts that break these terms.</p>
+    <p>You can stop playing and delete your account at any time; see <a href="/delete-account/">Delete your account</a>. We may close accounts that break these terms.</p>
 
     <h2>Changes to these terms</h2>
     <p>We may update these terms. We'll change the date at the top and tell you in the game when a change matters. If you keep playing after that, the new terms apply.</p>
@@ -517,15 +521,22 @@ const deleteAccount = {
   crumbs: [{name: 'Delete your account', path: '/delete-account/'}],
   og: {title: 'Delete your account', sub: 'How it works and what is removed'},
   body: () => sec(`<article class="prose"><h1>Delete your Game Night account</h1><p class="small">Last updated ${updated}</p>
-    <h2>How to ask</h2><ol>
+    <h2>In the Android app</h2>
+    <p>From version 1.4.0 you can delete your account yourself, and it happens right away. This works for guest accounts too.</p><ol>
+      <li>Open <b>Settings</b> and tap <b>Delete account</b>.</li>
+      <li>Read what goes and what stays, then tap <b>Delete my account</b>.</li>
+      <li>Tap it again to confirm.</li></ol>
+    <p>If you're still playing in a tournament, finish your matches first. If you run a club, a room or a tournament, it passes to another player.</p>
+    <h2>By email</h2>
+    <p>If you play in a browser or have an older version of the app, ask us.</p><ol>
       <li>Write to ${contactLink} from the email address you sign in with.</li>
       <li>Say "Delete my Game Night account" and include your player name or friend code.</li>
       <li>We'll confirm it's your account, delete it within 30 days, and reply when it's done.</li></ol>
-    <p><b>Guest accounts</b> have no email, so you can't ask from one. A guest account is deleted on its own after 30 days without opening the game, or you can clear the game from your browser or uninstall the app.</p>
+    <p><b>Guest accounts</b> have no email, so you can't ask by email from one. You can delete the account in the Android app, or leave it: a guest account is deleted on its own after 30 days without opening the game, or you can clear the game from your browser or uninstall the app.</p>
     <h2>What is deleted</h2>
     <p>Your sign-in, email, profile, photo, friends, play money, items, chat messages and settings.</p>
     <h2>What may stay</h2>
-    <p>Results of games you played with others stay on their scorecards and leaderboards, without your name. Reports made about you may be kept while needed for safety. Crash reports are deleted on their own: after 30 days for the game in a browser, and from 90 days for the Android app.</p>
+    <p>Results of games you played with others stay on their scorecards and leaderboards, without your name. They show "Deleted player" instead. Reports made about you may be kept while needed for safety. Crash reports are deleted on their own: after 30 days for the game in a browser, and from 90 days for the Android app.</p>
     <p>Deleting an account can't be undone, and its play money and items can't be restored.</p>
   </article>`)
 };
