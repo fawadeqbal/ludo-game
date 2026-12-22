@@ -423,7 +423,7 @@ tools/
 - ☐ **F9.7** Internal testing: TestFlight + Play internal track. (The release workflow can make an iPhone file for Sideloadly, behind its `iphone` switch: [PR 113](https://github.com/fawadeqbal/game-night-app/pull/113), [PR 116](https://github.com/fawadeqbal/game-night-app/pull/116). A new install starts signed out: [PR 114](https://github.com/fawadeqbal/game-night-app/pull/114). The iPhone release is on hold: Fawad, 2026-12-22. Left: the first iPhone file on a real phone, and the store accounts)
 - ☐ **F9.8** Parity checklist against the web app signed off. (Every server call, table, screen and text of the web app was compared with the app on 2026-12-22. Found and fixed: active guests were not marked as seen, [PR 111](https://github.com/fawadeqbal/game-night-app/pull/111), and earlier games of a room, [PR 112](https://github.com/fawadeqbal/game-night-app/pull/112). Small fixes: [PR 105](https://github.com/fawadeqbal/game-night-app/pull/105), photos that stay on the phone: [PR 109](https://github.com/fawadeqbal/game-night-app/pull/109). Left out on purpose: "Looks owned" on other profiles, and Google sign-in, which nobody uses. Left: Fawad signs it off)
 - ☐ **F9.9** Public release in the App Store and Play Store. The web app stays live next to it.
-- ☐ **F9.10** Premium looks: Royal Onyx, Mughal Garden and Truck Art. ([PR 118](https://github.com/fawadeqbal/game-night-app/pull/118))
+- ☐ **F9.10** Premium looks: Royal Onyx, Mughal Garden and Truck Art, each with dice, a board (dice table, carrom board and striker, snakes tiles) and an avatar frame. Drawn once as pictures by `tools/art/premium_looks`, about 1 MB. Only in the app: the web shows the classic look instead. Prices are 2 million coins for dice, 5 million for a board and 1 million for a frame, and they never come in a daily deal or a lucky box. Migration 0082 adds them switched off. Done when: the migration is live, a release with them is out, and Fawad has put them on sale in the admin panel.
 - ☑ **F9.11** Devices in the admin panel. (2026-12-22. The app says which phone it runs on once per start: [PR 117](https://github.com/fawadeqbal/game-night-app/pull/117). Table, panel pages: [ludo-game PR 149](https://github.com/fawadeqbal/ludo-game/pull/149), migration 0081 is live. Privacy page is live)
 - ☐ **F9.12** Home screen widgets, Android first. ([PR 119](https://github.com/fawadeqbal/game-night-app/pull/119), for 1.5.0)
 - ☑ **F9.13** Every timer runs out smoothly, from one element (`Countdown`, `RunDown`, `CountdownRing`). (2026-12-22, [PR 115](https://github.com/fawadeqbal/game-night-app/pull/115))
@@ -476,6 +476,7 @@ Each screen needs a reference shot (F0.3) and a passing diff.
 | 2026-12-22 | Mute, report and block get their own task (F8.10) | Neither app has it, and the stores ask for it |
 | 2026-12-22 | The whole app must stay smooth, with quality that fits the phone (F9.2) | Fawad's call after rolling the dice on a real phone |
 | 2026-12-22 | Releases for Android are built, signed and published by a workflow | Fawad's call: no manual upload for every release |
+| 2026-12-23 | Three premium collections, for millions of coins each | Fawad's call: more elegant looks that give players something to play for |
 
 ## Design changes log
 
