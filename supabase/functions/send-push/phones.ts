@@ -1,5 +1,5 @@
 // Notifications through Firebase Cloud Messaging (HTTP v1), for the Android app and for browsers.
-// Each saves itself as PHONES + its Firebase installation id, in the same table as the browsers from before Firebase.
+// Each saves itself as PHONES + its Firebase installation id, in push_subscriptions.
 
 export const PHONES = 'https://fcm.googleapis.com/v1/phones/';
 
@@ -13,7 +13,7 @@ const PATIENCE = 8000;
 const base64url = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 
-/** What sends to phones, from the service account's JSON file. Null without one, so only browsers get theirs. */
+/** What sends to phones, from the service account's JSON file. Null without one, and then nothing is sent. */
 export function phoneSender(json: string | undefined, call: typeof fetch = fetch) {
   if (!json) return null;
   let account: Account;
@@ -55,8 +55,7 @@ export function phoneSender(json: string | undefined, call: typeof fetch = fetch
       headers: { Authorization: `Bearer ${await currentPass()}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         message: {
-          // An installation id, or the registration token of app 1.7.0. `fid` would refuse the token.
-          token: endpoint.slice(PHONES.length),
+          fid: endpoint.slice(PHONES.length),
           notification: { title, body },
           data: { url, tag },
           // The channel is made by the app's MainActivity.

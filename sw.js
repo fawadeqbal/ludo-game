@@ -29,8 +29,7 @@ self.addEventListener('fetch', e => {
 // Push notifications (sent by supabase/functions/send-push).
 self.addEventListener('push', e => {
   let m = {};
-  // Firebase brings {notification, data}. A phone from before Firebase gets it all in one.
-  try { m = e.data ? e.data.json() : {}; if (m.notification) m = {...m.notification, ...m.data}; } catch (_) { m = {body: e.data && e.data.text()}; }
+  try { const {notification, data} = e.data.json(); m = {...notification, ...data}; } catch (_) {} // something must show anyway
   const url = new URL(self.registration.scope).href + (m.url || '#/');
   e.waitUntil(self.clients.matchAll({type: 'window', includeUncontrolled: true}).then(list => {
     // "Your turn" is pointless while the game is open in front of them.

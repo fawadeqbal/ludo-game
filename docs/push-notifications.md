@@ -55,7 +55,7 @@ None of these are secret, every browser and every installed app holds them.
 
 A phone or browser is saved in `push_subscriptions` with the address `https://fcm.googleapis.com/v1/phones/<Firebase installation id>` and empty keys.
 
-Rows with another address are browsers from before Firebase. They move over when the player next opens the game. Until then `send-push` still sends to them with the old VAPID keys, so keep those secrets until that part is removed.
+Rows with another address are browsers from before Firebase. `send-push` forgets them, and they come back with a new address when the player next opens the game there.
 
 ## Try it
 
