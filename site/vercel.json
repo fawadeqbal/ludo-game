@@ -4,6 +4,7 @@
   "outputDirectory": "dist",
   "cleanUrls": true,
   "trailingSlash": true,
+  "regions": ["sin1"],
   "functions": {
     "api/*.js": {
       "includeFiles": "og-assets/**",
