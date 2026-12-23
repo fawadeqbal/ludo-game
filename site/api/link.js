@@ -26,7 +26,7 @@ export default async function handler(req, res) {
       ${appBtn('link', 'soft')}
     </div>
     <h2>New to Game Night?</h2>
-    <p>Play Carrom, Snakes and ladders, Double six and Kat with friends, live on every phone. <a href="/">See what's inside</a> or <a href="${esc(GAME_URL)}">open the game</a>.</p>
+    <p>Play Ludo, Carrom, Snakes and ladders, Double six dice and Kat with friends, live on every phone. <a href="/">See what's inside</a> or <a href="${esc(GAME_URL)}">open the game</a>.</p>
   </div></section>`;
 
   const html = page({path, title: d.title, fullTitle: `${d.title} | Game Night`, description: d.sub, body, noindex: true, noBar: true,

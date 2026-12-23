@@ -66,9 +66,10 @@ p{margin:0 0 1em}
 .ticks{list-style:none;padding:0;margin:0 0 1.2em}.ticks li{position:relative;padding-left:34px;margin-bottom:12px}
 .ticks li::before{content:"";position:absolute;left:0;top:4px;width:22px;height:22px;border-radius:50%;background:var(--teal) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:22px;margin-top:28px}
+@media (min-width:1000px){.cards:has(>:nth-child(5):last-child){grid-template-columns:repeat(5,1fr);gap:16px}}
 .card{display:flex;flex-direction:column;background:#fff;border-radius:var(--r);overflow:hidden;text-decoration:none;color:inherit;box-shadow:0 2px 0 var(--line),var(--shadow);transition:transform .15s}
 .card:hover{transform:translateY(-4px)}
-.card img{aspect-ratio:1;object-fit:cover;object-position:50% 58%;width:100%;background:var(--deep)}
+.card img{aspect-ratio:1;object-fit:cover;object-position:50% 53%;width:100%;background:var(--deep)}
 .card div{padding:18px 20px 20px}.card p{color:var(--muted);margin-bottom:.6em}.more{color:var(--red);font-weight:900}
 .feats{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px;margin-top:24px}
 .feat{background:#fff;border-radius:var(--r);padding:22px;box-shadow:0 2px 0 var(--line)}
@@ -159,6 +160,7 @@ p{margin:0 0 1em}
 @media (max-width:640px){
   .top [data-app]{display:none}
   .cards{grid-template-columns:1fr 1fr;gap:14px}.card div{padding:14px 14px 16px}.card h3{font-size:1.15rem}.card p{font-size:.95rem;line-height:1.4}
+  .card:last-child:nth-child(odd){grid-column:1/-1}.card:last-child:nth-child(odd) img{aspect-ratio:2}
   .bar{position:fixed;inset:auto 0 0;z-index:15;display:flex;gap:10px;padding:10px 14px max(12px,env(safe-area-inset-bottom));background:rgba(92,13,26,.96);transform:translateY(110%);visibility:hidden;transition:transform .25s ease-out,visibility .25s}
   .bar.on{transform:none;visibility:visible}
   .bar .btn{flex:1;min-width:0;min-height:48px;padding:0 10px;font-size:1rem}
