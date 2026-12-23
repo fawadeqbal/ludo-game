@@ -435,7 +435,7 @@ tools/
 ### F10. A new game: Ludo
 Only in the app. The web app stays as it is.
 
-- ☑ **F10.1** Ludo against the computer and on one phone: solo for 2 to 4 or teams of two, a full game with 4 pieces or a quick one with 2, easy, medium and hard computer players, and the board, pieces and die as pictures in all four looks (`tools/art/ludo`). `GameKind.isOnline` keeps it out of everything that needs the server. (2026-12-23, [PR 125](https://github.com/fawadeqbal/game-night-app/pull/125), in 1.7.0. Still to do: a try on real phones)
+- ☑ **F10.1** Ludo against the computer and on one phone: solo for 2 to 4 or teams of two, a full game with 4 pieces or a quick one with 2, easy, medium and hard computer players, and the board and pieces as pictures in all four looks (the die is the one the player chose in Looks) (`tools/art/ludo`). `GameKind.isOnline` keeps it out of everything that needs the server. (2026-12-23, [PR 125](https://github.com/fawadeqbal/game-night-app/pull/125), in 1.7.0. Still to do: a try on real phones)
 - ☐ **F10.2** Ludo on nearby phones, without internet.
 - ☐ **F10.3** Ludo online: friends' rooms, solo and teams, with invites, voice, bots, a turn timer, coin tables, rematch, history and replays, and Quick match for 2. The server rolls and checks (`0083_ludo.sql`, which only adds; the web app and older apps are not shown Ludo, because only a new app sends `p_games`). Order: Fawad's yes, the migration on the live database, then the app's PR. Not in it: ranked, tournaments and clubs.
 - ☐ **F10.4** The web app says that a Ludo room is played in the app. Changes the web app, so ask Fawad first.
