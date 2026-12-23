@@ -17,7 +17,7 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 | F6 | Snakes, Kat, Carrom, offline, nearby play and Bump to play | ◐ | 16 / 18 |
 | F7 | Ways to play: quick match, coin tables, ranked, tournaments, clubs | ☑ | 10 / 10 |
 | F8 | Social and economy | ☑ | 10 / 10 |
-| F9 | Polish, performance, release | ◐ | 7 / 13 |
+| F9 | Polish, performance, release | ◐ | 8 / 14 |
 
 Last updated: 2026-12-22
 
@@ -427,6 +427,7 @@ tools/
 - ☑ **F9.11** Devices in the admin panel. (2026-12-22. The app says which phone it runs on once per start: [PR 117](https://github.com/fawadeqbal/game-night-app/pull/117). Table, panel pages: [ludo-game PR 149](https://github.com/fawadeqbal/ludo-game/pull/149), migration 0081 is live. Privacy page is live)
 - ☐ **F9.12** Home screen widgets. (Android: done on 2026-12-22, [PR 119](https://github.com/fawadeqbal/game-night-app/pull/119), in 1.5.0. Left: the iPhone widgets, in their own PR, and a try on real phones)
 - ☑ **F9.13** Every timer runs out smoothly, from one element (`Countdown`, `RunDown`, `CountdownRing`). (2026-12-22, [PR 115](https://github.com/fawadeqbal/game-night-app/pull/115))
+- ☑ **F9.15** The search time stays in sight on small phones: it is on the empty chair. (2026-12-23, [PR 122](https://github.com/fawadeqbal/game-night-app/pull/122), for the version after 1.5.0)
 
 ---
 
