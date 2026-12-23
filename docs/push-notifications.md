@@ -52,6 +52,19 @@ on conflict (id) do update set function_url = excluded.function_url, hook_secret
 
 In [`js/config.js`](../js/config.js), paste the **public** key into `vapidPublicKey` and push the change. Only the public key goes here.
 
+## 6. The Android app (Firebase)
+
+The app from the store or the APK can't use the browser's way. Google delivers its notifications through Firebase Cloud Messaging, which is free. Browsers don't need this step.
+
+1. Open the [Firebase console](https://console.firebase.google.com), and make a project (or open the one you have).
+2. **Add app > Android**, with the package name `dev.fawadiqbal.game_night`. Skip the steps after that: the app needs no `google-services.json`, only four values from it.
+3. Put these in the env JSON the app is built with (`PROD_ENV_JSON` in game-night-app's GitHub secrets). They aren't secret, every installed app holds them. All are under **Project settings > General**, and the sender ID under **Cloud Messaging**:
+   `FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID`, `FIREBASE_SENDER_ID`, `FIREBASE_ANDROID_APP_ID`.
+4. **Project settings > Service accounts > Generate new private key** downloads a JSON file. This one **is** secret: anyone who has it can send notifications to your players. Put it straight into Supabase, and nowhere else: **Edge Functions > Secrets**, name `FIREBASE_SERVICE_ACCOUNT`, value the whole content of the file. Then delete the file.
+5. Deploy the function again: `supabase functions deploy send-push --no-verify-jwt`.
+
+The app saves a phone in the same `push_subscriptions` table, with the address `https://fcm.googleapis.com/v1/phones/<Firebase installation id>` and empty keys. Without the secret, phones are skipped and browsers get theirs as before.
+
 ## Try it
 
 Open the game, go to your profile, and set **Notifications** to **On**. Allow notifications when the phone asks. Then have a friend invite you while the game is closed.
