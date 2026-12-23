@@ -7,6 +7,8 @@ Players who switch on **Notifications** in their profile get:
 - **Your match is ready**, when their next tournament match can be played.
 - **Cup starts in 10 minutes**, when the organiser has set a start time.
 
+The title is always **Game Night**, and the lines above come below it (`branded` in `send-push/phones.ts`).
+
 How it works: Firebase Cloud Messaging (free) gives each phone or browser an installation id, and `push_subscribe` saves it. When something happens, the database (`0017_push.sql`) sends the message to the `send-push` Edge Function, which hands it to Firebase. Until the steps below are done, the game works as before and simply sends nothing.
 
 You do these steps once. Nothing here costs money on Supabase's free plan.
@@ -53,7 +55,7 @@ None of these are secret, every browser and every installed app holds them.
 - The website: `firebase` in [`js/config.js`](../js/config.js). `pushKey` is the public key of step 2.3.
 - The app: the env JSON it is built with (`PROD_ENV_JSON` in game-night-app's GitHub secrets, names in its `env/README.md`).
 
-A phone or browser is saved in `push_subscriptions` with the address `https://fcm.googleapis.com/v1/phones/<id>` and empty keys. For a browser the id is its Firebase installation id. For an Android phone it is Firebase's registration token: with installation ids, in app 1.7.1, a real phone never got an answer from Google Play services.
+A phone or browser is saved in `push_subscriptions` with the address `https://fcm.googleapis.com/v1/phones/<id>` and empty keys. For a browser the id is its Firebase installation id. For an Android phone it is Firebase's registration token.
 
 Rows with another address are browsers from before Firebase. `send-push` forgets them, and they come back with a new address when the player next opens the game there.
 
