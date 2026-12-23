@@ -26,6 +26,9 @@ async function assets() {
 const h = (style, ...children) => ({type: 'div', props: {style: {display: 'flex', ...style}, children: children.flat().filter(c => c !== null && c !== undefined && c !== false)}});
 const img = (src, style) => ({type: 'img', props: {src, style}});
 
+// The card shows the top of the photo, so move a board up to see all of it.
+const LIFT = {ludo: -110, carrom: -130, kat: -130, snakes: -130, 'double-six-hit': -110, champion: -70};
+
 /**
  * card: {kicker, title, sub, chips: [], avatar (url or null), initial, rows: [[left, right]]}
  */
@@ -43,7 +46,7 @@ export async function renderCard(card) {
       card.rows.slice(0, 4).map(([a, b], i) => h({justifyContent: 'space-between', fontFamily: 'Nunito, Naskh', fontWeight: 800, fontSize: 28, color: i === 0 ? BRAND.gold : '#fff', padding: '6px 0', borderBottom: '2px solid rgba(255,255,255,.15)'}, h({}, String(a)), h({}, String(b))))) : null
   );
   const right = h({width: 300, alignItems: 'center', justifyContent: 'center', flexDirection: 'column'},
-    card.shot ? h({width: 300, height: 520, borderRadius: 34, overflow: 'hidden', border: '9px solid #1b0a0d', marginTop: 20}, img('data:image/jpeg;base64,' + (await readFile(here(`../og-assets/shot-${card.shot}.jpg`))).toString('base64'), {width: 300, height: 649}))
+    card.shot ? h({width: 300, height: 520, borderRadius: 34, overflow: 'hidden', border: '9px solid #1b0a0d', marginTop: 20}, img('data:image/jpeg;base64,' + (await readFile(here(`../og-assets/shot-${card.shot}.jpg`))).toString('base64'), {width: 300, height: 649, marginTop: LIFT[card.shot] || 0}))
       : card.avatar ? img(card.avatar, {width: 220, height: 220, borderRadius: 999, border: `8px solid ${BRAND.gold}`, objectFit: 'cover'})
       : card.initial ? h({width: 220, height: 220, borderRadius: 999, background: BRAND.gold, color: '#4a1d00', alignItems: 'center', justifyContent: 'center', fontFamily: 'Lilita, Naskh', fontSize: 120}, card.initial)
       : img(mark, {width: 260, height: 260, borderRadius: 56})
