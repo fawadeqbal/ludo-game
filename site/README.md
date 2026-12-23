@@ -1,8 +1,8 @@
 # Game Night website
 
 The public website for Game Night: what the games are, rewards, ranked, tournaments, clubs, FAQ, privacy and terms,
-with Play now buttons that open the game at https://gamenight.fawadiqbal.dev. The game itself stays on GitHub Pages;
-this folder is deployed on Vercel.
+with Play now buttons that open the game at https://gamenight.fawadiqbal.dev. The game itself is the web build of
+the Flutter app in the `game-night-app` repository. Both are on Vercel.
 
 ## Pages
 All page text is in `src/pages.mjs`, the shared header, footer and `<head>` tags in `lib/layout.mjs`, and the styles in
@@ -11,10 +11,7 @@ drawn by `lib/og.mjs`), `sitemap.xml` and `robots.txt`. Only describe what the g
 
 ## Photos
 Every phone photo is taken from the real game with sample players, so nobody's data is in them:
-```
-node site/tools/shots.mjs            # all of them (Playwright with Chromium needed)
-node site/tools/shots.mjs kat lobby  # only these
-```
+`tools/shots/README.md` says how to take them.
 They're saved in `src/assets/img/shots/`, with larger copies in `og-assets/` for the share pictures. Run it again after the
 game's screens change, and raise `ASSET_V` in `lib/layout.mjs` so visitors get the new ones.
 

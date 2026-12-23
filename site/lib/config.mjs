@@ -4,7 +4,7 @@ const env = (typeof process !== 'undefined' && process.env) || {};
 
 const trim = s => String(s || '').replace(/\/+$/, '');
 
-// The game itself (GitHub Pages). Every Play now button goes here.
+// The game itself (the Flutter app's web build, on Vercel). Every Play now button goes here.
 export const GAME_URL = trim(env.GAME_URL || 'https://gamenight.fawadiqbal.dev') + '/';
 
 // This website's own address: SITE_URL if set; on Vercel, play.fawadiqbal.dev for production and the preview's own address otherwise.

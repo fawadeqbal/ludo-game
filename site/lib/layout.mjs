@@ -4,13 +4,14 @@ export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;',
 export const abs = path => SITE_URL + (path.startsWith('/') ? path : '/' + path);
 
 // Bump when site.css or site.js change, so browsers fetch the new file.
-export const ASSET_V = '4';
+export const ASSET_V = '6';
 
 export const NAV = [
   {href: '/games/', label: 'Games', kids: [
+    {href: '/games/ludo/', label: 'Ludo'},
     {href: '/games/carrom/', label: 'Carrom'},
     {href: '/games/snakes-and-ladders/', label: 'Snakes and ladders'},
-    {href: '/games/double-six/', label: 'Double six'},
+    {href: '/games/double-six/', label: 'Double six dice'},
     {href: '/games/kat/', label: 'Kat'}
   ]},
   {href: '/play-with-friends/', label: 'With friends'},
@@ -22,7 +23,7 @@ export const NAV = [
 ];
 
 const FOOT = [
-  ['Games', [['/games/carrom/', 'Carrom'], ['/games/snakes-and-ladders/', 'Snakes and ladders'], ['/games/double-six/', 'Double six'], ['/games/kat/', 'Kat'], ['/play-with-friends/', 'Play with friends']]],
+  ['Games', [['/games/ludo/', 'Ludo'], ['/games/carrom/', 'Carrom'], ['/games/snakes-and-ladders/', 'Snakes and ladders'], ['/games/double-six/', 'Double six dice'], ['/games/kat/', 'Kat'], ['/play-with-friends/', 'Play with friends']]],
   ['Compete', [['/ranked/', 'Ranked and seasons'], ['/tournaments/', 'Tournaments'], ['/clubs/', 'Clubs and leagues'], ['/rewards/', 'Rewards and calendar']]],
   ['Help', [['/download/', 'Get the app'], ['/about/', 'About us'], ['/contact/', 'Contact us'], ['/faq/', 'FAQ'], ['/fair-play/', 'Fair play'], ['/privacy/', 'Privacy'], ['/terms/', 'Terms'], ['/delete-account/', 'Delete account']]]
 ];
