@@ -1,5 +1,5 @@
-// Notifications for the Android app, through Firebase Cloud Messaging (HTTP v1).
-// The app saves its phone as PHONES + its Firebase token, in the same table as the browsers.
+// Notifications through Firebase Cloud Messaging (HTTP v1), for the Android app and for browsers.
+// Each saves itself as PHONES + its Firebase installation id, in the same table as the browsers from before Firebase.
 
 export const PHONES = 'https://fcm.googleapis.com/v1/phones/';
 
@@ -55,12 +55,14 @@ export function phoneSender(json: string | undefined, call: typeof fetch = fetch
       headers: { Authorization: `Bearer ${await currentPass()}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         message: {
-          // Takes what the app has, a registration token, and an installation id too.
+          // An installation id, or the registration token of app 1.7.0. `fid` would refuse the token.
           token: endpoint.slice(PHONES.length),
           notification: { title, body },
-          data: { url },
+          data: { url, tag },
           // The channel is made by the app's MainActivity.
           android: { priority: 'HIGH', ttl: '600s', notification: { channel_id: 'game', tag } },
+          // A browser's service worker shows it, with what is above.
+          webpush: { headers: { TTL: '600', Urgency: 'high' } },
         },
       }),
       signal: AbortSignal.timeout(PATIENCE),

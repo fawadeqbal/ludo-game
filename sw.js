@@ -1,7 +1,7 @@
 // Game Night service worker: lets the app be installed and opens offline.
 // Network first, so players always get the newest version when online;
 // the cache is only a fallback when there is no connection.
-const CACHE = 'gn-v100';
+const CACHE = 'gn-v101';
 const CORE = ['./', './index.html', './css/theme.css', './css/app.css', './js/app.js', './js/cpu.js', './js/voice.js', './js/i18n.js', './js/swipe.js', './js/awake.js', './js/config.js', './js/crash.js', './js/outcome.js', './js/games/double-six.js', './js/games/snakes.js', './css/snakes.css', './js/games/carrom-rules.js', './js/games/carrom.js', './css/carrom.css', './js/games/kat.js', './css/kat.css', './css/economy.css', './css/frame.css', './css/profile.css',
   './manifest.webmanifest', './img/brand/icon-192.png', './img/brand/mark.svg', './img/brand/favicon.svg'];
 
@@ -29,7 +29,8 @@ self.addEventListener('fetch', e => {
 // Push notifications (sent by supabase/functions/send-push).
 self.addEventListener('push', e => {
   let m = {};
-  try { m = e.data ? e.data.json() : {}; } catch (_) { m = {body: e.data && e.data.text()}; }
+  // Firebase brings {notification, data}. A phone from before Firebase gets it all in one.
+  try { m = e.data ? e.data.json() : {}; if (m.notification) m = {...m.notification, ...m.data}; } catch (_) { m = {body: e.data && e.data.text()}; }
   const url = new URL(self.registration.scope).href + (m.url || '#/');
   e.waitUntil(self.clients.matchAll({type: 'window', includeUncontrolled: true}).then(list => {
     // "Your turn" is pointless while the game is open in front of them.
