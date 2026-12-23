@@ -36,10 +36,11 @@ assert.deepEqual(sent[0], {
   url: 'https://fcm.googleapis.com/v1/projects/demo/messages:send',
   pass: 'Bearer pass',
   message: {
-    token: 'a',
+    fid: 'a',
     notification: { title: 'Your turn', body: 'Roll the dice' },
-    data: { url: '#/room/ABC' },
+    data: { url: '#/room/ABC', tag: 'turn:1' },
     android: { priority: 'HIGH', ttl: '600s', notification: { channel_id: 'game', tag: 'turn:1' } },
+    webpush: { headers: { TTL: '600', Urgency: 'high' } },
   },
 });
 

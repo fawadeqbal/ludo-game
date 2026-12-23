@@ -5621,15 +5621,23 @@ function bindSettings(root) {
   };
 }
 
-/* ---------- push notifications (0017 and supabase/functions/send-push) ---------- */
+/* ---------- push notifications, through Firebase (0017 and supabase/functions/send-push) ---------- */
 const PUSH = (() => {
-  const key = cfg.vapidPublicKey || '';
+  const {pushKey: key = '', ...fire} = cfg.firebase || {};
+  const SDK = 'https://www.gstatic.com/firebasejs/13.4.0/firebase-';
+  const PHONES = 'https://fcm.googleapis.com/v1/phones/'; // how send-push knows an address of Firebase
   const can = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  const b64 = s => { const p = '='.repeat((4 - s.length % 4) % 4), raw = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(raw, c => c.charCodeAt(0)); };
   const reg = () => navigator.serviceWorker.ready;
   const on = () => PREF.get('push', 'off') === 'on' && can() && Notification.permission === 'granted';
+  const id = () => PREF.get('pushid', ''); // the Firebase installation id the server has for this browser
+  let sdk = null;
+  // Firebase is loaded only for players who want notifications.
+  const messaging = () => sdk ||= (async () => {
+    const [{initializeApp}, m] = await Promise.all([import(SDK + 'app.js'), import(SDK + 'messaging.js')]);
+    return {m, at: m.getMessaging(initializeApp(fire))};
+  })().catch(e => { sdk = null; throw e; });
   function note() {
     if (!key) return 'Notifications switch on once the game\'s push keys are set up.';
     if (ios && !standalone()) return 'On iPhone, add Game Night to your Home Screen first (Share, then Add to Home Screen), then open it from there.';
@@ -5637,11 +5645,27 @@ const PUSH = (() => {
     if (Notification.permission === 'denied') return 'Notifications are blocked for this site. Allow them in your browser settings.';
     return on() ? 'You get "Your turn", invites, match-ready and tournament reminders.' : 'Get "Your turn", invites, match-ready and "starts in 10 minutes" alerts.';
   }
-  async function save(sub) {
-    const j = sub.toJSON();
-    const {error} = await sb.rpc('push_subscribe', {p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth});
+  async function save() {
+    const {error} = await sb.rpc('push_subscribe', {p_endpoint: PHONES + id(), p_p256dh: '', p_auth: ''});
     if (error) return error.code === 'PGRST202' ? 'Notifications need the latest database update (0017_push.sql).' : errMsg(error);
     return '';
+  }
+  async function register() {
+    const r = await reg(), {m, at} = await messaging();
+    const sub = await r.pushManager.getSubscription();
+    if (sub && !id()) {
+      // From before Firebase. It has another key, and Firebase would take it for its own.
+      await sb.rpc('push_unsubscribe', {p_endpoint: sub.endpoint});
+      await sub.unsubscribe();
+    }
+    // Firebase remembers for days that it registered, also when the browser has dropped it since.
+    if (!sub || !id()) await m.unregister(at).catch(() => {});
+    const got = await new Promise((ok, no) => {
+      setTimeout(no, 15000, new Error('Firebase gave no answer'));
+      m.onRegistered(at, ok);
+      m.register(at, {vapidKey: key, serviceWorkerRegistration: r}).catch(no);
+    });
+    PREF.set('pushid', got);
   }
   async function enable() {
     if (!sb || !user) return 'Sign in first';
@@ -5649,9 +5673,8 @@ const PUSH = (() => {
     try {
       const perm = await Notification.requestPermission();
       if (perm !== 'granted') return 'Notifications were not allowed';
-      const r = await reg();
-      const sub = (await r.pushManager.getSubscription()) || await r.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64(key)});
-      const err = await save(sub); if (err) return err;
+      await register();
+      const err = await save(); if (err) return err;
       PREF.set('push', 'on'); return 'Notifications are on';
     } catch (e) { return 'Could not switch on notifications: ' + (e.message || e); }
   }
@@ -5659,8 +5682,10 @@ const PUSH = (() => {
     try {
       if (!can()) return;
       const sub = await (await reg()).pushManager.getSubscription();
-      if (sub && sb && user) await sb.rpc('push_unsubscribe', {p_endpoint: sub.endpoint});
-      if (sub) await sub.unsubscribe();
+      const address = id() ? PHONES + id() : sub && sub.endpoint;
+      if (address && sb && user) await sb.rpc('push_unsubscribe', {p_endpoint: address});
+      if (sub) await sub.unsubscribe(); // nothing comes in from here on
+      if (id()) { PREF.set('pushid', ''); messaging().then(({m, at}) => m.unregister(at)).catch(() => {}); } // signing out doesn't wait for it
     } catch (e) {}
   }
   async function disable() { await forget(); PREF.set('push', 'off'); PREF.set('pushask', 'off'); return 'Notifications are off'; }
@@ -5672,10 +5697,11 @@ const PUSH = (() => {
     if (!can()) return '';
     return Notification.permission === 'denied' ? 'blocked' : 'ask';
   }
-  // After sign-in, make sure this phone is still saved for this player (phones renew their push address now and then).
+  // After sign-in, make sure this phone is still saved for this player (phones renew their push address now and then),
+  // and move one from before Firebase over to it.
   async function sync() {
     if (!on() || !key || !sb || !user) return;
-    try { const sub = await (await reg()).pushManager.getSubscription(); if (sub) save(sub); else enable(); } catch (e) {}
+    enable();
   }
   return {on, note, enable, disable, forget, sync, offer};
 })();
