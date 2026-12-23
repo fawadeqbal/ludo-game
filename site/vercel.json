@@ -21,6 +21,14 @@
       "destination": "/api/apk"
     },
     {
+      "source": "/get/iphone",
+      "destination": "/api/apk?os=iphone"
+    },
+    {
+      "source": "/get/iphone/",
+      "destination": "/api/apk?os=iphone"
+    },
+    {
       "source": "/og/l/:kind/:code.png",
       "destination": "/api/og?kind=:kind&code=:code"
     },
