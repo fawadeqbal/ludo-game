@@ -385,7 +385,7 @@ const privacy = {
       <li><b>Activity:</b> when you were last online, so friends can see who's around and inactive guest accounts can be cleared.</li>
       <li><b>Your devices:</b> when you open the app signed in, in versions that have it, it sends your phone's maker and model, its Android or iOS version, the app's version, your language and time zone, the screen size, the memory, whether it's a tablet or an emulator, and a random number the app made for this installation. We keep when each device was first and last used. We don't take your phone's name, phone number, serial number, advertising ID or location for this.</li>
       <li><b>Where you're signed in:</b> for each sign-in, the sign-in system keeps the browser or app, the times and the IP address, until that sign-in ends.</li>
-      <li><b>Notifications:</b> if you turn them on, your browser gives us an address to send them to, and we keep it with your account. We delete it when you sign out, turn notifications off or delete your account. If your device is offline at that moment, we delete it later, when a notification can't be delivered.</li>
+      <li><b>Notifications:</b> they're off until you turn them on, and your browser asks you first. The game then loads Firebase Cloud Messaging, a Google service, which registers your browser and gives it a random number. We keep that number with your account, to send your notifications. Their title and text pass through Google and your browser's push service. We delete the number when you sign out, turn notifications off or delete your account. If your device is offline at that moment, we delete it later, when a notification can't be delivered.</li>
       <li><b>Technical data:</b> like every website, the services that deliver the game see your IP address and browser details when you connect.</li></ul>
     <h3 id="app">In the Android app</h3>
     <p>The app uses the same account and collects the same things as the game in your browser, listed above. These parts are different:</p><ul>
@@ -424,8 +424,8 @@ const privacy = {
       <li><b>Service providers</b> who run parts of the game for us, and only for that:
         <ul><li><b>Supabase</b> hosts the database, sign-in, file storage and sends sign-in emails.</li>
         <li><b>Vercel</b> hosts this website and its link previews, and tells our website which country, region and city a visit comes from. <b>GitHub</b> hosts the game's files and the Android app's download.</li>
-        <li><b>Google</b> provides Google sign-in, if you use it, the game's fonts in a browser, crash reports and notifications for the Android app (Firebase), and the connection between nearby Android phones and the QR code scanner (Google Play services). <b>jsDelivr</b> delivers a code library the game loads.</li>
-        <li><b>Your browser's push service</b> (from Google, Apple or Mozilla) delivers notifications you turned on.</li>
+        <li><b>Google</b> provides Google sign-in, if you use it, the game's fonts in a browser, crash reports from the Android app and notifications for the app and browsers (Firebase), and the connection between nearby Android phones and the QR code scanner (Google Play services). <b>jsDelivr</b> delivers a code library the game loads.</li>
+        <li><b>Your browser's push service</b> (from Google, Apple or Mozilla) passes on the notifications you turned on in a browser.</li>
         <li>A <b>voice relay</b>, such as Cloudflare's, forwards voice when a direct connection isn't possible.</li></ul></li></ul>
     <p>We don't sell or rent your personal data, and we don't share it for advertising. We may share data if the law requires it, or to protect players and the game from harm. Some of these providers process data outside your country, under their own safeguards.</p>
 
