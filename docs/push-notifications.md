@@ -63,7 +63,7 @@ The app from the store or the APK can't use the browser's way. Google delivers i
 4. **Project settings > Service accounts > Generate new private key** downloads a JSON file. This one **is** secret: anyone who has it can send notifications to your players. Put it straight into Supabase, and nowhere else: **Edge Functions > Secrets**, name `FIREBASE_SERVICE_ACCOUNT`, value the whole content of the file. Then delete the file.
 5. Deploy the function again: `supabase functions deploy send-push --no-verify-jwt`.
 
-The app saves a phone in the same `push_subscriptions` table, with the address `https://fcm.googleapis.com/v1/phones/<Firebase installation id>` and empty keys. Without the secret, phones are skipped and browsers get theirs as before.
+The app saves a phone in the same `push_subscriptions` table, with the address `https://fcm.googleapis.com/v1/phones/<Firebase token>` and empty keys. Without the secret, phones are skipped and browsers get theirs as before.
 
 ## Try it
 
