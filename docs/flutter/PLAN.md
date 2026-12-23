@@ -17,7 +17,7 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 | F6 | Snakes, Kat, Carrom, offline, nearby play and Bump to play | ◐ | 16 / 18 |
 | F7 | Ways to play: quick match, coin tables, ranked, tournaments, clubs | ☑ | 10 / 10 |
 | F8 | Social and economy | ☑ | 10 / 10 |
-| F9 | Polish, performance, release | ◐ | 9 / 15 |
+| F9 | Polish, performance, release | ◐ | 10 / 16 |
 
 Last updated: 2026-12-22
 
@@ -405,7 +405,7 @@ tools/
 - ☑ **F8.1** Friends: list, search, requests, suggestions, code. (2026-12-22, [PR 83](https://github.com/fawadeqbal/game-night-app/pull/83))
 - ☑ **F8.2** Watch friends live, cheers, who's watching. (2026-12-22, [PR 84](https://github.com/fawadeqbal/game-night-app/pull/84))
 - ☑ **F8.3** Voice in rooms. (2026-12-22, [PR 97](https://github.com/fawadeqbal/game-night-app/pull/97). In 1.3.0. Still to try on real phones)
-- ☑ **F8.4** Notification center + native push. (2026-12-22, [PR 85](https://github.com/fawadeqbal/game-night-app/pull/85). The inbox and the cards. Push comes when the Firebase and Apple keys are there)
+- ☑ **F8.4** Notification center + native push. (2026-12-22, [PR 85](https://github.com/fawadeqbal/game-night-app/pull/85). The inbox and the cards. The bell on Home and push on Android through Firebase: [PR 121](https://github.com/fawadeqbal/game-night-app/pull/121) and [ludo-game PR 154](https://github.com/fawadeqbal/ludo-game/pull/154), in 1.6.0. Still to do: a try on a real phone, and iPhones when Apple's key is there)
 - ☑ **F8.5** Profile, player profile, badges, achievements, history, scorecard. (2026-12-22, [PR 86](https://github.com/fawadeqbal/game-night-app/pull/86), [PR 87](https://github.com/fawadeqbal/game-night-app/pull/87))
 - ☑ **F8.6** Leaderboard with filters. (2026-12-22, [PR 88](https://github.com/fawadeqbal/game-night-app/pull/88))
 - ☑ **F8.7** Shop, store, stash, inventory (locker), boards preview. (2026-12-22, [PR 89](https://github.com/fawadeqbal/game-night-app/pull/89), [PR 90](https://github.com/fawadeqbal/game-night-app/pull/90))
@@ -427,6 +427,7 @@ tools/
 - ☑ **F9.11** Devices in the admin panel. (2026-12-22. The app says which phone it runs on once per start: [PR 117](https://github.com/fawadeqbal/game-night-app/pull/117). Table, panel pages: [ludo-game PR 149](https://github.com/fawadeqbal/ludo-game/pull/149), migration 0081 is live. Privacy page is live)
 - ☐ **F9.12** Home screen widgets. (Android: done on 2026-12-22, [PR 119](https://github.com/fawadeqbal/game-night-app/pull/119), in 1.5.0. Left: the iPhone widgets, in their own PR, and a try on real phones)
 - ☑ **F9.13** Every timer runs out smoothly, from one element (`Countdown`, `RunDown`, `CountdownRing`). (2026-12-22, [PR 115](https://github.com/fawadeqbal/game-night-app/pull/115))
+- ☑ **F9.14** The app in a browser, as a test on its own address, https://game-night-web-test.vercel.app, with notifications. The web app stays as it is. (2026-12-23, [PR 121](https://github.com/fawadeqbal/game-night-app/pull/121). Vercel builds it from `main`. Still to do: a try on an iPhone. Before players get the address: the privacy page tells what a browser keeps)
 - ☑ **F9.15** The search time stays in sight on small phones: it is on the empty chair. (2026-12-23, [PR 122](https://github.com/fawadeqbal/game-night-app/pull/122), in 1.5.1)
 - ☑ **F9.16** One page follows another smoothly, on every platform (`PageMotion`, `SteadyPage`). (2026-12-23, [PR 123](https://github.com/fawadeqbal/game-night-app/pull/123), in 1.5.1. Still to do: a look on real phones)
 
