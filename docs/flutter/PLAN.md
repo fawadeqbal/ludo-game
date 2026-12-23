@@ -18,6 +18,7 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 | F7 | Ways to play: quick match, coin tables, ranked, tournaments, clubs | ☑ | 10 / 10 |
 | F8 | Social and economy | ☑ | 10 / 10 |
 | F9 | Polish, performance, release | ◐ | 10 / 16 |
+| F10 | A new game: Ludo | ◐ | 2 / 4 |
 
 Last updated: 2026-12-22
 
@@ -405,7 +406,7 @@ tools/
 - ☑ **F8.1** Friends: list, search, requests, suggestions, code. (2026-12-22, [PR 83](https://github.com/fawadeqbal/game-night-app/pull/83))
 - ☑ **F8.2** Watch friends live, cheers, who's watching. (2026-12-22, [PR 84](https://github.com/fawadeqbal/game-night-app/pull/84))
 - ☑ **F8.3** Voice in rooms. (2026-12-22, [PR 97](https://github.com/fawadeqbal/game-night-app/pull/97). In 1.3.0. Still to try on real phones)
-- ☑ **F8.4** Notification center + native push. (2026-12-22, [PR 85](https://github.com/fawadeqbal/game-night-app/pull/85). The inbox and the cards. The bell on Home and push on Android through Firebase: [PR 121](https://github.com/fawadeqbal/game-night-app/pull/121) and [ludo-game PR 154](https://github.com/fawadeqbal/ludo-game/pull/154), in 1.6.0. Still to do: a try on a real phone, and iPhones when Apple's key is there)
+- ☑ **F8.4** Notification center + native push. (2026-12-22, [PR 85](https://github.com/fawadeqbal/game-night-app/pull/85). The inbox and the cards. The bell on Home and push on Android through Firebase: [PR 121](https://github.com/fawadeqbal/game-night-app/pull/121) and [ludo-game PR 154](https://github.com/fawadeqbal/ludo-game/pull/154), in 1.6.0. Firebase installation ids on the web, and the browser's own push removed: [PR 127](https://github.com/fawadeqbal/game-night-app/pull/127) and [ludo-game PR 161](https://github.com/fawadeqbal/ludo-game/pull/161), in 1.7.1. Android uses Firebase tokens from 1.7.2: [PR 128](https://github.com/fawadeqbal/game-night-app/pull/128). Versions 1.6.0 to 1.7.1 could not turn notifications on, because they were built with a hidden API key. Works on a real phone since 1.7.2. Every notification is titled Game Night, with a clear logo from 1.7.3: [PR 129](https://github.com/fawadeqbal/game-night-app/pull/129) and [ludo-game PR 164](https://github.com/fawadeqbal/ludo-game/pull/164). Still to do: iPhones when Apple's key is there)
 - ☑ **F8.5** Profile, player profile, badges, achievements, history, scorecard. (2026-12-22, [PR 86](https://github.com/fawadeqbal/game-night-app/pull/86), [PR 87](https://github.com/fawadeqbal/game-night-app/pull/87))
 - ☑ **F8.6** Leaderboard with filters. (2026-12-22, [PR 88](https://github.com/fawadeqbal/game-night-app/pull/88))
 - ☑ **F8.7** Shop, store, stash, inventory (locker), boards preview. (2026-12-22, [PR 89](https://github.com/fawadeqbal/game-night-app/pull/89), [PR 90](https://github.com/fawadeqbal/game-night-app/pull/90))
@@ -430,6 +431,18 @@ tools/
 - ☑ **F9.14** The app in a browser, as a test on its own address, https://game-night-web-test.vercel.app, with notifications. The web app stays as it is. (2026-12-23, [PR 121](https://github.com/fawadeqbal/game-night-app/pull/121). Vercel builds it from `main`. Still to do: a try on an iPhone. Before players get the address: the privacy page tells what a browser keeps)
 - ☑ **F9.15** The search time stays in sight on small phones: it is on the empty chair. (2026-12-23, [PR 122](https://github.com/fawadeqbal/game-night-app/pull/122), in 1.5.1)
 - ☑ **F9.16** One page follows another smoothly, on every platform (`PageMotion`, `SteadyPage`). (2026-12-23, [PR 123](https://github.com/fawadeqbal/game-night-app/pull/123), in 1.5.1. Still to do: a look on real phones)
+- ☑ **F9.17** The app stays clear of Android's navigation buttons, on every page, sheet and message, from one element around the whole app (`NavButtonGuard`). (2026-12-23, [PR 124](https://github.com/fawadeqbal/game-night-app/pull/124), in 1.6.1. Still to do: a look on real phones)
+- ☑ **F9.18** Smoother: only what moves is drawn (`MovingPaint`), and long pages open in parts (`LongColumn.page`). (2026-12-23, [PR 131](https://github.com/fawadeqbal/game-night-app/pull/131), in 1.7.4. Still to do: a look on real phones, opening Play and the menu, and the faster engine for Safari, which `?engine=wasm` tries)
+- ☑ **F9.19** Faster answers from the server: the slow reads do their work once (`0084_faster_reads.sql`, which only adds and gives the same answers), and the questions the app asks when it opens share one trip (`read_many`, `SharedTrip`). The website's functions run in Singapore, next to the database. (2026-12-23, [ludo-game PR 166](https://github.com/fawadeqbal/ludo-game/pull/166) and [PR 134](https://github.com/fawadeqbal/game-night-app/pull/134). 0084 is on the live database, where every player's answers stayed the same)
+- ☑ **F9.20** The web opens pages without redrawing headers (`PageArrival`), what the browser keeps shows in the first picture (`Kept.atHand`), and it loads 2 MB less late. (2026-12-23, [PR 135](https://github.com/fawadeqbal/game-night-app/pull/135), titled F9.19 there, in 1.7.5. Still to do: a look on a real iPhone, and opening Play and Profile faster there)
+
+### F10. A new game: Ludo
+Only in the app. The web app stays as it is.
+
+- ☑ **F10.1** Ludo against the computer and on one phone: solo for 2 to 4 or teams of two, a full game with 4 pieces or a quick one with 2, easy, medium and hard computer players, and the board and pieces as pictures in all four looks (the die is the one the player chose in Looks) (`tools/art/ludo`). `GameKind.isOnline` keeps it out of everything that needs the server. (2026-12-23, [PR 125](https://github.com/fawadeqbal/game-night-app/pull/125), in 1.7.0. Still to do: a try on real phones)
+- ☐ **F10.2** Ludo on nearby phones, without internet.
+- ☑ **F10.3** Ludo online: friends' rooms, solo and teams, with invites, voice, bots, a turn timer, coin tables, rematch, history and replays, and Quick match for 2. The server rolls and checks (`0083_ludo.sql`, which only adds; the web app and older apps are not shown Ludo, because only a new app sends `p_games`). On the live database since 23 December 2026, and in the app from version 1.7.5. Not in it: ranked, tournaments and clubs.
+- ☐ **F10.4** The web app says that a Ludo room is played in the app. Changes the web app, so ask Fawad first.
 
 ---
 
@@ -480,6 +493,7 @@ Each screen needs a reference shot (F0.3) and a passing diff.
 | 2026-12-22 | The whole app must stay smooth, with quality that fits the phone (F9.2) | Fawad's call after rolling the dice on a real phone |
 | 2026-12-22 | Releases for Android are built, signed and published by a workflow | Fawad's call: no manual upload for every release |
 | 2026-12-23 | Three premium collections, for millions of coins each | Fawad's call: more elegant looks that give players something to play for |
+| 2026-12-23 | Ludo comes to the app first, without internet | It can be played and tried before the live server changes |
 
 ## Design changes log
 

@@ -45,6 +45,7 @@ npx serve dist -l 8080      # or: cd dist && python3 -m http.server 8080
 ## Deploy on Vercel (one time)
 1. In Vercel, **Add New > Project** and import the `ludo-game` repository.
 2. Set **Root Directory** to `site`. Framework preset: **Other**. Vercel reads the build command and output folder from `vercel.json`.
+   The functions run in Singapore (`regions` in `vercel.json`), because the database is there.
 3. Optional environment variables: `SITE_URL` (the site's final address, for links in the sitemap and share previews; without it the Vercel address is used),
    `GAME_URL` (default `https://gamenight.fawadiqbal.dev`), `GITHUB_TOKEN` (a read-only token, only needed if GitHub starts limiting how often the newest release is looked up),
    `GOOGLE_SITE_VERIFICATION` and `BING_SITE_VERIFICATION` (see Search engines).

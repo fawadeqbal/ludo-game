@@ -36,13 +36,21 @@ assert.deepEqual(sent[0], {
   url: 'https://fcm.googleapis.com/v1/projects/demo/messages:send',
   pass: 'Bearer pass',
   message: {
-    fid: 'a',
-    notification: { title: 'Your turn', body: 'Roll the dice' },
+    token: 'a',
+    notification: { title: 'Game Night', body: 'Your turn. Roll the dice' },
     data: { url: '#/room/ABC', tag: 'turn:1' },
     android: { priority: 'HIGH', ttl: '600s', notification: { channel_id: 'game', tag: 'turn:1' } },
     webpush: { headers: { TTL: '600', Urgency: 'high' } },
   },
 });
+
+const shown = async (title, body) => {
+  await send(PHONES + 'a', { ...message, title, body });
+  return sent.at(-1).message.notification.body;
+};
+assert.equal(await shown('Cup tonight!', 'Join now'), 'Cup tonight! Join now', 'no full stop after another mark');
+assert.equal(await shown('Your turn', ''), 'Your turn');
+assert.equal(await shown('Game Night', 'Hello'), 'Hello', 'the name only once');
 
 answer = () => Response.json({ error: { code: 404, details: [{ errorCode: 'UNREGISTERED' }] } }, { status: 404 });
 assert.equal(await send(PHONES + 'a', message), 'gone');

@@ -1,5 +1,6 @@
 // Notifications through Firebase Cloud Messaging (HTTP v1), for the Android app and for browsers.
-// Each saves itself as PHONES + its Firebase installation id, in push_subscriptions.
+// Each saves itself in push_subscriptions as PHONES + what Firebase knows it by: a browser its
+// installation id, an Android phone its token.
 
 export const PHONES = 'https://fcm.googleapis.com/v1/phones/';
 
@@ -9,6 +10,14 @@ type Account = { project_id: string; client_email: string; private_key: string }
 
 const TOKENS = 'https://oauth2.googleapis.com/token';
 const PATIENCE = 8000;
+
+const BRAND = 'Game Night';
+
+/** Every notification is titled with the game's name, and says below it what happened. */
+const branded = ({ title, body }: Message) => {
+  const news = [title.trim(), body.trim()].filter((part) => part && part !== BRAND);
+  return { title: BRAND, body: news.join(/[.!?:…۔؟]$/.test(news[0] ?? '') ? ' ' : '. ') };
+};
 
 const base64url = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
@@ -49,14 +58,16 @@ export function phoneSender(json: string | undefined, call: typeof fetch = fetch
     return pass;
   }
 
-  return async (endpoint: string, { title, body, url, tag }: Message): Promise<Outcome> => {
+  return async (endpoint: string, message: Message): Promise<Outcome> => {
+    const { url, tag } = message;
     const res = await call(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${await currentPass()}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         message: {
-          fid: endpoint.slice(PHONES.length),
-          notification: { title, body },
+          // A browser's installation id, or an Android phone's token: `token` takes both, `fid` only the first.
+          token: endpoint.slice(PHONES.length),
+          notification: branded(message),
           data: { url, tag },
           // The channel is made by the app's MainActivity.
           android: { priority: 'HIGH', ttl: '600s', notification: { channel_id: 'game', tag } },
