@@ -4,7 +4,7 @@ import {esc, playBtn, appBtn, shot, abs, icon} from '../lib/layout.mjs';
 import {gameLink, GAME_URL, BRAND} from '../lib/config.mjs';
 
 // The day the words or photos last changed, for the sitemap. Bump it when you edit a page.
-export const UPDATED = '2026-12-22';
+export const UPDATED = '2026-12-23';
 
 const sec = (inner, cls = '') => `<section class="sec ${cls}"><div class="wrap">${inner}</div></section>`;
 const split = (h, p, img, flip = false, cta = '') => sec(`<div class="split${flip ? ' flip' : ''}"><div class="copy">${h}${p}${cta}</div><div class="shots">${img}</div></div>`);
@@ -355,7 +355,7 @@ const faq = {
 
 // Legal pages, written from what the game and its servers actually do (see the repo's js/ and supabase/).
 // CONTACT is the address players write to for privacy questions and account deletion.
-const updated = 'December 22, 2026';
+const updated = 'December 23, 2026';
 const CONTACT = BRAND.contact;
 const contactLink = CONTACT ? `<a href="mailto:${CONTACT}">${CONTACT}</a>` : `${BRAND.by}`;
 
@@ -383,7 +383,9 @@ const privacy = {
     <h3>Collected automatically</h3><ul>
       <li><b>Crash reports:</b> if the game hits an error, it sends the error message, the page and your browser's name and version.</li>
       <li><b>Activity:</b> when you were last online, so friends can see who's around and inactive guest accounts can be cleared.</li>
-      <li><b>Notifications:</b> if you turn them on, your browser gives us an address to send them to.</li>
+      <li><b>Your devices:</b> when you open the app signed in, in versions that have it, it sends your phone's maker and model, its Android or iOS version, the app's version, your language and time zone, the screen size, the memory, whether it's a tablet or an emulator, and a random number the app made for this installation. We keep when each device was first and last used. We don't take your phone's name, phone number, serial number, advertising ID or location for this.</li>
+      <li><b>Where you're signed in:</b> for each sign-in, the sign-in system keeps the browser or app, the times and the IP address, until that sign-in ends.</li>
+      <li><b>Notifications:</b> if you turn them on, your browser gives us an address to send them to, and we keep it with your account. We delete it when you sign out, turn notifications off or delete your account. If your device is offline at that moment, we delete it later, when a notification can't be delivered.</li>
       <li><b>Technical data:</b> like every website, the services that deliver the game see your IP address and browser details when you connect.</li></ul>
     <h3 id="app">In the Android and iPhone apps</h3>
     <p>The app uses the same account and collects the same things as the game in your browser, listed above. These parts are different:</p><ul>
@@ -396,6 +398,7 @@ const privacy = {
       <li><b>Scanning a friend's QR code</b>, in versions of the app that have it: on Android, Google Play services opens the camera and gives the app only what the code says. On an iPhone, the app opens the camera itself and reads the code on your phone. No picture is kept or sent.</li>
       <li><b>Voice chat</b>, in versions of the app that have it: your phone asks for the microphone the first time you join voice, never before. You can say no and still listen and play. The app uses the microphone only while you're in voice, and never records it. In Play nearby, your voice stays on the local network between the phones. See <a href="#voice">Voice chat</a> below for online rooms.</li>
       <li><b>Weekly cups</b>, in versions of the app that have them: if you set one up, we keep your phone's time zone with it, so it starts at the right hour.</li>
+      <li><b>Notifications on Android</b>, in versions of the app that have them: they're off until you turn them on, and your phone may ask you first. The app then registers with Firebase Cloud Messaging, a Google service, which gives it a random number for this installation. We keep that number with your account, to send your notifications. Their title and text pass through Google. Signing out or turning them off removes the number from our list and from Firebase. Without a connection, that happens the next time the app opens with one.</li>
       <li><b>Not used:</b> the app doesn't ask for your contacts, and on Android it has no camera permission. If you choose a profile photo, your phone's photo picker gives the app only that photo. If a later version needs another permission for a feature, we'll update this policy first, and your phone will ask you before the app can use it.</li>
       <li><b>Downloading the app:</b> the file comes from GitHub, which sees your IP address and browser details, as for any download. The iPhone test version is installed with Sideloadly, a tool from another company. The Apple ID you type there doesn't come to us.</li></ul>
     <p>The app has no advertising and no outside analytics.</p>
@@ -409,20 +412,20 @@ const privacy = {
 
     <h2>Why we use it</h2><ul>
       <li>To run the game: sign you in, save your progress, match you with players and show results.</li>
-      <li>To keep it fair and safe: check every roll on our servers, review reports, and stop cheating and abuse.</li>
-      <li>To fix problems, using crash reports.</li>
+      <li>To keep it fair and safe: check every roll on our servers, review reports, and stop cheating and abuse, such as one person using many accounts on one phone.</li>
+      <li>To fix problems, using crash reports and the devices players really have.</li>
       <li>To improve this website, using the visit counts above.</li>
-      <li>To send notifications you turned on, such as a friend's invite or a tournament starting.</li></ul>
+      <li>To send notifications you turned on, such as your turn, a friend's invite or a tournament starting.</li></ul>
     <p>We rely on the agreement between us to provide the game, and on our legitimate interest in keeping it working, fair and safe. For notifications we rely on your consent, which you can withdraw at any time. For counting website visits we rely on our legitimate interest in knowing how the website is used; you can opt out as described above.</p>
 
     <h2>Who can see it</h2><ul>
       <li><b>Other players</b> see your public profile, your games and results, and messages you send in their rooms.</li>
       <li><b>Shared links:</b> when you share an invite, room, tournament, club, profile or scorecard link, its preview shows your player name, photo and the game, so friends know what they are opening.</li>
-      <li><b>Game staff</b> can see account and game data to answer reports, fix problems and enforce the rules.</li>
+      <li><b>Game staff</b> can see account and game data, and the devices and browsers you use, to answer reports, fix problems and enforce the rules.</li>
       <li><b>Service providers</b> who run parts of the game for us, and only for that:
         <ul><li><b>Supabase</b> hosts the database, sign-in, file storage and sends sign-in emails.</li>
         <li><b>Vercel</b> hosts this website and its link previews, and tells our website which country, region and city a visit comes from. <b>GitHub</b> hosts the game's files and the downloads of the Android and iPhone apps.</li>
-        <li><b>Google</b> provides Google sign-in, if you use it, the game's fonts in a browser, crash reports from the Android and iPhone apps (Firebase Crashlytics), and the connection between nearby Android phones and the QR code scanner (Google Play services). <b>jsDelivr</b> delivers a code library the game loads.</li>
+        <li><b>Google</b> provides Google sign-in, if you use it, the game's fonts in a browser, crash reports from the Android and iPhone apps and notifications for the Android app (Firebase), and the connection between nearby Android phones and the QR code scanner (Google Play services). <b>jsDelivr</b> delivers a code library the game loads.</li>
         <li><b>Your browser's push service</b> (from Google, Apple or Mozilla) delivers notifications you turned on.</li>
         <li>A <b>voice relay</b>, such as Cloudflare's, forwards voice when a direct connection isn't possible.</li></ul></li></ul>
     <p>We don't sell or rent your personal data, and we don't share it for advertising. We may share data if the law requires it, or to protect players and the game from harm. Some of these providers process data outside your country, under their own safeguards.</p>
@@ -433,6 +436,7 @@ const privacy = {
       <li>Room chat: deleted after about 7 days.</li>
       <li>Crash reports: from the game in your browser, deleted after 30 days. From the apps, Google starts deleting them after 90 days.</li>
       <li>Website visits: each page view and click is deleted after about 90 days, and visit totals after about 13 months.</li>
+      <li>Your devices: deleted 12 months after you last used them, or with your account. We keep at most 10 for each player.</li>
       <li>Reports about players: kept while needed to keep the game safe.</li></ul>
 
     <h2>Your choices and rights</h2><ul>
@@ -535,7 +539,7 @@ const deleteAccount = {
       <li>We'll confirm it's your account, delete it within 30 days, and reply when it's done.</li></ol>
     <p><b>Guest accounts</b> have no email, so you can't ask by email from one. You can delete the account in the app, or leave it: a guest account is deleted on its own after 30 days without opening the game, or you can clear the game from your browser or uninstall the app.</p>
     <h2>What is deleted</h2>
-    <p>Your sign-in, email, profile, photo, friends, play money, items, chat messages and settings.</p>
+    <p>Your sign-in, email, profile, photo, friends, play money, items, chat messages, settings and the list of your devices.</p>
     <h2>What may stay</h2>
     <p>Results of games you played with others stay on their scorecards and leaderboards, without your name. They show "Deleted player" instead. Reports made about you may be kept while needed for safety. Crash reports are deleted on their own: after 30 days for the game in a browser, and from 90 days for the apps.</p>
     <p>Deleting an account can't be undone, and its play money and items can't be restored.</p>
