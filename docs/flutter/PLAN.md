@@ -18,6 +18,7 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 | F7 | Ways to play: quick match, coin tables, ranked, tournaments, clubs | ☑ | 10 / 10 |
 | F8 | Social and economy | ☑ | 10 / 10 |
 | F9 | Polish, performance, release | ◐ | 10 / 16 |
+| F10 | A new game: Ludo | ◐ | 1 / 4 |
 
 Last updated: 2026-12-22
 
@@ -431,6 +432,14 @@ tools/
 - ☑ **F9.15** The search time stays in sight on small phones: it is on the empty chair. (2026-12-23, [PR 122](https://github.com/fawadeqbal/game-night-app/pull/122), in 1.5.1)
 - ☑ **F9.16** One page follows another smoothly, on every platform (`PageMotion`, `SteadyPage`). (2026-12-23, [PR 123](https://github.com/fawadeqbal/game-night-app/pull/123), in 1.5.1. Still to do: a look on real phones)
 
+### F10. A new game: Ludo
+Only in the app. The web app stays as it is.
+
+- ☑ **F10.1** Ludo against the computer and on one phone: solo for 2 to 4 or teams of two, a full game with 4 pieces or a quick one with 2, easy, medium and hard computer players, and the board, pieces and die as pictures in all four looks (`tools/art/ludo`). `GameKind.isOnline` keeps it out of everything that needs the server. (2026-12-23, [PR 125](https://github.com/fawadeqbal/game-night-app/pull/125), in 1.7.0. Still to do: a try on real phones)
+- ☐ **F10.2** Ludo on nearby phones, without internet.
+- ☐ **F10.3** Ludo online: rooms, turns with a timer, coin tables, ranked, tournaments and clubs. Needs a migration that only adds. Ask Fawad before it goes live.
+- ☐ **F10.4** The web app says that a Ludo room is played in the app. Changes the web app, so ask Fawad first.
+
 ---
 
 ## Screen inventory (from the web routes)
@@ -480,6 +489,7 @@ Each screen needs a reference shot (F0.3) and a passing diff.
 | 2026-12-22 | The whole app must stay smooth, with quality that fits the phone (F9.2) | Fawad's call after rolling the dice on a real phone |
 | 2026-12-22 | Releases for Android are built, signed and published by a workflow | Fawad's call: no manual upload for every release |
 | 2026-12-23 | Three premium collections, for millions of coins each | Fawad's call: more elegant looks that give players something to play for |
+| 2026-12-23 | Ludo comes to the app first, without internet | It can be played and tried before the live server changes |
 
 ## Design changes log
 
