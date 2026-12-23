@@ -430,6 +430,7 @@ tools/
 - ☑ **F9.14** The app in a browser, as a test on its own address, https://game-night-web-test.vercel.app, with notifications. The web app stays as it is. (2026-12-23, [PR 121](https://github.com/fawadeqbal/game-night-app/pull/121). Vercel builds it from `main`. Still to do: a try on an iPhone. Before players get the address: the privacy page tells what a browser keeps)
 - ☑ **F9.15** The search time stays in sight on small phones: it is on the empty chair. (2026-12-23, [PR 122](https://github.com/fawadeqbal/game-night-app/pull/122), in 1.5.1)
 - ☑ **F9.16** One page follows another smoothly, on every platform (`PageMotion`, `SteadyPage`). (2026-12-23, [PR 123](https://github.com/fawadeqbal/game-night-app/pull/123), in 1.5.1. Still to do: a look on real phones)
+- ☑ **F9.17** The app stays clear of Android's navigation buttons, on every page, sheet and message, from one element around the whole app (`NavButtonGuard`). (2026-12-23, [PR 124](https://github.com/fawadeqbal/game-night-app/pull/124), in 1.6.1. Still to do: a look on real phones)
 
 ---
 
