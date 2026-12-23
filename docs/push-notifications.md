@@ -7,6 +7,8 @@ Players who switch on **Notifications** in their profile get:
 - **Your match is ready**, when their next tournament match can be played.
 - **Cup starts in 10 minutes**, when the organiser has set a start time.
 
+The title is always **Game Night**, and the lines above come below it (`branded` in `send-push/phones.ts`).
+
 How it works: Firebase Cloud Messaging (free) gives each phone or browser an installation id, and `push_subscribe` saves it. When something happens, the database (`0017_push.sql`) sends the message to the `send-push` Edge Function, which hands it to Firebase. Until the steps below are done, the game works as before and simply sends nothing.
 
 You do these steps once. Nothing here costs money on Supabase's free plan.
