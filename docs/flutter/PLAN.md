@@ -17,7 +17,7 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 | F6 | Snakes, Kat, Carrom, offline, nearby play and Bump to play | ◐ | 16 / 18 |
 | F7 | Ways to play: quick match, coin tables, ranked, tournaments, clubs | ☑ | 10 / 10 |
 | F8 | Social and economy | ☑ | 10 / 10 |
-| F9 | Polish, performance, release | ◐ | 8 / 14 |
+| F9 | Polish, performance, release | ◐ | 9 / 15 |
 
 Last updated: 2026-12-22
 
@@ -427,7 +427,8 @@ tools/
 - ☑ **F9.11** Devices in the admin panel. (2026-12-22. The app says which phone it runs on once per start: [PR 117](https://github.com/fawadeqbal/game-night-app/pull/117). Table, panel pages: [ludo-game PR 149](https://github.com/fawadeqbal/ludo-game/pull/149), migration 0081 is live. Privacy page is live)
 - ☐ **F9.12** Home screen widgets. (Android: done on 2026-12-22, [PR 119](https://github.com/fawadeqbal/game-night-app/pull/119), in 1.5.0. Left: the iPhone widgets, in their own PR, and a try on real phones)
 - ☑ **F9.13** Every timer runs out smoothly, from one element (`Countdown`, `RunDown`, `CountdownRing`). (2026-12-22, [PR 115](https://github.com/fawadeqbal/game-night-app/pull/115))
-- ☑ **F9.15** The search time stays in sight on small phones: it is on the empty chair. (2026-12-23, [PR 122](https://github.com/fawadeqbal/game-night-app/pull/122), for the version after 1.5.0)
+- ☑ **F9.15** The search time stays in sight on small phones: it is on the empty chair. (2026-12-23, [PR 122](https://github.com/fawadeqbal/game-night-app/pull/122), in 1.5.1)
+- ☑ **F9.16** One page follows another smoothly, on every platform (`PageMotion`, `SteadyPage`). (2026-12-23, [PR 123](https://github.com/fawadeqbal/game-night-app/pull/123), in 1.5.1. Still to do: a look on real phones)
 
 ---
 
@@ -550,3 +551,4 @@ Any deliberate change from the web look goes here with a before and after shot. 
 | 2026-12-22 | Page bar | Solid, so nothing shows through under it | Words that scrolled under it could be read |
 | 2026-12-22 | Results in large text | The tag goes under the name of the game | It cut the name |
 | 2026-12-22 | Timers | They empty on every frame, all from one element | They stepped five times a second |
+| 2026-12-23 | Page to page | The old page leaves before the new one shows | They showed through each other |
