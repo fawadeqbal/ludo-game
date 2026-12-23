@@ -29,7 +29,7 @@ Last updated: 2026-12-22
 **Stays:**
 - **The Supabase backend** (project `game-night`), with its 65 migration files (numbered up to 0072) and about 130 RPCs the app calls. The server already decides every roll, turn, coin and result, so Flutter is a new client on the same API. New SQL still goes in `supabase/migrations/` in this repo.
 - **The design:** colours, 12 board themes, fonts (Lilita One for display, Nunito for text), shapes and motion. The tokens are in [DESIGN_TOKENS.md](DESIGN_TOKENS.md).
-- **The web app stays as it is, for good.** It keeps running at gamenight.fawadiqbal.dev, and the Flutter work never changes its code. Both apps live side by side on the same backend, so a web player and a Flutter player can sit at the same table.
+- **The old web app's code stays as it is.** Since 24 December 2026 (Pakistan time) gamenight.fawadiqbal.dev is the Flutter web app (F9.22). The old one is kept as the Vercel project `game-night-classic`, built from `main` here: it still serves `/admin/`, the logo in sign-in emails and `local.html` at that address, and is the way back.
 - **The admin panel** stays in Next.js.
 
 **Changes:**
@@ -39,7 +39,7 @@ Last updated: 2026-12-22
 
 ## 1b. Two apps, one backend
 
-The web app and the Flutter app are both permanent. These rules keep them working together:
+Players use the Flutter app, in the browser too. The old web app is the way back, and phones can still have it open. These rules keep both working:
 
 - **The web app is frozen for this plan.** Its files (`index.html`, `js/`, `css/`, `sw.js`, `admin/`, `site/`) are not edited as part of Flutter work. Web bug fixes and features still happen, but as separate web PRs.
 - **The backend changes only in ways that are safe for both apps.** An RPC is never renamed, removed, or given a different meaning. A change adds a new RPC or a new optional parameter (with a default), and the old one keeps working.
@@ -435,6 +435,7 @@ tools/
 - ☑ **F9.18** Smoother: only what moves is drawn (`MovingPaint`), and long pages open in parts (`LongColumn.page`). (2026-12-23, [PR 131](https://github.com/fawadeqbal/game-night-app/pull/131), in 1.7.4. Still to do: a look on real phones, opening Play and the menu, and the faster engine for Safari, which `?engine=wasm` tries)
 - ☑ **F9.19** Faster answers from the server: the slow reads do their work once (`0084_faster_reads.sql`, which only adds and gives the same answers), and the questions the app asks when it opens share one trip (`read_many`, `SharedTrip`). The website's functions run in Singapore, next to the database. (2026-12-23, [ludo-game PR 166](https://github.com/fawadeqbal/ludo-game/pull/166) and [PR 134](https://github.com/fawadeqbal/game-night-app/pull/134). 0084 is on the live database, where every player's answers stayed the same)
 - ☑ **F9.20** The web opens pages without redrawing headers (`PageArrival`), what the browser keeps shows in the first picture (`Kept.atHand`), and it loads 2 MB less late. (2026-12-23, [PR 135](https://github.com/fawadeqbal/game-night-app/pull/135), titled F9.19 there, in 1.7.5. Still to do: a look on a real iPhone, and opening Play and Profile faster there)
+- ☐ **F9.22** gamenight.fawadiqbal.dev opens the Flutter web app instead of the old web app. Players keep their sign-in, settings and notifications (`old_web_app.dart`), and the admin panel keeps its address. ([PR 138](https://github.com/fawadeqbal/game-night-app/pull/138). The address has shown it since 2026-12-23, 20:30 UTC. Left: the domain moved to the project `game-night-web-test` in Vercel, a look on a real iPhone, and the privacy text on what the browser keeps)
 
 ### F10. A new game: Ludo
 Only in the app. The web app stays as it is.
@@ -494,6 +495,7 @@ Each screen needs a reference shot (F0.3) and a passing diff.
 | 2026-12-22 | Releases for Android are built, signed and published by a workflow | Fawad's call: no manual upload for every release |
 | 2026-12-23 | Three premium collections, for millions of coins each | Fawad's call: more elegant looks that give players something to play for |
 | 2026-12-23 | Ludo comes to the app first, without internet | It can be played and tried before the live server changes |
+| 2026-12-23 | gamenight.fawadiqbal.dev becomes the Flutter web app; the old web app is only kept as the way back | Fawad's call. It replaces the decision of 2026-12-21 that the web app stays there for good |
 
 ## Design changes log
 
