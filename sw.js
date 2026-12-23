@@ -1,7 +1,7 @@
 // Game Night service worker: lets the app be installed and opens offline.
 // Network first, so players always get the newest version when online;
 // the cache is only a fallback when there is no connection.
-const CACHE = 'gn-v100';
+const CACHE = 'gn-v102';
 const CORE = ['./', './index.html', './css/theme.css', './css/app.css', './js/app.js', './js/cpu.js', './js/voice.js', './js/i18n.js', './js/swipe.js', './js/awake.js', './js/config.js', './js/crash.js', './js/outcome.js', './js/games/double-six.js', './js/games/snakes.js', './css/snakes.css', './js/games/carrom-rules.js', './js/games/carrom.js', './css/carrom.css', './js/games/kat.js', './css/kat.css', './css/economy.css', './css/frame.css', './css/profile.css',
   './manifest.webmanifest', './img/brand/icon-192.png', './img/brand/mark.svg', './img/brand/favicon.svg'];
 
@@ -29,14 +29,15 @@ self.addEventListener('fetch', e => {
 // Push notifications (sent by supabase/functions/send-push).
 self.addEventListener('push', e => {
   let m = {};
-  try { m = e.data ? e.data.json() : {}; } catch (_) { m = {body: e.data && e.data.text()}; }
+  try { const {notification, data} = e.data.json(); m = {...notification, ...data}; } catch (_) {} // something must show anyway
   const url = new URL(self.registration.scope).href + (m.url || '#/');
   e.waitUntil(self.clients.matchAll({type: 'window', includeUncontrolled: true}).then(list => {
     // "Your turn" is pointless while the game is open in front of them.
     if (String(m.tag || '').startsWith('turn:') && list.some(c => c.focused || c.visibilityState === 'visible')) return;
+    // The badge is only an outline: Android colours it in, and a picture with a background would be a white square.
     return self.registration.showNotification(m.title || 'Game Night', {
       body: m.body || '', tag: m.tag || 'gn', renotify: true, data: {url},
-      icon: './img/brand/icon-192.png', badge: './img/brand/icon-192.png', vibrate: [80, 40, 80]
+      icon: './img/brand/icon-192.png', badge: './img/brand/badge-96.png', vibrate: [80, 40, 80]
     });
   }));
 });
