@@ -6,9 +6,16 @@ window.GAME_NIGHT_CONFIG = {
   supabaseKey: 'sb_publishable_XWEDOcY4Pe3V3bwyf0hYlA_fxViGRjw',
   // Digits in the sign-in code: match Supabase > Authentication > Sign In / Providers > Email > Email OTP Length.
   otpLength: 6,
-  // Push notifications: paste the PUBLIC VAPID key here (docs/push-notifications.md). Never the private one.
   // Website for shared links (invites, tournaments, clubs, scorecards). Their previews show who sent them.
   // Leave empty to share links straight to the game instead.
   siteUrl: 'https://play.fawadiqbal.dev',
-  vapidPublicKey: 'BKRDMOuBifWC5Hk7OTTAvpdMCZ2cBMJ5-YHoIbOJ9iiQ0q4wiCKnRANUawOP4N81exlr5TY3K1MwhDW4f6LMslA'
+  // Push notifications, from the Firebase console (docs/push-notifications.md). All of it is safe to publish.
+  // pushKey is the public key under Cloud Messaging > Web Push certificates.
+  firebase: {
+    apiKey: 'AIzaSyCO9bEBxecGNavM8mjiBE00mM_XQdBwtZo',
+    projectId: 'game-night-fawad',
+    messagingSenderId: '258256888342',
+    appId: '1:258256888342:web:c4b8079d406ea9dfe70b37',
+    pushKey: 'BK981n1-YopeoSjz3PU3Ss8Cbl21o8LAen-DFktx8yk7oq2M62wEsDi7VGFl25erLcLLabnORLpkFTFP0RpXv_Q'
+  }
 };
