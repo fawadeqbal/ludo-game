@@ -433,6 +433,7 @@ tools/
 - ☑ **F9.16** One page follows another smoothly, on every platform (`PageMotion`, `SteadyPage`). (2026-12-23, [PR 123](https://github.com/fawadeqbal/game-night-app/pull/123), in 1.5.1. Still to do: a look on real phones)
 - ☑ **F9.17** The app stays clear of Android's navigation buttons, on every page, sheet and message, from one element around the whole app (`NavButtonGuard`). (2026-12-23, [PR 124](https://github.com/fawadeqbal/game-night-app/pull/124), in 1.6.1. Still to do: a look on real phones)
 - ☑ **F9.18** Smoother: only what moves is drawn (`MovingPaint`), and long pages open in parts (`LongColumn.page`). (2026-12-23, [PR 131](https://github.com/fawadeqbal/game-night-app/pull/131), in 1.7.4. Still to do: a look on real phones, opening Play and the menu, and the faster engine for Safari, which `?engine=wasm` tries)
+- ☐ **F9.19** Faster answers from the server: the slow reads do their work once (`0084_faster_reads.sql`, which only adds and gives the same answers), and the questions the app asks when it opens share one trip (`read_many`, `SharedTrip`). The website's functions run in Singapore, next to the database. Order: the migration on the live database, then the app's PR.
 
 ### F10. A new game: Ludo
 Only in the app. The web app stays as it is.
