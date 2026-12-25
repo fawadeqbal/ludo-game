@@ -424,7 +424,7 @@ begin
         where (v_status = 'all' or t.status = v_status or v_status = 'active' and t.status not in ('resolved', 'closed'))
           and (coalesce(p_who, '') = '' or p_who = 'me' and t.assigned_to = v_me or p_who = 'none' and t.assigned_to is null)
           and (coalesce(p_topic, '') = '' or t.topic = p_topic)
-          and (v_q is null or t.id::text = ltrim(v_q, '#') or strpos(lower(t.subject), lower(v_q)) > 0
+          and (v_q is null or t.id::text = ltrim(v_q, '#') or t.user_id::text = v_q or strpos(lower(t.subject), lower(v_q)) > 0
                or strpos(lower(private.admin_name(t.user_id)), lower(v_q)) > 0)
         order by o limit least(greatest(coalesce(p_limit, 200), 1), 500)) z));
 end $$;

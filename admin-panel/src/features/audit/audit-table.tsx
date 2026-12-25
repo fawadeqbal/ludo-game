@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 const TARGET_HREF: Record<string, (id: string) => string> = {
   player: (id) => `/players/view/?id=${id}`,
   staff: (id) => `/team/member/?id=${id}`,
+  ticket: (id) => `/support/view/?id=${id}`,
 };
 
 const tone = (action: string) =>

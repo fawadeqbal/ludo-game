@@ -1,4 +1,4 @@
-import { BellRing, Dices, Globe, Bug, CalendarDays, Languages, Megaphone, ToggleRight, DoorOpen, FileClock, Flag, Gift, MessagesSquare, HandCoins, LayoutDashboard, Medal, Palette, Shield, ShieldCheck, Smartphone, Store, Swords, Target, UserCog, UserRound, Users, UsersRound, type LucideIcon } from "lucide-react";
+import { BellRing, Dices, Globe, Bug, CalendarDays, Languages, Megaphone, ToggleRight, DoorOpen, FileClock, Flag, Gift, MessagesSquare, HandCoins, LayoutDashboard, LifeBuoy, Medal, Palette, Shield, ShieldCheck, Smartphone, Store, Swords, Target, UserCog, UserRound, Users, UsersRound, type LucideIcon } from "lucide-react";
 
 import { P, type Permission } from "./permissions";
 
@@ -9,7 +9,7 @@ export interface NavItem {
   /** Shown only with this permission. */
   permission: Permission;
   /** Key into the sidebar's badge counts. */
-  badge?: "errorsDay" | "reportsOpen" | "roomsPlaying";
+  badge?: "errorsDay" | "reportsOpen" | "roomsPlaying" | "ticketsWaiting";
   /** Also active for these path prefixes. */
   match?: string[];
 }
@@ -38,6 +38,10 @@ export const NAV: NavGroup[] = [
       { href: "/players", label: "Players", icon: Users, permission: P.PlayersView, match: ["/players/view"] },
       { href: "/players/devices", label: "Devices", icon: Smartphone, permission: P.PlayersView },
     ],
+  },
+  {
+    label: "Support",
+    items: [{ href: "/support", label: "Tickets", icon: LifeBuoy, permission: P.TicketsView, badge: "ticketsWaiting", match: ["/support/view"] }],
   },
   {
     label: "Moderation",
