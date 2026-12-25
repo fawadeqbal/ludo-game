@@ -39,7 +39,7 @@ export function TicketsPage() {
       id: "what",
       header: "Ticket",
       cell: (t) => (
-        <span className="block max-w-md min-w-56">
+        <span className="block max-w-md min-w-56 py-2.5">
           <span className="flex flex-wrap items-center gap-1.5">
             <span dir="auto" className="font-medium break-words text-text">
               {t.subject}

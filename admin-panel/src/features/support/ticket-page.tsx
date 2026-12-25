@@ -55,7 +55,7 @@ function TicketView({ ticket: t }: { ticket: TicketDetail }) {
           {t.priority !== "normal" && <Badge tone={PRIORITY_TONE[t.priority]}>{PRIORITY_NAMES[t.priority]} priority</Badge>}
           {t.needsReplySince && (
             <Badge tone="warn">
-              Waiting for an answer since <Time iso={t.needsReplySince} />
+              Player wrote <Time iso={t.needsReplySince} />, no answer yet
             </Badge>
           )}
         </div>
@@ -71,7 +71,9 @@ function TicketView({ ticket: t }: { ticket: TicketDetail }) {
           <Card>
             <CardHeader title="Player" />
             <CardBody className="space-y-4">
-              <UserCell user={{ id: t.userId, name: t.name, avatarUrl: avatarUrl(t.avatarPath) ?? undefined }} sub={t.guest ? "Guest" : (t.email ?? undefined)} size={40} link={can(P.PlayersView)} />
+              <div>
+                <UserCell user={{ id: t.userId, name: t.name, avatarUrl: avatarUrl(t.avatarPath) ?? undefined }} sub={t.guest ? "Guest" : (t.email ?? undefined)} size={40} link={can(P.PlayersView)} />
+              </div>
               <DescriptionList
                 columns={1}
                 items={[

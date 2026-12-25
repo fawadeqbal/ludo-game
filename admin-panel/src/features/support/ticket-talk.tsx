@@ -34,7 +34,7 @@ export function TicketTalk({ ticket: t }: { ticket: TicketDetail }) {
       aria-label="Messages"
       tabIndex={0}
     >
-      <ol className="flex min-h-full flex-col justify-end gap-1.5">
+      <ol className="flex flex-col gap-1.5">
         {t.messages.map((m, i) =>
           m.kind === "status" || m.kind === "assigned" ? (
             <li key={m.id} className="py-1.5 text-center text-xs text-muted">
