@@ -72,7 +72,7 @@ export function TicketsPage() {
     {
       id: "wait",
       header: "Waiting",
-      cell: (t) => (t.needsReplySince ? <span className="font-medium text-warn">{format.ago(t.needsReplySince).replace(" ago", "")}</span> : <span className="text-muted">Answered</span>),
+      cell: (t) => (t.needsReplySince ? <span className="font-medium text-warn">{format.ago(t.needsReplySince).replace(" ago", "")}</span> : <span className="text-muted">No</span>),
       className: "hidden sm:table-cell",
     },
     { id: "at", header: "Last message", cell: (t) => <Time iso={t.lastAt} className="text-text-2" />, className: "hidden lg:table-cell" },
