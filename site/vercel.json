@@ -87,6 +87,38 @@
     {
       "source": "/watch/:code/",
       "destination": "/api/link?kind=watch&code=:code"
+    },
+    {
+      "source": "/team",
+      "destination": "/api/team?view=list"
+    },
+    {
+      "source": "/team/",
+      "destination": "/api/team?view=list"
+    },
+    {
+      "source": "/team/:slug",
+      "destination": "/api/team?view=person&slug=:slug"
+    },
+    {
+      "source": "/team/:slug/",
+      "destination": "/api/team?view=person&slug=:slug"
+    },
+    {
+      "source": "/team-photo/:slug.jpg",
+      "destination": "/api/team?view=photo&slug=:slug"
+    },
+    {
+      "source": "/sitemap-team.xml",
+      "destination": "/api/team?view=sitemap"
+    },
+    {
+      "source": "/og/team.png",
+      "destination": "/api/og?kind=team"
+    },
+    {
+      "source": "/og/team/:code.png",
+      "destination": "/api/og?kind=team&code=:code"
     }
   ],
   "headers": [
@@ -100,7 +132,7 @@
       ]
     },
     {
-      "source": "/og/((?!l/).*)",
+      "source": "/og/((?!l/|team).*)",
       "headers": [
         {
           "key": "Cache-Control",

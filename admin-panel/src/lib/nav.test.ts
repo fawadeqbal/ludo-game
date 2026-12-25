@@ -22,6 +22,15 @@ describe("isActive", () => {
   });
 });
 
+describe("website nav", () => {
+  it("lights Website team on its own page, and Website on the visitor numbers", () => {
+    expect(isActive("/website/team/", item("/website/team"))).toBe(true);
+    expect(isActive("/website/team/", item("/website"))).toBe(false);
+    expect(isActive("/website/team/", item("/team"))).toBe(false);
+    expect(isActive("/website/", item("/website"))).toBe(true);
+  });
+});
+
 describe("players nav", () => {
   it("lights Players on a player's page", () => {
     expect(isActive("/players/view/", item("/players"))).toBe(true);

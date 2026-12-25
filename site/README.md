@@ -25,6 +25,13 @@ admin panel under **Website > Android app** (saved by `supabase/migrations/0077_
 
 `npm test` checks what visitors get for each kind of link.
 
+## The team
+`/team/` lists the people behind the game, and each has a page: `/team/haroon-iqbal/`. Who is there, the words, the order and
+the photos are set in the admin panel under **Website team** (saved by `supabase/migrations/0086_site_team.sql`), not in this folder.
+- `api/team.js` reads them on each visit and Vercel keeps the answer for a minute, so an edit shows within about two minutes, with no deploy.
+- Only people who are switched on can be read, and a photo opens only while its person is shown (`/team-photo/<name>.jpg`).
+- Without a photo, the page shows the person's initials. Each person has a share picture (`/og/team/<name>.png`), and `/sitemap-team.xml` lists them.
+
 ## Search engines
 Titles, descriptions, structured data, the sitemap with its pictures, and share pictures are made by `build.mjs`. To see how
 the site does in search, add it to Google Search Console and Bing Webmaster Tools, set the codes they give you as
