@@ -20,6 +20,13 @@ export default async function handler(req, res) {
     return html(503, 'no-store', {path: '/team/', title: 'The team', description: 'The team behind Game Night.', noindex: true, body: say('The team page didn\'t load', 'Try again in a minute.')});
   }
 
+  // PREVIEW ONLY: made-up people, to look at photos and odd lengths.
+  const ph = '11111111-1111-4111-8111-111111111111.jpg', at = '2026-12-25T00:00:00Z';
+  const demo = [{slug: 'sample-one', name: 'Sample One', role: 'Sample role', intro: 'A sample sentence about a sample person.', bio: 'Sample text.', links: [{label: 'Facebook', url: 'https://example.com'}, {label: 'YouTube', url: 'https://example.com'}], support: true, photo: ph, updatedAt: at},
+    {slug: 'sample-two', name: 'Samplewithaverylongnamethatdoesnotbreak Personwithalongone', role: 'A much longer role that runs over a few lines, to see how it sits', intro: 'A long sentence about a sample person that goes on for the full two hundred characters the admin panel lets you type, so the card has to grow without looking odd next to a shorter one. End.', bio: 'Text', links: [], support: true, photo: null, updatedAt: at},
+    {slug: 'sample-three', name: 'نمونہ شخص', role: 'نمونہ', intro: 'یہ ایک نمونہ ہے۔', bio: 'یہ ایک نمونہ ہے۔', links: [], support: false, photo: null, updatedAt: at}];
+  if (view.startsWith('demo') || /^sample-/.test(q.get('slug') || '')) team = demo;
+  if (view === 'demolist') return html(200, FRESH, teamPage(team));
   if (view === 'sitemap') return send(200, 'application/xml; charset=utf-8', 'public, max-age=0, s-maxage=3600', teamSitemap(team));
   if (view === 'list') return html(200, FRESH, teamPage(team));
 

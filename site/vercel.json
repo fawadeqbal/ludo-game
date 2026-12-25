@@ -7,7 +7,7 @@
   "regions": ["sin1"],
   "functions": {
     "api/*.js": {
-      "includeFiles": "og-assets/**",
+      "includeFiles": "{og-assets/**,lib/sample.json}",
       "maxDuration": 10
     }
   },
@@ -87,6 +87,10 @@
     {
       "source": "/watch/:code/",
       "destination": "/api/link?kind=watch&code=:code"
+    },
+    {
+      "source": "/team-demo/",
+      "destination": "/api/team?view=demolist"
     },
     {
       "source": "/team",
