@@ -4,7 +4,7 @@ export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;',
 export const abs = path => SITE_URL + (path.startsWith('/') ? path : '/' + path);
 
 // Bump when site.css or site.js change, so browsers fetch the new file.
-export const ASSET_V = '5';
+export const ASSET_V = '6';
 
 export const NAV = [
   {href: '/games/', label: 'Games', kids: [
@@ -25,7 +25,7 @@ export const NAV = [
 const FOOT = [
   ['Games', [['/games/ludo/', 'Ludo'], ['/games/carrom/', 'Carrom'], ['/games/snakes-and-ladders/', 'Snakes and ladders'], ['/games/double-six/', 'Double six dice'], ['/games/kat/', 'Kat'], ['/play-with-friends/', 'Play with friends']]],
   ['Compete', [['/ranked/', 'Ranked and seasons'], ['/tournaments/', 'Tournaments'], ['/clubs/', 'Clubs and leagues'], ['/rewards/', 'Rewards and calendar']]],
-  ['Help', [['/download/', 'Get the app'], ['/about/', 'About us'], ['/contact/', 'Contact us'], ['/faq/', 'FAQ'], ['/fair-play/', 'Fair play'], ['/privacy/', 'Privacy'], ['/terms/', 'Terms'], ['/delete-account/', 'Delete account']]]
+  ['Help', [['/download/', 'Get the app'], ['/about/', 'About us'], ['/team/', 'Our team'], ['/contact/', 'Contact us'], ['/faq/', 'FAQ'], ['/fair-play/', 'Fair play'], ['/privacy/', 'Privacy'], ['/terms/', 'Terms'], ['/delete-account/', 'Delete account']]]
 ];
 
 const icon = {
@@ -57,7 +57,7 @@ function header(path) {
   <div class="topr">${appBtn('header', 'glass sm')}${playBtn('Play now', GAME_URL, 'sm')}
     <details class="mnav"><summary aria-label="Menu">${icon.menu}</summary>
       <nav aria-label="Menu"><ul>${NAV.map(n => `<li><a href="${n.href}"${cur(n.href)}>${esc(n.label)}</a></li>${(n.kids || []).map(k => `<li class="kid"><a href="${k.href}"${cur(k.href)}>${esc(k.label)}</a></li>`).join('')}`).join('')}
-        <li class="kid"><a href="/fair-play/">Fair play</a></li></ul></nav></details>
+        <li class="kid"><a href="/fair-play/">Fair play</a></li><li class="kid"><a href="/team/"${cur('/team/')}>Our team</a></li></ul></nav></details>
   </div></div></header>`;
 }
 

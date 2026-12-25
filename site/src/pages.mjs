@@ -4,7 +4,7 @@ import {esc, playBtn, appBtn, shot, abs, icon} from '../lib/layout.mjs';
 import {gameLink, GAME_URL, BRAND} from '../lib/config.mjs';
 
 // The day the words or photos last changed, for the sitemap. Bump it when you edit a page.
-export const UPDATED = '2026-12-24';
+export const UPDATED = '2026-12-25';
 
 const sec = (inner, cls = '') => `<section class="sec ${cls}"><div class="wrap">${inner}</div></section>`;
 const split = (h, p, img, flip = false, cta = '') => sec(`<div class="split${flip ? ' flip' : ''}"><div class="copy">${h}${p}${cta}</div><div class="shots">${img}</div></div>`);
@@ -604,6 +604,7 @@ const about = {
     <p>Game Night is a free set of dice and board games: Ludo, Carrom, Snakes and ladders, Double six dice and Kat. One person makes a room, shares the link, and everyone plays live on their own phone, with chat and voice.</p>
     <h2>Who makes it</h2>
     <p>Game Night is made and run by ${BRAND.by}, an independent developer in Pakistan. It is built to be quick to open on any phone, in the browser or as an Android app, and it works in English and Urdu.</p>
+    <p><a href="/team/">Meet the team</a> behind it.</p>
     <h2>What we care about</h2></article>`)
     + sec(feats([
         {i: ICON.shield, t: 'Fair rolls', d: 'In online games every roll is made on the server, so nobody can fake one.', href: '/fair-play/', more: 'How fair play works'},
@@ -653,7 +654,7 @@ const contact = {
   og: {title: 'Contact us', sub: 'Help, feedback and account questions'},
   ld: [{'@context': 'https://schema.org', '@type': 'ContactPage', name: 'Contact Game Night', url: abs('/contact/')}],
   body: () => sec(`<article class="prose"><h1>Contact us</h1>
-    <p class="lead">Write to ${contactLink}. We read every message and reply as soon as we can.</p>
+    <p class="lead">Write to ${contactLink}. We read every message and reply as soon as we can. <a href="/team/">Meet the team</a> that answers.</p>
     <p class="ctas">${CONTACT ? `<a class="btn gold" href="mailto:${CONTACT}?subject=${encodeURIComponent('Game Night')}">Email us</a>` : ''}<a class="btn soft" href="/faq/">Read the FAQ</a></p>
     <h2>What to include</h2>
     <ul class="ticks"><li>Your player name or friend code (in your profile).</li><li>The game and room code, if it's about a game.</li><li>Your phone and browser, and a screenshot, if something went wrong.</li></ul>

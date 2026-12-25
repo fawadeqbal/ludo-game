@@ -41,5 +41,6 @@ Allow: /
 Disallow: /api/
 
 Sitemap: ${SITE_URL}/sitemap.xml
+Sitemap: ${SITE_URL}/sitemap-team.xml
 `);
 console.log(`Built ${PAGES.length} pages into dist/ for ${SITE_URL}`);
