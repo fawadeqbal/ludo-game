@@ -55,7 +55,9 @@ function TicketView({ ticket: t }: { ticket: TicketDetail }) {
           {t.priority !== "normal" && <Badge tone={PRIORITY_TONE[t.priority]}>{PRIORITY_NAMES[t.priority]} priority</Badge>}
           {t.needsReplySince && (
             <Badge tone="warn">
-              Player wrote <Time iso={t.needsReplySince} />, no answer yet
+              <span>
+                Player wrote <Time iso={t.needsReplySince} />, no answer yet
+              </span>
             </Badge>
           )}
         </div>
