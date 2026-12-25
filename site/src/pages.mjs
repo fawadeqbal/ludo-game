@@ -395,7 +395,7 @@ const faq = {
 
 // Legal pages, written from what the game and its servers actually do (see the repo's js/ and supabase/).
 // CONTACT is the address players write to for privacy questions and account deletion.
-const updated = 'December 23, 2026';
+const updated = 'December 25, 2026';
 const CONTACT = BRAND.contact;
 const contactLink = CONTACT ? `<a href="mailto:${CONTACT}">${CONTACT}</a>` : `${BRAND.by}`;
 
@@ -417,6 +417,7 @@ const privacy = {
       <li><b>Your games:</b> rooms you join, every roll and score, results, scorecards, rankings, tournaments, clubs and friends.</li>
       <li><b>Play money:</b> your coins, gems, items and their history.</li>
       <li><b>Room chat:</b> messages, emotes and stickers you send in a room. Players in that room can see them.</li>
+      <li><b>Support tickets:</b> what you write to our support team, the pictures you add, our answers, and the app version and phone model you wrote from. Only you and the people who answer players can see them.</li>
       <li><b>Reports:</b> if you report a player, we keep your report and who it is about so staff can review it.</li>
       <li><b>Blocked players:</b> if you block someone, in versions of the app that have it, we keep who you blocked so the game can keep them away from you.</li>
       <li><b>Settings:</b> such as language, sound and whether friends may watch your games.</li></ul>
@@ -445,7 +446,7 @@ const privacy = {
       <li><b>Voice chat</b>, in versions of the app that have it: your phone asks for the microphone the first time you join voice, never before. You can say no and still listen and play. The app uses the microphone only while you're in voice, and never records it. In Play nearby, your voice stays on the local network between the phones. See <a href="#voice">Voice chat</a> below for online rooms.</li>
       <li><b>Weekly cups</b>, in versions of the app that have them: if you set one up, we keep your phone's time zone with it, so it starts at the right hour.</li>
       <li><b>Notifications</b>, in versions of the app that have them: they're off until you turn them on, and your phone may ask you first. The app then registers with Firebase Cloud Messaging, a Google service, which gives it a random number for this installation. We keep that number with your account, to send your notifications. Their title and text pass through Google. Signing out or turning them off removes the number from our list and from Firebase. Without a connection, that happens the next time the app opens with one.</li>
-      <li><b>Not used:</b> the app doesn't ask for your contacts, and it has no camera permission. If you choose a profile photo, your phone's photo picker gives the app only that photo. If a later version needs another permission for a feature, we'll update this policy first, and your phone will ask you before the app can use it.</li>
+      <li><b>Not used:</b> the app doesn't ask for your contacts, and it has no camera permission. If you choose a profile photo or a picture for support, your phone's photo picker gives the app only that one. If a later version needs another permission for a feature, we'll update this policy first, and your phone will ask you before the app can use it.</li>
       <li><b>Downloading the app:</b> the file comes from GitHub, which sees your IP address and browser details, as for any download.</li></ul>
     <p>The app has no advertising and no outside analytics.</p>
     <h3>Visits to this website</h3>
@@ -480,6 +481,7 @@ const privacy = {
       <li>Your account and game history: until you delete your account.</li>
       <li>Guest accounts: deleted after 30 days without opening the game.</li>
       <li>Room chat: deleted after about 7 days.</li>
+      <li>Support tickets and their pictures: until you delete your account.</li>
       <li>Crash reports: from the Android app, Google starts deleting them after 90 days. Older ones from the game in a browser are deleted after 30 days.</li>
       <li>Website visits: each page view and click is deleted after about 90 days, and visit totals after about 13 months.</li>
       <li>Your devices: deleted 12 months after you last used them, or with your account. We keep at most 10 for each player.</li>
@@ -585,7 +587,7 @@ const deleteAccount = {
       <li>We'll confirm it's your account, delete it within 30 days, and reply when it's done.</li></ol>
     <p><b>Guest accounts</b> have no email, so you can't ask by email from one. You can delete the account in the game, or leave it: a guest account is deleted on its own after 30 days without opening the game, or you can clear the game from your browser or uninstall the app.</p>
     <h2>What is deleted</h2>
-    <p>Your sign-in, email, profile, photo, friends, play money, items, chat messages, settings and the list of your devices.</p>
+    <p>Your sign-in, email, profile, photo, friends, play money, items, chat messages, support tickets, settings and the list of your devices.</p>
     <h2>What may stay</h2>
     <p>Results of games you played with others stay on their scorecards and leaderboards, without your name. They show "Deleted player" instead. Reports made about you may be kept while needed for safety. Crash reports are deleted on their own: from 90 days for the Android app, and after 30 days for older ones from the game in a browser.</p>
     <p>Deleting an account can't be undone, and its play money and items can't be restored.</p>
@@ -654,7 +656,7 @@ const contact = {
   og: {title: 'Contact us', sub: 'Help, feedback and account questions'},
   ld: [{'@context': 'https://schema.org', '@type': 'ContactPage', name: 'Contact Game Night', url: abs('/contact/')}],
   body: () => sec(`<article class="prose"><h1>Contact us</h1>
-    <p class="lead">Write to ${contactLink}. We read every message and reply as soon as we can. <a href="/team/">Meet the team</a> that answers.</p>
+    <p class="lead">Write to ${contactLink}. We read every message and reply as soon as we can. In the app, open <b>Settings</b> and tap <b>Write to support</b> to chat with us there. <a href="/team/">Meet the team</a> that answers.</p>
     <p class="ctas">${CONTACT ? `<a class="btn gold" href="mailto:${CONTACT}?subject=${encodeURIComponent('Game Night')}">Email us</a>` : ''}<a class="btn soft" href="/faq/">Read the FAQ</a></p>
     <h2>What to include</h2>
     <ul class="ticks"><li>Your player name or friend code (in your profile).</li><li>The game and room code, if it's about a game.</li><li>Your phone and browser, and a screenshot, if something went wrong.</li></ul>
