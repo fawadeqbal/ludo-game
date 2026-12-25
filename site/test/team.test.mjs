@@ -24,6 +24,7 @@ test('the team page lists everyone in order, with support', async () => {
   assert.ok(r.text.indexOf('Ali Raza') < r.text.indexOf('href="/team/sana/"'));
   assert.match(r.text, /<title>The team behind Game Night<\/title>/);
   assert.match(r.text, /\/team-photo\/ali-raza\.jpg\?v=\w+/); assert.match(r.text, />S<\/span><\/span>/);
+  assert.match(r.text, /tphoto t0/); assert.match(r.text, /tphoto t1/);
   assert.match(r.text, /Ali Raza is also Game Night's support team/);
   assert.ok(!r.text.includes('<b>things')); assert.match(r.text, /rel="canonical" href="[^"]+\/team\/"/);
 });

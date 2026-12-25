@@ -15,7 +15,8 @@ export async function fetchTeam(ms = 4000) {
   if (!r.ok) throw new Error(`site_team answered ${r.status}`);
   const v = await r.json();
   if (!Array.isArray(v)) throw new Error('site_team gave no list');
-  return v.filter(p => p && p.name && cleanSlug(p.slug));
+  // `tone`: the colour behind the initials when there's no photo. Four in turn, so neighbours differ.
+  return v.filter(p => p && p.name && cleanSlug(p.slug)).map((p, i) => ({...p, tone: i % 4}));
 }
 
 /** A person's photo file, or null. Storage gives it out only while the person is shown. */
@@ -36,13 +37,10 @@ export const initials = name => String(name || '').split(/\s+/).filter(Boolean).
 const first = p => String(p.name).split(' ')[0];
 export const andList = a => a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`;
 
-// Four looks for the initials that stand in for a missing photo. The same person always gets the same one.
-const tone = p => [...p.slug].reduce((n, c) => (n * 31 + c.codePointAt(0)) % 9973, 7) % 4;
-
 const photo = (p, {alt = '', eager = false, cls = ''} = {}) => {
   const src = photoUrl(p);
   // The initials stay underneath, so a photo that fails to load leaves them instead of a gap.
-  return `<span class="tphoto t${tone(p)} ${cls}"><span aria-hidden="true">${esc(initials(p.name))}</span>${src
+  return `<span class="tphoto t${p.tone} ${cls}"><span aria-hidden="true">${esc(initials(p.name))}</span>${src
     ? `<img src="${esc(src)}" alt="${esc(alt)}" width="800" height="800" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" onerror="this.remove()">` : ''}</span>`;
 };
 
