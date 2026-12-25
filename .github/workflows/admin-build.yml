@@ -1,0 +1,45 @@
+# Builds the admin panel on GitHub, so nobody has to do it on their own computer.
+# Push a branch called admin-build/<anything> with changes in admin-panel/. This checks and builds the panel, and adds the
+# built files (admin/) to that same branch. The live panel changes only when the branch is merged into main, so a build
+# that fails leaves it as it is.
+name: Build the admin panel
+
+on:
+  push:
+    branches: ["admin-build/**"]
+    paths: ["admin-panel/**", ".github/workflows/admin-build.yml"]
+
+permissions:
+  contents: write
+
+concurrency: admin-build-${{ github.ref }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: admin-panel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: admin-panel/package-lock.json
+      - run: npm ci
+      - run: npx next typegen
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run publish-build
+      - name: Add the built panel to this branch
+        run: |
+          cd ..
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A admin
+          git diff --cached --quiet && echo "Nothing changed" && exit 0
+          git commit -m "Admin panel: built from ${GITHUB_SHA::7}"
+          git push
