@@ -222,13 +222,13 @@ grant execute on function public.admin_site_team(), public.admin_site_team_save(
 -- In Fawad's words (25 December 2026). Only when nobody is there yet, so running this again never brings anyone back.
 insert into public.site_team (slug, name, role, intro, bio, support, published, sort)
 select * from (values
+  ('fawad-iqbal', 'Fawad Iqbal', 'Owner, designer and developer', 'Fawad owns Game Night, and designed and developed everything in it.',
+   E'Fawad is the owner of Game Night, and designed and developed all of it.\n\nThe idea came from Haroon, and Haroon, Mehtab and Ibad helped bring in new features and fix bugs along the way.', true, true, 1),
   ('haroon-iqbal', 'Haroon Iqbal', 'The idea, features and testing', 'Haroon had the idea for Game Night, and helped bring new features to it.',
-   E'Game Night started with Haroon, who gave Fawad the idea for it.\n\nHaroon also helped bring new features to the game, and helped refine it and fix bugs by testing it in real time.', true, true, 1),
+   E'Game Night started with Haroon, who gave Fawad the idea for it.\n\nHaroon also helped bring new features to the game, and helped refine it and fix bugs by testing it in real time.', true, true, 2),
   ('mehtab-iqbal', 'Mehtab Iqbal', 'Features and testing', 'Mehtab helped bring new features to Game Night, and tested it in real time.',
-   E'Mehtab helped a lot in bringing new features to Game Night.\n\nMehtab also helped refine the game and fix its bugs by testing it in real time.', true, true, 2),
+   E'Mehtab helped a lot in bringing new features to Game Night.\n\nMehtab also helped refine the game and fix its bugs by testing it in real time.', true, true, 3),
   ('ibad-khan', 'Ibad Khan', 'Features and testing', 'Ibad helped add new features to Game Night, and find and fix its bugs.',
-   E'Ibad helped a lot in bringing new features to Game Night.\n\nIbad also helped refine the game and fix its bugs by testing it in real time.', true, true, 3),
-  ('fawad-iqbal', 'Fawad Iqbal', 'Design and development', 'Fawad designed and developed everything in Game Night.',
-   E'Fawad designed and developed Game Night, all of it.\n\nThe idea came from Haroon, and Haroon, Mehtab and Ibad helped bring in new features and fix bugs along the way.', true, true, 4)
+   E'Ibad helped a lot in bringing new features to Game Night.\n\nIbad also helped refine the game and fix its bugs by testing it in real time.', true, true, 4)
 ) as v(slug, name, role, intro, bio, support, published, sort)
 where not exists (select 1 from public.site_team);

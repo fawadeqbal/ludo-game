@@ -15,7 +15,7 @@ do $$
 declare v jsonb; e text; h uuid; x uuid; ph constant text := '11111111-1111-4111-8111-111111111111.jpg'; bad text;
 begin
   v := public.site_team();
-  perform pg_temp.ok(jsonb_array_length(v) = 4 and v -> 0 ->> 'slug' = 'haroon-iqbal' and v -> 3 ->> 'slug' = 'fawad-iqbal', 'the first four, in order: ' || v::text);
+  perform pg_temp.ok(jsonb_array_length(v) = 4 and v -> 0 ->> 'slug' = 'fawad-iqbal' and v -> 3 ->> 'slug' = 'ibad-khan', 'the first four, in order: ' || v::text);
   perform pg_temp.ok(not (v -> 0) ? 'id' and not (v -> 0) ? 'updatedBy' and not (v -> 0) ? 'published', 'only public fields');
   perform pg_temp.ok(has_function_privilege('anon', 'public.site_team()', 'execute') and not has_function_privilege('anon', 'public.admin_site_team()', 'execute')
     and not has_function_privilege('anon', 'public.admin_site_team_save(jsonb, text)', 'execute') and not has_function_privilege('anon', 'public.admin_site_team_delete(uuid, text)', 'execute')
@@ -67,7 +67,7 @@ begin
   v := public.admin_site_team();
   perform pg_temp.ok(pg_temp.err(format('select public.admin_site_team_order(%L)', array[x])) like 'The team changed meanwhile%', 'the order names everyone');
   v := public.admin_site_team_order(array[x] || (select array_agg((p ->> 'id')::uuid order by o) from jsonb_array_elements(v) with ordinality a(p, o) where (p ->> 'id')::uuid <> x));
-  perform pg_temp.ok(v -> 0 ->> 'slug' = 'test-person' and v -> 1 ->> 'slug' = 'haroon-iqbal' and v -> 4 ->> 'slug' = 'fawad-iqbal', 'reordered');
+  perform pg_temp.ok(v -> 0 ->> 'slug' = 'test-person' and v -> 1 ->> 'slug' = 'fawad-iqbal' and v -> 4 ->> 'slug' = 'ibad-khan', 'reordered');
 
   -- Every change is in the audit log, and saving no change adds nothing.
   select count(*)::text into e from public.admin_audit where action = 'site.team';
