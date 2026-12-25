@@ -80,7 +80,7 @@ create table if not exists public.support_tickets (
   status text not null default 'open' check (status in ('open', 'in_progress', 'waiting', 'resolved', 'closed')),
   priority text not null default 'normal' check (priority in ('low', 'normal', 'high', 'urgent')),
   assigned_to uuid references auth.users(id) on delete set null,
-  app text check (char_length(app) <= 60),       -- the app's version and phone, as the app says it
+  app text check (char_length(app) <= 120),      -- the app's version and phone (0081); empty in a browser
   created_at timestamptz not null default now(),
   last_at timestamptz not null default now(),    -- the last message either side can see
   last_side text not null default 'player' check (last_side in ('player', 'staff')),
@@ -298,7 +298,8 @@ begin
   if not found then return null; end if;
   update public.support_tickets x set player_seen_at = now() where x.id = p_id returning * into t;
   update public.notifications n set read_at = now() where n.user_id = v_uid and n.ref = 'support:' || p_id and n.read_at is null;
-  if v_news then perform private.support_touch(p_id, false); end if;
+  -- The list behind it and their other phones show it as read too.
+  if v_news then perform private.support_touch(p_id); end if;
   return private.support_ticket_json(t) || jsonb_build_object('messages', coalesce((
     select jsonb_agg(jsonb_build_object('id', m.id, 'mine', m.side = 'player', 'kind', m.kind, 'body', m.body, 'files', m.files,
       'at', m.created_at, 'request', case when m.author_id = v_uid then m.request_id end) order by m.id)
@@ -317,7 +318,7 @@ begin
   end if;
 end $$;
 
-create or replace function public.support_open(p_topic text, p_subject text, p_body text, p_files text[] default '{}', p_app text default null, p_request uuid default null)
+create or replace function public.support_open(p_topic text, p_subject text, p_body text, p_files text[] default '{}', p_request uuid default null)
 returns bigint language plpgsql security definer set search_path = '' as $$
 declare v_uid uuid := (select auth.uid()); v_subject text := btrim(regexp_replace(coalesce(p_subject, ''), '\s+', ' ', 'g'));
   v_body text := btrim(replace(coalesce(p_body, ''), E'\r', ''), E' \n\t'); v_files text[]; t public.support_tickets; v_old bigint;
@@ -343,7 +344,8 @@ begin
   perform private.support_brake(v_uid);
   v_files := private.support_files(p_files, v_uid::text);
   insert into public.support_tickets (user_id, topic, subject, app)
-  values (v_uid, p_topic, v_subject, nullif(left(btrim(coalesce(p_app, '')), 60), '')) returning * into t;
+  values (v_uid, p_topic, v_subject, (select left(concat_ws(', ', 'Game Night ' || d.app_version, coalesce(d.model, d.brand), case d.platform when 'ios' then 'iOS' else 'Android' end || ' ' || d.os_version), 120)
+    from public.app_devices d where d.user_id = v_uid and d.last_seen > now() - interval '3 days' order by d.last_seen desc limit 1)) returning * into t;
   insert into public.support_messages (ticket_id, author_id, side, body, files, request_id) values (t.id, v_uid, 'player', v_body, v_files, p_request);
   perform private.support_touch(t.id);
   perform private.support_tell_staff(t, private.admin_name(v_uid) || ' needs help');

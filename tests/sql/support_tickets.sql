@@ -48,9 +48,10 @@ begin
     perform pg_temp.ok(pg_temp.err(q) <> 'none', 'refused: ' || left(q, 60));
   end loop;
   perform pg_temp.ok(pg_temp.err(format($q$select public.support_open('coins', 'Lost coins', 'Hi', %L)$q$, array[pic])) like 'A picture didn''t arrive%', 'a picture that isn''t there');
+  perform public.device_seen(gen_random_uuid(), '{"platform": "android", "model": "Pixel 7", "os": "14", "version": "1.9.0"}');
   insert into storage.objects (bucket_id, name) values ('support', pic), ('support', spic), ('support', npic);
-  t := public.support_open('coins', '  Lost   coins ', E' I lost 500\r\ncoins ', array[pic], '1.9.0, Pixel 7', r);
-  perform pg_temp.ok(public.support_open('coins', 'Lost coins', 'I lost', '{}', null, r) = t, 'the same one sent again is one ticket');
+  t := public.support_open('coins', '  Lost   coins ', E' I lost 500\r\ncoins ', array[pic], r);
+  perform pg_temp.ok(public.support_open('coins', 'Lost coins', 'I lost', '{}', r) = t, 'the same one sent again is one ticket');
   v := public.support_ticket(t);
   perform pg_temp.ok(v ->> 'subject' = 'Lost coins' and v ->> 'status' = 'open' and jsonb_array_length(v -> 'messages') = 1 and v -> 'messages' -> 0 ->> 'body' = E'I lost 500\ncoins'
     and v -> 'messages' -> 0 ->> 'request' = r::text and not (v ->> 'unread')::boolean and v -> 'messages' -> 0 -> 'files' ->> 0 = pic, 'opened: ' || v::text);
@@ -73,6 +74,7 @@ begin
   end loop;
   perform pg_temp.as_user('v');
   v := public.admin_ticket_get(t);
+  perform pg_temp.ok(v ->> 'app' = 'Game Night 1.9.0, Pixel 7, Android 14', 'the phone: ' || coalesce(v ->> 'app', '-'));
   perform pg_temp.ok(v ->> 'email' like 'a***@%' and (select staff_seen_at is null from public.support_tickets where id = t), 'a viewer looks, with the e-mail hidden and without a "seen"');
   foreach q in array array[format('admin_ticket_reply(%s, %L)', t, 'x'), format('admin_ticket_reply(%s, %L, p_note => true)', t, 'x'), format('admin_ticket_status(%s, %L)', t, 'closed'),
       format('admin_ticket_assign(%s, %L)', t, pg_temp.id('v')), format('admin_ticket_priority(%s, %L)', t, 'high')] loop
