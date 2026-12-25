@@ -295,6 +295,23 @@ export interface SiteApp {
   buttons: { button: string; path: string; downloads: number; visits: number }[];
 }
 
+/** Someone on the website's team page (admin_site_team, 0086). `photo` is a file in Storage > team. */
+export interface SiteMember {
+  id: string;
+  slug: string;
+  name: string;
+  role: string;
+  intro: string;
+  bio: string;
+  links: { label: string; url: string }[];
+  support: boolean;
+  photo: string | null;
+  published: boolean;
+  sort: number;
+  updatedAt: string;
+  updatedBy: string | null;
+}
+
 export interface SiteAnalytics {
   days: number;
   generatedAt: string;
