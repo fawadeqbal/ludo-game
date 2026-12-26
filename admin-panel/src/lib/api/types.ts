@@ -1,3 +1,4 @@
+import type { SiteBoard, SiteMode } from "@/features/website/theme";
 import type { Permission } from "@/lib/permissions";
 
 /**
@@ -293,6 +294,14 @@ export interface SiteApp {
   updatedAt: string;
   updatedBy: string | null;
   buttons: { button: string; path: string; downloads: number; visits: number }[];
+}
+
+/** The website's theme (admin_site_theme, 0088). Never changed yet: updatedAt is null. */
+export interface SiteTheme {
+  board: SiteBoard;
+  mode: SiteMode;
+  updatedAt: string | null;
+  updatedBy: string | null;
 }
 
 /** Someone on the website's team page (admin_site_team, 0086). `photo` is a file in Storage > team. */

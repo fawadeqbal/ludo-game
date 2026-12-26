@@ -11,9 +11,9 @@ drawn by `lib/og.mjs`), `sitemap.xml` and `robots.txt`. Only describe what the g
 
 ## Photos
 Every phone photo is taken from the real game with sample players, so nobody's data is in them:
-`tools/shots/README.md` says how to take them.
-They're saved in `src/assets/img/shots/`, with larger copies in `og-assets/` for the share pictures. Run it again after the
-game's screens change, and raise `ASSET_V` in `lib/layout.mjs` so visitors get the new ones.
+`tools/shots/README.md` says how to take them, on GitHub or on your own machine.
+They're saved in `src/assets/img/shots/`, with larger copies in `og-assets/` for the share pictures. Take them again after the
+game's screens change, and raise `ASSET_V` in `lib/layout.mjs`: browsers keep each photo for a year otherwise.
 
 ## The Android app's download button
 Every "Get the app" button leads to `/download/`, or straight to the APK on an Android phone. The link is set in the
@@ -24,6 +24,15 @@ admin panel under **Website > Android app** (saved by `supabase/migrations/0077_
 - Each download is counted on the Website page, by button and page.
 
 `npm test` checks what visitors get for each kind of link.
+
+## The theme
+The colours are tokens at the top of `src/assets/site.css`, and nothing on the site names a board's colour by itself. Staff choose a
+board of the game, in light, dark or like the visitor's phone, in the admin panel under **Website > Theme** (saved by
+`supabase/migrations/0088_site_theme.sql`). `/theme.css` (`api/theme.js`) then sets the tokens on every page, within a few minutes and
+with no deploy. `lib/theme.mjs` works them out from the board, and keeps text readable on each one; `npm test` checks that.
+- To try a theme in one tab: `/?theme=midnight&mode=dark`.
+- The logo (`src/assets/img/mark.svg`) has no background, so it is the same on every theme. The app icon stays red.
+- Share pictures follow too: those of shared game links at once, those of the pages with the next deploy.
 
 ## The team
 `/team/` lists the people behind the game, and each has a page: `/team/haroon-iqbal/`. Who is there, the words, the order and

@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import satori from 'satori';
 import {Resvg} from '@resvg/resvg-js';
 import {BRAND} from './config.mjs';
+import {FIRST, getTheme, tokens} from './theme.mjs';
 
 const here = p => new URL(p, import.meta.url);
 let FONTS, MARK;
@@ -17,7 +18,8 @@ async function assets() {
       {name: 'Nunito', data: n8, weight: 800, style: 'normal'},
       {name: 'Naskh', data: ar, weight: 700, style: 'normal'}
     ];
-    MARK = 'data:image/png;base64,' + (await readFile(here('../og-assets/mark.png'))).toString('base64');
+    // The logo without its red tile: it is the same on every theme's background.
+    MARK = 'data:image/svg+xml;base64,' + (await readFile(here('../og-assets/mark.svg'))).toString('base64');
   }
   return {fonts: FONTS, mark: MARK};
 }
@@ -33,7 +35,7 @@ const LIFT = {ludo: -110, carrom: -130, kat: -130, snakes: -130, 'double-six-hit
  * card: {kicker, title, sub, chips: [], avatar (url or null), initial, rows: [[left, right]]}
  */
 export async function renderCard(card) {
-  const {fonts, mark} = await assets();
+  const {fonts, mark} = await assets(), board = tokens((await getTheme().catch(() => FIRST)).board);
   const title = String(card.title || BRAND.name).slice(0, 60);
   const size = title.length > 34 ? 64 : title.length > 22 ? 78 : 92;
   const left = h({flexDirection: 'column', width: 760, justifyContent: 'center', paddingRight: 30},
@@ -49,12 +51,12 @@ export async function renderCard(card) {
     card.shot ? h({width: 300, height: 520, borderRadius: 34, overflow: 'hidden', border: '9px solid #1b0a0d', marginTop: 20}, img('data:image/jpeg;base64,' + (await readFile(here(`../og-assets/shot-${card.shot}.jpg`))).toString('base64'), {width: 300, height: 649, marginTop: LIFT[card.shot] || 0}))
       : card.avatar ? img(card.avatar, {width: 220, height: 220, borderRadius: 999, border: `8px solid ${BRAND.gold}`, objectFit: 'cover'})
       : card.initial ? h({width: 220, height: 220, borderRadius: 999, background: BRAND.gold, color: '#4a1d00', alignItems: 'center', justifyContent: 'center', fontFamily: 'Lilita, Naskh', fontSize: 120}, card.initial)
-      : img(mark, {width: 260, height: 260, borderRadius: 56})
+      : img(mark, {width: 290, height: 290})
   );
-  const tree = h({width: 1200, height: 630, flexDirection: 'column', background: `linear-gradient(150deg, ${BRAND.red2 || '#c42a40'} 0%, ${BRAND.red} 45%, ${BRAND.redDeep} 100%)`, padding: '54px 64px'},
+  const tree = h({width: 1200, height: 630, flexDirection: 'column', background: `linear-gradient(150deg, ${board.red2} 0%, ${board.red} 45%, ${board.deep} 100%)`, padding: '54px 64px'},
     h({width: 1072, height: 452}, left, right),
     h({alignItems: 'center', width: 1072, height: 60, marginTop: 10},
-      img(mark, {width: 52, height: 52, borderRadius: 12}),
+      img(mark, {width: 58, height: 58}),
       h({fontFamily: 'Lilita', fontSize: 34, color: '#fff', marginLeft: 14}, BRAND.name),
       h({fontFamily: 'Nunito', fontWeight: 700, fontSize: 24, color: '#ffe9c9', marginLeft: 'auto'}, card.footer || 'Free to play in your browser'))
   );

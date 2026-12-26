@@ -110,6 +110,7 @@ ${p.noindex ? '<meta name="robots" content="noindex">' : `<meta name="robots" co
 <link rel="preload" href="/assets/fonts/lilita-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/nunito-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/site.css?v=${ASSET_V}">
+<link rel="stylesheet" href="/theme.css" id="theme">
 <meta property="og:site_name" content="${BRAND.name}">
 <meta property="og:type" content="${p.ogType || 'website'}">
 <meta property="og:title" content="${esc(p.ogTitle || p.title)}">

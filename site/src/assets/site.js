@@ -1,3 +1,18 @@
+// The theme. ?theme=midnight&mode=dark tries another one in this tab only, for the admin panel's Try it button.
+// The browser's own bar takes the colour of the header.
+(() => {
+  const css = document.getElementById('theme'), bar = document.querySelector('meta[name=theme-color]'), q = new URLSearchParams(location.search);
+  const paint = () => { const c = getComputedStyle(document.documentElement).getPropertyValue('--red').trim(); if (c && bar) bar.content = c; };
+  let ask = null;
+  try {
+    if (q.has('theme')) sessionStorage.setItem('gn.theme', new URLSearchParams({board: q.get('theme'), mode: q.get('mode') || 'light'}));
+    ask = sessionStorage.getItem('gn.theme');
+  } catch {}
+  if (css && ask) { css.addEventListener('load', paint); css.href = '/theme.css?' + ask; }
+  paint();
+  matchMedia('(prefers-color-scheme:dark)').addEventListener('change', paint);
+})();
+
 // Close the phone menu when a link in it is tapped or Escape is pressed.
 (() => {
   const m = document.querySelector('.mnav');

@@ -46,8 +46,9 @@ jobs:
           for f in front gateway; do tail -n 20 $WORK/$f.log; done
       - name: The website before and after
         run: |
-          (cd site && node build.mjs)
-          node site/tools/shots/pages.cjs "$PWD/site/dist" "$PWD/site/review/after"
+          (cd site && npm test && npm run check && node build.mjs)
+          mkdir -p site/review/og && cp site/dist/og/{home,games-ludo,ranked}.png site/review/og/
+          THEMES="midnight/light midnight/dark emerald/light onyx/dark ocean/light sakura/light" node site/tools/shots/pages.cjs "$PWD/site/dist" "$PWD/site/review/after"
           if [ ! -d site/review/before ]; then
             git fetch -q --depth 1 origin main && git worktree add -q /tmp/main FETCH_HEAD
             (cd /tmp/main/site && npm ci && node build.mjs)
