@@ -1,0 +1,63 @@
+# Takes the website's app photos on GitHub, so nobody needs Docker or a browser for it (see site/tools/shots/README.md).
+# Push a branch called site-shots/<anything>. The newest commit message says what to take:
+#   "shots: all", "shots: ludo carrom", or nothing about shots, for only the pages.
+# The photos, and pictures of every page before and after, are added to that same branch. Pictures of the pages go in
+# site/review/, which is taken out before the branch is merged. The live website changes only with a merge into main.
+name: Take the website's photos
+
+on:
+  push:
+    branches: ["site-shots/**"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: site-shots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  photos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      WORK: /tmp/site-shots
+      SAID: ${{ github.event.head_commit.message }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-color-emoji >/dev/null
+          cd site && npm ci
+          cd tools/shots && npm install --no-save --no-package-lock --prefix . playwright@1.66.1
+          npx playwright install --with-deps chromium
+      - name: Photos of the app
+        run: |
+          names=$(printf '%s\n' "$SAID" | sed -n 's/^.*shots: *\([a-z0-9 -]*\).*$/\1/p' | head -1)
+          [ -z "$names" ] && echo "No photos asked for" && exit 0
+          [ "$names" = all ] && names=
+          bash site/tools/shots/stack.sh
+          node site/tools/shots/shots.cjs $names
+          mkdir -p site/review/app
+          for f in $WORK/png/match-*.png; do [ -e "$f" ] && ffmpeg -v error -y -i "$f" -vf scale=520:-2 -quality 84 "site/review/app/$(basename "$f" .png).webp"; done
+          tail -20 $WORK/front.log $WORK/gateway.log
+      - name: The website before and after
+        run: |
+          (cd site && node build.mjs)
+          node site/tools/shots/pages.cjs "$PWD/site/dist" "$PWD/site/review/after"
+          if [ ! -d site/review/before ]; then
+            git fetch -q --depth 1 origin main && git worktree add -q /tmp/main FETCH_HEAD
+            (cd /tmp/main/site && npm ci && node build.mjs)
+            node site/tools/shots/pages.cjs /tmp/main/site/dist "$PWD/site/review/before"
+          fi
+      - name: Add the photos to this branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A site/src/assets/img/shots site/og-assets site/review
+          git diff --cached --quiet && echo "Nothing changed" && exit 0
+          git commit -m "Website photos, taken from ${GITHUB_SHA::7}"
+          git push
