@@ -14,6 +14,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Avatar, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/controls";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { useCan, useMe } from "@/features/auth/session";
+import { ticketsOfHref } from "@/features/support/api";
 import { staffHref } from "@/features/team/api";
 import { rpc } from "@/lib/api/client";
 import type { PlayerDetail } from "@/lib/api/types";
@@ -175,6 +176,15 @@ function PlayerView({ player: p }: { player: PlayerDetail }) {
                   { label: "Last sign-in", value: <Time iso={p.lastSignInAt} /> },
                   { label: "Signed in on", value: `${p.counts.sessions} device${p.counts.sessions === 1 ? "" : "s"}` },
                   { label: "Notifications", value: p.counts.pushDevices ? `On for ${p.counts.pushDevices} device${p.counts.pushDevices === 1 ? "" : "s"}` : "Off" },
+                  {
+                    label: "Support tickets",
+                    hidden: !can(P.TicketsView),
+                    value: (
+                      <Link href={ticketsOfHref(p.id)} className="text-primary hover:underline">
+                        See their tickets
+                      </Link>
+                    ),
+                  },
                   { label: "Lets friends watch", value: p.watchable ? "Yes" : "No" },
                   { label: "Invited by", value: p.invitedBy ? <UserCell user={{ id: p.invitedBy.id, name: p.invitedBy.name, avatarUrl: avatarUrl(p.invitedBy.avatarPath) ?? undefined }} size={22} /> : "—" },
                   { label: "Invited", value: `${format.number(p.counts.invited)} people` },

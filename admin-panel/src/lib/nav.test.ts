@@ -31,6 +31,14 @@ describe("website nav", () => {
   });
 });
 
+describe("support nav", () => {
+  it("lights Tickets on the list and on a ticket", () => {
+    expect(isActive("/support/", item("/support"))).toBe(true);
+    expect(isActive("/support/view/", item("/support"))).toBe(true);
+    expect(isActive("/players/view/", item("/support"))).toBe(false);
+  });
+});
+
 describe("players nav", () => {
   it("lights Players on a player's page", () => {
     expect(isActive("/players/view/", item("/players"))).toBe(true);

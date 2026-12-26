@@ -13,6 +13,7 @@ import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } fr
 import { useTheme } from "@/components/theme";
 import { useCan, useMe, useSignOut } from "@/features/auth/session";
 import { opsKeys, type Badges } from "@/features/ops/api";
+import { useTicketsBadge, useTicketsLive } from "@/features/support/api";
 import { rpc } from "@/lib/api/client";
 import type { Dashboard } from "@/lib/api/types";
 import { avatarUrl } from "@/lib/supabase";
@@ -27,6 +28,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [paletteOpen, setPaletteOpen] = React.useState(false);
   const pathname = usePathname();
+  useTicketsLive();
 
   React.useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- close the drawer after navigating
@@ -112,7 +114,8 @@ function Sidebar() {
     refetchInterval: 60_000,
     retry: false,
   });
-  const counts = { errorsDay: badges?.errorsDay ?? summary?.errorsDay, reportsOpen: badges?.reportsOpen ?? undefined, roomsPlaying: badges?.roomsPlaying ?? undefined };
+  const { data: ticketsWaiting } = useTicketsBadge();
+  const counts = { ticketsWaiting, errorsDay: badges?.errorsDay ?? summary?.errorsDay, reportsOpen: badges?.reportsOpen ?? undefined, roomsPlaying: badges?.roomsPlaying ?? undefined };
 
   return (
     <>
