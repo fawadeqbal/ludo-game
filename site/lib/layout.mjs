@@ -4,7 +4,7 @@ export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;',
 export const abs = path => SITE_URL + (path.startsWith('/') ? path : '/' + path);
 
 // Bump when site.css, site.js or the photos change, so browsers fetch the new files: they keep them for a year.
-export const ASSET_V = '8';
+export const ASSET_V = '9';
 
 export const NAV = [
   {href: '/games/', label: 'Games', kids: [
