@@ -6,7 +6,6 @@ const s=https.createServer({key:fs.readFileSync(process.env.WORK+'/k.pem'),cert:
  if(q.headers.host.includes('supabase')){ if(q.url.startsWith('/storage')){r.writeHead(404,{'access-control-allow-origin':'*','cross-origin-resource-policy':'cross-origin'});return r.end()}
   const p=http.request({port:54321,path:q.url,method:q.method,headers:q.headers},u=>{r.writeHead(u.statusCode,u.headers);u.pipe(r)});p.on('error',()=>{r.writeHead(502);r.end()});return q.pipe(p)}
  const P=new URL(q.url,'https://x').pathname;
- if(P.startsWith('/admin/')){let a=path.join(__dirname,'../../..',P);if(a.endsWith('/'))a+='index.html';if(!fs.existsSync(a)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':{'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.woff2':'font/woff2'}[path.extname(a)]||'application/octet-stream'});return r.end(fs.readFileSync(a))}
  const f=await get(P);if(!f){r.writeHead(502);return r.end()}
  let st=200;const h={};for(const l of fs.readFileSync(f+'.h','utf8').split(/\r?\n/)){const m=l.match(/^HTTP\/\S+ (\d+)/);if(m){st=+m[1];continue}const i=l.indexOf(':');if(i>0){const k=l.slice(0,i).toLowerCase();if(['content-type','cross-origin-embedder-policy','cross-origin-opener-policy','cross-origin-resource-policy','cache-control'].includes(k))h[k]=l.slice(i+1).trim()}}
  if(st>=400)console.log(st,P);r.writeHead(st,h);r.end(fs.readFileSync(f))});

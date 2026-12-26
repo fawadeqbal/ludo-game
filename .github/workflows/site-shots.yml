@@ -40,7 +40,6 @@ jobs:
           [ -z "$names" ] && echo "No photos asked for" && exit 0
           [ "$names" = all ] && names=
           bash site/tools/shots/stack.sh
-          case "$SAID" in *"admin check"*) node site/tools/shots/admin-check.cjs "$PWD/site/review/admin";; esac
           # The runner draws slowly, so each screen gets more time there.
           export SLOW=1.9 AT_ONCE=1 FRAMES=0; [ -n "$names" ] && export FRAMES=6
           node site/tools/shots/shots.cjs $names
