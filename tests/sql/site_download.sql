@@ -12,7 +12,7 @@ insert into public.admin_staff (user_id, role_id) select '00000000-0000-0000-000
 do $$
 declare v jsonb; e text; k text := (select key from private.site_key); i jsonb := '{"source": "direct", "device": "phone", "os": "Android"}';
 begin
-  perform pg_temp.ok(public.site_config() = '{"android": null}', 'off by default');
+  perform pg_temp.ok(public.site_config() - 'theme' = '{"android": null}', 'off by default');
   perform pg_temp.ok(has_function_privilege('anon', 'public.site_config()', 'execute') and not has_function_privilege('anon', 'public.admin_site_app_save(jsonb, text)', 'execute')
     and not has_table_privilege('anon', 'public.site_settings', 'select'), 'visitors can only read site_config');
   perform pg_temp.as_user('a');
@@ -37,6 +37,6 @@ begin
   v := public.admin_site_app(7) -> 'buttons' -> 0;
   perform pg_temp.ok(v ->> 'button' = 'header_apk' and v ->> 'downloads' = '1' and v ->> 'path' = '/', 'by button: ' || v::text);
   perform public.admin_site_app_save('{"on": false}');
-  perform pg_temp.ok(public.site_config() = '{"android": null}', 'off hides the link');
+  perform pg_temp.ok(public.site_config() - 'theme' = '{"android": null}', 'off hides the link');
 end $$;
 select 'site download: ok' as result;

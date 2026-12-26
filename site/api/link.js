@@ -16,7 +16,7 @@ export default async function handler(req, res) {
   const body = `<section class="sec"><div class="wrap invite">
     <div class="icard">
       ${av ? `<img class="av" src="${esc(av)}" alt="" width="84" height="84">` : `<div class="av" aria-hidden="true">${esc(d.initial || '🎲')}</div>`}
-      ${d.kicker ? `<p class="kicker" style="background:var(--paper);color:var(--red)">${esc(d.kicker)}</p>` : ''}
+      ${d.kicker ? `<p class="kicker" style="background:var(--paper);color:var(--link)">${esc(d.kicker)}</p>` : ''}
       <h1>${esc(d.title)}</h1>
       <p>${esc(d.sub)}</p>
       ${d.chips ? `<div class="chips">${d.chips.map(c => `<span>${esc(c)}</span>`).join('')}</div>` : ''}

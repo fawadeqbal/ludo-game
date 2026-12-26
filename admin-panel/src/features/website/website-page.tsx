@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { DaysSwitch, Delta, KpiCard, pct, ratio } from "../dashboard/shared";
 import { AppDownloadCard } from "./app-download";
 import { SITE_URL } from "./site";
+import { ThemeCard } from "./theme-card";
 
 const share = (n: number, total: number) => (total > 0 ? format.percent(n / total) : "—");
 const where = (v: { city: string | null; region?: string | null; country: string | null }) =>
@@ -151,6 +152,8 @@ export function WebsitePage() {
           delta={c && p && c.medianSeconds > 0 && <Delta cur={c.medianSeconds} prev={p.medianSeconds} label={vs} />}
         />
       </div>
+
+      <ThemeCard />
 
       <AppDownloadCard days={days} downloads={c?.downloads} visits={c?.downloaded} />
 

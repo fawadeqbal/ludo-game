@@ -3,8 +3,8 @@ import {SITE_URL, GAME_URL, BRAND, VERIFY} from './config.mjs';
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 export const abs = path => SITE_URL + (path.startsWith('/') ? path : '/' + path);
 
-// Bump when site.css or site.js change, so browsers fetch the new file.
-export const ASSET_V = '7';
+// Bump when site.css, site.js or the photos change, so browsers fetch the new files: they keep them for a year.
+export const ASSET_V = '8';
 
 export const NAV = [
   {href: '/games/', label: 'Games', kids: [
@@ -44,9 +44,12 @@ export const playBtn = (label = 'Play now', to = GAME_URL, cls = '', cta = '') =
 export const appBtn = (cta, cls = 'soft', label = 'Get the app') =>
   `<a class="btn ${cls}" href="/download/" data-app="${cta}">${icon.get}<span>${esc(label)}</span></a>`;
 
+// The address of a photo of the game.
+export const shotSrc = name => `/assets/img/shots/${name}.webp?v=${ASSET_V}`;
+
 // A photo of the game in a phone. `first`: it's at the top of the page, so load it straight away.
 export const shot = (name, alt, cls = '', first = false) =>
-  `<figure class="phone ${cls}"><img src="/assets/img/shots/${name}.webp" alt="${esc(alt)}" width="520" height="1126" ${first ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></figure>`;
+  `<figure class="phone ${cls}"><img src="${shotSrc(name)}" alt="${esc(alt)}" width="520" height="1126" ${first ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></figure>`;
 
 function header(path) {
   const cur = h => path === h || (h !== '/' && path.startsWith(h)) ? ' aria-current="page"' : '';
@@ -107,6 +110,7 @@ ${p.noindex ? '<meta name="robots" content="noindex">' : `<meta name="robots" co
 <link rel="preload" href="/assets/fonts/lilita-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/nunito-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/site.css?v=${ASSET_V}">
+<link rel="stylesheet" href="/theme.css" id="theme">
 <meta property="og:site_name" content="${BRAND.name}">
 <meta property="og:type" content="${p.ogType || 'website'}">
 <meta property="og:title" content="${esc(p.ogTitle || p.title)}">

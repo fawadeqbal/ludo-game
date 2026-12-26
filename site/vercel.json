@@ -13,6 +13,10 @@
   },
   "rewrites": [
     {
+      "source": "/theme.css",
+      "destination": "/api/theme"
+    },
+    {
       "source": "/get/android",
       "destination": "/api/apk"
     },

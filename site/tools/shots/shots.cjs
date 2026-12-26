@@ -5,12 +5,14 @@ const OG=['home','ludo','carrom','snakes','double-six-hit','kat','lobby','champi
 const save=exports.save=n=>{const ff=(...a)=>require('child_process').execFileSync('ffmpeg',['-v','error','-y','-i',`${OUT}/${n}.png`,'-vf',...a]);
  ff('scale=520:-2:flags=lanczos','-c:v','libwebp','-quality','84',`${SITE}/src/assets/img/shots/${n}.webp`);if(OG.includes(n))ff('scale=440:-2:flags=lanczos','-q:v','4',`${SITE}/og-assets/shot-${n}.jpg`)};
 const T=(r,s)=>sql(`update game_rooms set turn_deadline=now()+interval '${s} seconds' where id='${r.id}'`);
+// A slow machine needs more time for each screen (SLOW=1.8). FRAMES=5 also keeps that many later moments, to choose from.
+const SLOW=+process.env.SLOW||1,FRAMES=+process.env.FRAMES||0;
 let b;const rig=d=>sql(`delete from private.rig; insert into private.rig(d) select x from unnest(array[${d}]) x`);
 let line=Promise.resolve();const roll=(r,f,i,d)=>line=line.catch(()=>0).then(()=>{rig(d);return rpc(U[i],f,{p_room:r.id})});
 const S=exports.S={};
 const swipe=async(p,x1,y1,x2,y2,n=1)=>{const c=await p.context().newCDPSession(p);const e=(type,x,y)=>c.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y}]});for(;n--;){await e('touchStart',x1,y1);for(let i=1;i<=12;i++){await e('touchMove',x1+(x2-x1)*i/12,y1+(y2-y1)*i/12);await p.waitForTimeout(16)}await p.waitForTimeout(150);await e('touchEnd');await p.waitForTimeout(900)}};
 // each scene has its own host, so three can run at once
-const shot=async(name,hash,{as=0,wait=1500,boot=2800,act,end,...o}={})=>{const p=await W.page(b,U[as],o);sql('update player_progress set last_seen=now()');await p.go(hash,boot);if(act)await act(p);await p.waitForTimeout(wait);if(end)await end(p);await p.screenshot({path:`${OUT}/${name}.png`});save(name);if(p.errs.length>1)console.log(name,p.errs.slice(0,5));await p.context().close()};
+const shot=async(name,hash,{as=0,wait=1500,boot=2800,act,end,...o}={})=>{const p=await W.page(b,U[as],o);sql('update player_progress set last_seen=now()');await p.go(hash,boot*SLOW);if(act)await act(p);await p.waitForTimeout(wait);if(end)await end(p);await p.screenshot({path:`${OUT}/${name}.png`});save(name);for(let i=1;i<=FRAMES;i++){await p.waitForTimeout(500);await p.screenshot({path:`${OUT}/frame-${name}-${i}.png`})}if(p.errs.length>1)console.log(name,p.errs.slice(0,5));await p.context().close()};
 const st=(n,h,o)=>S[n]=()=>shot(n,h,o);
 const replica=q=>L.adm('set session_replication_role=replica;'+q);
 const ludo=async(name,rules,ids,pos,turn,die,o)=>{const r=await G.room('ludo',o.room||'Ludo after dinner',rules,ids);
@@ -54,6 +56,20 @@ st('pick-game','/play',{act:p=>swipe(p,330,400,60,400,4)});
 st('tables','/',{boot:9000,act:async p=>{await p.evaluate(()=>location.hash='/quick/carrom');await p.waitForTimeout(3500)}});st('tables-kat','/',{boot:9000,as:1,act:async p=>{await p.evaluate(()=>location.hash='/quick/kat');await p.waitForTimeout(3500)}});st('tables-ludo','/',{boot:9000,as:3,act:async p=>{await p.evaluate(()=>location.hash='/quick/ludo');await p.waitForTimeout(3500)}});
 st('bracket','/t/CUP247',{act:async p=>{await swipe(p,195,700,195,400);await swipe(p,110,600,340,600,2)}});S.champion=async()=>{sql(`delete from stash where source like '%WINNER'; insert into stash(user_id,source,coins,gems) values('${A.id}','champion:WINNER',0,25),('${A.id}','prize:WINNER',280,0)`);await shot('champion','/t/WINNER',{boot:1500,wait:1200});sql(`delete from stash where source like '%WINNER'`)};st('league','/t/LEAGUE');st('standings','/season');st('season','/ranked');st('history','/',{boot:8000,act:async p=>{await p.evaluate(()=>location.hash='/history');await p.waitForTimeout(3000)}});st('friends','/friends');st('shop','/store');st('rewards','/activities');st('invite','/invite');
 st('leaderboard','/leaderboard/double_six');st('lucky','/lucky');st('calendar','/calendar');st('club','/clubs');st('inventory','/inventory');
-exports.run=async names=>{b=await W.open();const q=(names.length?names:Object.keys(S)).slice(),last=q.includes('champion')&&q.splice(q.indexOf('champion'),1);await Promise.all([0,1].map(async()=>{let n;while(n=q.shift())try{await S[n]()}catch(e){console.log('BAD',n,String(e).slice(0,300))}}));if(last)await S.champion();await b.close()};
+// Newer screens: the menu, a support ticket, the wardrobe, and the steps of a Quick play match.
+S.menu=async()=>{const w=await online([1,2,3,4,5,6,7]);await shot('menu','/',{boot:7000,act:p=>p.touchscreen.tap(361,33),wait:1800});w.forEach(x=>x.close())};
+S.support=async()=>{sql(`delete from support_tickets where user_id='${A.id}'`);
+ const id=await rpc(A,'support_open',{p_topic:'coins',p_subject:'Where do my cup prizes go?',p_body:'I won our family cup last night. Where do I find the prize?'});
+ replica(`insert into support_messages(ticket_id,author_id,side,body,created_at) values(${id},null,'staff','Well played, champion! Your prize is waiting in your Stash. Open the menu, tap Stash and claim it.',now()-interval '6 minutes'),(${id},'${A.id}','player','Found it, thank you! Can we play a cup with 16 players next time?',now()-interval '4 minutes'),(${id},null,'staff','Yes. A knockout cup takes up to 32. Pick the size when you make it.',now()-interval '3 minutes');
+ update support_messages set created_at=now()-interval '9 minutes' where id=(select min(id) from support_messages where ticket_id=${id});
+ update support_tickets set status='waiting',last_side='staff',last_at=now()-interval '3 minutes',created_at=now()-interval '9 minutes',needs_reply_since=null where id=${id}`);
+ await shot('support','/support/'+id,{boot:5000})};
+st('locker','/shop',{boot:5000});
+S.match=async()=>{const t=25000,hold=await rpc(U[1],'quick_match',{p_game:'ludo',p_stake:t});const room=sql(`select id from game_rooms where code='${hold}'`);
+ const p=await W.page(b,U[2]);await p.go('/',7000);await p.evaluate(()=>location.hash='/quick/ludo');await p.waitForTimeout(4000);await rpc(U[1],'quick_alive',{p_room:room});
+ await p.screenshot({path:`${OUT}/match-0.png`});await p.touchscreen.tap(195,747);
+ for(let i=1;i<=18;i++){await p.waitForTimeout(350);if(i===2)await rpc(U[1],'room_loaded',{p_room:room}).catch(e=>console.log('loaded',String(e).slice(0,200)));await p.screenshot({path:`${OUT}/match-${i}.png`})}
+ if(p.errs.length)console.log('match',p.errs.slice(0,5));await p.context().close()};
+exports.run=async names=>{b=await W.open();const q=(names.length?names:Object.keys(S)).slice(),last=q.includes('champion')&&q.splice(q.indexOf('champion'),1),steps=q.includes('match')&&q.splice(q.indexOf('match'),1);await Promise.all(Array.from({length:+process.env.AT_ONCE||2}).map(async()=>{let n;while(n=q.shift())try{await S[n]()}catch(e){console.log('BAD',n,String(e).slice(0,300))}}));if(last)await S.champion();if(steps)await S.match();await b.close()};
 exports.shot=shot;exports.st=st;exports.roll=roll;exports.T=T;exports.replica=replica;exports.ludo=ludo;
 if(require.main===module)exports.run(process.argv.slice(2));
