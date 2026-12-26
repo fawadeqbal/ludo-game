@@ -5,12 +5,14 @@ const OG=['home','ludo','carrom','snakes','double-six-hit','kat','lobby','champi
 const save=exports.save=n=>{const ff=(...a)=>require('child_process').execFileSync('ffmpeg',['-v','error','-y','-i',`${OUT}/${n}.png`,'-vf',...a]);
  ff('scale=520:-2:flags=lanczos','-c:v','libwebp','-quality','84',`${SITE}/src/assets/img/shots/${n}.webp`);if(OG.includes(n))ff('scale=440:-2:flags=lanczos','-q:v','4',`${SITE}/og-assets/shot-${n}.jpg`)};
 const T=(r,s)=>sql(`update game_rooms set turn_deadline=now()+interval '${s} seconds' where id='${r.id}'`);
+// A slow machine needs more time for each screen (SLOW=1.8). FRAMES=5 also keeps that many later moments, to choose from.
+const SLOW=+process.env.SLOW||1,FRAMES=+process.env.FRAMES||0;
 let b;const rig=d=>sql(`delete from private.rig; insert into private.rig(d) select x from unnest(array[${d}]) x`);
 let line=Promise.resolve();const roll=(r,f,i,d)=>line=line.catch(()=>0).then(()=>{rig(d);return rpc(U[i],f,{p_room:r.id})});
 const S=exports.S={};
 const swipe=async(p,x1,y1,x2,y2,n=1)=>{const c=await p.context().newCDPSession(p);const e=(type,x,y)=>c.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y}]});for(;n--;){await e('touchStart',x1,y1);for(let i=1;i<=12;i++){await e('touchMove',x1+(x2-x1)*i/12,y1+(y2-y1)*i/12);await p.waitForTimeout(16)}await p.waitForTimeout(150);await e('touchEnd');await p.waitForTimeout(900)}};
 // each scene has its own host, so three can run at once
-const shot=async(name,hash,{as=0,wait=1500,boot=2800,act,end,...o}={})=>{const p=await W.page(b,U[as],o);sql('update player_progress set last_seen=now()');await p.go(hash,boot);if(act)await act(p);await p.waitForTimeout(wait);if(end)await end(p);await p.screenshot({path:`${OUT}/${name}.png`});save(name);if(p.errs.length>1)console.log(name,p.errs.slice(0,5));await p.context().close()};
+const shot=async(name,hash,{as=0,wait=1500,boot=2800,act,end,...o}={})=>{const p=await W.page(b,U[as],o);sql('update player_progress set last_seen=now()');await p.go(hash,boot*SLOW);if(act)await act(p);await p.waitForTimeout(wait);if(end)await end(p);await p.screenshot({path:`${OUT}/${name}.png`});save(name);for(let i=1;i<=FRAMES;i++){await p.waitForTimeout(500);await p.screenshot({path:`${OUT}/frame-${name}-${i}.png`})}if(p.errs.length>1)console.log(name,p.errs.slice(0,5));await p.context().close()};
 const st=(n,h,o)=>S[n]=()=>shot(n,h,o);
 const replica=q=>L.adm('set session_replication_role=replica;'+q);
 const ludo=async(name,rules,ids,pos,turn,die,o)=>{const r=await G.room('ludo',o.room||'Ludo after dinner',rules,ids);
@@ -68,6 +70,6 @@ S.match=async()=>{const t=25000,hold=await rpc(U[1],'quick_match',{p_game:'ludo'
  await p.screenshot({path:`${OUT}/match-0.png`});await p.touchscreen.tap(195,747);
  for(let i=1;i<=18;i++){await p.waitForTimeout(350);if(i===2)await rpc(U[1],'room_loaded',{p_room:room}).catch(e=>console.log('loaded',String(e).slice(0,200)));await p.screenshot({path:`${OUT}/match-${i}.png`})}
  if(p.errs.length)console.log('match',p.errs.slice(0,5));await p.context().close()};
-exports.run=async names=>{b=await W.open();const q=(names.length?names:Object.keys(S)).slice(),last=q.includes('champion')&&q.splice(q.indexOf('champion'),1),steps=q.includes('match')&&q.splice(q.indexOf('match'),1);await Promise.all([0,1,2].map(async()=>{let n;while(n=q.shift())try{await S[n]()}catch(e){console.log('BAD',n,String(e).slice(0,300))}}));if(last)await S.champion();if(steps)await S.match();await b.close()};
+exports.run=async names=>{b=await W.open();const q=(names.length?names:Object.keys(S)).slice(),last=q.includes('champion')&&q.splice(q.indexOf('champion'),1),steps=q.includes('match')&&q.splice(q.indexOf('match'),1);await Promise.all(Array.from({length:+process.env.AT_ONCE||2}).map(async()=>{let n;while(n=q.shift())try{await S[n]()}catch(e){console.log('BAD',n,String(e).slice(0,300))}}));if(last)await S.champion();if(steps)await S.match();await b.close()};
 exports.shot=shot;exports.st=st;exports.roll=roll;exports.T=T;exports.replica=replica;exports.ludo=ludo;
 if(require.main===module)exports.run(process.argv.slice(2));

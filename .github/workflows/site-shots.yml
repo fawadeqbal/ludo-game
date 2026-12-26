@@ -40,9 +40,11 @@ jobs:
           [ -z "$names" ] && echo "No photos asked for" && exit 0
           [ "$names" = all ] && names=
           bash site/tools/shots/stack.sh
+          # The runner draws slowly, so each screen gets more time there.
+          export SLOW=1.9 AT_ONCE=1 FRAMES=0; [ -n "$names" ] && export FRAMES=6
           node site/tools/shots/shots.cjs $names
           mkdir -p site/review/app
-          for f in $WORK/png/match-*.png; do [ -e "$f" ] && ffmpeg -v error -y -i "$f" -vf scale=520:-2 -quality 84 "site/review/app/$(basename "$f" .png).webp"; done
+          for f in $WORK/png/match-*.png $WORK/png/frame-*.png; do [ -e "$f" ] && ffmpeg -v error -y -i "$f" -vf scale=520:-2 -quality 84 "site/review/app/$(basename "$f" .png).webp"; done
           for f in front gateway; do tail -n 20 $WORK/$f.log; done
       - name: The website before and after
         run: |
