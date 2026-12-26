@@ -55,7 +55,7 @@ function header(path) {
   const cur = h => path === h || (h !== '/' && path.startsWith(h)) ? ' aria-current="page"' : '';
   const links = NAV.map(n => `<li><a href="${n.href}"${cur(n.href)}>${esc(n.label)}</a></li>`).join('');
   return `<header class="top"><div class="wrap topin">
-  <a class="brand" href="/" aria-label="${BRAND.name} home"><img src="/assets/img/mark.svg" alt="" width="40" height="40"><span>${BRAND.name}</span></a>
+  <a class="brand" href="/" aria-label="${BRAND.name} home"><img src="/assets/img/mark.svg?v=${ASSET_V}" alt="" width="40" height="40"><span>${BRAND.name}</span></a>
   <nav class="nav" aria-label="Main"><ul>${links}</ul></nav>
   <div class="topr">${appBtn('header', 'glass sm')}${playBtn('Play now', GAME_URL, 'sm')}
     <details class="mnav"><summary aria-label="Menu">${icon.menu}</summary>
@@ -68,7 +68,7 @@ function footer() {
   return `<footer class="foot"><div class="wrap">
   <div class="fcta"><div><h2>Your table is waiting</h2><p>Free, in your browser or on your home screen.</p></div><div class="ctas">${playBtn('Play Game Night')}${appBtn('footer', 'glass')}</div></div>
   <div class="fgrid">
-    <div class="fbrand"><a class="brand" href="/"><img src="/assets/img/mark.svg" alt="" width="36" height="36"><span>${BRAND.name}</span></a>
+    <div class="fbrand"><a class="brand" href="/"><img src="/assets/img/mark.svg?v=${ASSET_V}" alt="" width="36" height="36"><span>${BRAND.name}</span></a>
       <p>Dice and board games with friends, live on every phone.</p><p class="by">Game Night by ${BRAND.by}</p></div>
     ${FOOT.map(([h, ls]) => `<div><h3>${h}</h3><ul>${ls.map(([u, t]) => `<li><a href="${u}">${esc(t)}</a></li>`).join('')}</ul></div>`).join('')}
   </div>
