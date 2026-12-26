@@ -68,6 +68,6 @@ S.match=async()=>{const t=25000,hold=await rpc(U[1],'quick_match',{p_game:'ludo'
  await p.screenshot({path:`${OUT}/match-0.png`});await p.touchscreen.tap(195,747);
  for(let i=1;i<=18;i++){await p.waitForTimeout(350);if(i===2)await rpc(U[1],'room_loaded',{p_room:room}).catch(e=>console.log('loaded',String(e).slice(0,200)));await p.screenshot({path:`${OUT}/match-${i}.png`})}
  if(p.errs.length)console.log('match',p.errs.slice(0,5));await p.context().close()};
-exports.run=async names=>{b=await W.open();const q=(names.length?names:Object.keys(S)).slice(),last=q.includes('champion')&&q.splice(q.indexOf('champion'),1),steps=q.includes('match')&&q.splice(q.indexOf('match'),1);await Promise.all([0,1].map(async()=>{let n;while(n=q.shift())try{await S[n]()}catch(e){console.log('BAD',n,String(e).slice(0,300))}}));if(last)await S.champion();if(steps)await S.match();await b.close()};
+exports.run=async names=>{b=await W.open();const q=(names.length?names:Object.keys(S)).slice(),last=q.includes('champion')&&q.splice(q.indexOf('champion'),1),steps=q.includes('match')&&q.splice(q.indexOf('match'),1);await Promise.all([0,1,2].map(async()=>{let n;while(n=q.shift())try{await S[n]()}catch(e){console.log('BAD',n,String(e).slice(0,300))}}));if(last)await S.champion();if(steps)await S.match();await b.close()};
 exports.shot=shot;exports.st=st;exports.roll=roll;exports.T=T;exports.replica=replica;exports.ludo=ludo;
 if(require.main===module)exports.run(process.argv.slice(2));
