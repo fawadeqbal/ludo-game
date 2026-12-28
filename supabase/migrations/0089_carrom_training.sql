@@ -22,10 +22,10 @@ create table if not exists public.training_challenges (
 -- The same ones as carrom_lessons.dart in the app, which a test there holds against this list.
 insert into public.training_challenges (id, stage, place, pieces, par) values
   ('carrom-1-01', 1, 1, '[[1,57,128]]', 1),
-  ('carrom-1-02', 1, 2, '[[1,943,128],[2,716,520]]', 1),
+  ('carrom-1-02', 1, 2, '[[1,943,128],[2,690,620]]', 1),
   ('carrom-1-03', 1, 3, '[[1,686,528]]', 1),
   ('carrom-1-04', 1, 4, '[[1,901,145]]', 1),
-  ('carrom-1-05', 1, 5, '[[1,800,45]]', 1),
+  ('carrom-1-05', 1, 5, '[[1,820,45]]', 1),
   ('carrom-1-06', 1, 6, '[[1,860,360]]', 1),
   ('carrom-1-07', 1, 7, '[[1,300,330]]', 1),
   ('carrom-1-08', 1, 8, '[[1,150,190],[2,205,120]]', 1),
