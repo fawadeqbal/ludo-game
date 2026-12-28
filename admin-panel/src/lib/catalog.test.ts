@@ -17,6 +17,10 @@ describe("whyLabel", () => {
   it("names a training prize", () => {
     expect(whyLabel("training:1").label).toBe("Training prize");
   });
+  it("tells the Daily Shot's bonus from the day's coins", () => {
+    expect(whyLabel("shot:day")).toEqual({ kind: "shot", label: "Daily Shot", detail: undefined });
+    expect(whyLabel("shot:week").detail).toBe("7 days in a row");
+  });
   it("keeps unknown reasons as they are", () => {
     expect(whyLabel("mystery").label).toBe("mystery");
   });

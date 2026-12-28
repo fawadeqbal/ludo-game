@@ -37,7 +37,8 @@ export function RewardsPage() {
   );
 }
 
-type SettingKey = Exclude<keyof EconSettings, "dailyCoins" | "trainingCoins">;
+type SettingKey = Exclude<keyof EconSettings, "dailyCoins" | "trainingCoins" | "dailyShotCoins" | "dailyShotWeekCoins">;
+type ShotKey = "dailyShotCoins" | "dailyShotWeekCoins";
 const FIELDS: { key: SettingKey; label: string; hint: string; max: number; min?: number; unit?: string }[] = [
   { key: "gameCoins", label: "Coins per game", hint: "Every finished game with friends.", max: 1000 },
   { key: "winCoins", label: "Extra coins for a win", hint: "On top of the coins per game.", max: 1000 },
@@ -49,19 +50,29 @@ const FIELDS: { key: SettingKey; label: string; hint: string; max: number; min?:
   { key: "rerollGems", label: "Dice re-roll gems", hint: "Re-roll in Double six without the item.", max: 100 },
 ];
 
+const SHOT_FIELDS: { key: ShotKey; label: string; hint: string }[] = [
+  { key: "dailyShotCoins", label: "Coins for solving it", hint: "Once a day, for the first try that solves it." },
+  { key: "dailyShotWeekCoins", label: "Extra coins for 7 days in a row", hint: "On top, on every seventh day in a row." },
+];
+
 const STAGES = ["Beginner", "Intermediate", "Advanced"];
 
 function SettingsForm({ settings, canEdit }: { settings: EconSettings; canEdit: boolean }) {
   const initial = React.useMemo(() => ({ ...Object.fromEntries(FIELDS.map((f) => [f.key, String(settings[f.key])])), days: settings.dailyCoins.map(String), stages: (settings.trainingCoins ?? []).map(String) }) as Record<SettingKey, string> & { days: string[]; stages: string[] }, [settings]);
   const [v, setV] = React.useState(initial);
+  // Only those the database has.
+  const shotFields = SHOT_FIELDS.filter((f) => settings[f.key] !== undefined);
+  const initialShot = React.useMemo(() => ({ dailyShotCoins: String(settings.dailyShotCoins ?? 0), dailyShotWeekCoins: String(settings.dailyShotWeekCoins ?? 0) }), [settings]);
+  const [shot, setShot] = React.useState<Record<ShotKey, string>>(initialShot);
   const [reason, setReason] = React.useState("");
 
   const patch: Record<string, unknown> = {};
   for (const f of FIELDS) if (v[f.key] !== String(settings[f.key])) patch[f.key] = toInt(v[f.key]);
   if (v.days.some((d, i) => d !== String(settings.dailyCoins[i]))) patch.dailyCoins = v.days.map((d) => toInt(d));
   if (v.stages.some((c, i) => c !== String(settings.trainingCoins?.[i]))) patch.trainingCoins = v.stages.map((c) => toInt(c));
+  for (const f of shotFields) if (shot[f.key] !== initialShot[f.key]) patch[f.key] = toInt(shot[f.key]);
   const changed = Object.keys(patch).length > 0;
-  const blank = FIELDS.some((f) => v[f.key].trim() === "") || [...v.days, ...v.stages].some((x) => x.trim() === "");
+  const blank = FIELDS.some((f) => v[f.key].trim() === "") || [...v.days, ...v.stages, ...shotFields.map((f) => shot[f.key])].some((x) => x.trim() === "");
 
   const save = useAction(() => rpc("admin_economy_settings_save", { p: patch, p_reason: reason || null }), {
     success: "Rewards saved",
@@ -107,11 +118,28 @@ function SettingsForm({ settings, canEdit }: { settings: EconSettings; canEdit: 
           </Card>
         </Section>
       )}
+      {shotFields.length > 0 && (
+        <Section title="Daily Shot" description="Coins for the carrom shot of the day. Who solved it already today keeps what they got.">
+          <Card className="p-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              {shotFields.map((f) => (
+                <Field key={f.key} label={f.label} hint={f.hint}>
+                  <NumInput value={shot[f.key]} onChange={(x) => setShot((o) => ({ ...o, [f.key]: x }))} max={100000} placeholder="0" disabled={!canEdit} />
+                </Field>
+              ))}
+            </div>
+          </Card>
+        </Section>
+      )}
       {canEdit && (
         <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-end gap-2 rounded-xl border border-line bg-surface/95 p-3 shadow-card backdrop-blur">
           <span className="mr-auto text-sm text-muted">{changed ? `${Object.keys(patch).length} change${Object.keys(patch).length === 1 ? "" : "s"} not saved yet` : "No changes"}</span>
           <Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} placeholder="Reason (optional)" className="w-56" aria-label="Reason for the audit log" />
-          <Button variant="ghost" disabled={!changed} onClick={() => setV(initial)}>
+          <Button variant="ghost" disabled={!changed} onClick={() => {
+              setV(initial);
+              setShot(initialShot);
+            }}
+          >
             Undo
           </Button>
           <Button variant="primary" disabled={!changed || blank} loading={save.isPending} onClick={() => save.mutate()}>
