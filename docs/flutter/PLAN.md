@@ -19,6 +19,7 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 | F8 | Social and economy | ☑ | 10 / 10 |
 | F9 | Polish, performance, release | ◐ | 10 / 16 |
 | F10 | A new game: Ludo | ◐ | 2 / 4 |
+| F11 | Carrom training | ◐ | 0 / 3 |
 
 Last updated: 2026-12-22
 
@@ -444,6 +445,14 @@ Only in the app. The web app stays as it is.
 - ☐ **F10.2** Ludo on nearby phones, without internet.
 - ☑ **F10.3** Ludo online: friends' rooms, solo and teams, with invites, voice, bots, a turn timer, coin tables, rematch, history and replays, and Quick match for 2. The server rolls and checks (`0083_ludo.sql`, which only adds; the web app and older apps are not shown Ludo, because only a new app sends `p_games`). On the live database since 23 December 2026, and in the app from version 1.7.5. Not in it: ranked, tournaments and clubs.
 - ☐ **F10.4** The web app says that a Ludo room is played in the app. Changes the web app, so ask Fawad first.
+
+### F11. Carrom training
+
+Short challenges that teach one shot each, in three stages of ten: Beginner, Intermediate and Advanced. One to three stars for fewer shots, 20 of a stage's 30 stars open the next one, and finishing a stage pays coins once. Everything works without internet; stars and prizes are saved when the phone is back online. The phone sends the shots, and the server plays them again before it counts them (`0089_carrom_training.sql`).
+
+- ☐ **F11.1** The training page, how a challenge plays, stars, "Show me", the stage prize with its admin setting, and the ten Beginner challenges.
+- ☐ **F11.2** Intermediate: thin cuts, cushion shots and keeping the striker out of the pockets, with a shorter aim line.
+- ☐ **F11.3** Advanced: the queen and her cover, breaking clusters and clearing the board in few shots, with almost no aim line.
 
 ---
 

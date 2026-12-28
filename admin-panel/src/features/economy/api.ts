@@ -14,6 +14,8 @@ export interface EconSettings {
   giftHours: number;
   dealOff: number;
   rerollGems: number;
+  /** Coins for finishing each of the three training stages (0089). Missing until the database has it. */
+  trainingCoins?: number[];
 }
 
 export interface EconLook {

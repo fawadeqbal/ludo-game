@@ -57,6 +57,7 @@ const WHY: Record<string, string> = {
   activity: "Activity",
   shop: "Shop offer",
   gift: "Free gift",
+  training: "Training prize",
   reroll: "Dice re-roll",
   referral: "Invite reward",
   invited: "Invite gift",

@@ -37,7 +37,7 @@ export function RewardsPage() {
   );
 }
 
-type SettingKey = Exclude<keyof EconSettings, "dailyCoins">;
+type SettingKey = Exclude<keyof EconSettings, "dailyCoins" | "trainingCoins">;
 const FIELDS: { key: SettingKey; label: string; hint: string; max: number; min?: number; unit?: string }[] = [
   { key: "gameCoins", label: "Coins per game", hint: "Every finished game with friends.", max: 1000 },
   { key: "winCoins", label: "Extra coins for a win", hint: "On top of the coins per game.", max: 1000 },
@@ -49,16 +49,19 @@ const FIELDS: { key: SettingKey; label: string; hint: string; max: number; min?:
   { key: "rerollGems", label: "Dice re-roll gems", hint: "Re-roll in Double six without the item.", max: 100 },
 ];
 
+const STAGES = ["Beginner", "Intermediate", "Advanced"];
+
 function SettingsForm({ settings, canEdit }: { settings: EconSettings; canEdit: boolean }) {
-  const initial = React.useMemo(() => ({ ...Object.fromEntries(FIELDS.map((f) => [f.key, String(settings[f.key])])), days: settings.dailyCoins.map(String) }) as Record<SettingKey, string> & { days: string[] }, [settings]);
+  const initial = React.useMemo(() => ({ ...Object.fromEntries(FIELDS.map((f) => [f.key, String(settings[f.key])])), days: settings.dailyCoins.map(String), stages: (settings.trainingCoins ?? []).map(String) }) as Record<SettingKey, string> & { days: string[]; stages: string[] }, [settings]);
   const [v, setV] = React.useState(initial);
   const [reason, setReason] = React.useState("");
 
   const patch: Record<string, unknown> = {};
   for (const f of FIELDS) if (v[f.key] !== String(settings[f.key])) patch[f.key] = toInt(v[f.key]);
   if (v.days.some((d, i) => d !== String(settings.dailyCoins[i]))) patch.dailyCoins = v.days.map((d) => toInt(d));
+  if (v.stages.some((c, i) => c !== String(settings.trainingCoins?.[i]))) patch.trainingCoins = v.stages.map((c) => toInt(c));
   const changed = Object.keys(patch).length > 0;
-  const blank = FIELDS.some((f) => v[f.key].trim() === "") || v.days.some((d) => d.trim() === "");
+  const blank = FIELDS.some((f) => v[f.key].trim() === "") || [...v.days, ...v.stages].some((x) => x.trim() === "");
 
   const save = useAction(() => rpc("admin_economy_settings_save", { p: patch, p_reason: reason || null }), {
     success: "Rewards saved",
@@ -91,6 +94,19 @@ function SettingsForm({ settings, canEdit }: { settings: EconSettings; canEdit: 
           <p className="mt-3 text-xs text-muted">A full week pays {format.number(v.days.reduce((a, d) => a + (toInt(d) ?? 0), 0))} coins.</p>
         </Card>
       </Section>
+      {v.stages.length > 0 && (
+        <Section title="Carrom training" description="Coins for finishing a training stage. Each player gets each prize once; who was paid already keeps what they got.">
+          <Card className="p-4">
+            <div className="grid gap-4 sm:grid-cols-3">
+              {v.stages.map((c, i) => (
+                <Field key={i} label={STAGES[i]}>
+                  <NumInput value={c} onChange={(x) => setV((o) => ({ ...o, stages: o.stages.map((y, j) => (j === i ? x : y)) }))} max={100000} placeholder="0" disabled={!canEdit} />
+                </Field>
+              ))}
+            </div>
+          </Card>
+        </Section>
+      )}
       {canEdit && (
         <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-end gap-2 rounded-xl border border-line bg-surface/95 p-3 shadow-card backdrop-blur">
           <span className="mr-auto text-sm text-muted">{changed ? `${Object.keys(patch).length} change${Object.keys(patch).length === 1 ? "" : "s"} not saved yet` : "No changes"}</span>
