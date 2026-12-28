@@ -16,6 +16,9 @@ export interface EconSettings {
   rerollGems: number;
   /** Coins for finishing each of the three training stages (0089). Missing until the database has it. */
   trainingCoins?: number[];
+  /** Coins for solving the Daily Shot, and on top for each seven days in a row (0091). Missing until the database has them. */
+  dailyShotCoins?: number;
+  dailyShotWeekCoins?: number;
 }
 
 export interface EconLook {

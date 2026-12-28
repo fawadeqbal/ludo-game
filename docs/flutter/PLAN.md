@@ -20,8 +20,9 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 | F9 | Polish, performance, release | ◐ | 10 / 16 |
 | F10 | A new game: Ludo | ◐ | 2 / 4 |
 | F11 | Carrom training | ☑ | 3 / 3 |
+| F12 | The Daily Shot | ◐ | 2 / 3 |
 
-Last updated: 2026-12-22
+Last updated: 2026-12-28
 
 ---
 
@@ -453,6 +454,14 @@ Short challenges that teach one shot each, in three stages of ten: Beginner, Int
 - ☑ **F11.1** The training page, how a challenge plays, stars, "Show me", the stage prize with its admin setting, and the ten Beginner challenges.
 - ☑ **F11.2** Intermediate (0090): thin cuts, cushion shots, two with one shot and keeping the striker out of the pockets, with a shorter aim line. Opens with 20 stars in Beginner.
 - ☑ **F11.3** Advanced (0090): the queen and her cover, breaking clusters and clearing the board in few shots, with almost no aim line. Opens with 20 stars in Intermediate.
+
+### F12. The Daily Shot
+
+One carrom challenge a day, the same for everyone, at the top of Home: easy on Monday, hardest on Sunday. Three tries, and the best one counts. A board for friends and one for everyone, 20 coins for solving it and 50 more for each seven days in a row, a message for WhatsApp, and one reminder a day that can be switched off. The phone sends every try and the server plays it again (`0091_daily_shot.sql`). The shots and their answers are in no repository, because both are public: `private.daily_shots_add` loads them, and the answer of a day is only given out once it is over.
+
+- ☑ **F12.1** The server: the days, tries, board, pay, the reminder, and the two rewards and the switch in the admin panel.
+- ☑ **F12.2** The app: the card on Home, the page, how a try plays, yesterday's answer, sharing, and playing as a guest from the link.
+- ☐ **F12.3** Live: 0091 on the live database, the first weeks of shots loaded, the web app and Android.
 
 ---
 
