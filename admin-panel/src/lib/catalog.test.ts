@@ -14,6 +14,9 @@ describe("whyLabel", () => {
   it("reads stash entries like the reward itself", () => {
     expect(whyLabel("stash:season:2026-11:gold").label).toBe("Season reward");
   });
+  it("names a training prize", () => {
+    expect(whyLabel("training:1").label).toBe("Training prize");
+  });
   it("keeps unknown reasons as they are", () => {
     expect(whyLabel("mystery").label).toBe("mystery");
   });
