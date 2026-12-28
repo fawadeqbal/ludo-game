@@ -58,6 +58,7 @@ const WHY: Record<string, string> = {
   shop: "Shop offer",
   gift: "Free gift",
   training: "Training prize",
+  shot: "Daily Shot",
   reroll: "Dice re-roll",
   referral: "Invite reward",
   invited: "Invite gift",
@@ -74,6 +75,7 @@ export function whyLabel(why: string): { label: string; detail?: string; kind: s
   if (kind === "admin") return { kind, label: WHY.admin, detail: detail || undefined };
   if (kind === "buy" && rest.length === 2) return { kind, label: WHY.buy, detail: lookLabel(rest.join(":")) };
   if (kind === "calendar" && rest[1]) return { kind, label: WHY.calendar, detail: `Day ${rest[1]}` };
+  if (kind === "shot") return { kind, label: WHY.shot, detail: detail === "week" ? "7 days in a row" : undefined };
   if ((kind === "item" || kind === "box") && rest[0]) return { kind, label: WHY[kind], detail: itemName(rest[0]) };
   return { kind, label: WHY[kind] ?? why, detail: detail || undefined };
 }
