@@ -19,7 +19,7 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 | F8 | Social and economy | ☑ | 10 / 10 |
 | F9 | Polish, performance, release | ◐ | 10 / 16 |
 | F10 | A new game: Ludo | ◐ | 2 / 4 |
-| F11 | Carrom training | ◐ | 0 / 3 |
+| F11 | Carrom training | ◐ | 1 / 3 |
 
 Last updated: 2026-12-22
 
@@ -450,7 +450,7 @@ Only in the app. The web app stays as it is.
 
 Short challenges that teach one shot each, in three stages of ten: Beginner, Intermediate and Advanced. One to three stars for fewer shots, 20 of a stage's 30 stars open the next one, and finishing a stage pays coins once. Everything works without internet; stars and prizes are saved when the phone is back online. The phone sends the shots, and the server plays them again before it counts them (`0089_carrom_training.sql`).
 
-- ☐ **F11.1** The training page, how a challenge plays, stars, "Show me", the stage prize with its admin setting, and the ten Beginner challenges.
+- ☑ **F11.1** The training page, how a challenge plays, stars, "Show me", the stage prize with its admin setting, and the ten Beginner challenges.
 - ☐ **F11.2** Intermediate: thin cuts, cushion shots and keeping the striker out of the pockets, with a shorter aim line.
 - ☐ **F11.3** Advanced: the queen and her cover, breaking clusters and clearing the board in few shots, with almost no aim line.
 
