@@ -20,7 +20,7 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 | F9 | Polish, performance, release | ◐ | 10 / 16 |
 | F10 | A new game: Ludo | ◐ | 2 / 4 |
 | F11 | Carrom training | ☑ | 3 / 3 |
-| F12 | The Daily Shot | ◐ | 2 / 3 |
+| F12 | The Daily Shot | ☑ | 3 / 3 |
 
 Last updated: 2026-12-28
 
@@ -461,7 +461,7 @@ One carrom challenge a day, the same for everyone, at the top of Home: easy on M
 
 - ☑ **F12.1** The server: the days, tries, board, pay, the reminder, and the two rewards and the switch in the admin panel.
 - ☑ **F12.2** The app: the card on Home, the page, how a try plays, yesterday's answer, sharing, and playing as a guest from the link.
-- ☐ **F12.3** Live: 0091 on the live database, the first weeks of shots loaded, the web app and Android.
+- ☑ **F12.3** Live: 0091 is on the live database since 28 December 2026 with the shots until 3 May 2027, the first on 29 December. The web app and Android get it with 1.12.0.
 
 ---
 
