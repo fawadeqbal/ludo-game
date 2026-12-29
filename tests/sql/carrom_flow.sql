@@ -40,15 +40,19 @@ select pg_temp.as_user('e');
 select pg_temp.fails($$ select public.room_join('$$ || :'code' || $$') $$, 'a fifth player cannot join doubles');
 select pg_temp.as_user('a'); select 1 from (select public.room_start(:'rid')) x;
 update public.game_rooms set load_until = null where load_until is not null; -- boards loaded (0073)
+-- A toss decides who breaks (0092). Here seat 0 has to.
+select pg_temp.ok(turn_seat between 0 and 3 and (state ->> 'bk')::int = turn_seat and (state ->> 'w')::int = turn_seat % 2 and state -> 'pk' = '[0, 0]', 'somebody breaks, with white')
+  from public.game_rooms where id = :'rid';
+update public.game_rooms set turn_seat = 0, state = private.carrom_init(id, rules, 0) where id = :'rid';
 select pg_temp.ok(status = 'playing' and turn_seat = 0 and state ->> 'v' = '2' and state -> 'tm' = '{"0": 0, "1": 1, "2": 0, "3": 1}'
   and state -> 'sd' = '{"0": 0, "1": 3, "2": 2, "3": 1}' and jsonb_array_length(state -> 'pos') = 19 and (state ->> 'w')::int = 0, 'doubles game starts') from public.game_rooms where id = :'rid';
 
 -- The break: seat 0 (white) pockets a white piece and shoots again.
 select pg_temp.ok(pg_temp.shot(:'rid', '{1}') -> 'again' = 'true', 'shot gives again true');
 select pg_temp.ok(turn_seat = 0 and not (state -> 'b') @> '[1]' and jsonb_array_length(state -> 'pos') = 18, 'own piece: shoot again') from public.game_rooms where id = :'rid';
--- Shots must go up the board, from the baseline, against the right board.
+-- Shots start on the baseline, with a pull, against the right board.
 select pg_temp.as_user('a');
-select pg_temp.fails($$ select public.carrom_shot('$$ || :'rid' || $$', '{"x": 500, "y": 860, "vx": 0, "vy": 1500, "from": $$ || (select state ->> 'f' from public.game_rooms where id = :'rid') || $$, "p": [], "t": true, "board": []}') $$, 'a backward shot is refused');
+select pg_temp.fails($$ select public.carrom_shot('$$ || :'rid' || $$', '{"x": 500, "y": 860, "vx": 0, "vy": 0, "from": $$ || (select state ->> 'f' from public.game_rooms where id = :'rid') || $$, "p": [], "t": true, "board": []}') $$, 'no shot at all is refused');
 select pg_temp.fails($$ select public.carrom_shot('$$ || :'rid' || $$', '{"x": 500, "y": 700, "vx": 0, "vy": -1500, "from": $$ || (select state ->> 'f' from public.game_rooms where id = :'rid') || $$, "p": [], "t": true, "board": []}') $$, 'off the baseline is refused');
 select pg_temp.fails($$ select public.carrom_shot('$$ || :'rid' || $$', '{"x": 500, "y": 860, "vx": 0, "vy": -1500, "from": 0, "p": [], "t": true, "board": []}') $$, 'an old board is refused');
 select pg_temp.fails($$ select public.carrom_shot('$$ || :'rid' || $$', '{"x": 500, "y": 860, "vx": 0, "vy": -1500, "from": $$ || (select state ->> 'f' from public.game_rooms where id = :'rid') || $$, "p": [], "t": true, "board": [[0, 500, 500]]}') $$, 'a board missing pieces is refused');
@@ -57,9 +61,23 @@ select pg_temp.fails($$ select public.carrom_shot('$$ || :'rid' || $$', '{"x": 5
 -- A black piece: it stays down and the turn passes to the right (seat 1, black, on side 3).
 select pg_temp.ok(pg_temp.shot(:'rid', '{2}') -> 'next' = '1', 'shot gives next 1');
 select pg_temp.ok(turn_seat = 1 and not (state -> 'b') @> '[2]', 'opponent piece ends the turn') from public.game_rooms where id = :'rid';
--- Seat 1 pockets the striker with a black: the black comes back, plus a penalty black? None of theirs is down except the one seat 0 sank.
+-- Seat 1 pockets the striker with a black: the black comes back, plus the one seat 0 sank, and seat 1 goes on.
 select pg_temp.ok(pg_temp.shot(:'rid', '{4}', '{"sk": true}') ->> 'foul' = 'striker', 'shot gives foul striker');
-select pg_temp.ok(turn_seat = 2 and (state -> 'b') @> '[4, 2]' and state -> 'due' = '[0, 0]', 'striker foul: piece back plus a penalty piece') from public.game_rooms where id = :'rid';
+select pg_temp.ok(turn_seat = 1 and (state -> 'b') @> '[4, 2]' and state -> 'due' = '[0, 0]', 'striker with a black: both back, shoot again') from public.game_rooms where id = :'rid';
+-- An app from before 0092 calls a hit at the baseline a foul and puts the black back. The server keeps it down.
+select pg_temp.as_user('b');
+select pg_temp.ok((select o ->> 'foul' = '' and o ->> 'again' = 'true' and jsonb_array_length(o -> 'board') = 17 and not jsonb_path_exists(o -> 'board', '$[*] ? (@[0] == 4)')
+    and o ->> 'law' = '2' and o ->> 'w' = '0'
+  from public.carrom_shot(:'rid', (select jsonb_build_object('x', 860, 'y', 500, 'vx', 900, 'vy', 100, 'from', (state ->> 'f')::bigint, 'p', '[4]'::jsonb, 't', true, 'bh', true, 'board', state -> 'pos')
+    from public.game_rooms where id = :'rid')) o), 'an older app''s board is set right');
+-- One that leaves out a piece that didn't go in is still refused, and so is one with a piece twice.
+select pg_temp.fails($$ select public.carrom_shot('$$ || :'rid' || $$', (select jsonb_build_object('x', 860, 'y', 500, 'vx', -900, 'vy', 0, 'from', (state ->> 'f')::bigint, 'p', '[6]'::jsonb, 't', true, 'board', (state -> 'pos') - 0)
+  from public.game_rooms where id = '$$ || :'rid' || $$')) $$, 'a board without a piece is refused');
+select pg_temp.fails($$ select public.carrom_shot('$$ || :'rid' || $$', (select jsonb_build_object('x', 860, 'y', 500, 'vx', -900, 'vy', 0, 'from', (state ->> 'f')::bigint, 'p', '[6]'::jsonb, 't', true, 'board', (state -> 'pos') || jsonb_build_array(state -> 'pos' -> 0))
+  from public.game_rooms where id = '$$ || :'rid' || $$')) $$, 'a piece twice is refused');
+-- The striker alone ends the turn.
+select pg_temp.ok(pg_temp.shot(:'rid', '{}', '{"sk": true}') ->> 'next' = '2', 'striker alone: turn over');
+select pg_temp.ok(turn_seat = 2 and (state -> 'b') @> '[4, 2]', 'and the black comes back') from public.game_rooms where id = :'rid';
 -- Seat 2 (white, partner of seat 0) sinks the queen with a white: covered.
 select pg_temp.ok(pg_temp.shot(:'rid', '{0, 3}') ->> 'q' = 'cover', 'shot gives q cover');
 select pg_temp.ok(turn_seat = 2 and (state ->> 'qc')::int = 0, 'queen covered by team 0') from public.game_rooms where id = :'rid';
@@ -81,7 +99,35 @@ select pg_temp.as_user('d'); select public.room_forfeit(:'rid');
 select pg_temp.ok(status = 'finished' and state = '{}', 'a side with nobody left: game over') from public.game_rooms where id = :'rid';
 -- A rematch with the two who stayed: a fresh singles game, one on each side.
 select pg_temp.as_user('a'); select 1 from (select public.room_rematch(:'rid')) x;
+select pg_temp.as_user('c'); select 1 from (select public.room_rematch(:'rid')) x;
 update public.game_rooms set load_until = null where load_until is not null; -- boards loaded (0073)
 select pg_temp.ok(status = 'playing' and state -> 'tm' = '{"0": 0, "2": 1}' and state -> 'sd' = '{"0": 0, "2": 2}' and state -> 'gp' = '[0, 0]', 'rematch starts a new game')
   from public.game_rooms where id = :'rid';
+select pg_temp.ok((state ->> 'bk')::int = turn_seat, 'the breaker has the turn') from public.game_rooms where id = :'rid';
+-- Seat 0 broke the game before, so the break goes to the other one, and from game to game.
+select pg_temp.ok(turn_seat = 2 and (state ->> 'w')::int = 1, 'the next one breaks the rematch') from public.game_rooms where id = :'rid';
+-- Seat 2's side is one white short of losing: their last piece goes before the queen.
+update public.game_rooms set state = state || '{"to": 0, "br": 1, "b": [0, 1, 2, 4], "pos": [[0, 500, 500], [1, 300, 300], [2, 400, 300], [4, 600, 300]]}' where id = :'rid';
+select pg_temp.as_user('c');
+select pg_temp.ok((select o ->> 'win' = '0' and o ->> 'ill' = 'last' and o ->> 'pts' = '3' and o ->> 'over' = 'true'
+  from public.carrom_shot(:'rid', '{"x": 500, "y": 140, "vx": 0, "vy": 900, "from": 0, "p": [1], "t": true, "board": [[0, 500, 500], [2, 400, 300], [4, 600, 300]]}') o), 'the last piece before the queen loses the board');
+select pg_temp.ok(array_agg(score order by seat) = '{3,0}', 'and the other side has the points') from public.room_players where room_id = :'rid';
+select pg_temp.as_user('a'); select 1 from (select public.room_rematch(:'rid')) x;
+select pg_temp.as_user('c'); select 1 from (select public.room_rematch(:'rid')) x;
+update public.game_rooms set load_until = null where load_until is not null;
+select pg_temp.ok(status = 'playing' and turn_seat = 0, 'and back again') from public.game_rooms where id = :'rid';
+-- The toss falls both ways: many first games of a room.
+create temp table tossed(seat int);
+do $$
+declare v_id uuid;
+begin
+  select id into v_id from public.game_rooms where code = (select code from public.game_rooms where game = 'carrom' order by created_at desc limit 1);
+  delete from public.room_events where room_id = v_id;
+  for i in 1 .. 60 loop
+    update public.game_rooms set status = 'finished' where id = v_id;
+    update public.game_rooms set status = 'playing' where id = v_id;
+    insert into tossed select turn_seat from public.game_rooms where id = v_id;
+  end loop;
+end $$;
+select pg_temp.ok(count(distinct seat) = 2, 'a toss has two sides') from tossed;
 \echo carrom flow: ok
