@@ -7,6 +7,8 @@ create or replace function pg_temp.ok(b boolean, what text) returns void languag
 begin if not coalesce(b, false) then raise exception 'FAILED: %', what; end if; end $$;
 create or replace function pg_temp.fails(q text, what text) returns void language plpgsql as $$
 begin execute q; raise exception 'FAILED (no error): %', what; exception when others then if sqlerrm like 'FAILED%' then raise; end if; end $$;
+create or replace function pg_temp.fails_with(q text, why text) returns void language plpgsql as $$
+begin execute q; raise exception 'FAILED (no error): %', why; exception when others then if sqlerrm <> why then raise exception 'FAILED: % instead of %', sqlerrm, why; end if; end $$;
 -- A shot by the player whose turn it is: the striker at x along their baseline, straight up their board, pocketing p.
 create or replace function pg_temp.shot(rid uuid, p int[], extra jsonb default '{}') returns jsonb language plpgsql as $$
 declare r public.game_rooms; v_side int; v_x float8 := 500; v_y float8 := 860; v_vx float8 := 0; v_vy float8 := -1500; o jsonb; v_left jsonb; v_board jsonb;
@@ -68,13 +70,18 @@ select pg_temp.ok(turn_seat = 1 and (state -> 'b') @> '[4, 2]' and state -> 'due
 select pg_temp.as_user('b');
 select pg_temp.ok((select o ->> 'foul' = '' and o ->> 'again' = 'true' and jsonb_array_length(o -> 'board') = 17 and not jsonb_path_exists(o -> 'board', '$[*] ? (@[0] == 4)')
     and o ->> 'law' = '2' and o ->> 'w' = '0'
-  from public.carrom_shot(:'rid', (select jsonb_build_object('x', 860, 'y', 500, 'vx', 900, 'vy', 100, 'from', (state ->> 'f')::bigint, 'p', '[4]'::jsonb, 't', true, 'bh', true, 'board', state -> 'pos')
+  from public.carrom_shot(:'rid', (select jsonb_build_object('x', 860, 'y', 500, 'vx', -900, 'vy', 100, 'from', (state ->> 'f')::bigint, 'p', '[4]'::jsonb, 't', true, 'bh', true, 'board', state -> 'pos')
     from public.game_rooms where id = :'rid')) o), 'an older app''s board is set right');
 -- One that leaves out a piece that didn't go in is still refused, and so is one with a piece twice.
 select pg_temp.fails($$ select public.carrom_shot('$$ || :'rid' || $$', (select jsonb_build_object('x', 860, 'y', 500, 'vx', -900, 'vy', 0, 'from', (state ->> 'f')::bigint, 'p', '[6]'::jsonb, 't', true, 'board', (state -> 'pos') - 0)
   from public.game_rooms where id = '$$ || :'rid' || $$')) $$, 'a board without a piece is refused');
 select pg_temp.fails($$ select public.carrom_shot('$$ || :'rid' || $$', (select jsonb_build_object('x', 860, 'y', 500, 'vx', -900, 'vy', 0, 'from', (state ->> 'f')::bigint, 'p', '[6]'::jsonb, 't', true, 'board', (state -> 'pos') || jsonb_build_array(state -> 'pos' -> 0))
   from public.game_rooms where id = '$$ || :'rid' || $$')) $$, 'a piece twice is refused');
+-- Back toward the shooter, sideways, or with the striker on part of a red circle: no shot, and it is still their turn.
+select pg_temp.fails_with($$ select public.carrom_shot('$$ || :'rid' || $$', (select jsonb_build_object('x', 860, 'y', $$ || v.y || $$, 'vx', $$ || v.vx || $$, 'vy', $$ || v.vy || $$, 'from', (state ->> 'f')::bigint, 'p', '[]'::jsonb, 't', true, 'board', state -> 'pos')
+  from public.game_rooms where id = '$$ || :'rid' || $$')) $$, v.why)
+from (values (500, 900, 100, 'Shots go up the board, away from you'), (500, 0, 900, 'Shots go up the board, away from you'), (240, -900, 0, 'Put the striker right on the red circle, or clear of it')) v(y, vx, vy, why);
+select pg_temp.ok(turn_seat = 1, 'and it is still their turn') from public.game_rooms where id = :'rid';
 -- The striker alone ends the turn.
 select pg_temp.ok(pg_temp.shot(:'rid', '{}', '{"sk": true}') ->> 'next' = '2', 'striker alone: turn over');
 select pg_temp.ok(turn_seat = 2 and (state -> 'b') @> '[4, 2]', 'and the black comes back') from public.game_rooms where id = :'rid';
