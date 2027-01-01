@@ -3,7 +3,7 @@
 const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path');
 const [,,DIST,OUT]=process.argv;fs.mkdirSync(OUT,{recursive:true});
 const TYPE={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.woff2':'font/woff2','.woff':'font/woff'};
-const PAGES=(process.env.PAGES||'/ /games/ /games/ludo/ /games/carrom/ /games/snakes-and-ladders/ /games/double-six/ /games/kat/ /play-with-friends/ /rewards/ /ranked/ /tournaments/ /clubs/ /fair-play/ /faq/ /contact/').split(' ');
+const PAGES=(process.env.PAGES||'/ /games/ /games/ludo/ /games/carrom/ /games/snakes-and-ladders/ /games/double-six/ /games/kat/ /games/tic-tac-toe/ /play-with-friends/ /rewards/ /ranked/ /tournaments/ /clubs/ /fair-play/ /faq/ /contact/').split(' ');
 let css='';const s=http.createServer((q,r)=>{if(q.url.startsWith('/theme.css')){r.writeHead(200,{'content-type':'text/css'});return r.end(css)}let f=path.join(DIST,path.normalize(decodeURIComponent(new URL(q.url,'http://x').pathname)));if(f.endsWith('/'))f+='index.html';
  if(!f.startsWith(path.resolve(DIST))||!fs.existsSync(f)||fs.statSync(f).isDirectory()){if(!q.url.startsWith('/api'))console.log('404',q.url);r.writeHead(404);return r.end()}
  r.writeHead(200,{'content-type':TYPE[path.extname(f)]||'application/octet-stream'});r.end(fs.readFileSync(f))});

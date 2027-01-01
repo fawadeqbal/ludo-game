@@ -1,7 +1,7 @@
 // Every photo on the website, by name. See README.md.
 const W=require('./phone.cjs'),L=require('./lib.cjs'),G=require('./room.cjs'),fs=require('fs');const {sql,rpc}=L,U=G.U;
 const OUT=process.env.WORK+'/png',SITE=require('path').join(__dirname,'../..');fs.mkdirSync(OUT,{recursive:true});
-const OG=['home','ludo','carrom','snakes','double-six-hit','kat','lobby','champion'];   // also on the share cards (lib/og.mjs), as JPEG because the card maker can't read WebP
+const OG=['home','ludo','carrom','snakes','double-six-hit','kat','tic-tac-toe','lobby','champion'];   // also on the share cards (lib/og.mjs), as JPEG because the card maker can't read WebP
 const save=exports.save=n=>{const ff=(...a)=>require('child_process').execFileSync('ffmpeg',['-v','error','-y','-i',`${OUT}/${n}.png`,'-vf',...a]);
  ff('scale=520:-2:flags=lanczos','-c:v','libwebp','-quality','84',`${SITE}/src/assets/img/shots/${n}.webp`);if(OG.includes(n))ff('scale=440:-2:flags=lanczos','-q:v','4',`${SITE}/og-assets/shot-${n}.jpg`)};
 const T=(r,s)=>sql(`update game_rooms set turn_deadline=now()+interval '${s} seconds' where id='${r.id}'`);
@@ -24,6 +24,11 @@ S['ludo-teams']=()=>ludo('ludo-teams',{teams:true,pieces:2},[1,0,3,5],[[40,12],[
 S['double-six-hit']=async()=>{const r=await G.room('double_six','Friday dice night',{dice:2,results:5},[4,6]);await roll(r,'dice_roll',4,[5,4]);T(r,60);
  await shot('double-six-hit','/room/'+r.code,{as:4,boot:9000,act:async()=>{await roll(r,'dice_roll',4,[6,6])},wait:1900})};
 S.kat=async()=>{const r=await G.room('kat','Kat with chai',{v:9},[5,7]);let k=0;for(const t of [0,4,9,11,18,1,22,13])await rpc(U[k++%2?7:5],'kat_move',{p_room:r.id,p_move:{t}});T(r,60);await shot('kat','/room/'+r.code,{as:5,boot:9000,act:async()=>T(r,24)})};
+// Tic tac toe: squares count from 0 at the top left, and X goes first.
+const ttt=async(ids,marks,last,o={})=>{const r=await G.room('tic_tac_toe','One more round',{},ids);const mark=(i,c)=>rpc(U[i],'tic_tac_toe_mark',{p_room:r.id,p_cell:c});let k=0;for(const c of marks)await mark(ids[k++%2],c);T(r,60);
+ await shot(o.name,'/room/'+r.code,{as:ids[0],boot:9000,act:async()=>last==null?T(r,12):mark(ids[k%2],last),...o})};
+S['tic-tac-toe']=()=>ttt([6,1],[4,0,2,6],null,{name:'tic-tac-toe'});
+S['tic-tac-toe-win']=()=>ttt([7,2],[4,1,0,8,3,5],6,{name:'tic-tac-toe-win',wait:1200});
 const online=ids=>Promise.all(ids.map(i=>new Promise(ok=>{const w=new WebSocket('ws://localhost:54321/realtime/v1/websocket?vsn=1.0.0');const id=U[i].id,t='realtime:online';
  w.onopen=()=>w.send(JSON.stringify({topic:t,event:'phx_join',ref:'1',join_ref:'1',payload:{access_token:U[i].s.access_token,config:{broadcast:{},presence:{key:id,enabled:true},postgres_changes:[]}}}));
  w.onmessage=m=>{const d=JSON.parse(m.data);if(d.ref==='1'){w.send(JSON.stringify({topic:t,event:'presence',ref:'2',join_ref:'1',payload:{type:'presence',event:'track',payload:{at:Date.now(),s:i>5?'play':'menu',...(i>5?{g:'ludo'}:{})}}}));setTimeout(()=>ok(w),300)}}})));
@@ -52,8 +57,8 @@ const A=U[0];
 const home=(n,mode)=>S[n]=async()=>{for(const[i,g]of[[4,'ludo'],[5,'carrom']]){const r=await G.room(g,'Come and play',{},[i],{start:false});await rpc(U[i],'room_set_public',{p_room:r.id,p_public:true})}
  const w=await online([1,2,3,4,5,6,7]);await shot(n,'/',{mode,boot:7500});w.forEach(x=>x.close())};home('home','light');home('home-dark','dark');
 
-st('pick-game','/play',{act:p=>swipe(p,330,400,60,400,4)});
-st('tables','/',{boot:9000,act:async p=>{await p.evaluate(()=>location.hash='/quick/carrom');await p.waitForTimeout(3500)}});st('tables-kat','/',{boot:9000,as:1,act:async p=>{await p.evaluate(()=>location.hash='/quick/kat');await p.waitForTimeout(3500)}});st('tables-ludo','/',{boot:9000,as:3,act:async p=>{await p.evaluate(()=>location.hash='/quick/ludo');await p.waitForTimeout(3500)}});
+st('pick-game','/play',{act:p=>swipe(p,330,400,60,400,4)});st('pick-tic-tac-toe','/play',{as:2,act:p=>swipe(p,330,400,60,400,5)});
+st('tables','/',{boot:9000,act:async p=>{await p.evaluate(()=>location.hash='/quick/carrom');await p.waitForTimeout(3500)}});st('tables-kat','/',{boot:9000,as:1,act:async p=>{await p.evaluate(()=>location.hash='/quick/kat');await p.waitForTimeout(3500)}});st('tables-ludo','/',{boot:9000,as:3,act:async p=>{await p.evaluate(()=>location.hash='/quick/ludo');await p.waitForTimeout(3500)}});st('tables-tic-tac-toe','/',{boot:9000,as:5,act:async p=>{await p.evaluate(()=>location.hash='/quick/tic_tac_toe');await p.waitForTimeout(3500)}});
 st('bracket','/t/CUP247',{act:async p=>{await swipe(p,195,700,195,400);await swipe(p,110,600,340,600,2)}});S.champion=async()=>{sql(`delete from stash where source like '%WINNER'; insert into stash(user_id,source,coins,gems) values('${A.id}','champion:WINNER',0,25),('${A.id}','prize:WINNER',280,0)`);await shot('champion','/t/WINNER',{boot:1500,wait:1200});sql(`delete from stash where source like '%WINNER'`)};st('league','/t/LEAGUE');st('standings','/season');st('season','/ranked');st('history','/',{boot:8000,act:async p=>{await p.evaluate(()=>location.hash='/history');await p.waitForTimeout(3000)}});st('friends','/friends');st('shop','/store');st('rewards','/activities');st('invite','/invite');
 st('leaderboard','/leaderboard/double_six');st('lucky','/lucky');st('calendar','/calendar');st('club','/clubs');st('inventory','/inventory');
 // Newer screens: the menu, a support ticket, the wardrobe, and the steps of a Quick play match.
