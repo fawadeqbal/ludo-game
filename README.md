@@ -329,6 +329,8 @@ For Carrom by the official laws, run [`0092_carrom_official_laws.sql`](supabase/
 
 Then run [`0093_carrom_forward_shots.sql`](supabase/migrations/0093_carrom_forward_shots.sql) once. A shot goes up the board again, away from the player, and the striker lies right on a red circle or clear of it. The laws have no rule about the way of a shot; this one is ours.
 
+For Tic tac toe online, run [`0094_tic_tac_toe.sql`](supabase/migrations/0094_tic_tac_toe.sql) once. Two players in friends' rooms, with a bot, or in a free quick match, in the app only. It has no coin tables and pays no coins; its first lines say why. Older copies never see it. `tests/sql/tic_tac_toe.sql` checks it on a local Postgres.
+
 For the website's theme, run [`0088_site_theme.sql`](supabase/migrations/0088_site_theme.sql) once. Staff who can edit app content then choose one of the game's boards, in light or dark, under **Website > Theme**. `tests/sql/site_theme.sql` checks it on a local Postgres.
 
 For support tickets, run [`0087_support_tickets.sql`](supabase/migrations/0087_support_tickets.sql) once. Players write to support in the app (**Help and support**), with pictures, and the answer shows there live. Staff answer under **Support > Tickets**. Four permissions decide what a role can do: see tickets, answer them, assign them and set how much they press, and resolve or close them. The built-in Support role has all four, Moderator sees and answers, Viewer only sees, and a role you made yourself has none until you tick them under **Team > Roles**. `tests/sql/support_tickets.sql` checks it on a local Postgres.
