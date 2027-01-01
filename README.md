@@ -329,7 +329,7 @@ For Carrom by the official laws, run [`0092_carrom_official_laws.sql`](supabase/
 
 Then run [`0093_carrom_forward_shots.sql`](supabase/migrations/0093_carrom_forward_shots.sql) once. A shot goes up the board again, away from the player, and the striker lies right on a red circle or clear of it. The laws have no rule about the way of a shot; this one is ours.
 
-For Tic tac toe online, run [`0094_tic_tac_toe.sql`](supabase/migrations/0094_tic_tac_toe.sql) once. Two players in friends' rooms, with a bot, or in a free quick match, in the app only. It has no coin tables and pays no coins; its first lines say why. Older copies never see it. `tests/sql/tic_tac_toe.sql` checks it on a local Postgres.
+For Tic tac toe online, run [`0094_tic_tac_toe.sql`](supabase/migrations/0094_tic_tac_toe.sql) once. Two players in friends' rooms, with a bot, or in a quick match at the coin tables, in the app only. A draw gives both their entry back, and the coins for a game are paid for the first 5 games a day against the same player; its first lines say why. Older copies never see it. `tests/sql/tic_tac_toe.sql` checks it on a local Postgres.
 
 For the website's theme, run [`0088_site_theme.sql`](supabase/migrations/0088_site_theme.sql) once. Staff who can edit app content then choose one of the game's boards, in light or dark, under **Website > Theme**. `tests/sql/site_theme.sql` checks it on a local Postgres.
 

@@ -34,6 +34,28 @@ begin
   end loop;
   return v;
 end $$;
+-- What a and b have.
+create or replace function pg_temp.both() returns bigint[] language sql as $$
+  select array[(select coins from public.player_progress where user_id = pg_temp.id('a')), (select coins from public.player_progress where user_id = pg_temp.id('b'))]::bigint[] $$;
+-- A game of a, who has X, and b: a quick match at the table of p_table, or a room for p_stake when there is none.
+create or replace function pg_temp.match(p_table bigint, p_stake bigint default null) returns uuid language plpgsql as $$
+declare v_code text; v_id uuid;
+begin
+  perform pg_temp.as_user('a');
+  if p_stake is null then
+    v_code := public.quick_match('tic_tac_toe', false, p_table);
+    perform pg_temp.as_user('b'); perform public.quick_match('tic_tac_toe', false, p_table);
+  else
+    v_code := public.room_create('tic_tac_toe', 'Tic', '{"timer": 0}');
+    select id into v_id from public.game_rooms where code = v_code;
+    if p_stake > 0 then perform public.room_set_stake(v_id, p_stake); end if;
+    perform pg_temp.as_user('b'); perform public.room_join(v_code, array['tic_tac_toe']);
+    perform pg_temp.as_user('a'); perform public.room_start(v_id);
+  end if;
+  select id into v_id from public.game_rooms where code = v_code;
+  perform pg_temp.loaded(v_id, array['a', 'b']);
+  return v_id;
+end $$;
 insert into auth.users (id, email) select pg_temp.id(c), c || '@ttt' from unnest(array['a', 'b', 'c']) c on conflict do nothing;
 
 do $$
@@ -45,14 +67,15 @@ begin
   -- Copies that don't know the game see none of it.
   v := public.app_config();
   perform pg_temp.ok(not v -> 'games' ? 'tic_tac_toe' and v -> 'newGames' ? 'tic_tac_toe' and v -> 'newGames' ? 'ludo', 'a new game');
-  perform pg_temp.ok((v #>> '{newGames,tic_tac_toe,free}')::boolean and v #> '{newGames,tic_tac_toe,tables}' = '[]'
-    and not (v #>> '{newGames,tic_tac_toe,modes,tournament}')::boolean, 'free, without coin tables');
+  perform pg_temp.ok(v #> '{newGames,tic_tac_toe,free}' = v #> '{newGames,ludo,free}' and v #> '{newGames,tic_tac_toe,tables}' = v #> '{newGames,ludo,tables}'
+    and jsonb_array_length(v #> '{newGames,tic_tac_toe,tables}') > 5
+    and not (v #>> '{newGames,tic_tac_toe,modes,tournament}')::boolean, 'the same coin tables as Ludo');
   perform pg_temp.as_user('a');
   v_code := public.room_create('tic_tac_toe', 'Mine', '{"level": "hard"}');
   select * into r from public.game_rooms where code = v_code;
   perform pg_temp.ok(r.max_players = 2 and r.rules = '{"timer": 15}', 'a new room: ' || r.rules::text);
   perform pg_temp.ok(pg_temp.err(format('select public.room_start(%L)', r.id)) = 'Tic tac toe needs two players', 'two to start');
-  perform pg_temp.ok(pg_temp.err(format('select public.room_set_stake(%L, 50)', r.id)) = 'This table is closed. Pick another one', 'no coin table');
+  perform pg_temp.ok(pg_temp.err(format('select public.room_set_stake(%L, 51)', r.id)) = 'This table is closed. Pick another one', 'only the coin tables');
   perform public.room_set_public(r.id, true);
   perform pg_temp.as_user('b');
   perform pg_temp.ok((select count(*) = 0 from public.public_rooms() where code = v_code), 'not in the open rooms of the web app');
@@ -85,7 +108,7 @@ begin
   perform public.tic_tac_toe_mark(v_id, 0, (v ->> 'id')::bigint);
   reset role;
 
-  -- Three in a row wins, and pays nothing. A win is a win in the history.
+  -- Three in a row wins, and is a win in the history. At a free table it pays for a game and a win, as every game does.
   select coins into v_coins from public.player_progress where user_id = pg_temp.id('a');
   v := pg_temp.play(v_id, array[2, 1, 6]);
   perform pg_temp.ok(v @> '{"b": "221010100", "end": "row", "win": 1}', 'X wins: ' || v::text);
@@ -96,7 +119,7 @@ begin
     and g.players #>> '{0,rank}' = '1' and g.players #>> '{1,rank}' = '2' and g.players #>> '{1,score}' = '0', 'the winner: ' || g.players::text);
   perform pg_temp.ok(g.players #> '{0,results}' = '[{"c": 4, "auto": false}, {"c": 2, "auto": false}, {"c": 6, "auto": false}]'
     and jsonb_array_length(g.moves) = 5, 'every mark is kept');
-  perform pg_temp.ok((select coins = v_coins and boost_games = 3 from public.player_progress where user_id = pg_temp.id('a')), 'no coins for a game');
+  perform pg_temp.ok((select coins = v_coins + 2 * 25 and boost_games = 2 from public.player_progress where user_id = pg_temp.id('a')), 'coins for a win, doubled');
 
   -- Again: the marks swap. A full board is a draw, and nobody won it.
   perform pg_temp.as_user('a'); perform public.room_start(v_id); perform pg_temp.loaded(v_id, array['a', 'b']);
@@ -152,27 +175,94 @@ begin
   v := private.auto_roll(v_id, true);
   perform pg_temp.ok((v ->> 'seat')::int = 1 and not (v ->> 'auto')::boolean, 'the bot marks: ' || v::text);
 
-  -- A quick match is free, and two who look for one meet.
+  -- A quick match is at a coin table, and two who look for one meet.
   perform pg_temp.ok(pg_temp.err('select public.quick_match(''tic_tac_toe'', true)') like '%not open for ranked%', 'not ranked');
-  perform pg_temp.ok(pg_temp.err('select public.quick_match(''tic_tac_toe'', false, 50)') = 'This table is closed. Pick another one', 'not for coins');
-  v_code := public.quick_match('tic_tac_toe');
-  perform pg_temp.as_user('b');
-  perform pg_temp.ok(public.quick_match('tic_tac_toe') = v_code, 'they meet');
-  select * into r from public.game_rooms where code = v_code;
-  perform pg_temp.ok(r.status = 'playing' and r.stake = 0 and r.state ->> 'b' = '000000000', 'and play');
+  perform pg_temp.ok(pg_temp.err('select public.quick_match(''tic_tac_toe'')') = 'The free table is closed. Pick a coin table', 'not for free');
 
-  -- If its tables are opened one day: a draw gives both their coins back.
-  update public.game_settings set tables = '[{"coins": 50, "on": true}]' where game = 'tic_tac_toe';
-  perform pg_temp.as_user('a');
-  v_code := public.room_create('tic_tac_toe', 'Coins', '{"timer": 0}');
-  select id into v_id from public.game_rooms where code = v_code;
-  perform public.room_set_stake(v_id, 50);
-  perform pg_temp.as_user('b'); perform public.room_join(v_code, array['tic_tac_toe']);
-  select coins into v_coins from public.player_progress where user_id = pg_temp.id('b');
-  perform pg_temp.as_user('a'); perform public.room_start(v_id); perform pg_temp.loaded(v_id, array['a', 'b']);
-  perform pg_temp.ok((select coins = v_coins - 50 from public.player_progress where user_id = pg_temp.id('b')), 'the entry');
+  -- From here every coin is counted. A new day for these two: the games before don't count for the limit.
+  update public.game_results set finished_at = finished_at - interval '2 days' where game = 'tic_tac_toe';
+  update public.player_progress set coins = 10000, boost_games = 0 where user_id in (pg_temp.id('a'), pg_temp.id('b'));
+  delete from public.rank_points where user_id in (pg_temp.id('a'), pg_temp.id('b'));
+  perform pg_temp.as_user('a'); v_code := public.quick_match('tic_tac_toe', false, 100);
+  perform pg_temp.ok((select coins = 10000 from public.player_progress where user_id = pg_temp.id('a')), 'a search costs nothing');
+  perform pg_temp.as_user('b'); perform pg_temp.ok(public.quick_match('tic_tac_toe', false, 100) = v_code, 'they meet');
+  select * into r from public.game_rooms where code = v_code; v_id := r.id;
+  perform pg_temp.ok(r.status = 'playing' and r.pot = 200 and r.state ->> 'b' = '000000000', 'the pot');
+  perform pg_temp.ok(pg_temp.both() = '{9900,9900}', 'both paid in');
+
+  -- A match that is called off before both boards are open gives everything back, and pays nothing.
+  perform pg_temp.as_user('b'); perform public.room_leave(v_id);
+  perform pg_temp.ok(pg_temp.both() = '{10000,10000}', 'called off: ' || pg_temp.both()::text);
+  perform pg_temp.as_user('a'); perform public.room_leave(v_id);
+  perform pg_temp.ok(not exists (select 1 from public.game_rooms where id = v_id) and pg_temp.both() = '{10000,10000}', 'the search ends for nothing');
+  perform pg_temp.ok(not exists (select 1 from public.game_results where room_id = v_id), 'no result');
+
+  -- A win: the pot, 10 for the game and 15 for the win. The other gets 10 for the game. Ranked points as everywhere.
+  v_id := pg_temp.match(100);
+  perform pg_temp.play(v_id, array[0, 3, 1, 4, 2]);
+  perform pg_temp.ok(pg_temp.both() = array[10000 + 100 + 25, 10000 - 100 + 10]::bigint[], 'a win: ' || pg_temp.both()::text);
+  perform pg_temp.ok((select pot = 0 from public.game_rooms where id = v_id) and not exists (select 1 from public.room_players where room_id = v_id and staked > 0), 'the pot is empty');
+  perform pg_temp.ok((select points = 25 from public.rank_points where user_id = pg_temp.id('a')), '25 points for a win');
+
+  -- A draw, in a rematch: both entries back, the coins for a game, and 5 points. It is no pot that anyone won.
+  select count(*) into n from public.wallet_log where user_id in (pg_temp.id('a'), pg_temp.id('b')) and why = 'pot:' || (select code from public.game_rooms where id = v_id);
+  perform pg_temp.ok(n = 1, 'one pot won');
+  perform pg_temp.as_user('a'); perform public.room_rematch(v_id);
+  perform pg_temp.as_user('b'); perform public.room_rematch(v_id);
+  perform pg_temp.ok(pg_temp.both() = array[10025, 9810]::bigint[], 'paid in again: ' || pg_temp.both()::text);
+  perform pg_temp.loaded(v_id, array['a', 'b']);
   perform pg_temp.play(v_id, array[0, 4, 8, 1, 7, 6, 2, 5, 3]);
-  perform pg_temp.ok((select coins = v_coins from public.player_progress where user_id = pg_temp.id('b')), 'back after a draw');
+  perform pg_temp.ok(pg_temp.both() = array[10135, 9920]::bigint[], 'a draw: ' || pg_temp.both()::text);
+  perform pg_temp.ok((select count(*) = 1 from public.wallet_log where user_id in (pg_temp.id('a'), pg_temp.id('b')) and why = 'pot:' || (select code from public.game_rooms where id = v_id))
+    and (select count(*) = 2 from public.wallet_log where why = 'refund:' || (select code from public.game_rooms where id = v_id)), 'entries back, not a pot');
+  perform pg_temp.ok((select data = '{"pot": 200, "each": 100}'::jsonb || jsonb_build_object('names', data -> 'names') and jsonb_array_length(data -> 'names') = 2
+    from public.room_events where room_id = v_id and kind = 'pot' and round = 2), 'the app is told');
+  perform pg_temp.ok((select array_agg(points order by user_id) = array[30, 5] from public.rank_points where user_id in (pg_temp.id('a'), pg_temp.id('b'))), '5 points for a draw');
+
+  -- Who leaves during the game leaves their coins to the other.
+  v_id := pg_temp.match(100);
+  perform pg_temp.play(v_id, array[4]);
+  perform pg_temp.as_user('a'); perform public.room_leave(v_id);
+  perform pg_temp.ok(pg_temp.both() = array[10135 - 100 + 10, 9920 + 100 + 25]::bigint[], 'someone left: ' || pg_temp.both()::text);
+
+  -- Nobody touches their phone: the clock plays for both, and the coins still add up.
+  v_id := pg_temp.match(100);
+  while (select status = 'playing' from public.game_rooms where id = v_id) loop perform private.auto_roll(v_id, true); end loop;
+  select * into g from public.game_results where room_id = v_id;
+  select coalesce(sum((e ->> 'rank')::int) filter (where (e ->> 'rank')::int = 1), 0) into n from jsonb_array_elements(g.players) e;
+  select sum(x) into v_coins from unnest(pg_temp.both()) x;
+  perform pg_temp.ok(v_coins = 10045 + 10045 + 20 + 15 * n, 'a timeout: ' || pg_temp.both()::text);
+
+  -- A room the host closes during the game gives every entry back.
+  v_id := pg_temp.match(0, 250);
+  perform pg_temp.ok((select sum(x) = v_coins - 500 from unnest(pg_temp.both()) x), 'paid in');
+  delete from public.game_rooms where id = v_id;
+  perform pg_temp.ok((select sum(x) = v_coins from unnest(pg_temp.both()) x), 'the room is gone, the coins are back');
+
+  -- The fifth game of the day still pays. After it the same two play only for what they put in, and keep their boost.
+  update public.player_progress set boost_games = 1 where user_id = pg_temp.id('b');
+  update public.player_progress set coins = 1000 where user_id in (pg_temp.id('a'), pg_temp.id('b'));
+  v_id := pg_temp.match(0, 0); perform pg_temp.play(v_id, array[0, 3, 1, 4, 2]);
+  perform pg_temp.ok(pg_temp.both() = '{1025,1020}', 'the fifth: ' || pg_temp.both()::text);
+  update public.player_progress set boost_games = 1 where user_id = pg_temp.id('b');
+  v_id := pg_temp.match(0, 0); perform pg_temp.play(v_id, array[0, 3, 1, 4, 2]);
+  v_id := pg_temp.match(0, 0); perform pg_temp.play(v_id, array[0, 4, 8, 1, 7, 6, 2, 5, 3]);
+  perform pg_temp.ok(pg_temp.both() = '{1025,1020}' and (select boost_games = 1 from public.player_progress where user_id = pg_temp.id('b')), 'then nothing: ' || pg_temp.both()::text);
+  v_id := pg_temp.match(50); perform pg_temp.play(v_id, array[0, 3, 1, 4, 2]);
+  perform pg_temp.ok(pg_temp.both() = '{1075,970}', 'the pot is still theirs: ' || pg_temp.both()::text);
+  -- Against someone else it pays again.
+  perform pg_temp.as_user('a'); v_code := public.room_create('tic_tac_toe', 'Other', '{"timer": 0}');
+  select id into v_id from public.game_rooms where code = v_code;
+  perform pg_temp.as_user('c'); perform public.room_join(v_code, array['tic_tac_toe']);
+  perform pg_temp.as_user('a'); perform public.room_start(v_id); perform pg_temp.loaded(v_id, array['a', 'c']);
+  foreach i in array array[0, 3, 1, 4, 2] loop
+    perform pg_temp.as_user(case when i in (3, 4) then 'c' else 'a' end); perform public.tic_tac_toe_mark(v_id, i);
+  end loop;
+  perform pg_temp.ok((pg_temp.both())[1] = 1100, 'someone else: ' || pg_temp.both()::text);
+
+  -- A table nobody can afford.
+  perform pg_temp.as_user('b');
+  perform pg_temp.ok(pg_temp.err('select public.quick_match(''tic_tac_toe'', false, 5000)') = 'You need 5000 coins for this table', 'too few coins');
 
   -- Nobody calls the parts inside.
   perform pg_temp.ok(not has_function_privilege('authenticated', 'private.tic_tac_toe_mark_for(uuid, uuid, int, boolean)', 'execute')

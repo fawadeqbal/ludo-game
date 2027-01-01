@@ -13,9 +13,11 @@
 -- room_players.state.results is [{c: cell, auto}], and score is 2 for a win, 1 for a draw.
 -- Rules: {timer: 0|10|15|20|30}.
 --
--- It is for fun: no coin tables, a free quick match, and no coins for each game, because two people who know it always
--- draw and a game takes seconds. Its tables can be opened in game_settings later. In a draw nobody has the first place,
--- so it isn't counted as a win anywhere.
+-- Coin tables, ranked points and the coins for each game are as in the other games, with two differences, because a game
+-- takes seconds and two people who know it always draw:
+--  * In a draw nobody has the first place, so it isn't counted as a win anywhere, and everyone gets their entry back.
+--  * The coins for a game and a win are paid for the first 5 games a day against the same player, the limit ranked
+--    points have had since 0014, so two accounts can't play each other for coins all day.
 
 -- ---------- allow the new game ----------
 alter table public.game_rooms drop constraint if exists game_rooms_game_check;
@@ -103,8 +105,8 @@ AS $function$
     when 'kat' then 'Kat' when 'ludo' then 'Ludo' when 'tic_tac_toe' then 'Tic tac toe' else p_game end $function$;
 
 insert into public.game_settings (game, modes, free_table, tables, quick_rules, ranked_rules)
-select 'tic_tac_toe', '{"room": true, "quick": true, "ranked": false, "cpu": true, "tournament": false}', true,
-  (select coalesce(jsonb_agg(jsonb_build_object('coins', l.coins, 'on', false) order by l.coins), '[]') from public.table_looks l),
+select 'tic_tac_toe', '{"room": true, "quick": true, "ranked": false, "cpu": true, "tournament": false}', false,
+  (select coalesce(jsonb_agg(jsonb_build_object('coins', l.coins, 'on', true) order by l.coins), '[]') from public.table_looks l),
   private.clean_rules('tic_tac_toe', '{}'), private.clean_rules('tic_tac_toe', '{}')
 on conflict (game) do nothing;
 
@@ -447,14 +449,14 @@ begin
 end;
 $function$;
 
--- Nobody with the first place, as in a draw: everyone gets a share.
+-- Nobody with the first place, as in a draw: everyone gets their entry back, and it isn't a pot they won.
 create or replace function private.pay_pot()
  RETURNS trigger
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-declare r public.game_rooms; v_win uuid[]; v_share bigint; v_rest bigint; k int;
+declare r public.game_rooms; v_win uuid[]; v_share bigint; v_rest bigint; k int; v_why text := 'pot:';
 begin
   if new.room_id is null then return new; end if;
   select * into r from public.game_rooms where id = new.room_id for update;
@@ -466,11 +468,12 @@ begin
   end if;
   if v_win is null then
     select array_agg((e ->> 'user_id')::uuid order by (e ->> 'seat')::int) into v_win from jsonb_array_elements(new.players) e;
+    v_why := 'refund:';
   end if;
   if v_win is not null then
     v_share := r.pot / cardinality(v_win); v_rest := r.pot - v_share * cardinality(v_win);
     for k in 1 .. cardinality(v_win) loop
-      perform private.pay(v_win[k], v_share + case when k = 1 then v_rest else 0 end, 0, 'pot:' || r.code);
+      perform private.pay(v_win[k], v_share + case when k = 1 then v_rest else 0 end, 0, v_why || r.code);
     end loop;
     insert into public.room_events (room_id, round, kind, data) values (r.id, r.round, 'pot',
       jsonb_build_object('pot', r.pot, 'each', v_share, 'names', (select jsonb_agg(e ->> 'name') from jsonb_array_elements(new.players) e where (e ->> 'user_id')::uuid = any (v_win))));
@@ -511,7 +514,8 @@ begin
 end;
 $function$;
 
--- Tic tac toe gives no coins for a game or a win, and leaves a double coins boost for a game that does.
+-- Tic tac toe pays the coins for a game and a win for the first 5 games a day of the same two players. After that it
+-- leaves a double coins boost for a game that pays. Challenges count as in every game.
 create or replace function private.reward_game()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -519,17 +523,22 @@ create or replace function private.reward_game()
  SET search_path TO ''
 AS $function$
 declare x jsonb; v_uid uuid; c record; v_step int; v_prog int; v_done timestamptz; v_day date; v_pay int; v_boost int;
-  cfg public.economy_config;
+  cfg public.economy_config; v_pays boolean := true;
 begin
   select * into cfg from public.economy_config limit 1;
   if jsonb_array_length(new.players) < 2 then return new; end if;
   v_day := (new.finished_at at time zone 'Asia/Karachi')::date;
+  if new.game = 'tic_tac_toe' then
+    select count(*) < 5 into v_pays from public.game_results r
+    where r.id <> new.id and r.game = new.game and r.player_ids @> new.player_ids and r.player_ids <@ new.player_ids
+      and (r.finished_at at time zone 'Asia/Karachi')::date = v_day;
+  end if;
   for x in select * from jsonb_array_elements(new.players) loop
     v_uid := (x ->> 'user_id')::uuid;
     perform private.ensure_progress(v_uid);
     select boost_games into v_boost from public.player_progress where user_id = v_uid for update;
     v_pay := cfg.game_coins + case when (x ->> 'rank')::int = 1 and not coalesce((x ->> 'forfeit')::boolean, false) then cfg.win_coins else 0 end;
-    if new.game <> 'tic_tac_toe' then
+    if v_pays then
       perform private.why(case when v_boost > 0 then 'game_boost:' else 'game:' end || new.room_code);
       update public.player_progress
       set coins = coins + v_pay * case when v_boost > 0 then 2 else 1 end, boost_games = greatest(0, boost_games - 1), updated_at = now()
