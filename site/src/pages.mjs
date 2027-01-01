@@ -4,7 +4,7 @@ import {esc, playBtn, appBtn, shot, shotSrc, abs, icon} from '../lib/layout.mjs'
 import {gameLink, GAME_URL, BRAND} from '../lib/config.mjs';
 
 // The day the words or photos last changed, for the sitemap. Bump it when you edit a page.
-export const UPDATED = '2026-12-26';
+export const UPDATED = '2027-01-01';
 
 const sec = (inner, cls = '') => `<section class="sec ${cls}"><div class="wrap">${inner}</div></section>`;
 const split = (h, p, img, flip = false, cta = '') => sec(`<div class="split${flip ? ' flip' : ''}"><div class="copy">${h}${p}${cta}</div><div class="shots">${img}</div></div>`);
@@ -21,7 +21,8 @@ const GAMES = [
   {href: '/games/carrom/', t: 'Carrom', d: 'Drag to aim, pull the power bar and shoot. Singles, or doubles with teams you choose.', img: 'carrom', more: 'How to play'},
   {href: '/games/snakes-and-ladders/', t: 'Snakes and ladders', d: 'The race to 100 on a wooden board. Pick Easy, Medium or Hard for more snakes.', img: 'snakes', more: 'How to play'},
   {href: '/games/double-six/', t: 'Double six dice', d: 'A dice chase like cricket: set a target, chase it, and settle ties in a super over.', img: 'double-six-hit', more: 'How to play'},
-  {href: '/games/kat/', t: 'Kat', d: 'Nine Men\'s Morris. Three in a row is a kat, and takes one of their pieces.', img: 'kat', more: 'How to play'}
+  {href: '/games/kat/', t: 'Kat', d: 'Nine Men\'s Morris. Three in a row is a kat, and takes one of their pieces.', img: 'kat', more: 'How to play'},
+  {href: '/games/tic-tac-toe/', t: 'Tic tac toe', d: 'Noughts and crosses. Take turns to mark a square, and the first with three in a row wins.', img: 'tic-tac-toe', more: 'How to play'}
 ];
 
 // Tells search engines what each game is.
@@ -42,7 +43,7 @@ export const FAQ = [
   ['Can I play without internet?', 'Yes. Play offline lets everyone take turns on one phone, and you can practise against the computer. In the Android app, Play nearby also joins phones in the same room over Wi-Fi, a hotspot or Bluetooth, with no internet. Ludo isn\'t in Play nearby yet.'],
   ['Is there voice chat?', 'Yes. Rooms have text chat, emotes, stickers and live voice for up to 8 people. Voice goes phone to phone and Game Night doesn\'t record it.'],
   ['Can I play in Urdu?', 'Yes. Pick اردو under Language in Settings, and the menus and buttons switch to Urdu.'],
-  ['Which games can I play?', 'Ludo (solo or teams of two), Carrom (singles and doubles), Snakes and ladders, Double six dice (a dice chase) and Kat (Nine Men\'s Morris).'],
+  ['Which games can I play?', 'Ludo (solo or teams of two), Carrom (singles and doubles), Snakes and ladders, Double six dice (a dice chase), Kat (Nine Men\'s Morris) and Tic tac toe (noughts and crosses).'],
   ['Can I play Ludo with friends?', 'Yes. Make a Ludo room for 2 to 4 players, or two against two, and send the link. A full game has 4 pieces each, and a quick one has 2. <a href="/games/ludo/">How Ludo works here</a>.'],
   ['How do I get help?', 'In the game, open Settings or the menu and tap Write to support. You chat with the team right there and see when your question is being looked at, answered and solved. With a saved account you can add up to 3 pictures. You can also <a href="/contact/">email us</a>.'],
   ['Can I stop someone bothering me?', 'Yes. Open their profile to mute, block or report them. Muting hides their messages and voice on your phone. Blocking also stops friend requests and invites between you. They aren\'t told.'],
@@ -61,7 +62,8 @@ const TOUR = [
   ['carrom', 'Carrom', 'Lining up a shot in Carrom'],
   ['snakes', 'Snakes', 'A three-player race in Snakes and ladders'],
   ['double-six-hit', 'Dice', 'A double six, so you roll again'],
-  ['kat', 'Kat', 'A game of Kat, with eight pieces placed']
+  ['kat', 'Kat', 'A game of Kat, with eight pieces placed'],
+  ['tic-tac-toe', 'Tic tac toe', 'A game of Tic tac toe, with X to play']
 ];
 const tour = () => `<div class="tour" data-tour><figure class="phone">${TOUR.map(([n, , alt], i) => `<img src="${shotSrc(n)}" alt="${esc(alt)}" width="520" height="1126" decoding="async" id="t-${n}" ${i ? 'loading="lazy" hidden' : 'fetchpriority="high"'}>`).join('')}</figure>
   <div class="tabs" role="group" aria-label="Look inside the game">${TOUR.map(([n, label], i) => `<button type="button" data-show="t-${n}" aria-pressed="${!i}">${label}</button>`).join('')}</div></div>`;
@@ -77,23 +79,24 @@ const reel = items => `<div class="reel" tabindex="0" role="group" aria-label="P
 const home = {
   path: '/', fullTitle: 'Game Night: play Ludo, Carrom and Snakes and ladders with friends',
   title: 'Ludo, Carrom and board games with friends',
-  description: 'Play Ludo, Carrom, Snakes and ladders, dice and Kat online with friends. Make a room, share the link on WhatsApp and play live on every phone. Free.',
-  og: {title: 'Game Night', sub: 'Ludo, Carrom, Snakes and ladders, dice and Kat with friends, live on every phone', shot: 'home'},
+  description: 'Play Ludo, Carrom, Snakes and ladders, dice, Kat and Tic tac toe online with friends. Make a room, share the link on WhatsApp and play live. Free.',
+  og: {title: 'Game Night', sub: 'Ludo, Carrom, Snakes and ladders, dice, Kat and Tic tac toe with friends, live on every phone', shot: 'home'},
   ld: [
     {'@context': 'https://schema.org', '@type': 'WebSite', name: BRAND.name, url: abs('/'), inLanguage: 'en'},
     {'@context': 'https://schema.org', '@type': 'Organization', name: BRAND.name, url: abs('/'), logo: abs('/assets/img/icon-512.png'), founder: {'@type': 'Person', name: BRAND.by}, contactPoint: {'@type': 'ContactPoint', contactType: 'customer support', url: abs('/contact/')}},
     {'@context': 'https://schema.org', '@type': 'SoftwareApplication', name: BRAND.name, applicationCategory: 'GameApplication', operatingSystem: 'Web browser, Android, iOS',
-      url: abs('/'), description: 'Free online board and dice games with friends: Ludo, Carrom, Snakes and ladders, Double six dice and Kat.', author: {'@type': 'Person', name: BRAND.by},
-      screenshot: ['home', 'ludo', 'carrom', 'snakes', 'double-six-hit', 'kat'].map(n => abs(`/assets/img/shots/${n}.webp`)), offers: {'@type': 'Offer', price: '0', priceCurrency: 'USD'}}
+      url: abs('/'), description: 'Free online board and dice games with friends: Ludo, Carrom, Snakes and ladders, Double six dice, Kat and Tic tac toe.', author: {'@type': 'Person', name: BRAND.by},
+      screenshot: ['home', 'ludo', 'carrom', 'snakes', 'double-six-hit', 'kat', 'tic-tac-toe'].map(n => abs(`/assets/img/shots/${n}.webp`)), offers: {'@type': 'Offer', price: '0', priceCurrency: 'USD'}}
   ],
   body: () => hero('Game night with friends, on every phone',
-    'Play Ludo, Carrom, Snakes and ladders, Double six dice and Kat together online. Make a room, send the link on WhatsApp, and everyone plays live on their own phone.',
+    'Play Ludo, Carrom, Snakes and ladders, Double six dice, Kat and Tic tac toe together online. Make a room, send the link on WhatsApp, and everyone plays live on their own phone.',
     playBtn('Play now', GAME_URL, '', 'hero_play') + appBtn('hero'),
     tour(), 'Free · Works on any phone')
   + `<div class="strip"><div class="wrap"><span>${ICON.dice} Rolls made on the server</span><span>${ICON.globe} English and اردو</span><span>${ICON.phone} Opens like an app</span><span>${ICON.gift} No real money, ever</span></div></div>`
-  + sec(`<h2 class="center">Pick your game</h2><p class="sub center">Five games, one place, the same friends.</p>${cards(GAMES)}`)
+  + sec(`<h2 class="center">Pick your game</h2><p class="sub center">Six games, one place, the same friends.</p>${cards(GAMES)}`)
   + sec(`<div class="split"><div class="copy"><h2>Go on, roll</h2><p>In Double six dice, a pair of sixes rolls again and adds to the same roll. Three in a row and you lose it all.</p><p class="small">These two dice roll here on the page, just for fun. In an online game, every roll is made on our server.</p><div class="ctas">${playBtn('Play it for real', gameLink('play'), '', 'dice_play')}</div></div>${tryDice()}</div>`, 'felt')
   + sec(`<h2 class="center">New in Game Night</h2><p class="sub center">Fresh from the last few updates.</p>${reel([
+      ['pick-tic-tac-toe', 'Tic tac toe is here', 'Three in a row wins. Play a friend, meet someone in Quick play, or take on the computer.'],
       ['support', 'Help, right in the game', 'Write to our team from Settings and read the answer in the same chat, the moment it comes.'],
       ['home-dark', 'Midnight, the new look', 'The board every new player starts on. Light or dark, just like your phone.'],
       ['tables', 'New coin tables', 'Every table is a place of its own now, with the prize in the middle. Swipe to the one you like.'],
@@ -138,11 +141,11 @@ const home = {
 };
 
 const gamesIndex = {
-  path: '/games/', title: 'Ludo, Carrom, Snakes and ladders, dice and Kat',
-  description: 'Five games to play with friends online: Ludo, Carrom, Snakes and ladders, Double six dice, a chase like cricket, and Kat (Nine Men\'s Morris).',
+  path: '/games/', title: 'Ludo, Carrom, Snakes, dice, Kat and Tic tac toe',
+  description: 'Six games to play with friends online: Ludo, Carrom, Snakes and ladders, Double six dice, Kat (Nine Men\'s Morris) and Tic tac toe.',
   crumbs: [{name: 'Games', path: '/games/'}],
-  og: {title: 'The games', sub: 'Ludo · Carrom · Snakes and ladders · Double six dice · Kat', shot: 'ludo'},
-  body: () => hero('The games', 'Every game works with rooms, invite links, Quick play, watching live, replays and the leaderboard. Tournaments are for all of them but Ludo, for now.', playBtn('Play now') + appBtn('games_hero'), shot('pick-game', 'Choosing a game in Game Night', '', true))
+  og: {title: 'The games', sub: 'Ludo · Carrom · Snakes and ladders · Double six dice · Kat · Tic tac toe', shot: 'ludo'},
+  body: () => hero('The games', 'Every game works with rooms, invite links, Quick play, watching live, replays and the leaderboard. Tournaments are for all of them but Ludo and Tic tac toe, for now.', playBtn('Play now') + appBtn('games_hero'), shot('pick-game', 'Choosing a game in Game Night', '', true))
     + sec(cards(GAMES)) + appBand('games_band')
 };
 
@@ -261,6 +264,31 @@ const kat = {
     + appBand('kat_band')
 };
 
+const ticTacToe = {
+  path: '/games/tic-tac-toe/', title: 'Tic tac toe online with friends, free',
+  description: 'Play Tic tac toe online with friends, also called noughts and crosses. Send a link, meet a player at a coin table, or play the computer at three levels.',
+  crumbs: [{name: 'Games', path: '/games/'}, {name: 'Tic tac toe', path: '/games/tic-tac-toe/'}],
+  og: {title: 'Tic tac toe', sub: 'Three in a row wins. Quick games with friends', shot: 'tic-tac-toe'},
+  ld: [gameLd('Tic tac toe', '/games/tic-tac-toe/', 'Tic tac toe online with friends, on the classic 3 by 3 board.', 'tic-tac-toe', [2, 2], {alternateName: ['Noughts and crosses', 'Xs and Os']})],
+  body: () => hero('Tic tac toe', 'You may know it as noughts and crosses. Take turns to mark a square, and get three in a row before they do. Games are quick, so there is always time for one more.',
+      playBtn('Play Tic tac toe', gameLink('new/tic_tac_toe')) + appBtn('tic_tac_toe_hero'), shot('tic-tac-toe', 'A game of Tic tac toe on a chalkboard, with X to play', '', true), 'Board game · 2 players')
+    + split('<h2>How to play</h2>', list([
+        '<b>Take turns:</b> X goes first. Tap an empty square to put your mark there, and there it stays.',
+        '<b>Three in a row wins:</b> across, down or corner to corner.',
+        '<b>A full board is a draw</b> when nobody has three in a row.',
+        '<b>Play again:</b> in the same room, the other player gets X and goes first.'
+      ]), shot('tic-tac-toe-win', 'Three in a row, and the game is won'))
+    + split('<h2>Pick who you play</h2>', list([
+        '<b>A friend:</b> make a room and send the link. You choose 10, 15, 20 or 30 seconds for each move, or no timer.',
+        '<b>Quick play:</b> meet another player at a coin table. The winner takes the pot, and a draw gives you both your entry back.',
+        '<b>The computer:</b> three levels. On Hard it never loses, so a draw is a good result.',
+        '<b>One phone:</b> pass it back and forth. No account needed.'
+      ]), shot('tables-tic-tac-toe', 'Picking a Tic tac toe table in Quick play'), true, soft('Practise vs computer', gameLink('cpu/tic_tac_toe')))
+    + split('<h2>Fair, and never stuck</h2>', `<p>In online games the server checks whose turn it is and places every mark, so nobody can play twice or change the board. If the move timer runs out, a move is made for that player and the game goes on.</p><p>Watching live, replays and the leaderboard all work for Tic tac toe too. It isn\'t in tournaments yet.</p>`,
+      shot('pick-tic-tac-toe', 'Tic tac toe in the list of games'), false, playBtn('Make a Tic tac toe room', gameLink('new/tic_tac_toe')))
+    + appBand('tic_tac_toe_band')
+};
+
 const friends = {
   path: '/play-with-friends/', title: 'Play online with friends: rooms and voice chat',
   description: 'Make a room, share the invite link on WhatsApp and play live on every phone. Public or invite-only rooms, chat, stickers, voice, rematches and replays.',
@@ -336,7 +364,7 @@ const ranked = {
       playBtn('Play ranked', gameLink('ranked')) + soft('Quick play', gameLink('quick')), shot('tables', 'Picking a table in Quick play', '', true))
     + split('<h2>How ranked works</h2>', list([
         '<b>Quick play</b> pairs you with a player at the same coin table. No one free? Keep looking or play the computer.',
-        '<b>Every table is ranked:</b> a win is +25 points, a tie +5 and a loss −15. That goes for all five games.',
+        '<b>Every table is ranked:</b> a win is +25 points, a tie +5 and a loss −15. That goes for all six games.',
         '<b>Coins are play money:</b> each player puts in the same amount and the winner takes the pot.',
         '<b>Tiers:</b> Bronze, Silver at 300 points, Gold at 700 and Diamond at 1200.',
         'Only your first few ranked games a day against the same player count, so points are earned fairly.'
@@ -372,7 +400,7 @@ const tournaments = {
         'Set a start time, and players with notifications on get a reminder 10 minutes before.',
         '<b>Every week:</b> turn a cup into a weekly one and it opens again by itself.',
         '<b>For play coins:</b> add an entry fee and the pot is shared out as prizes.',
-        'Pick from Carrom, Snakes and ladders, Double six dice and Kat. Ludo isn\'t in tournaments yet.',
+        'Pick from Carrom, Snakes and ladders, Double six dice and Kat. Ludo and Tic tac toe aren\'t in tournaments yet.',
         'Win the final for the champion moment: the cup, the score and every prize, plus a title on your profile.'
       ]), shot('champion', 'The champion moment, with the cup and prizes'), true, playBtn('Start a tournament', gameLink('tournaments'))) + appBand('tournaments_band')
 };
@@ -629,7 +657,7 @@ const about = {
   body: () => sec(`<h1>About Game Night</h1><p class="lead">Game Night brings the board games you play at home to every phone, so friends and family can play together wherever they are.</p>`, 'pagehead')
     + sec(`<article class="prose">
     <h2>What it is</h2>
-    <p>Game Night is a free set of dice and board games: Ludo, Carrom, Snakes and ladders, Double six dice and Kat. One person makes a room, shares the link, and everyone plays live on their own phone, with chat and voice.</p>
+    <p>Game Night is a free set of dice and board games: Ludo, Carrom, Snakes and ladders, Double six dice, Kat and Tic tac toe. One person makes a room, shares the link, and everyone plays live on their own phone, with chat and voice.</p>
     <h2>Who makes it</h2>
     <p>Game Night is made and run by ${BRAND.by}, an independent developer in Pakistan. It is built to be quick to open on any phone, in the browser or as an Android app, and it works in English and Urdu.</p>
     <p><a href="/team/">Meet the team</a> behind it.</p>
@@ -710,5 +738,5 @@ const notFound = {
   body: () => sec(`<div class="center pad"><h1>That page isn't here</h1><p class="lead">The link may be old. The game is one tap away.</p><div class="ctas center">${playBtn('Play now')}<a class="btn soft" href="/">Home</a></div></div>`)
 };
 
-export const PAGES = [home, gamesIndex, ludo, carrom, snakes, doubleSix, kat, friends, rewards, ranked, tournaments, clubs, fair, faq, download, about, contact, privacy, terms, deleteAccount, notFound];
+export const PAGES = [home, gamesIndex, ludo, carrom, snakes, doubleSix, kat, ticTacToe, friends, rewards, ranked, tournaments, clubs, fair, faq, download, about, contact, privacy, terms, deleteAccount, notFound];
 export {GAME_URL};
