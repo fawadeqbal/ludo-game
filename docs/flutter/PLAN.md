@@ -21,8 +21,9 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 | F10 | A new game: Ludo | ◐ | 2 / 4 |
 | F11 | Carrom training | ☑ | 3 / 3 |
 | F12 | The Daily Shot | ☑ | 3 / 3 |
+| F13 | Card games: Rung, Call Break and Bluff | ☑ | 1 / 1 |
 
-Last updated: 2026-12-28
+Last updated: 2027-01-02
 
 ---
 
@@ -467,7 +468,7 @@ One carrom challenge a day, the same for everyone, at the top of Home: easy on M
 
 Everyone holds cards that the others must not see. The server deals, keeps the hands (`private.card_hands`) and checks every card; a phone gets its own hand through `my_cards` and nobody else's.
 
-- ☐ **F13.1** The three games against the computer, on one phone (it is covered until the right player has it) and in friends' rooms, with bots and coin tables. Rung: two against two, single or double sir, one hand or to 5 or 10 points. Call Break: 1, 3 or 5 hands. Bluff: 3 to 6 players, and anyone may call before the next card. Migration `0095_card_games.sql` only adds; older apps and the web app are not shown them. With coins a card table is by invitation, and two accounts of one phone can't start. Not in it: Quick match, ranked, tournaments, clubs, phones close by, and the website.
+- ☑ **F13.1** The three games against the computer, on one phone (it is covered until the right player has it) and in friends' rooms, with bots and coin tables. Rung: two against two, single or double sir, one hand or to 5 or 10 points. Call Break: 1, 3 or 5 hands. Bluff: 3 to 6 players, and anyone may call before the next card. Migration `0095_card_games.sql` only adds; older apps and the web app are not shown them. With coins a card table is by invitation, and two accounts of one phone can't start. Not in it: Quick match, ranked, tournaments, clubs, phones close by, and the website. The server is in [ludo-game #188](https://github.com/fawadeqbal/ludo-game/pull/188) and the app in [game-night-app #168](https://github.com/fawadeqbal/game-night-app/pull/168). Live since 2 January 2027; the web app and Android get it with 1.19.0.
 
 ---
 
