@@ -5,7 +5,7 @@
 
 -- ---------- what the app is told ----------
 do $$ declare v jsonb := public.app_config(); k text; begin
-  foreach k in array array['ludo', 'tic_tac_toe', 'rung', 'call_break', 'bluff', 'archery'] loop
+  foreach k in array array['ludo', 'tic_tac_toe', 'rung', 'call_break', 'bluff', 'archery', 'bazaar'] loop
     perform pg_temp.ok(not v -> 'games' ? k, 'older apps don''t hear of ' || k);
     perform pg_temp.ok(v #> array['newGames', k, 'modes'] @> '{"cpu": true, "room": true, "quick": true, "tournament": true, "ranked": false}', 'every way to play ' || k);
     perform pg_temp.ok(jsonb_array_length(v #> array['newGames', k, 'tfees']) > 0, 'entry fees of ' || k);
@@ -17,7 +17,7 @@ do $$
 declare k text; i int; v_id uuid; r public.game_rooms; g public.game_results; v_a bigint; v_b bigint; v_pa int; v_pb int; v_won int; v_tied int; n int;
   v_first int; v_shared int; t text;
 begin
-  foreach k in array array['rung', 'call_break', 'bluff'] loop
+  foreach k in array array['rung', 'call_break', 'bluff', 'bazaar'] loop
     v_first := 0; v_won := 0; v_shared := 0;
     for i in 1 .. 40 loop
       -- So that the points for a pair aren't used up for today.
@@ -27,8 +27,8 @@ begin
       select * into r from public.game_rooms where id = v_id;
       perform pg_temp.ok(pg_temp.coins('a') = v_a - 100 and pg_temp.coins('b') = v_b - 100 and r.pot = 200, 'both pay to get in');
       perform pg_temp.ok((select array_agg(seat::int order by seat) from public.room_players where room_id = v_id)
-        = case when k = 'rung' then '{0,1}' else '{0,2}' end::int[], 'where they sit: ' || k);
-      perform pg_temp.ok((select bool_and(private.is_bot(v::uuid)) and count(distinct v) = 2 from jsonb_each_text(r.state -> 'bots') x(s, v)), 'two bots');
+        = case when k in ('rung', 'bazaar') then '{0,1}' else '{0,2}' end::int[], 'where they sit: ' || k);
+      perform pg_temp.ok(k = 'bazaar' or (select bool_and(private.is_bot(v::uuid)) and count(distinct v) = 2 from jsonb_each_text(r.state -> 'bots') x(s, v)), 'two bots');
       if r.turn_seat = 0 then v_first := v_first + 1; end if;
       perform pg_temp.sound(v_id);
       n := pg_temp.finish(v_id);
@@ -66,7 +66,7 @@ end $$;
 do $$
 declare k text; v_id uuid; r public.game_rooms; s public.game_rooms; v_a bigint; v_b bigint; v_code text;
 begin
-  foreach k in array array['rung', 'call_break', 'bluff'] loop
+  foreach k in array array['rung', 'call_break', 'bluff', 'bazaar'] loop
     v_id := pg_temp.meet(k, 'a', 'b');
     select * into r from public.game_rooms where id = v_id;
     perform pg_temp.finish(v_id);
@@ -126,7 +126,7 @@ do $$
 declare v_one text; v_two text; v_ph uuid := gen_random_uuid(); k text;
 begin
   insert into public.app_devices (install_id, user_id, platform, last_seen) values (v_ph, pg_temp.id('c'), 'android', now()), (v_ph, pg_temp.id('d'), 'android', now());
-  foreach k in array array['rung', 'call_break', 'bluff'] loop
+  foreach k in array array['rung', 'call_break', 'bluff', 'bazaar'] loop
     perform pg_temp.as_user('c'); v_one := public.quick_match(k, false, 100, p_games => array[k]);
     perform pg_temp.as_user('d'); v_two := public.quick_match(k, false, 100, p_games => array[k]);
     perform pg_temp.ok(v_one <> v_two and (select bool_and(status = 'lobby') from public.game_rooms where code in (v_one, v_two)), 'each at a table of their own: ' || k);
@@ -136,6 +136,7 @@ begin
   end loop;
   perform pg_temp.as_user('a');
   perform pg_temp.ok(pg_temp.err('select public.quick_match(''bluff'', false, 100)') like 'Bluff in Quick match is only in the newest%', 'an app that can''t show it');
+  perform pg_temp.ok(pg_temp.err('select public.quick_match(''bazaar'', false, 100)') like 'Bazaar in Quick match is only in the newest%', 'nor this one');
   foreach k in array array['rung', 'call_break'] loop
     v_one := public.quick_match(k, false, 100);
     perform pg_temp.ok((select game = k from public.game_rooms where code = v_one), 'an app from before this one plays ' || k);

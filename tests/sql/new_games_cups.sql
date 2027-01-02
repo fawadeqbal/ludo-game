@@ -7,7 +7,7 @@
 do $$
 declare k text; f text; v_code text; v_id uuid; c text; t public.tournaments; v_all bigint; n int; i int;
 begin
-  foreach k in array array['ludo', 'tic_tac_toe', 'rung', 'call_break', 'bluff', 'archery'] loop
+  foreach k in array array['ludo', 'tic_tac_toe', 'rung', 'call_break', 'bluff', 'archery', 'bazaar'] loop
     perform pg_temp.as_user('a');
     perform pg_temp.ok(pg_temp.err(format('select public.tournament_new(''Old'', %L, ''{}'', 4, ''knockout'')', k)) like 'Tournaments of % are only in the newest%', 'an older app makes none');
     foreach f in array array['knockout', 'round_robin', 'league'] loop

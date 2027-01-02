@@ -38,13 +38,13 @@ begin
   select * into h from private.card_hands where room_id = p_room;
   select array_agg(c) into v_hidden from (select jsonb_array_elements_text(v) c from jsonb_each(h.hands) x(k, v)
     union all select jsonb_array_elements_text(h.rest) union all select jsonb_array_elements_text(h.pile)) x;
-  if r.game <> 'bluff' then
+  if r.game not in ('bluff', 'bazaar') then
     perform pg_temp.ok(cardinality(v_hidden) + jsonb_array_length(r.state -> 'trick') + jsonb_array_length(r.state -> 'seen') = 52, '52 cards');
   end if;
-  perform pg_temp.ok((select bool_and(jsonb_array_length(v) = (r.state -> 'n' ->> k::int)::int) and count(*) = 4 from jsonb_each(h.hands) x(k, v)), 'what everyone holds');
+  perform pg_temp.ok((select bool_and(jsonb_array_length(v) = (r.state -> 'n' ->> k::int)::int) and count(*) = case when r.game = 'bazaar' then 2 else 4 end from jsonb_each(h.hands) x(k, v)), 'what everyone holds');
   v_shown := r.state::text || (select string_agg(state::text, '') from public.room_players where room_id = p_room);
   perform pg_temp.ok(not exists (select 1 from unnest(v_hidden) c where strpos(v_shown, '"' || c || '"') > 0), 'a hidden card can be read: ' || r.game);
-  perform pg_temp.ok((select count(*) from jsonb_object_keys(r.state -> 'bots')) = 2 and (select count(*) from jsonb_object_keys(r.state -> 'gone')) = 2, 'two seats of the computer');
+  perform pg_temp.ok(r.game = 'bazaar' and not r.state ? 'bots' or (select count(*) from jsonb_object_keys(r.state -> 'bots')) = 2 and (select count(*) from jsonb_object_keys(r.state -> 'gone')) = 2, 'two seats of the computer');
 end $$;
 -- Plays a card game to its end, the players by what the computer would do.
 create or replace function pg_temp.finish(p_room uuid) returns int language plpgsql as $$

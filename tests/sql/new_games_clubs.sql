@@ -7,7 +7,7 @@
 do $$
 declare k text; v_code text; v_t uuid; w uuid; v_a uuid; v_b uuid;
 begin
-  foreach k in array array['bluff', 'archery'] loop
+  foreach k in array array['bluff', 'archery', 'bazaar'] loop
     perform pg_temp.as_user('a'); v_code := public.tournament_new('Weekly', k, '{}', 8, 'knockout', array[k]);
     select id into v_t from public.tournaments where code = v_code;
     perform public.tournament_schedule(v_t, now() + interval '1 day');
@@ -21,7 +21,7 @@ begin
   insert into public.clubs (code, name, tag, owner_id) values ('CLUBAA', 'Club A98', 'A98', pg_temp.id('a')) returning id into v_a;
   insert into public.clubs (code, name, tag, owner_id) values ('CLUBBB', 'Club B98', 'B98', pg_temp.id('b')) returning id into v_b;
   insert into public.club_members (club_id, user_id, name) values (v_a, pg_temp.id('a'), 'Player a'), (v_a, pg_temp.id('c'), 'Player c'), (v_b, pg_temp.id('b'), 'Player b');
-  foreach k in array array['ludo', 'tic_tac_toe', 'rung', 'call_break', 'bluff', 'archery'] loop
+  foreach k in array array['ludo', 'tic_tac_toe', 'rung', 'call_break', 'bluff', 'archery', 'bazaar'] loop
     perform pg_temp.as_user('a');
     perform pg_temp.ok(pg_temp.err(format('select public.club_challenge(%L, null, %L, ''{}'')', v_b, k)) like 'Club matches of % are only in the newest%', 'not from an older app');
     v_code := public.club_challenge(v_b, null, k, '{}', array[k]);

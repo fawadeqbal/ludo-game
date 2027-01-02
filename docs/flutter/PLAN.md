@@ -21,7 +21,7 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 | F10 | A new game: Ludo | ◐ | 3 / 4 |
 | F11 | Carrom training | ☑ | 3 / 3 |
 | F12 | The Daily Shot | ☑ | 3 / 3 |
-| F13 | Card games: Rung, Call Break and Bluff | ☑ | 2 / 2 |
+| F13 | Card games: Rung, Call Break, Bluff and Bazaar | ☑ | 3 / 3 |
 | F14 | Archery | ☑ | 4 / 4 |
 
 Last updated: 2027-01-02
@@ -465,13 +465,13 @@ One carrom challenge a day, the same for everyone, at the top of Home: easy on M
 - ☑ **F12.2** The app: the card on Home, the page, how a try plays, yesterday's answer, sharing, and playing as a guest from the link.
 - ☑ **F12.3** Live: 0091 is on the live database since 28 December 2026 with the shots until 3 May 2027, the first on 29 December. The web app and Android get it with 1.12.0.
 
-### F13. Card games: Rung, Call Break and Bluff
+### F13. Card games: Rung, Call Break, Bluff and Bazaar
 
 Everyone holds cards that the others must not see. The server deals, keeps the hands (`private.card_hands`) and checks every card; a phone gets its own hand through `my_cards` and nobody else's.
 
 - ☑ **F13.1** The three games against the computer, on one phone (it is covered until the right player has it) and in friends' rooms, with bots and coin tables. Rung: two against two, single or double sir, one hand or to 5 or 10 points. Call Break: 1, 3 or 5 hands. Bluff: 3 to 6 players, and anyone may call before the next card. Migration `0095_card_games.sql` only adds; older apps and the web app are not shown them. With coins a card table is by invitation, and two accounts of one phone can't start. Not in it: Quick match, ranked, tournaments, clubs, phones close by, and the website. The server is in [ludo-game #188](https://github.com/fawadeqbal/ludo-game/pull/188) and the app in [game-night-app #168](https://github.com/fawadeqbal/game-night-app/pull/168). Live since 2 January 2027; the web app and Android get it with 1.19.0.
-
-- ☑ **F13.2** The new games everywhere. Quick match for Rung, Call Break and Bluff: two players, and the computer in the two other seats (in Rung each has a computer partner), for coins and ranked points as in any other game. Ludo, Tic tac toe, Rung, Call Break, Bluff and Archery in tournaments, weekly cups and club matches. Ludo and the card games with phones close by, where the phone that opens the table deals, shows every phone only its own cards and plays for the bots. Migration `0098_new_games_everywhere.sql`. Apps up to 1.23 can play Rung and Call Break in Quick match; the rest asks for 1.24.0. Not in it: the free ranked mode, which is off for every game, and the website. The server is in [ludo-game #194](https://github.com/fawadeqbal/ludo-game/pull/194) and the app in [game-night-app #173](https://github.com/fawadeqbal/game-night-app/pull/173). Live since 2 January 2027; the web app and Android get it with 1.24.0.
+- ☑ **F13.2** The new games everywhere. Quick match for Rung, Call Break and Bluff: two players, and the computer in the two other seats (in Rung each has a computer partner), for coins and ranked points as in any other game. Ludo, Tic tac toe, Rung, Call Break, Bluff and Archery in tournaments, weekly cups and club matches. Ludo and the card games with phones close by, where the phone that opens the table deals, shows every phone only its own cards and plays for the bots. Migration `0098_new_games_everywhere.sql`. Apps up to 1.23 can play Rung and Call Break in Quick match; the rest asks for 1.24.0. Not in it: the free ranked mode, which is off for every game, and the website.
+- ☑ **F13.3** Bazaar: a game of matching ranks for 2 to 4. Everyone holds four cards and four lie open in the Bazaar. Each turn draws one and plays one, which takes the cards of its rank from the Bazaar or from the top of another player's pot, and four of a rank are locked for good. The most points win (2 to 9 are 5, the ten and the pictures 10, an ace 20), and the scores stay a secret until the end. It is everywhere the other card games are. Two can play it, so in Quick match, tournaments and clubs nobody needs a computer at the table. Migration `0099_bazaar.sql` only adds, and older apps are not shown it. Live since 2 January 2027; the web app and Android get it with 1.25.0.
 
 ### F14. Archery
 
