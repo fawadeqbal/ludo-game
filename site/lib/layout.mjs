@@ -4,7 +4,7 @@ export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;',
 export const abs = path => SITE_URL + (path.startsWith('/') ? path : '/' + path);
 
 // Bump when site.css, site.js or the photos change, so browsers fetch the new files: they keep them for a year.
-export const ASSET_V = '10';
+export const ASSET_V = '11';
 
 export const NAV = [
   {href: '/games/', label: 'Games', kids: [
@@ -13,7 +13,10 @@ export const NAV = [
     {href: '/games/snakes-and-ladders/', label: 'Snakes and ladders'},
     {href: '/games/double-six/', label: 'Double six dice'},
     {href: '/games/kat/', label: 'Kat'},
-    {href: '/games/tic-tac-toe/', label: 'Tic tac toe'}
+    {href: '/games/tic-tac-toe/', label: 'Tic tac toe'},
+    {href: '/games/rung/', label: 'Rung'},
+    {href: '/games/call-break/', label: 'Call break'},
+    {href: '/games/bluff/', label: 'Bluff'}
   ]},
   {href: '/play-with-friends/', label: 'With friends'},
   {href: '/rewards/', label: 'Rewards'},
@@ -24,7 +27,7 @@ export const NAV = [
 ];
 
 const FOOT = [
-  ['Games', [['/games/ludo/', 'Ludo'], ['/games/carrom/', 'Carrom'], ['/games/snakes-and-ladders/', 'Snakes and ladders'], ['/games/double-six/', 'Double six dice'], ['/games/kat/', 'Kat'], ['/games/tic-tac-toe/', 'Tic tac toe'], ['/play-with-friends/', 'Play with friends']]],
+  ['Games', [['/games/ludo/', 'Ludo'], ['/games/carrom/', 'Carrom'], ['/games/snakes-and-ladders/', 'Snakes and ladders'], ['/games/double-six/', 'Double six dice'], ['/games/kat/', 'Kat'], ['/games/tic-tac-toe/', 'Tic tac toe'], ['/games/rung/', 'Rung'], ['/games/call-break/', 'Call break'], ['/games/bluff/', 'Bluff'], ['/play-with-friends/', 'Play with friends']]],
   ['Compete', [['/ranked/', 'Ranked and seasons'], ['/tournaments/', 'Tournaments'], ['/clubs/', 'Clubs and leagues'], ['/rewards/', 'Rewards and calendar']]],
   ['Help', [['/download/', 'Get the app'], ['/about/', 'About us'], ['/team/', 'Our team'], ['/contact/', 'Contact us'], ['/faq/', 'FAQ'], ['/fair-play/', 'Fair play'], ['/privacy/', 'Privacy'], ['/terms/', 'Terms'], ['/delete-account/', 'Delete account']]]
 ];

@@ -68,7 +68,7 @@ p{margin:0 0 1em}
 .ticks{list-style:none;padding:0;margin:0 0 1.2em}.ticks li{position:relative;padding-left:34px;margin-bottom:12px}
 .ticks li::before{content:"";position:absolute;left:0;top:4px;width:22px;height:22px;border-radius:50%;background:var(--teal) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:22px;margin-top:28px}
-@media (min-width:1000px){.cards:has(>:nth-child(6):last-child){grid-template-columns:repeat(3,1fr)}}
+@media (min-width:1000px){.cards:has(>:nth-child(9):last-child){grid-template-columns:repeat(3,1fr)}}
 .card{display:flex;flex-direction:column;background:var(--card);border-radius:var(--r);overflow:hidden;text-decoration:none;color:inherit;box-shadow:0 2px 0 var(--line),var(--shadow);transition:transform .15s}
 .card:hover{transform:translateY(-4px)}
 .card img{aspect-ratio:1;object-fit:cover;object-position:50% 53%;width:100%;background:var(--deep)}
