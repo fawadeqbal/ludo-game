@@ -470,6 +470,12 @@ Everyone holds cards that the others must not see. The server deals, keeps the h
 
 - ☑ **F13.1** The three games against the computer, on one phone (it is covered until the right player has it) and in friends' rooms, with bots and coin tables. Rung: two against two, single or double sir, one hand or to 5 or 10 points. Call Break: 1, 3 or 5 hands. Bluff: 3 to 6 players, and anyone may call before the next card. Migration `0095_card_games.sql` only adds; older apps and the web app are not shown them. With coins a card table is by invitation, and two accounts of one phone can't start. Not in it: Quick match, ranked, tournaments, clubs, phones close by, and the website. The server is in [ludo-game #188](https://github.com/fawadeqbal/ludo-game/pull/188) and the app in [game-night-app #168](https://github.com/fawadeqbal/game-night-app/pull/168). Live since 2 January 2027; the web app and Android get it with 1.19.0.
 
+### F14. Archery
+
+A realistic range: from behind the bow, in the light of a real afternoon, and the eye follows the arrow into the target. 2 to 4 players shoot three arrows a round, and the target moves further back with every round. Short distances (15, 25 and 35 m on the 60 cm face) or long ones (50, 70 and 90 m on the 122 cm face), in quick matches of 3 rounds or longer ones of 6. A phone sends only what the archer did with the bow; the wind, the sway, the way of the arrow and the points are the server's, and every player has the same wind and sway for the same arrow.
+
+- ☐ **F14.1** The range, the bow and the shot against the computer, on one phone, with phones close by, in friends' rooms and in Quick match, with coin tables and replays. Migration `0096_archery.sql` only adds; older apps and the web app are not shown it. The pictures are made by `tools/art/archery` in the app's repository. Not in it: ranked, tournaments and the website.
+
 ---
 
 ## Screen inventory (from the web routes)
