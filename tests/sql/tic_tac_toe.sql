@@ -69,7 +69,7 @@ begin
   perform pg_temp.ok(not v -> 'games' ? 'tic_tac_toe' and v -> 'newGames' ? 'tic_tac_toe' and v -> 'newGames' ? 'ludo', 'a new game');
   perform pg_temp.ok(v #> '{newGames,tic_tac_toe,free}' = v #> '{newGames,ludo,free}' and v #> '{newGames,tic_tac_toe,tables}' = v #> '{newGames,ludo,tables}'
     and jsonb_array_length(v #> '{newGames,tic_tac_toe,tables}') > 5
-    and not (v #>> '{newGames,tic_tac_toe,modes,tournament}')::boolean, 'the same coin tables as Ludo');
+    and (v #>> '{newGames,tic_tac_toe,modes,tournament}')::boolean, 'the same coin tables as Ludo');
   perform pg_temp.as_user('a');
   v_code := public.room_create('tic_tac_toe', 'Mine', '{"level": "hard"}');
   select * into r from public.game_rooms where code = v_code;

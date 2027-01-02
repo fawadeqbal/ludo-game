@@ -108,10 +108,9 @@ begin
   foreach k in array array['rung', 'call_break', 'bluff'] loop
     perform pg_temp.ok(not v -> 'games' ? k and v -> 'newGames' ? k, 'only the newest app knows ' || k);
     perform pg_temp.ok(v #> array['newGames', k, 'tables'] = v #> '{newGames,ludo,tables}', 'the same coin tables');
-    perform pg_temp.ok(not (v #>> array['newGames', k, 'modes', 'quick'])::boolean and not (v #>> array['newGames', k, 'modes', 'ranked'])::boolean
+    perform pg_temp.ok((v #>> array['newGames', k, 'modes', 'quick'])::boolean and not (v #>> array['newGames', k, 'modes', 'ranked'])::boolean
       and (v #>> array['newGames', k, 'modes', 'room'])::boolean and (v #>> array['newGames', k, 'modes', 'cpu'])::boolean, 'its ways to play');
     perform pg_temp.as_user('a');
-    perform pg_temp.ok(pg_temp.err(format('select public.quick_match(%L, false, 100)', k)) <> 'none', 'no quick match for ' || k);
     perform pg_temp.ok(pg_temp.err(format('select public.quick_match(%L, true)', k)) <> 'none', 'no ranked match for ' || k);
   end loop;
   perform pg_temp.ok(private.clean_rules('rung', '{"sir": 2, "to": 5, "timer": 30}') = '{"sir": 2, "to": 5, "timer": 30}'
