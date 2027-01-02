@@ -43,11 +43,11 @@ cards('rung-choose','rung','Rung after dinner',{sir:1,to:5},[5,6,7,2],r=>{const 
 cards('rung-hand','rung','Cousins night',{sir:1,to:5},[6,3,0,1],r=>{deal(r,['AS','8H','5C','3D'],[4,3,3,3],['6S','JS','KS'],{hand:2,caller:0,rung:'H',lead:1,trick:['6S','JS','KS'],won:[6,3],pts:[1,0],turn:0,seen:36});score(r,[1,0,1,0]);won(r,[4,1,2,2])},{then:(r,ids)=>act(r,ids[0],{t:'play',c:'AS'}),wait:2600});
 cards('call-break','call_break','Call break and chai',{hands:5},[2,0,6,7],r=>{deal(r,['AS','TS','6S','KH','QH','4H','9C','JD'],[8,7,7,7],['9H','5H','JH'],{hand:3,first:0,bids:[4,3,2,3],lead:1,trick:['9H','5H','JH'],won:[2,1,1,1],turn:0,seen:20});score(r,[72,41,-10,30])});
 cards('call-break-call','call_break','Call break and chai',{hands:5},[3,4,5,6],r=>deal(r,['AS','QS','9S','5S','AH','7H','2H','KC','TC','6C','QD','8D','3D'],[13,13,13,13],[],{}));
-cards('call-break-hand','call_break','Sunday cards',{hands:3},[7,1,2,4],r=>{deal(r,['KD'],[1,0,0,0],['6D','9D','QD'],{hand:1,first:0,bids:[3,3,2,4],lead:1,trick:['6D','9D','QD'],won:[3,3,2,4],turn:0,seen:48})},{then:(r,ids)=>act(r,ids[0],{t:'play',c:'KD'}),wait:2600});
+cards('call-break-hand','call_break','Sunday cards',{hands:3},[7,1,2,4],r=>{deal(r,['KD'],[1,0,0,0],['6D','9D','QD'],{hand:1,first:0,bids:[3,3,2,4],lead:1,trick:['6D','9D','QD'],won:[3,3,2,4],turn:0,seen:48})},{then:(r,ids)=>act(r,ids[0],{t:'play',c:'KD'}),wait:3800});
 const lie=(name,room,ids,n,then,wait)=>cards(name,'bluff',room,{},ids,r=>{deal(r,['AC','QS','JD','9S','8H','6C','4S','4H','2D'].slice(0,n[0]),n,['9D','KD','4C'],{under:['KS','KH'],rank:'K',by:0,last:2,pile:2,pass:0,turn:1});
  replica(`update private.card_hands set hands=jsonb_set(hands,'{1}',(hands->'1')||'["9D","KD","4C"]') where room_id='${r.id}'; update game_rooms set state=jsonb_set(state,'{n,1}','${n[1]+3}') where id='${r.id}'`);score(r,n.map((x,i)=>i===1?x+3:x))},{then:async(r,a,p)=>{await act(r,a[1],{t:'play',cards:['9D','KD','4C'],r:'K'});if(then)await then(r,a,p);else T(r,17)},wait});
 lie('bluff','Liars welcome',[1,5,2,3,4],[9,8,9,9,8],null,2400);
-lie('bluff-caught','Liars welcome',[0,6,7],[9,14,15],async(r,a,p)=>{await p.waitForTimeout(3500*SLOW);await act(r,a[0],{t:'call'})},2600);
+lie('bluff-caught','Liars welcome',[0,6,7],[9,14,15],async(r,a,p)=>{await p.waitForTimeout(3500*SLOW);await act(r,a[0],{t:'call'})},+process.env.W||1100);
 // One phone for everyone: the cards stay covered until the right player has it.
 st('cards-one-phone','/offline/rung',{as:4,boot:5000,act:async p=>{await p.touchscreen.tap(195,800);await p.waitForTimeout(6000*SLOW)}});
 const online=ids=>Promise.all(ids.map(i=>new Promise(ok=>{const w=new WebSocket('ws://localhost:54321/realtime/v1/websocket?vsn=1.0.0');const id=U[i].id,t='realtime:online';

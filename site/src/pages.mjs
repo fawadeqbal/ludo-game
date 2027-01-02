@@ -103,10 +103,10 @@ const home = {
   + sec(`<h2 class="center">Pick your game</h2><p class="sub center">Nine games, one place, the same friends.</p>${cards(GAMES)}`)
   + sec(`<div class="split"><div class="copy"><h2>Go on, roll</h2><p>In Double six dice, a pair of sixes rolls again and adds to the same roll. Three in a row and you lose it all.</p><p class="small">These two dice roll here on the page, just for fun. In an online game, every roll is made on our server.</p><div class="ctas">${playBtn('Play it for real', gameLink('play'), '', 'dice_play')}</div></div>${tryDice()}</div>`, 'felt')
   + sec(`<h2 class="center">New in Game Night</h2><p class="sub center">Fresh from the last few updates.</p>${reel([
-      ['rung-choose', 'Rung is here', 'Two against two. Look at your first five cards, pick the rung and take seven tricks.'],
-      ['call-break-call', 'So is Call break', 'Say how many tricks you will take. Make your call for the points, or lose it all.'],
-      ['bluff-caught', 'And Bluff', 'Cards face down, and anyone can call you out. Whoever is wrong takes the pile.'],
-      ['pick-tic-tac-toe', 'Tic tac toe', 'Three in a row wins. Play a friend, meet someone in Quick play, or take on the computer.'],
+      ['pick-rung', 'Rung is here', 'Two against two. Look at your first five cards, pick the rung and take seven tricks.'],
+      ['pick-call-break', 'Call break is here', 'Say how many tricks you will take. Make your call for the points, or lose it all.'],
+      ['pick-bluff', 'Bluff is here', 'Cards face down, and anyone can call you out. Whoever is wrong takes the pile.'],
+      ['pick-tic-tac-toe', 'Tic tac toe too', 'Three in a row wins. Play a friend, meet someone in Quick play, or take on the computer.'],
       ['support', 'Help, right in the game', 'Write to our team from Settings and read the answer in the same chat, the moment it comes.'],
       ['home-dark', 'Midnight, the new look', 'The board every new player starts on. Light or dark, just like your phone.'],
       ['tables', 'New coin tables', 'Every table is a place of its own now, with the prize in the middle. Swipe to the one you like.'],
@@ -316,8 +316,8 @@ const rung = {
     + split('<h2>Rules for your table</h2>', list([
         '<b>Single sir:</b> every trick counts at once.',
         '<b>Double sir:</b> tricks pile up in the middle until the same player takes two in a row.',
-        '<b>Short or long:</b> play one hand, or play to 5 or 10 points. A hand you called is worth 1, and beating the callers is worth 2.',
-        '<b>No rush, or some:</b> 15, 20 or 30 seconds for each card, or no timer.'
+        '<b>Length:</b> play one hand, or play to 5 or 10 points. A hand you called is worth 1, and beating the callers is worth 2.',
+        '<b>Turn timer:</b> 15, 20 or 30 seconds for each card, or none.'
       ]), shot('rung-hand', 'The end of a hand of Rung, with the tricks and points'), true, playBtn('Make a Rung room', gameLink('new/rung')))
     + split('<h2>Pick who you play</h2>', list([
         '<b>Friends:</b> make a room and send the link. Short of four? The host can add computer players.',

@@ -73,7 +73,7 @@ function footer() {
   <div class="fcta"><div><h2>Your table is waiting</h2><p>Free, in your browser or on your home screen.</p></div><div class="ctas">${playBtn('Play Game Night')}${appBtn('footer', 'glass')}</div></div>
   <div class="fgrid">
     <div class="fbrand"><a class="brand" href="/"><img src="/assets/img/mark.svg?v=${ASSET_V}" alt="" width="36" height="36"><span>${BRAND.name}</span></a>
-      <p>Dice and board games with friends, live on every phone.</p><p class="by">Game Night by ${BRAND.by}</p></div>
+      <p>Board, dice and card games with friends, live on every phone.</p><p class="by">Game Night by ${BRAND.by}</p></div>
     ${FOOT.map(([h, ls]) => `<div><h3>${h}</h3><ul>${ls.map(([u, t]) => `<li><a href="${u}">${esc(t)}</a></li>`).join('')}</ul></div>`).join('')}
   </div>
   <p class="legal">© ${new Date().getUTCFullYear()} ${BRAND.by}. Coins and gems are play money: nothing in Game Night costs real money.</p>
