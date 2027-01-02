@@ -18,11 +18,11 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 | F7 | Ways to play: quick match, coin tables, ranked, tournaments, clubs | ☑ | 10 / 10 |
 | F8 | Social and economy | ☑ | 10 / 10 |
 | F9 | Polish, performance, release | ◐ | 10 / 16 |
-| F10 | A new game: Ludo | ◐ | 2 / 4 |
+| F10 | A new game: Ludo | ◐ | 3 / 4 |
 | F11 | Carrom training | ☑ | 3 / 3 |
 | F12 | The Daily Shot | ☑ | 3 / 3 |
-| F13 | Card games: Rung, Call Break and Bluff | ☑ | 1 / 1 |
-| F14 | Archery | ☑ | 2 / 2 |
+| F13 | Card games: Rung, Call Break and Bluff | ☑ | 2 / 2 |
+| F14 | Archery | ☑ | 4 / 4 |
 
 Last updated: 2027-01-02
 
@@ -445,7 +445,7 @@ tools/
 Only in the app. The web app stays as it is.
 
 - ☑ **F10.1** Ludo against the computer and on one phone: solo for 2 to 4 or teams of two, a full game with 4 pieces or a quick one with 2, easy, medium and hard computer players, and the board and pieces as pictures in all four looks (the die is the one the player chose in Looks) (`tools/art/ludo`). `GameKind.isOnline` keeps it out of everything that needs the server. (2026-12-23, [PR 125](https://github.com/fawadeqbal/game-night-app/pull/125), in 1.7.0. Still to do: a try on real phones)
-- ☐ **F10.2** Ludo on nearby phones, without internet.
+- ☑ **F10.2** Ludo on nearby phones, without internet, with bots for free seats. Comes with F13.2.
 - ☑ **F10.3** Ludo online: friends' rooms, solo and teams, with invites, voice, bots, a turn timer, coin tables, rematch, history and replays, and Quick match for 2. The server rolls and checks (`0083_ludo.sql`, which only adds; the web app and older apps are not shown Ludo, because only a new app sends `p_games`). On the live database since 23 December 2026, and in the app from version 1.7.5. Not in it: ranked, tournaments and clubs.
 - ☐ **F10.4** The web app says that a Ludo room is played in the app. Changes the web app, so ask Fawad first.
 
@@ -471,12 +471,16 @@ Everyone holds cards that the others must not see. The server deals, keeps the h
 
 - ☑ **F13.1** The three games against the computer, on one phone (it is covered until the right player has it) and in friends' rooms, with bots and coin tables. Rung: two against two, single or double sir, one hand or to 5 or 10 points. Call Break: 1, 3 or 5 hands. Bluff: 3 to 6 players, and anyone may call before the next card. Migration `0095_card_games.sql` only adds; older apps and the web app are not shown them. With coins a card table is by invitation, and two accounts of one phone can't start. Not in it: Quick match, ranked, tournaments, clubs, phones close by, and the website. The server is in [ludo-game #188](https://github.com/fawadeqbal/ludo-game/pull/188) and the app in [game-night-app #168](https://github.com/fawadeqbal/game-night-app/pull/168). Live since 2 January 2027; the web app and Android get it with 1.19.0.
 
+- ☑ **F13.2** The new games everywhere. Quick match for Rung, Call Break and Bluff: two players, and the computer in the two other seats (in Rung each has a computer partner), for coins and ranked points as in any other game. Ludo, Tic tac toe, Rung, Call Break, Bluff and Archery in tournaments, weekly cups and club matches. Ludo and the card games with phones close by, where the phone that opens the table deals, shows every phone only its own cards and plays for the bots. Migration `0098_new_games_everywhere.sql`. Apps up to 1.23 can play Rung and Call Break in Quick match; the rest asks for 1.24.0. Not in it: the free ranked mode, which is off for every game, and the website.
+
 ### F14. Archery
 
 A realistic range: from behind the bow, in the light of a real afternoon, and the eye follows the arrow into the target. 2 to 4 players shoot three arrows a round, and the target moves further back with every round. Short distances (15, 25 and 35 m on the 60 cm face) or long ones (50, 70 and 90 m on the 122 cm face), in quick matches of 3 rounds or longer ones of 6. A phone sends only what the archer did with the bow; the wind, the sway, the way of the arrow and the points are the server's, and every player has the same wind and sway for the same arrow.
 
 - ☑ **F14.1** The range, the bow and the shot against the computer, on one phone, with phones close by, in friends' rooms and in Quick match, with coin tables and replays. Migration `0096_archery.sql` only adds; older apps and the web app are not shown it. The pictures are made by `tools/art/archery` in the app's repository. Not in it: ranked, tournaments and the website. The server is in [ludo-game #191](https://github.com/fawadeqbal/ludo-game/pull/191) and the app in [game-night-app #169](https://github.com/fawadeqbal/game-night-app/pull/169). Live since 2 January 2027; the web app and Android get it with 1.20.0.
 - ☑ **F14.2** Easier and lighter. Aiming and shooting are apart, as in carrom: a finger on the range or the two fine wheels move the sight, and the bar on the right draws the bow and shoots. The sight stays where it was for the next arrow, near targets show where the wind takes it, the hands are calmer and the wind is weaker (`0097_archery_calm_hands.sql`, which only adds: older apps and saved games keep the old hands). Browsers go through a whole shot behind a veil before the range shows, as they stood still in the middle of one when they met a new kind of drawing, and the flag, the feathers and the shadows are drawn without paths or blurs. Still to do: a look on real phones, where a simulated iPhone could still stop for up to a second as the arrow left. Live since 2 January 2027; the web app and Android get it with 1.21.0.
+- ☑ **F14.3** One finger again. Players didn't like the tools of F14.2, so the wheels, the bar and the white ring are gone: a finger anywhere on the range pulls down to draw, moves to aim and lifts to shoot. The calm hands, the kept sight and the lighter drawing stay, a bow let go too early or held too long loses nothing, and the server doesn't change. The app is in [game-night-app #171](https://github.com/fawadeqbal/game-night-app/pull/171); the web app and Android get it with 1.22.0.
+- ☑ **F14.4** Real distances. Every target is seen through the same view, so a far one looks far, and it moves back in front of the players between rounds. The shot has all its steps: the bow hangs low, comes up with a touch, the view moves in as the string is drawn, then hold, release, flight and landing. Far targets ask for a finer hand, which puts the scores between 1.20.0 and 1.22.0 in a model of players. The server doesn't change. The app is in [game-night-app #172](https://github.com/fawadeqbal/game-night-app/pull/172); the web app and Android get it with 1.23.0.
 
 ---
 
