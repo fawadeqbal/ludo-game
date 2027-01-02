@@ -1,4 +1,4 @@
--- Bazaar online (0099), on a local Postgres.
+-- Bazaar online (0099 and 0100), on a local Postgres.
 -- psql -X -v ON_ERROR_STOP=1 -f tests/sql/bazaar.sql   (after tests/sql/supabase-stub.sql and supabase/migrations/*.sql)
 -- Every check raises an error when it fails; the last line prints "bazaar: ok". Whole games are checked against the
 -- app's engines by the contract tests of game-night-app.
@@ -165,28 +165,44 @@ begin
     perform pg_temp.deny(v_id, 'a', k::jsonb, 'That card doesn''t match there', 'not there: ' || k);
   end loop;
   v := pg_temp.act(v_id, 'a', '{"t": "play", "c": "7S", "to": -1}');
-  perform pg_temp.ok(v @> '{"t": "play", "c": "7S", "to": -1, "took": ["7H"], "draw": 1, "seat": 0}' and not v ? 'lock', 'takes the seven: ' || v::text);
+  perform pg_temp.ok(v @> '{"t": "play", "c": "7S", "to": -1, "took": ["7H"], "draw": 0, "again": true, "seat": 0}' and not v ? 'lock', 'takes the seven: ' || v::text);
   select * into r from public.game_rooms where id = v_id;
-  perform pg_temp.ok(r.turn_seat = 1 and r.state @> '{"n": [4, 5, 4], "rest": 5, "bz": ["KH","2S","AD"], "pots": [[["7H","7S"]],[],[]], "by": 0, "wait": 2}', 'the table: ' || r.state::text);
-  perform pg_temp.ok((select hands -> '1' = '["7C","KC","AS","AC","2C"]' from private.card_hands where room_id = v_id), 'b has drawn');
+  perform pg_temp.ok(r.turn_seat = 0 and r.state @> '{"n": [5, 4, 4], "rest": 5, "bz": ["KH","2S","AD"], "pots": [[["7H","7S"]],[],[]], "by": 0, "wait": 2}', 'the table: ' || r.state::text);
+  perform pg_temp.ok((select hands -> '0' = '["KS","9S","9C","QS","2C"]' from private.card_hands where room_id = v_id), 'a has drawn again');
+  perform pg_temp.deny(v_id, 'b', '{"t": "play", "c": "7C", "to": 0}', 'It is not your turn', 'the match gives a another turn');
+  -- The chain ends with a card that matches nothing, and only then b draws.
+  v := pg_temp.act(v_id, 'a', '{"t": "play", "c": "QS", "to": -1}');
+  perform pg_temp.ok(v @> '{"draw": 1}' and not v ?| array['took', 'again'] and (select turn_seat = 1 and state -> 'n' = '[4, 5, 4]' and state ->> 'wait' = '1'
+    from public.game_rooms where id = v_id), 'now b: ' || v::text);
+  perform pg_temp.ok((select hands -> '1' = '["7C","KC","AS","AC","3C"]' from private.card_hands where room_id = v_id), 'b has drawn');
   -- b takes them from a, c takes them again with the fourth seven, and they are locked.
   v := pg_temp.act(v_id, 'b', '{"t": "play", "c": "7C", "to": 0}');
-  perform pg_temp.ok(v @> '{"took": ["7H","7S"], "to": 0, "draw": 2}', 'stolen: ' || v::text);
+  perform pg_temp.ok(v @> '{"took": ["7H","7S"], "to": 0, "draw": 1, "again": true}', 'stolen: ' || v::text);
+  perform pg_temp.act(v_id, 'b', '{"t": "play", "c": "4C", "to": -1}');
   v := pg_temp.act(v_id, 'c', '{"t": "play", "c": "7D", "to": 1}');
-  perform pg_temp.ok(v @> '{"took": ["7H","7S","7C"], "lock": {"2": ["7"]}, "draw": 0}', 'locked: ' || v::text);
+  perform pg_temp.ok(v @> '{"took": ["7H","7S","7C"], "lock": {"2": ["7"]}, "draw": 2, "again": true}', 'locked: ' || v::text);
   select * into r from public.game_rooms where id = v_id;
   perform pg_temp.ok(r.state @> '{"pots": [[],[],[]], "lock": [[],[],["7"]], "by": 2, "wait": 3}', 'put away: ' || r.state::text);
   perform pg_temp.ok((select array_agg(score order by seat) = '{0,0,20}' and array_agg(state -> 'results' -> 0 order by seat) =
     array['{"t": 1, "s": 0, "x": 2, "l": 0}', '{"t": 1, "s": 2, "x": 3, "l": 0}', '{"t": 1, "s": 3, "x": 0, "l": 1}']::jsonb[] from public.room_players where room_id = v_id), 'what each did');
   -- A card without a match lies down, and the next of its rank takes it. One's own top group can grow.
+  perform pg_temp.act(v_id, 'c', '{"t": "play", "c": "6C", "to": -1}');
   v := pg_temp.act(v_id, 'a', '{"t": "play", "c": "9S", "to": -1}');
-  perform pg_temp.ok(not v ? 'took' and (select state -> 'bz' = '["KH","2S","AD","9S"]' and state ->> 'wait' = '1' from public.game_rooms where id = v_id), 'thrown: ' || v::text);
+  perform pg_temp.ok(not v ? 'took' and (select state -> 'bz' = '["KH","2S","AD","QS","4C","6C","9S"]' and state ->> 'wait' = '1' from public.game_rooms where id = v_id), 'thrown: ' || v::text);
+  -- The pack is empty now, and the chain goes on without it.
   v := pg_temp.act(v_id, 'b', '{"t": "play", "c": "KC", "to": -1}');
-  perform pg_temp.act(v_id, 'c', '{"t": "play", "c": "QC", "to": -1}');
-  perform pg_temp.act(v_id, 'a', '{"t": "play", "c": "9C", "to": -1}');
-  v := pg_temp.act(v_id, 'b', '{"t": "play", "c": "AS", "to": -1}');
-  perform pg_temp.ok((select state -> 'pots' = '[[["9S","9C"]],[["KH","KC"],["AD","AS"]],[]]' from public.game_rooms where id = v_id), 'on top of each other');
+  perform pg_temp.ok(v @> '{"again": true}' and not v ? 'draw' and (select turn_seat = 1 and state -> 'n' = '[4, 3, 4]' from public.game_rooms where id = v_id), 'nothing to draw: ' || v::text);
+  perform pg_temp.act(v_id, 'b', '{"t": "play", "c": "AS", "to": -1}');
+  perform pg_temp.act(v_id, 'b', '{"t": "play", "c": "AC", "to": 1}');
+  perform pg_temp.ok((select turn_seat = 1 and state ->> 'wait' = '2' from public.game_rooms where id = v_id), 'adding to my own gives another turn too');
+  perform pg_temp.act(v_id, 'b', '{"t": "play", "c": "3C", "to": -1}');
   perform pg_temp.deny(v_id, 'c', '{"t": "play", "c": "KD", "to": 1}', 'That card doesn''t match there', 'the kings lie under the aces');
+  perform pg_temp.act(v_id, 'c', '{"t": "play", "c": "5C", "to": -1}');
+  perform pg_temp.act(v_id, 'a', '{"t": "play", "c": "9C", "to": -1}');
+  perform pg_temp.ok((select state -> 'pots' = '[[["9S","9C"]],[["KH","KC"],["AD","AS","AC"]],[]]' from public.game_rooms where id = v_id), 'on top of each other');
+  -- b holds nothing any more, so after a it is c.
+  perform pg_temp.act(v_id, 'a', '{"t": "play", "c": "KS", "to": -1}');
+  perform pg_temp.ok((select turn_seat = 2 and state -> 'n' = '[2, 0, 3]' from public.game_rooms where id = v_id), 'who holds nothing is left out');
 
   -- What lay under a stolen group can be locked by that.
   v_id := pg_temp.game('bazaar', array['a', 'b']);
@@ -225,6 +241,9 @@ begin
 
   -- ---------- the clock, bots and who leaves ----------
   v_id := pg_temp.game('bazaar', array['a', 'b', 'c'], '{"timer": 20}');
+  -- Nothing in any hand matches anything, so every turn is one card.
+  update private.card_hands set rest = '["2H","3H","4H","5H","6H","TD"]' where room_id = v_id;
+  perform pg_temp.give(v_id, '{"0": ["2S","3S","4S","5S","6S"], "1": ["7S","8S","9S","TS"], "2": ["JS","QS","KS","AS"]}', '{"n": [5, 4, 4], "rest": 6, "bz": []}');
   update public.game_rooms set turn_deadline = now() - interval '1 second' where id = v_id;
   perform pg_temp.as_user('b'); perform public.room_auto_roll(v_id);
   select * into r from public.game_rooms where id = v_id;
@@ -233,8 +252,9 @@ begin
   perform pg_temp.as_user('b'); perform public.room_leave(v_id);
   select * into r from public.game_rooms where id = v_id;
   perform pg_temp.ok(r.status = 'playing' and r.turn_seat = 2 and r.state -> 'gone' ? '1', 'the cards of who left are played for them');
-  perform pg_temp.act(v_id, 'c', private.card_choice(v_id, 2, false));
-  perform pg_temp.act(v_id, 'a', private.card_choice(v_id, 0, false));
+  perform pg_temp.act(v_id, 'c', '{"t": "play", "c": "JS", "to": -1}');
+  perform pg_temp.act(v_id, 'a', (select jsonb_build_object('t', 'play', 'to', -1, 'c', x.c) from private.card_hands h, jsonb_array_elements_text(h.hands -> '0') x(c)
+    where h.room_id = v_id and not exists (select 1 from public.game_rooms gr, jsonb_array_elements_text(gr.state -> 'bz') o where gr.id = v_id and left(o, 1) = left(x.c, 1)) limit 1));
   perform pg_temp.ok((select turn_seat = 2 from public.game_rooms where id = v_id), 'past the empty place');
   perform pg_temp.as_user('c'); perform public.room_leave(v_id);
   perform pg_temp.ok((select status = 'finished' from public.game_rooms where id = v_id), 'one left: the end');
