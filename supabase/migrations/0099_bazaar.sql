@@ -4,6 +4,9 @@
 -- name it in p_games, so nothing they ask for has it, and joining a room with it says to update the app. Everything they
 -- call works as before.
 --
+-- It is in every way to play that 0098 gave the other new games. Two can play it, so in Quick match, tournaments and club
+-- matches there is no computer at the table.
+--
 -- 2 to 4 players. Everyone gets four cards and four lie open in the Bazaar. Whoever is on turn has drawn a card and plays
 -- one. Only the rank counts: it takes the group of its rank in the Bazaar, or the group on top of another player's pot, and
 -- lies with it on top of its player's own pot. Or it joins the top group of its player. Four of a rank are locked for good.
@@ -22,6 +25,10 @@
 -- ---------- allow the new game ----------
 alter table public.game_rooms drop constraint if exists game_rooms_game_check;
 alter table public.game_rooms add constraint game_rooms_game_check
+  check (game in (
+'double_six', 'snakes', 'carrom', 'kat', 'ludo', 'tic_tac_toe', 'rung', 'call_break', 'bluff', 'archery', 'bazaar'));
+alter table public.tournaments drop constraint if exists tournaments_game_check;
+alter table public.tournaments add constraint tournaments_game_check
   check (game in (
 'double_six', 'snakes', 'carrom', 'kat', 'ludo', 'tic_tac_toe', 'rung', 'call_break', 'bluff', 'archery', 'bazaar'));
 
@@ -130,10 +137,11 @@ begin
 end;
 $function$;
 
-insert into public.game_settings (game, modes, free_table, tables, quick_rules, ranked_rules)
-select 'bazaar', '{"room": true, "quick": false, "ranked": false, "cpu": true, "tournament": false}', false,
+insert into public.game_settings (game, modes, free_table, tables, quick_rules, ranked_rules, tfees)
+select 'bazaar', '{"room": true, "quick": true, "ranked": false, "cpu": true, "tournament": true}', false,
   (select coalesce(jsonb_agg(jsonb_build_object('coins', l.coins, 'on', true) order by l.coins), '[]') from public.table_looks l),
-  private.clean_rules('bazaar', '{}'), private.clean_rules('bazaar', '{}')
+  private.clean_rules('bazaar', '{}'), private.clean_rules('bazaar', '{}'),
+  (select tfees from public.game_settings where game = 'snakes')
 on conflict (game) do nothing;
 
 create or replace function public.my_cards(r public.game_rooms)
@@ -177,13 +185,23 @@ begin
 end;
 $$;
 
+-- Two can play it, so nobody needs a computer at the table where strangers meet.
+create or replace function private.card_duel(r public.game_rooms)
+returns boolean language sql immutable set search_path = '' as $$
+  select private.is_card_game(r.game) and r.game <> 'bazaar' and (r.kind in ('quick', 'ranked') or r.match_id is not null) $$;
+
 -- By its name it runs before game_rooms_turn_deadline, which needs the turn.
 create or replace function private.card_room()
-returns trigger language plpgsql security definer set search_path = '' as $$
-declare v_n int; v_first int; v_counts int[];
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare v_n int; v_first int; v_counts int[]; v_duel boolean; v_step int := 1; v_bots jsonb; v_names jsonb;
 begin
   if not private.is_card_game(new.game) then return new; end if;
-  new.max_players := case when new.game = 'bluff' then 6 else 4 end;
+  v_duel := private.card_duel(new);
+  new.max_players := case when v_duel or new.game = 'bazaar' and (new.kind <> 'casual' or new.match_id is not null) then 2 when new.game = 'bluff' then 6 else 4 end;
   -- Strangers could be two people who show each other their cards. Friends know who they play with.
   if new.stake > 0 and new.is_public then
     if tg_op = 'UPDATE' and not old.is_public then
@@ -193,24 +211,39 @@ begin
   end if;
   if new.status = 'playing' and (tg_op = 'INSERT' or old.status is distinct from 'playing' or old.round is distinct from new.round) then
     select count(*) into v_n from public.room_players where room_id = new.id;
-    if new.game = 'bluff' and v_n not between 3 and 6 then raise exception 'Bluff is for 3 to 6 players'; end if;
-    if new.game = 'bazaar' and v_n not between 2 and 4 then raise exception 'Bazaar is for 2 to 4 players'; end if;
-    if new.game not in ('bluff', 'bazaar') and v_n <> 4 then raise exception '% needs four players', private.game_title(new.game); end if;
+    if v_duel then
+      if v_n <> 2 then raise exception '% needs two players here', private.game_title(new.game); end if;
+    elsif new.game = 'bazaar' and (v_n < 2 or v_n > new.max_players) then raise exception 'Bazaar is for 2 to 4 players';
+    elsif new.game = 'bluff' and v_n not between 3 and 6 then raise exception 'Bluff is for 3 to 6 players';
+    elsif new.game not in ('bluff', 'bazaar') and v_n <> 4 then raise exception '% needs four players', private.game_title(new.game); end if;
     if new.stake > 0 and exists (select 1 from public.room_players a join public.room_players b on b.room_id = a.room_id and b.user_id > a.user_id
-        join public.app_devices x on x.user_id = a.user_id join public.app_devices y on y.user_id = b.user_id and y.install_id = x.install_id
-        where a.room_id = new.id and x.last_seen > now() - interval '30 days' and y.last_seen > now() - interval '30 days') then
+        where a.room_id = new.id and private.share_phone(a.user_id, b.user_id)) then
       raise exception 'Two players here use the same phone, so they can see each other''s cards. Play this one without coins';
     end if;
     -- Those who left the lobby may have left gaps.
     update public.room_players set seat = seat + 1000, score = 0 where room_id = new.id;
-    update public.room_players p set seat = s.k, state = case new.game
+    -- In a duel of Rung the two sit side by side, each across from a computer. In the other games there is a computer after
+    -- each of them, so nobody misses what it plays.
+    if v_duel and new.game <> 'rung' then v_step := 2; end if;
+    update public.room_players p set seat = s.k * v_step, state = case new.game
         when 'bluff' then '{"results": [{"p": 0, "c": 0, "r": 0, "x": 0}]}'::jsonb
         when 'bazaar' then '{"results": [{"t": 0, "s": 0, "x": 0, "l": 0}]}'::jsonb
         when 'rung' then '{"t": 0, "results": []}'::jsonb else '{"results": []}'::jsonb end
     from (select user_id, row_number() over (order by seat) - 1 as k from public.room_players where room_id = new.id) s
     where p.room_id = new.id and p.user_id = s.user_id;
     v_first := (new.round - 1) % v_n;
+    if v_duel then
+      -- Who begins is a toss in the first game, and then they take turns.
+      v_first := (abs(hashtext(new.id::text) % 2) + new.round) % 2 * v_step;
+      v_n := 4;
+      select jsonb_object_agg(s.seat::text, b.user_id), jsonb_object_agg(s.seat::text, coalesce(b.name, 'Computer')) into v_bots, v_names
+      from (select g.seat, row_number() over (order by g.seat) as k from generate_series(0, 3) g(seat)
+            where not exists (select 1 from public.room_players p where p.room_id = new.id and p.seat = g.seat)) s
+      left join (select user_id, name, row_number() over (order by active desc, random()) as k from public.bot_settings) b on b.k = s.k;
+    end if;
     if new.game = 'bazaar' then
+      -- Strangers toss for who begins, as in the other card games.
+      if new.max_players = 2 then v_first := (abs(hashtext(new.id::text) % 2) + new.round) % 2; end if;
       new.state := private.bazaar_opening(new.id, v_n, v_first);
       new.turn_seat := v_first;
       return new;
@@ -224,6 +257,7 @@ begin
       new.state := private.card_opening(new.game, 1, v_first, '[0, 0]');
       v_counts := private.nums(new.state -> 'n');
     end if;
+    if v_duel then new.state := new.state || jsonb_build_object('bots', v_bots, 'gone', v_names); end if;
     new.turn_seat := v_first;
     perform private.card_deal(new.id, v_counts);
   elsif new.status <> 'playing' then
@@ -231,7 +265,64 @@ begin
   end if;
   return new;
 end;
-$$;
+$function$;
+
+create or replace function public.quick_match(p_game text, p_ranked boolean DEFAULT false, p_stake bigint DEFAULT 0, p_level text DEFAULT NULL::text, p_games text[] DEFAULT NULL::text[])
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare v_uid uuid := (select auth.uid()); v_kind text := case when p_ranked then 'ranked' else 'quick' end;
+  r public.game_rooms; v_code text; v_id uuid; v_stake bigint := coalesce(p_stake, 0);
+  v_level text := case when p_game = 'snakes' then coalesce(p_level, 'hard') end;
+begin
+  if v_uid is null then raise exception 'Sign in first'; end if;
+  if p_game not in ('double_six', 'snakes', 'kat', 'carrom', 'ludo', 'tic_tac_toe', 'archery', 'rung', 'call_break', 'bluff', 'bazaar') then
+    raise exception 'Unknown game';
+  end if;
+  if p_game in ('bluff', 'bazaar') and not private.shows_game(p_game, p_games) then
+    raise exception '% in Quick match is only in the newest Game Night app. Update the app to play.', private.game_title(p_game);
+  end if;
+  if p_ranked and v_stake <> 0 then raise exception 'Ranked matches are free to play'; end if;
+  if not private.stake_ok(v_stake) then raise exception 'Pick one of the coin tables'; end if;
+  if v_level is not null and v_level not in ('easy', 'medium', 'hard') then raise exception 'Choose an Easy, Medium or Hard board'; end if;
+  select g.code into v_code from public.game_rooms g join public.room_players p on p.room_id = g.id and p.user_id = v_uid
+  where g.kind = v_kind and g.game = p_game and g.status = 'lobby' limit 1;
+  if v_code is not null then return v_code; end if;
+  perform private.ensure_progress(v_uid);
+  if v_stake > 0 and (select coins from public.player_progress where user_id = v_uid) < v_stake then
+    raise exception 'You need % coins for this table', v_stake;
+  end if;
+  delete from public.game_rooms where kind in ('quick', 'ranked') and status = 'lobby' and updated_at < now() - interval '10 minutes';
+  -- One search at a time per table, so two players arriving together can't both open a table and wait apart.
+  perform pg_advisory_xact_lock(hashtextextended('quick_match:' || v_kind || ':' || p_game || ':' || v_stake || ':' || coalesce(v_level, ''), 0));
+  select g.* into r from public.game_rooms g
+  where g.kind = v_kind and g.game = p_game and g.status = 'lobby' and g.stake = v_stake and g.updated_at > now() - interval '45 seconds'
+    and (v_level is null or coalesce(g.rules ->> 'level', 'hard') = v_level)
+    and not (private.is_card_game(p_game) and exists (select 1 from public.room_players p where p.room_id = g.id and private.share_phone(p.user_id, v_uid)))
+    and g.host_id <> v_uid and (select count(*) from public.room_players p where p.room_id = g.id) < g.max_players
+  order by g.created_at limit 1 for update skip locked;
+  if found then
+    insert into public.room_players (room_id, user_id, name, seat) values (r.id, v_uid, private.player_name(),
+      (select coalesce(max(seat) + 1, 0) from public.room_players where room_id = r.id));
+    insert into public.room_events (room_id, user_id, round, kind) values (r.id, v_uid, r.round, 'join');
+    update public.room_players set score = 0, state = '{}'::jsonb where room_id = r.id;
+    update public.game_rooms set status = 'playing', round = r.round + 1, state = '{}'::jsonb, updated_at = now(),
+      turn_seat = (select min(seat) from public.room_players where room_id = r.id)
+    where id = r.id;
+    insert into public.room_events (room_id, round, kind) values (r.id, r.round + 1, 'start');
+    return r.code;
+  end if;
+  v_code := private.new_code();
+  insert into public.game_rooms (code, game, name, host_id, rules, max_players, kind, stake)
+  values (v_code, p_game, case when p_ranked then 'Ranked match' when v_stake > 0 then 'Quick match · ' || v_stake || ' coins' else 'Quick match' end,
+          v_uid, private.clean_rules(p_game, case when v_level is null then '{}'::jsonb else jsonb_build_object('level', v_level) end), 2, v_kind, v_stake)
+  returning id into v_id;
+  insert into public.room_players (room_id, user_id, name, seat) values (v_id, v_uid, private.player_name(), 0);
+  return v_code;
+end;
+$function$;
 
 -- p_card goes to the Bazaar (-1) or to the top group of the player in seat p_to.
 create or replace function private.bazaar_play_for(r public.game_rooms, p_seat int, p_card text, p_to int, p_auto boolean)

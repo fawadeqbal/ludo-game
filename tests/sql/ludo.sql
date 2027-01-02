@@ -148,7 +148,7 @@ begin
   perform pg_temp.as_user('b'); v_c2 := public.quick_match('ludo', false, 100);
   select * into r from public.game_rooms where code = v_code;
   perform pg_temp.ok(v_code = v_c2 and r.status = 'playing' and r.max_players = 2 and r.rules ->> 'teams' = 'false' and r.pot = 200, 'two strangers play');
-  perform pg_temp.ok(pg_temp.err('select public.tournament_new(''Cup'', ''ludo'', ''{}'', 4, ''knockout'')') like '%not open for tournaments%', 'no tournaments yet');
+  perform pg_temp.ok(pg_temp.err('select public.tournament_new(''Cup'', ''ludo'', ''{}'', 4, ''knockout'')') like 'Tournaments of Ludo are only in the newest%', 'an older app makes no tournament of it');
 
   -- With a bot.
   if (select count(*) > 0 from public.bot_settings where active) then
