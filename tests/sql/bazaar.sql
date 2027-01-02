@@ -59,7 +59,8 @@ begin
   select count(*) into v_open from regexp_matches((r.state -> 'bz')::text || (r.state -> 'pots')::text, '"[2-9TJQKA][SHCD]"', 'g');
   select count(*) into v_lock from regexp_matches((r.state -> 'lock')::text, '"[2-9TJQKA]"', 'g');
   for p in select * from public.room_players where room_id = p_room loop
-    perform pg_temp.ok(p.score = (select count(*) from regexp_matches((r.state -> 'pots' -> p.seat::int)::text, '"[2-9TJQKA][SHCD]"', 'g')) + 4 * jsonb_array_length(r.state -> 'lock' -> p.seat::int),
+    perform pg_temp.ok(p.score = (select coalesce(sum(case when m[1] = 'A' then 20 when m[1] ~ '[TJQK]' then 10 else 5 end * case when m[2] = '' then 4 else 1 end), 0)
+      from regexp_matches((r.state -> 'pots' -> p.seat::int)::text || (r.state -> 'lock' -> p.seat::int)::text, '"([2-9TJQKA])([SHCD]?)"', 'g') m),
       'the score of seat ' || p.seat || ': ' || p.score || ' ' || r.state::text);
   end loop;
   if r.status <> 'playing' then
@@ -175,7 +176,7 @@ begin
   perform pg_temp.ok(v @> '{"took": ["7H","7S","7C"], "lock": {"2": ["7"]}, "draw": 0}', 'locked: ' || v::text);
   select * into r from public.game_rooms where id = v_id;
   perform pg_temp.ok(r.state @> '{"pots": [[],[],[]], "lock": [[],[],["7"]], "by": 2, "wait": 3}', 'put away: ' || r.state::text);
-  perform pg_temp.ok((select array_agg(score order by seat) = '{0,0,4}' and array_agg(state -> 'results' -> 0 order by seat) =
+  perform pg_temp.ok((select array_agg(score order by seat) = '{0,0,20}' and array_agg(state -> 'results' -> 0 order by seat) =
     array['{"t": 1, "s": 0, "x": 2, "l": 0}', '{"t": 1, "s": 2, "x": 3, "l": 0}', '{"t": 1, "s": 3, "x": 0, "l": 1}']::jsonb[] from public.room_players where room_id = v_id), 'what each did');
   -- A card without a match lies down, and the next of its rank takes it. One's own top group can grow.
   v := pg_temp.act(v_id, 'a', '{"t": "play", "c": "9S", "to": -1}');
@@ -207,7 +208,7 @@ begin
   v := pg_temp.act(v_id, 'b', '{"t": "play", "c": "9C", "to": -1}');
   perform pg_temp.ok(v @> '{"end": true, "left": ["2S","3S","9C"]}', 'a took last: ' || v::text);
   select * into g from public.game_results where room_id = v_id;
-  perform pg_temp.ok((select array_agg((p ->> 'score')::int order by (p ->> 'seat')::int) = '{5,2}' from jsonb_array_elements(g.players) p), 'the cards: ' || g.players::text);
+  perform pg_temp.ok((select array_agg((p ->> 'score')::int order by (p ->> 'seat')::int) = '{25,10}' from jsonb_array_elements(g.players) p), 'the points: ' || g.players::text);
 
   -- ---------- whole games ----------
   for i in 1 .. 15 loop
@@ -215,8 +216,8 @@ begin
     v_id := pg_temp.game('bazaar', v_all[1:n]);
     perform pg_temp.ok(pg_temp.finish(v_id, i % 4 = 0) = 48, '48 cards are played');
     select * into g from public.game_results where room_id = v_id;
-    perform pg_temp.ok((select sum((p ->> 'score')::int) = 52 and count(*) = n from jsonb_array_elements(g.players) p), 'all 52 cards: ' || g.players::text);
-    perform pg_temp.ok((select bool_and((p ->> 'rank')::int = 1 + (select count(*) from jsonb_array_elements(g.players) o where (o ->> 'score')::int > (p ->> 'score')::int)) from jsonb_array_elements(g.players) p), 'the most cards win');
+    perform pg_temp.ok((select sum((p ->> 'score')::int) = 400 and count(*) = n from jsonb_array_elements(g.players) p), 'all 400 points: ' || g.players::text);
+    perform pg_temp.ok((select bool_and((p ->> 'rank')::int = 1 + (select count(*) from jsonb_array_elements(g.players) o where (o ->> 'score')::int > (p ->> 'score')::int)) from jsonb_array_elements(g.players) p), 'the most points win');
   end loop;
   -- The next game starts with the next player.
   perform pg_temp.as_user('a'); perform public.room_start(v_id); perform pg_temp.loaded(v_id, v_all[1:n]);

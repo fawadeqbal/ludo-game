@@ -11,7 +11,7 @@
 -- one. Only the rank counts: it takes the group of its rank in the Bazaar, or the group on top of another player's pot, and
 -- lies with it on top of its player's own pot. Or it joins the top group of its player. Four of a rank are locked for good.
 -- A card that takes nothing stays in the Bazaar. At the end whoever took a group last gets what is left there, and the most
--- cards win. The rules are those of packages/game_engines/lib/src/bazaar in game-night-app, and its contract tests play whole
+-- points win: 2 to 9 are 5 points each, a ten, jack, queen or king is 10, and an ace is 20. The rules are those of packages/game_engines/lib/src/bazaar in game-night-app, and its contract tests play whole
 -- games through both.
 --
 -- Hands and the pack are only in private.card_hands, as in 0095. game_rooms.state is {n: [cards in each hand], rest: cards
@@ -19,7 +19,7 @@
 -- each seat], by: who took something last, wait, gone}.
 -- A turn is a 'roll' event with {t: play, c: card, to: -1 for the Bazaar or a seat, took: [cards], lock: {seat: [ranks]},
 -- draw: who draws now, left: [cards] for who took last, end, auto}. room_players.state is {results: [{t: groups taken,
--- s: cards taken from players, x: cards lost to them, l: ranks locked}]}, and score is every card they have.
+-- s: cards taken from players, x: cards lost to them, l: ranks locked}]}, and score is what every card they have is worth.
 -- Rules: {timer}.
 
 -- ---------- allow the new game ----------
@@ -149,6 +149,10 @@ returns jsonb language sql stable security invoker set search_path = '' as $$
   select case when r.game in ('rung', 'call_break', 'bluff', 'bazaar') and r.status = 'playing' then private.card_mine(r.id) end $$;
 
 -- ---------- a game ----------
+create or replace function private.bazaar_worth(p_rank text)
+returns int language sql immutable set search_path = '' as $$
+  select case when p_rank = 'A' then 20 when p_rank in ('T', 'J', 'Q', 'K') then 10 else 5 end $$;
+
 -- Equal groups that came to lie on each other on top of a pot are one, and four of a rank are locked, which may bring the
 -- next two together.
 create or replace function private.bazaar_settled(p_pot jsonb, p_lock jsonb)
@@ -382,7 +386,8 @@ begin
     || case when v_over then '{"end": true}' else '{}'::jsonb end;
 
   update public.room_players p set
-    score = (select coalesce(sum(jsonb_array_length(g)), 0) from jsonb_array_elements(s -> 'pots' -> p.seat::int) g) + 4 * jsonb_array_length(s -> 'lock' -> p.seat::int),
+    score = (select coalesce(sum(private.bazaar_worth(left(c, 1))), 0) from jsonb_array_elements(s -> 'pots' -> p.seat::int) g, jsonb_array_elements_text(g) c)
+      + 4 * (select coalesce(sum(private.bazaar_worth(c)), 0) from jsonb_array_elements_text(s -> 'lock' -> p.seat::int) c),
     state = jsonb_build_object('results', jsonb_build_array(jsonb_build_object(
       't', (p.state #>> '{results,0,t}')::int + case when p.seat = p_seat and v_took <> '[]' then 1 else 0 end,
       's', (p.state #>> '{results,0,s}')::int + case when p.seat = p_seat and p_to >= 0 then jsonb_array_length(v_took) else 0 end,
@@ -429,7 +434,7 @@ begin
         v_w := v_took + 1 + case when t >= 0 and t <> p_seat then v_took * v_theirs else 0 end
           + case when v_size = 4 then 1 else -v_risk * v_size * (1 + v_theirs) end;
       end if;
-      v_w := v_w + random() * .05;
+      v_w := v_w * private.bazaar_worth(c.rank) + random() * .25;
       if v_w > v_most then v_most := v_w; v_best := jsonb_build_object('t', 'play', 'c', c.card, 'to', t); end if;
     end loop;
   end loop;
