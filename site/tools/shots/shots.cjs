@@ -1,7 +1,7 @@
 // Every photo on the website, by name. See README.md.
 const W=require('./phone.cjs'),L=require('./lib.cjs'),G=require('./room.cjs'),fs=require('fs');const {sql,rpc}=L,U=G.U;
 const OUT=process.env.WORK+'/png',SITE=require('path').join(__dirname,'../..');fs.mkdirSync(OUT,{recursive:true});
-const OG=['home','ludo','carrom','snakes','double-six-hit','kat','tic-tac-toe','lobby','champion'];   // also on the share cards (lib/og.mjs), as JPEG because the card maker can't read WebP
+const OG=['home','ludo','carrom','snakes','double-six-hit','kat','tic-tac-toe','rung','call-break','bluff','lobby','champion'];   // also on the share cards (lib/og.mjs), as JPEG because the card maker can't read WebP
 const save=exports.save=n=>{const ff=(...a)=>require('child_process').execFileSync('ffmpeg',['-v','error','-y','-i',`${OUT}/${n}.png`,'-vf',...a]);
  ff('scale=520:-2:flags=lanczos','-c:v','libwebp','-quality','84',`${SITE}/src/assets/img/shots/${n}.webp`);if(OG.includes(n))ff('scale=440:-2:flags=lanczos','-q:v','4',`${SITE}/og-assets/shot-${n}.jpg`)};
 const T=(r,s)=>sql(`update game_rooms set turn_deadline=now()+interval '${s} seconds' where id='${r.id}'`);
@@ -29,6 +29,27 @@ const ttt=async(ids,marks,last,o={})=>{const r=await G.room('tic_tac_toe','One m
  await shot(o.name,'/room/'+r.code,{as:ids[0],boot:9000,act:async()=>last==null?T(r,12):mark(ids[k%2],last),...o})};
 S['tic-tac-toe']=()=>ttt([6,1],[4,0,2,6],null,{name:'tic-tac-toe'});
 S['tic-tac-toe-win']=()=>ttt([7,2],[4,1,0,8,3,5],6,{name:'tic-tac-toe-win',wait:1200});
+// The card games. A card is two characters, such as TH for the ten of hearts. These set what everyone holds and what lies on the table.
+const PACK=[...'23456789TJQKA'].flatMap(r=>[...'SHCD'].map(s=>r+s));
+// mine: the hand of seat 0. n: how many each seat holds. table: cards that lie there, and under: the pile of Bluff, neither in a hand.
+const deal=(r,mine,n,table,{under=[],seen=0,...state}={})=>{const rest=PACK.filter(c=>![...mine,...table,...under].includes(c)),hands={0:mine};n.forEach((k,s)=>{if(s)hands[s]=rest.splice(0,k).sort(()=>Math.random()-.5)});
+ const sm=s=>JSON.stringify(s).replace(/'/g,"''");replica(`update private.card_hands set hands='${sm(hands)}',rest='[]',pile='${sm(under)}' where room_id='${r.id}'; update game_rooms set state=state||'${sm({n,...state,...(seen?{seen:rest.splice(0,seen)}:{})})}'${state.turn==null?'':`,turn_seat=${state.turn}`} where id='${r.id}'; update game_rooms set state=state-'turn'-'wait' where id='${r.id}'`);T(r,120)};
+const score=(r,s)=>s.forEach((x,i)=>replica(`update room_players set score=${x} where room_id='${r.id}' and seat=${i}`));
+const act=(r,i,a)=>rpc(U[i],'card_act',{p_room:r.id,p_act:a});
+const cards=(name,game,room,rules,ids,set,o={})=>S[name]=async()=>{const r=await G.room(game,room,rules,ids);await set(r,ids);await shot(name,'/room/'+r.code,{as:ids[0],boot:9000,act:async p=>o.then?o.then(r,ids,p):T(r,17),wait:o.wait||1500,...o.more})};
+const won=(r,t)=>t.forEach((x,i)=>replica(`update room_players set state=jsonb_set(state,'{t}','${x}') where room_id='${r.id}' and seat=${i}`));
+cards('rung','rung','Rung after dinner',{sir:1,to:5},[4,1,2,3],r=>{deal(r,['KH','9H','4H','AS','JS','7S','QC','TC','3C'],[9,8,8,8],['QD','5D','AD'],{hand:3,caller:0,rung:'H',lead:1,trick:['QD','5D','AD'],won:[3,1],pts:[2,1],turn:0,seen:16});score(r,[2,1,2,1]);won(r,[2,1,1,0])});
+cards('rung-choose','rung','Rung after dinner',{sir:1,to:5},[5,6,7,2],r=>{const mine=['AH','QH','9H','KS','4D'],rest=PACK.filter(c=>!mine.includes(c));const hands={0:mine,1:rest.splice(0,5),2:rest.splice(0,5),3:rest.splice(0,5)};replica(`update private.card_hands set hands='${JSON.stringify(hands)}',rest='${JSON.stringify(rest)}' where room_id='${r.id}'`);T(r,120)});
+cards('rung-hand','rung','Cousins night',{sir:1,to:5},[6,3,0,1],r=>{deal(r,['AS','8H','5C','3D'],[4,3,3,3],['6S','JS','KS'],{hand:2,caller:0,rung:'H',lead:1,trick:['6S','JS','KS'],won:[6,3],pts:[1,0],turn:0,seen:36});score(r,[1,0,1,0]);won(r,[4,1,2,2])},{then:(r,ids)=>act(r,ids[0],{t:'play',c:'AS'}),wait:2600});
+cards('call-break','call_break','Call break and chai',{hands:5},[2,0,6,7],r=>{deal(r,['AS','TS','6S','KH','QH','4H','9C','JD'],[8,7,7,7],['9H','5H','JH'],{hand:3,first:0,bids:[4,3,2,3],lead:1,trick:['9H','5H','JH'],won:[2,1,1,1],turn:0,seen:20});score(r,[72,41,-10,30])});
+cards('call-break-call','call_break','Call break and chai',{hands:5},[3,4,5,6],r=>deal(r,['AS','QS','9S','5S','AH','7H','2H','KC','TC','6C','QD','8D','3D'],[13,13,13,13],[],{}));
+cards('call-break-hand','call_break','Sunday cards',{hands:3},[7,1,2,4],r=>{deal(r,['KD'],[1,0,0,0],['6D','9D','QD'],{hand:1,first:0,bids:[3,3,2,4],lead:1,trick:['6D','9D','QD'],won:[3,3,2,4],turn:0,seen:48})},{then:(r,ids)=>act(r,ids[0],{t:'play',c:'KD'}),wait:3800});
+const lie=(name,room,ids,n,then,wait)=>cards(name,'bluff',room,{},ids,r=>{deal(r,['AC','QS','JD','9S','8H','6C','4S','4H','2D'].slice(0,n[0]),n,['9D','KD','4C'],{under:['KS','KH'],rank:'K',by:0,last:2,pile:2,pass:0,turn:1});
+ replica(`update private.card_hands set hands=jsonb_set(hands,'{1}',(hands->'1')||'["9D","KD","4C"]') where room_id='${r.id}'; update game_rooms set state=jsonb_set(state,'{n,1}','${n[1]+3}') where id='${r.id}'`);score(r,n.map((x,i)=>i===1?x+3:x))},{then:async(r,a,p)=>{await act(r,a[1],{t:'play',cards:['9D','KD','4C'],r:'K'});if(then)await then(r,a,p);else T(r,17)},wait});
+lie('bluff','Liars welcome',[1,5,2,3,4],[9,8,9,9,8],null,2400);
+lie('bluff-caught','Liars welcome',[0,6,7],[9,14,15],async(r,a,p)=>{await p.waitForTimeout(3500*SLOW);await act(r,a[0],{t:'call'})},2600);
+// One phone for everyone: the cards stay covered until the right player has it.
+st('cards-one-phone','/offline/rung',{as:4,boot:5000,act:async p=>{await p.touchscreen.tap(195,800);await p.waitForTimeout(6000*SLOW)}});
 const online=ids=>Promise.all(ids.map(i=>new Promise(ok=>{const w=new WebSocket('ws://localhost:54321/realtime/v1/websocket?vsn=1.0.0');const id=U[i].id,t='realtime:online';
  w.onopen=()=>w.send(JSON.stringify({topic:t,event:'phx_join',ref:'1',join_ref:'1',payload:{access_token:U[i].s.access_token,config:{broadcast:{},presence:{key:id,enabled:true},postgres_changes:[]}}}));
  w.onmessage=m=>{const d=JSON.parse(m.data);if(d.ref==='1'){w.send(JSON.stringify({topic:t,event:'presence',ref:'2',join_ref:'1',payload:{type:'presence',event:'track',payload:{at:Date.now(),s:i>5?'play':'menu',...(i>5?{g:'ludo'}:{})}}}));setTimeout(()=>ok(w),300)}}})));
@@ -57,7 +78,7 @@ const A=U[0];
 const home=(n,mode)=>S[n]=async()=>{for(const[i,g]of[[4,'ludo'],[5,'carrom']]){const r=await G.room(g,'Come and play',{},[i],{start:false});await rpc(U[i],'room_set_public',{p_room:r.id,p_public:true})}
  const w=await online([1,2,3,4,5,6,7]);await shot(n,'/',{mode,boot:7500});w.forEach(x=>x.close())};home('home','light');home('home-dark','dark');
 
-st('pick-game','/play',{act:p=>swipe(p,330,400,60,400,4)});st('pick-tic-tac-toe','/play',{as:2,act:p=>swipe(p,330,400,60,400,5)});
+st('pick-game','/play',{act:p=>swipe(p,330,400,60,400,4)});st('pick-tic-tac-toe','/play',{as:2,act:p=>swipe(p,330,400,60,400,5)});['rung','call-break','bluff'].forEach((n,i)=>st('pick-'+n,'/play',{as:3+i,act:p=>swipe(p,330,400,60,400,6+i)}));
 st('tables','/',{boot:9000,act:async p=>{await p.evaluate(()=>location.hash='/quick/carrom');await p.waitForTimeout(3500)}});st('tables-kat','/',{boot:9000,as:1,act:async p=>{await p.evaluate(()=>location.hash='/quick/kat');await p.waitForTimeout(3500)}});st('tables-ludo','/',{boot:9000,as:3,act:async p=>{await p.evaluate(()=>location.hash='/quick/ludo');await p.waitForTimeout(3500)}});st('tables-tic-tac-toe','/',{boot:9000,as:5,act:async p=>{await p.evaluate(()=>location.hash='/quick/tic_tac_toe');await p.waitForTimeout(3500)}});
 st('bracket','/t/CUP247',{act:async p=>{await swipe(p,195,700,195,400);await swipe(p,110,600,340,600,2)}});S.champion=async()=>{sql(`delete from stash where source like '%WINNER'; insert into stash(user_id,source,coins,gems) values('${A.id}','champion:WINNER',0,25),('${A.id}','prize:WINNER',280,0)`);await shot('champion','/t/WINNER',{boot:1500,wait:1200});sql(`delete from stash where source like '%WINNER'`)};st('league','/t/LEAGUE');st('standings','/season');st('season','/ranked');st('history','/',{boot:8000,act:async p=>{await p.evaluate(()=>location.hash='/history');await p.waitForTimeout(3000)}});st('friends','/friends');st('shop','/store');st('rewards','/activities');st('invite','/invite');
 st('leaderboard','/leaderboard/double_six');st('lucky','/lucky');st('calendar','/calendar');st('club','/clubs');st('inventory','/inventory');

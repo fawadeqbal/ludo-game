@@ -3,7 +3,9 @@
 // a landing page with one button into the game, and its own share picture.
 import {SUPABASE_URL, SUPABASE_KEY, gameLink} from './config.mjs';
 
-export const GAME_NAMES = {ludo: 'Ludo', double_six: 'Double six dice', snakes: 'Snakes and ladders', carrom: 'Carrom', kat: 'Kat', tic_tac_toe: 'Tic tac toe'};
+export const GAME_NAMES = {ludo: 'Ludo', double_six: 'Double six dice', snakes: 'Snakes and ladders', carrom: 'Carrom', kat: 'Kat', tic_tac_toe: 'Tic tac toe', rung: 'Rung', call_break: 'Call break', bluff: 'Bluff'};
+// A score as the game shows it: Call break is kept in tenths, and in Bluff it is the cards someone was left with.
+const points = (g, s) => g === 'call_break' ? (s / 10).toFixed(1) : g === 'bluff' ? n(s, 'card', 'cards') : s;
 const gname = g => GAME_NAMES[g] || 'a game';
 const FORMATS = {knockout: 'Knockout cup', round_robin: 'Round robin', league: 'League', clubs: 'Club match'};
 
@@ -72,7 +74,7 @@ export function describe(kind, code, v) {
   }
   if (kind === 'friend') {
     if (!v) return {...base, title: 'Add a friend on Game Night', sub: `Friend code ${code}.`, cta: 'Add friend'};
-    return {...base, title: `Add ${v.name} on Game Night`, sub: `Play Ludo, Carrom, Snakes and ladders, dice, Kat and Tic tac toe together.${v.games ? ` ${v.name} has played ${n(v.games, 'game', 'games')}.` : ''}`, cta: 'Add friend', avatar: v.avatar, initial: initial(v.name)};
+    return {...base, title: `Add ${v.name} on Game Night`, sub: `Play Ludo, Carrom, Rung, Call break, Bluff and more together.${v.games ? ` ${v.name} has played ${n(v.games, 'game', 'games')}.` : ''}`, cta: 'Add friend', avatar: v.avatar, initial: initial(v.name)};
   }
   if (kind === 'invite') {
     if (!v) return {...base, title: 'You\'re invited to Game Night', sub: `Use invite code ${code} when you join, and you both get rewards.`, cta: 'Accept the invite', chips: [`Code ${code}`]};
@@ -81,8 +83,8 @@ export function describe(kind, code, v) {
   if (kind === 'game') {
     if (!v) return {...base, title: 'A Game Night scorecard', sub: 'See every roll of this game.', cta: 'See the scorecard'};
     const w = (v.winners || []).join(' and ') || 'Someone';
-    return {...base, kicker: gname(v.game), title: `${w} won "${v.name}"`, sub: `${n((v.players || []).length, 'player', 'players')} · top score ${v.top}`, cta: 'See the scorecard',
-      rows: (v.players || []).slice(0, 4).map(p => [`${p.rank}. ${p.name}`, p.score]), initial: '🏆'};
+    return {...base, kicker: gname(v.game), title: `${w} won "${v.name}"`, sub: `${n((v.players || []).length, 'player', 'players')}${v.game === 'bluff' ? '' : ` · top score ${points(v.game, v.top)}`}`, cta: 'See the scorecard',
+      rows: (v.players || []).slice(0, 4).map(p => [`${p.rank}. ${p.name}`, points(v.game, p.score)]), initial: '🏆'};
   }
   if (kind === 'profile') {
     if (!v) return {...base, title: 'A Game Night player', sub: 'See their games, wins and trophies.', cta: 'View profile'};

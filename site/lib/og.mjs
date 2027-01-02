@@ -29,7 +29,7 @@ const h = (style, ...children) => ({type: 'div', props: {style: {display: 'flex'
 const img = (src, style) => ({type: 'img', props: {src, style}});
 
 // The card shows the top of the photo, so move a board up to see all of it.
-const LIFT = {ludo: -110, carrom: -130, kat: -130, snakes: -130, 'double-six-hit': -110, 'tic-tac-toe': -130, champion: -70};
+const LIFT = {ludo: -110, carrom: -130, kat: -130, snakes: -130, 'double-six-hit': -110, 'tic-tac-toe': -130, rung: -130, 'call-break': -130, bluff: -130, champion: -70};
 
 /**
  * card: {kicker, title, sub, chips: [], avatar (url or null), initial, rows: [[left, right]]}

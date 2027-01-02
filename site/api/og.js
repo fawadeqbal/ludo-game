@@ -37,14 +37,14 @@ export default async function handler(req, res) {
       const file = p && await fetchPhoto(p).catch(() => null);
       return send(res, await renderCard({...teamCard(p), avatar: file ? `data:image/jpeg;base64,${file.toString('base64')}` : null}), 60);
     }
-    const d = code ? describe(kind, code, await fetchPreview(kind, code)) : {title: 'Game Night', sub: 'Dice and board games with friends'};
+    const d = code ? describe(kind, code, await fetchPreview(kind, code)) : {title: 'Game Night', sub: 'Board, dice and card games with friends'};
     let avatar = await photo(avatarUrl(d.avatar));
     // satori can't draw WebP; fall back to the initial.
     if (avatar && avatar.startsWith('data:image/webp')) avatar = null;
     png = await renderCard({...d, avatar, initial: avatar ? null : d.initial && d.initial.length <= 4 && d.initial !== '🏆' ? d.initial : null});
   } catch (e) {
     console.error(e);
-    png = await renderCard({title: 'Game Night', sub: 'Dice and board games with friends, live on every phone'});
+    png = await renderCard({title: 'Game Night', sub: 'Board, dice and card games with friends, live on every phone'});
   }
   send(res, png);
 }
