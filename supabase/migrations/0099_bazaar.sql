@@ -11,8 +11,8 @@
 -- one. Only the rank counts: it takes the group of its rank in the Bazaar, or the group on top of another player's pot, and
 -- lies with it on top of its player's own pot. Or it joins the top group of its player. Four of a rank are locked for good.
 -- A card that takes nothing stays in the Bazaar. At the end whoever took a group last gets what is left there, and the most
--- points win: 2 to 9 are 5 points each, a ten, jack, queen or king is 10, and an ace is 20. The rules are those of packages/game_engines/lib/src/bazaar in game-night-app, and its contract tests play whole
--- games through both.
+-- points win: 2 to 9 are 5 points each, a ten, jack, queen or king is 10, and an ace is 20. The rules are those of
+-- packages/game_engines/lib/src/bazaar in game-night-app, and its contract tests play whole games through both.
 --
 -- Hands and the pack are only in private.card_hands, as in 0095. game_rooms.state is {n: [cards in each hand], rest: cards
 -- in the pack, bz: [cards in the Bazaar], pots: [[[cards of a group], ..the top one last] for each seat], lock: [[ranks] for
