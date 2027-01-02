@@ -127,4 +127,21 @@ begin
 end;
 $$;
 
+-- The computer is mostly off by 2 rings now (it was 2.5), as people shoot better with the new controls.
+create or replace function private.archery_bot_shot(r public.game_rooms)
+returns jsonb language plpgsql volatile set search_path = '' as $$
+declare v_d int := private.archery_distance(r.rules, (r.state ->> 'r')::int); v_plain jsonb; v_shot jsonb; v_ring float8; v_bell float8; k text;
+begin
+  v_ring := case when v_d < 40 then 300 else 610 end;
+  v_shot := jsonb_build_object('x', 0, 'y', 0, 't', 1400 + floor(random() * 1900)::int, 'pull', 1000);
+  v_plain := private.archery_flight(v_shot, v_d, r.state);
+  foreach k in array array['x', 'z'] loop
+    select (sum(random()) - 6) * .72 into v_bell from generate_series(1, 12);
+    v_shot := jsonb_set(v_shot, array[case k when 'x' then 'x' else 'y' end], to_jsonb(least(greatest(
+      round((v_bell * 2.0 * v_ring - coalesce((v_plain ->> k)::int, 0)) * 100 / v_d)::int, -60000), 60000)));
+  end loop;
+  return v_shot;
+end;
+$$;
+
 revoke all on function private.archery_sway(bigint, int, int, float8) from public, anon, authenticated;
