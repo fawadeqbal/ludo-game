@@ -47,7 +47,7 @@ cards('call-break-hand','call_break','Sunday cards',{hands:3},[7,1,2,4],r=>{deal
 const lie=(name,room,ids,n,then,wait)=>cards(name,'bluff',room,{},ids,r=>{deal(r,['AC','QS','JD','9S','8H','6C','4S','4H','2D'].slice(0,n[0]),n,['9D','KD','4C'],{under:['KS','KH'],rank:'K',by:0,last:2,pile:2,pass:0,turn:1});
  replica(`update private.card_hands set hands=jsonb_set(hands,'{1}',(hands->'1')||'["9D","KD","4C"]') where room_id='${r.id}'; update game_rooms set state=jsonb_set(state,'{n,1}','${n[1]+3}') where id='${r.id}'`);score(r,n.map((x,i)=>i===1?x+3:x))},{then:async(r,a,p)=>{await act(r,a[1],{t:'play',cards:['9D','KD','4C'],r:'K'});if(then)await then(r,a,p);else T(r,17)},wait});
 lie('bluff','Liars welcome',[1,5,2,3,4],[9,8,9,9,8],null,2400);
-lie('bluff-caught','Liars welcome',[0,6,7],[9,14,15],async(r,a,p)=>{await p.waitForTimeout(3500*SLOW);await act(r,a[0],{t:'call'})},+process.env.W||1100);
+lie('bluff-caught','Liars welcome',[0,6,7],[9,14,15],async(r,a,p)=>{await p.waitForTimeout(3500*SLOW);await act(r,a[0],{t:'call'})},2600);
 // One phone for everyone: the cards stay covered until the right player has it.
 st('cards-one-phone','/offline/rung',{as:4,boot:5000,act:async p=>{await p.touchscreen.tap(195,800);await p.waitForTimeout(6000*SLOW)}});
 const online=ids=>Promise.all(ids.map(i=>new Promise(ok=>{const w=new WebSocket('ws://localhost:54321/realtime/v1/websocket?vsn=1.0.0');const id=U[i].id,t='realtime:online';

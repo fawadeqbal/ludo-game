@@ -17,4 +17,8 @@ s.listen(8090,async()=>{const b=await chromium.launch();let bad=0;const T=await 
    const missing=await p.evaluate(()=>[...document.images].filter(i=>!i.hidden&&!i.naturalWidth).map(i=>i.src));if(missing.length){bad++;console.log('MISSING',name,u,missing)}
    if(name!=='tablet')await p.screenshot({path:`${OUT}/${name}${u.replace(/\//g,'_').replace(/_$/,'')||'_home'}${end}.jpg`,type:'jpeg',quality:72,fullPage:true});await p.close()}
   await x.close()}}
+ // The phone's menu on a small phone, from its top to its last link.
+ {const x=await b.newContext({viewport:{width:375,height:600},deviceScaleFactor:1.5,isMobile:true,hasTouch:true}),p=await x.newPage();await p.goto('http://localhost:8090/games/');await p.click('.mnav summary');await p.screenshot({path:`${OUT}/menu-top.jpg`,type:'jpeg',quality:80});
+  await p.evaluate(()=>{const n=document.querySelector('.mnav nav');n.scrollTop=n.scrollHeight});await p.screenshot({path:`${OUT}/menu-end.jpg`,type:'jpeg',quality:80});
+  const cut=await p.evaluate(()=>{const a=[...document.querySelectorAll('.mnav nav a')].pop().getBoundingClientRect();return a.bottom>innerHeight});if(cut){bad++;console.log('CUT OFF','the last link of the menu')}await x.close()}
  await b.close();s.close();console.log(bad?bad+' problems':'every page is fine')});
