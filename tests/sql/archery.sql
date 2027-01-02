@@ -51,6 +51,10 @@ begin
     (35, 20270102, 50, -10, '{"x": -3000, "y": 1200, "t": 2750, "pull": 1000}', '{"x": 346, "z": 216}'),
     (50, 2147482999, -32, 10, '{"x": 2500, "y": -800, "t": 1180, "pull": 960}', '{"x": -66, "z": -3087}'),
     (90, 987654321, 32, 3, '{"x": -6000, "y": 2100, "t": 8999, "pull": 1000}', '{"x": -9, "z": 640}'),
+    -- With the calm hands of 0097.
+    (35, 20270102, 30, -10, '{"x": -3000, "y": 1200, "t": 2750, "pull": 1000, "h": 2}', '{"x": -243, "z": 313}'),
+    (50, 2147482999, -18, 10, '{"x": 2500, "y": -800, "t": 480, "pull": 1000, "h": 2}', '{"x": 395, "z": -310}'),
+    (90, 987654321, 18, 3, '{"x": -6000, "y": 2100, "t": 8999, "pull": 1000, "h": 2}', '{"x": -2389, "z": 1715}'),
     (70, 7, 11, -7, '{"x": 0, "y": 0, "t": 1000, "pull": 350}', '{}')
   ) v (d, seed, w, wy, mv, lands) loop
     perform pg_temp.ok(private.archery_flight(x.mv, x.d, jsonb_build_object('seed', x.seed, 'w', x.w, 'wy', x.wy)) - 'time' = x.lands::jsonb,
@@ -86,7 +90,7 @@ declare v uuid := pg_temp.room(array['a', 'b', 'c']); r public.game_rooms; v_ev 
 begin
   r := pg_temp.g(v);
   perform pg_temp.ok(r.max_players = 4 and r.turn_seat = 0 and r.state ->> 'r' = '1' and r.state ->> 'a' = '1' and r.state ->> 'f' = '0'
-    and (r.state ->> 'w')::int between -50 and 50 and (r.state ->> 'wy')::int between -10 and 10 and (r.state ->> 'seed')::bigint > 0, 'the start: ' || r.state::text);
+    and (r.state ->> 'w')::int between -30 and 30 and (r.state ->> 'wy')::int between -10 and 10 and (r.state ->> 'seed')::bigint > 0, 'the start: ' || r.state::text);
   perform pg_temp.as_user('b');
   s := format('select public.archery_shoot(%L, ''{"x": 0, "y": 0, "t": 1500, "pull": 1000}'')', v);
   perform pg_temp.ok(pg_temp.err(s) = 'It is not your turn', 'not their turn');
@@ -95,7 +99,8 @@ begin
   perform pg_temp.as_user('a');
   foreach s in array array['null', '{}', '[]', '5', '{"x": 0, "y": 0, "t": 1500}', '{"x": 0, "y": 0, "t": 9001, "pull": 1000}', '{"x": 0, "y": 0, "t": -1, "pull": 1000}',
       '{"x": 60001, "y": 0, "t": 1500, "pull": 1000}', '{"x": 0.5, "y": 0, "t": 1500, "pull": 1000}', '{"x": "0", "y": 0, "t": 1500, "pull": 1000}',
-      '{"x": 0, "y": 0, "t": 1500, "pull": 349}', '{"x": 0, "y": 0, "t": 1500, "pull": 1001}', '{"x": 1e300, "y": 0, "t": 1500, "pull": 1000}'] loop
+      '{"x": 0, "y": 0, "t": 1500, "pull": 349}', '{"x": 0, "y": 0, "t": 1500, "pull": 1001}', '{"x": 1e300, "y": 0, "t": 1500, "pull": 1000}',
+      '{"x": 0, "y": 0, "t": 1500, "pull": 1000, "h": 3}'] loop
     perform pg_temp.ok(pg_temp.err(format('select public.archery_shoot(%L, %L)', v, s)) = 'That shot isn''t possible', 'refused: ' || s::text);
   end loop;
   perform pg_temp.ok(pg_temp.err(format('select public.archery_shoot(%L, null)', v)) = 'That shot isn''t possible', 'refused: nothing');
