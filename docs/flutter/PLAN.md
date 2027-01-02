@@ -22,7 +22,7 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 | F11 | Carrom training | ☑ | 3 / 3 |
 | F12 | The Daily Shot | ☑ | 3 / 3 |
 | F13 | Card games: Rung, Call Break and Bluff | ☑ | 1 / 1 |
-| F14 | Archery | ☑ | 1 / 1 |
+| F14 | Archery | ◐ | 1 / 2 |
 
 Last updated: 2027-01-02
 
@@ -476,6 +476,7 @@ Everyone holds cards that the others must not see. The server deals, keeps the h
 A realistic range: from behind the bow, in the light of a real afternoon, and the eye follows the arrow into the target. 2 to 4 players shoot three arrows a round, and the target moves further back with every round. Short distances (15, 25 and 35 m on the 60 cm face) or long ones (50, 70 and 90 m on the 122 cm face), in quick matches of 3 rounds or longer ones of 6. A phone sends only what the archer did with the bow; the wind, the sway, the way of the arrow and the points are the server's, and every player has the same wind and sway for the same arrow.
 
 - ☑ **F14.1** The range, the bow and the shot against the computer, on one phone, with phones close by, in friends' rooms and in Quick match, with coin tables and replays. Migration `0096_archery.sql` only adds; older apps and the web app are not shown it. The pictures are made by `tools/art/archery` in the app's repository. Not in it: ranked, tournaments and the website. The server is in [ludo-game #191](https://github.com/fawadeqbal/ludo-game/pull/191) and the app in [game-night-app #169](https://github.com/fawadeqbal/game-night-app/pull/169). Live since 2 January 2027; the web app and Android get it with 1.20.0.
+- ☐ **F14.2** Easier and lighter. Aiming and shooting are apart, as in carrom: a finger on the range or the two fine wheels move the sight, and the bar on the right draws the bow and shoots. The sight stays where it was for the next arrow, near targets show where the wind takes it, the hands are calmer and the wind is weaker (`0097_archery_calm_hands.sql`, which only adds: older apps and saved games keep the old hands). The range is drawn from fewer layers, and Safari unpacks its pictures beside the game.
 
 ---
 
