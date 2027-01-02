@@ -22,7 +22,7 @@ Status: `☐` not started · `◐` in progress · `☑` done · `✕` dropped (s
 | F11 | Carrom training | ☑ | 3 / 3 |
 | F12 | The Daily Shot | ☑ | 3 / 3 |
 | F13 | Card games: Rung, Call Break and Bluff | ☑ | 1 / 1 |
-| F14 | Archery | ☑ | 3 / 3 |
+| F14 | Archery | ☑ | 4 / 4 |
 
 Last updated: 2027-01-02
 
@@ -478,6 +478,7 @@ A realistic range: from behind the bow, in the light of a real afternoon, and th
 - ☑ **F14.1** The range, the bow and the shot against the computer, on one phone, with phones close by, in friends' rooms and in Quick match, with coin tables and replays. Migration `0096_archery.sql` only adds; older apps and the web app are not shown it. The pictures are made by `tools/art/archery` in the app's repository. Not in it: ranked, tournaments and the website. The server is in [ludo-game #191](https://github.com/fawadeqbal/ludo-game/pull/191) and the app in [game-night-app #169](https://github.com/fawadeqbal/game-night-app/pull/169). Live since 2 January 2027; the web app and Android get it with 1.20.0.
 - ☑ **F14.2** Easier and lighter. Aiming and shooting are apart, as in carrom: a finger on the range or the two fine wheels move the sight, and the bar on the right draws the bow and shoots. The sight stays where it was for the next arrow, near targets show where the wind takes it, the hands are calmer and the wind is weaker (`0097_archery_calm_hands.sql`, which only adds: older apps and saved games keep the old hands). Browsers go through a whole shot behind a veil before the range shows, as they stood still in the middle of one when they met a new kind of drawing, and the flag, the feathers and the shadows are drawn without paths or blurs. Still to do: a look on real phones, where a simulated iPhone could still stop for up to a second as the arrow left. Live since 2 January 2027; the web app and Android get it with 1.21.0.
 - ☑ **F14.3** One finger again. Players didn't like the tools of F14.2, so the wheels, the bar and the white ring are gone: a finger anywhere on the range pulls down to draw, moves to aim and lifts to shoot. The calm hands, the kept sight and the lighter drawing stay, a bow let go too early or held too long loses nothing, and the server doesn't change. The app is in [game-night-app #171](https://github.com/fawadeqbal/game-night-app/pull/171); the web app and Android get it with 1.22.0.
+- ☑ **F14.4** Real distances. Every target is seen through the same view, so a far one looks far, and it moves back in front of the players between rounds. The shot has all its steps: the bow hangs low, comes up with a touch, the view moves in as the string is drawn, then hold, release, flight and landing. Far targets ask for a finer hand, which puts the scores between 1.20.0 and 1.22.0 in a model of players. The server doesn't change. The app is in [game-night-app #172](https://github.com/fawadeqbal/game-night-app/pull/172); the web app and Android get it with 1.23.0.
 
 ---
 
