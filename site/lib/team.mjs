@@ -93,8 +93,8 @@ export function personPage(p, team) {
 
 /** The share picture's words (lib/og.mjs draws it). */
 export const teamCard = p => p
-  ? {kicker: 'The Game Night team', title: p.name, sub: p.role || p.intro, initial: initials(p.name), footer: 'Free board games with friends'}
-  : {kicker: 'Our team', title: 'The team behind Game Night', sub: 'Meet the people who make it', footer: 'Free board games with friends'};
+  ? {kicker: 'The Game Night team', title: p.name, sub: p.role || p.intro, initial: initials(p.name), footer: 'Free board and card games with friends'}
+  : {kicker: 'Our team', title: 'The team behind Game Night', sub: 'Meet the people who make it', footer: 'Free board and card games with friends'};
 
 /** /sitemap-team.xml: the team page and everyone on it. */
 export const teamSitemap = team => `<?xml version="1.0" encoding="UTF-8"?>
